@@ -48,6 +48,7 @@ export interface Pieza {
 }
 
 export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "condicion_general"> & {
+  id?: string; // pre-assigned UUID from scanned QR
   sku: string;
   subcategoria?: string | null;
   talla?: string | null;

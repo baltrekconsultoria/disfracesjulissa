@@ -165,6 +165,38 @@ export type Database = {
           },
         ]
       }
+      qrcodes: {
+        Row: {
+          assigned_at: string | null
+          assigned_to_disfraz_id: string | null
+          batch_label: string | null
+          created_at: string
+          id: string
+        }
+        Insert: {
+          assigned_at?: string | null
+          assigned_to_disfraz_id?: string | null
+          batch_label?: string | null
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          assigned_at?: string | null
+          assigned_to_disfraz_id?: string | null
+          batch_label?: string | null
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qrcodes_assigned_to_disfraz_id_fkey"
+            columns: ["assigned_to_disfraz_id"]
+            isOneToOne: true
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ubicaciones: {
         Row: {
           activo: boolean

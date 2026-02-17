@@ -18,8 +18,7 @@ import {
 } from "@/hooks/useDisfraces";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
-import QRScanner from "./alta/QRScanner";
-import { ChevronLeft, ChevronRight, Loader2, QrCode } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import QRLabelPrint from "./QRLabelPrint";
 
 const FORM_STEPS = [
@@ -56,9 +55,6 @@ interface Props {
 
 export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const isEditing = !!disfraz;
-  // For new disfraces: "qr" shows scanner, "form" shows wizard
-  const [mode, setMode] = useState<"qr" | "form">("qr");
-  const [preassignedId, setPreassignedId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormData>(INITIAL);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,8 +73,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   useEffect(() => {
     if (!open) return;
     if (isEditing && disfraz) {
-      setMode("form");
-      setPreassignedId(null);
       setForm({
         nombre: disfraz.nombre,
         categoria: disfraz.categoria,
@@ -92,8 +86,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         condicion_general: disfraz.condicion_general,
       });
     } else {
-      setMode("qr");
-      setPreassignedId(null);
       setForm(INITIAL);
       setOriginalPiezaIds(new Set());
     }
@@ -153,11 +145,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       notas: null,
     };
 
-    // If we have a pre-assigned QR UUID, use it as the disfraz ID
-    if (!isEditing && preassignedId) {
-      payload.id = preassignedId;
-    }
-
     try {
       if (isEditing) {
         const disfrazId = disfraz!.id;
@@ -201,26 +188,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     }
   };
 
-  // QR scan mode for new disfraces
-  if (!isEditing && mode === "qr") {
-    return (
-      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-md">
-          <QRScanner
-            onConfirm={(uuid) => {
-              setPreassignedId(uuid);
-              setMode("form");
-            }}
-            onSkip={() => {
-              setPreassignedId(null);
-              setMode("form");
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
   const currentStep = FORM_STEPS[step];
 
   return (
@@ -236,12 +203,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <p className="text-xs text-muted-foreground">
                 SKU: <span className="font-mono">{disfraz!.sku}</span> · Auditoría automática
               </p>
-            )}
-            {!isEditing && preassignedId && (
-              <div className="flex items-center gap-1.5 text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">
-                <QrCode className="h-3 w-3" />
-                <span>QR: <span className="font-mono">{preassignedId.slice(0, 8)}…</span></span>
-              </div>
             )}
           </div>
         </DialogHeader>
@@ -356,12 +317,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2">
                 <p className="text-sm font-medium">{isEditing ? "Resumen de cambios" : "Resumen del alta"}</p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  {preassignedId && (
-                    <>
-                      <span className="text-muted-foreground">QR asignado:</span>
-                      <span className="font-mono text-xs">{preassignedId.slice(0, 13)}…</span>
-                    </>
-                  )}
                   <span className="text-muted-foreground">Nombre:</span>
                   <span className="font-medium truncate">{form.nombre || "—"}</span>
                   <span className="text-muted-foreground">Categoría:</span>
@@ -379,9 +334,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <p className="text-xs text-muted-foreground mt-2">
                   {isEditing
                     ? "Cambios registrados en auditoría automáticamente."
-                    : preassignedId
-                      ? "El ID del disfraz será el UUID del QR escaneado. El SKU se genera automáticamente."
-                      : "El SKU se generará automáticamente. El estado general se calculará según las piezas."}
+                    : "El SKU se generará automáticamente. El estado general se calculará según las piezas."}
                 </p>
               </div>
             </div>

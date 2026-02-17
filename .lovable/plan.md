@@ -1,26 +1,32 @@
 
-## Fix: SKU Sequence Out of Sync
+## Simplificar el Alta de Disfraz: Eliminar paso de escaneo QR
 
-### Problem
-The SKU auto-generation sequence (`disfraces_sku_seq`) is currently at value **6**, but the test data inserted SKUs from `DJ-000001` to `DJ-000050` manually (bypassing the sequence). When you create a new costume, the trigger generates `DJ-000007`, which already exists, causing the "duplicate key" error.
+### Cambio
+Al presionar "Nuevo Disfraz", el formulario se abrira directamente en el paso 1 (Identificacion), sin mostrar primero la pantalla de "Escanear QR Preimpreso".
 
-### Solution
-Run a single database migration to reset the sequence to the current maximum SKU number in the table:
+El flujo quedara asi:
 
-```sql
-SELECT setval('public.disfraces_sku_seq',
-  COALESCE(
-    (SELECT MAX(CAST(SUBSTRING(sku FROM 4) AS INTEGER))
-     FROM public.disfraces
-     WHERE sku ~ '^DJ-[0-9]+$'),
-    0
-  )
-);
-```
+1. Click "Nuevo Disfraz"
+2. Formulario de 4 pasos: Identificacion > Ubicacion > Piezas > Condicion
+3. Al registrar, se genera el QR automaticamente y se muestra el dialogo de impresion
 
-This sets the sequence to **50**, so the next auto-generated SKU will be `DJ-000051`.
+### Archivos a modificar
 
-### Technical Details
-- **Root cause**: The test data INSERT used explicit SKU values (`DJ-000001`..`DJ-000050`), which doesn't advance the sequence.
-- **Fix scope**: One migration, zero code changes needed.
-- **No code changes required** -- the trigger logic (`generate_disfraz_sku`) is correct; it just needs the sequence re-synced.
+**`src/components/inventory/DisfrazForm.tsx`**
+- Eliminar el estado `mode` ("qr" | "form") y `preassignedId`
+- Eliminar el bloque condicional que muestra el `QRScanner` cuando `mode === "qr"`
+- Eliminar la referencia al `preassignedId` en el payload de `handleSubmit`
+- Eliminar la importacion de `QRScanner` y el icono `QrCode`
+- Eliminar las referencias visuales al QR preasignado en el header y resumen
+- El `useEffect` de reset simplemente inicializa el formulario directamente
+
+**`src/components/inventory/alta/QRScanner.tsx`**
+- Se puede eliminar este archivo ya que no se usara en ningun lugar
+
+**`src/hooks/useQRCodes.ts`**
+- Se puede eliminar este archivo si no se usa en otro lugar (verificare antes de eliminar)
+
+### Detalle tecnico
+- En el `useEffect` de reset, cuando es nuevo disfraz, se eliminan las lineas `setMode("qr")` y `setPreassignedId(null)`
+- En `handleSubmit`, se elimina el bloque `if (!isEditing && preassignedId) { payload.id = preassignedId; }`
+- El componente `QRLabelPrint` que se muestra despues del registro se mantiene intacto

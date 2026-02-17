@@ -1,0 +1,239 @@
+import { useState } from "react";
+import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, Building2, Layers, DoorOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from "@/components/ui/alert-dialog";
+import {
+  useUbicaciones, useCreateUbicacion, useUpdateUbicacion, useSoftDeleteUbicacion,
+  buildTree, UBICACION_TIPOS, CHILD_TIPO,
+} from "@/hooks/useUbicaciones";
+import type { Ubicacion, UbicacionTipo } from "@/hooks/useUbicaciones";
+import { cn } from "@/lib/utils";
+
+const TIPO_ICON: Record<UbicacionTipo, typeof Building2> = {
+  almacen: Building2,
+  piso: Layers,
+  cuarto: DoorOpen,
+};
+
+type TreeNode = Ubicacion & { children: TreeNode[] };
+
+function TreeItem({
+  node, onEdit, onDelete, onAddChild,
+}: {
+  node: TreeNode;
+  onEdit: (u: Ubicacion) => void;
+  onDelete: (u: Ubicacion) => void;
+  onAddChild: (parentId: string, tipo: UbicacionTipo) => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const Icon = TIPO_ICON[node.tipo];
+  const childTipo = CHILD_TIPO[node.tipo];
+  const hasChildren = node.children.length > 0;
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 py-1.5 px-2 rounded-md hover:bg-muted/50 group transition-colors">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="h-5 w-5 flex items-center justify-center text-muted-foreground"
+          disabled={!hasChildren && !childTipo}
+        >
+          {hasChildren ? (
+            expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />
+          ) : (
+            <span className="h-4 w-4" />
+          )}
+        </button>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+        <span className="text-sm font-medium flex-1">{node.nombre}</span>
+        <span className="text-xs text-muted-foreground capitalize">{UBICACION_TIPOS.find(t => t.value === node.tipo)?.label}</span>
+        <div className="opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity">
+          {childTipo && (
+            <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onAddChild(node.id, childTipo)}>
+              <Plus className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onEdit(node)}>
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive" onClick={() => onDelete(node)}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+      {expanded && hasChildren && (
+        <div className="ml-6 border-l border-border pl-2">
+          {node.children.map((child) => (
+            <TreeItem key={child.id} node={child as TreeNode} onEdit={onEdit} onDelete={onDelete} onAddChild={onAddChild} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function UbicacionesTree() {
+  const { data: ubicaciones, isLoading } = useUbicaciones();
+  const createMutation = useCreateUbicacion();
+  const updateMutation = useUpdateUbicacion();
+  const deleteMutation = useSoftDeleteUbicacion();
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingUbicacion, setEditingUbicacion] = useState<Ubicacion | null>(null);
+  const [formParentId, setFormParentId] = useState<string | null>(null);
+  const [formTipo, setFormTipo] = useState<UbicacionTipo>("almacen");
+  const [formNombre, setFormNombre] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Ubicacion | null>(null);
+
+  const tree = ubicaciones ? buildTree(ubicaciones) : [];
+
+  const openCreate = (parentId: string | null, tipo: UbicacionTipo) => {
+    setEditingUbicacion(null);
+    setFormParentId(parentId);
+    setFormTipo(tipo);
+    setFormNombre("");
+    setFormOpen(true);
+  };
+
+  const openEdit = (u: Ubicacion) => {
+    setEditingUbicacion(u);
+    setFormParentId(u.parent_id);
+    setFormTipo(u.tipo);
+    setFormNombre(u.nombre);
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async () => {
+    if (!formNombre.trim()) return;
+    if (editingUbicacion) {
+      await updateMutation.mutateAsync({ id: editingUbicacion.id, nombre: formNombre.trim() });
+    } else {
+      await createMutation.mutateAsync({
+        nombre: formNombre.trim(),
+        tipo: formTipo,
+        parent_id: formParentId,
+      });
+    }
+    setFormOpen(false);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteMutation.mutateAsync(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-foreground">Ubicaciones</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Gestiona almacenes, pisos y cuartos. Solo los cuartos pueden asignarse a disfraces.
+          </p>
+        </div>
+        <Button onClick={() => openCreate(null, "almacen")}>
+          <Plus className="mr-2 h-4 w-4" /> Nuevo Almacén
+        </Button>
+      </div>
+
+      <div className="rounded-lg border bg-card p-4">
+        {isLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-8 w-full animate-pulse rounded bg-muted" />
+            ))}
+          </div>
+        ) : tree.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Building2 className="h-8 w-8 mx-auto mb-2" />
+            <p>No hay ubicaciones registradas</p>
+            <p className="text-xs mt-1">Comienza creando un almacén</p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {tree.map((node) => (
+              <TreeItem
+                key={node.id}
+                node={node as TreeNode}
+                onEdit={openEdit}
+                onDelete={setDeleteTarget}
+                onAddChild={openCreate}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Form dialog */}
+      <Dialog open={formOpen} onOpenChange={(o) => !o && setFormOpen(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-display">
+              {editingUbicacion ? "Editar Ubicación" : `Nuevo ${UBICACION_TIPOS.find(t => t.value === formTipo)?.label}`}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                placeholder={`Nombre del ${formTipo}...`}
+                value={formNombre}
+                onChange={(e) => setFormNombre(e.target.value)}
+                maxLength={100}
+                onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+              />
+            </div>
+            {!editingUbicacion && (
+              <div>
+                <label className="text-sm font-medium">Tipo</label>
+                <Select value={formTipo} onValueChange={(v) => setFormTipo(v as UbicacionTipo)} disabled>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {UBICACION_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setFormOpen(false)} disabled={isPending}>Cancelar</Button>
+              <Button onClick={handleSubmit} disabled={isPending || !formNombre.trim()}>
+                {isPending ? "Guardando..." : editingUbicacion ? "Guardar" : "Crear"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Desactivar "{deleteTarget?.nombre}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La ubicación y sus dependencias quedarán inactivas. Los disfraces asignados mantendrán su referencia actual.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Desactivar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

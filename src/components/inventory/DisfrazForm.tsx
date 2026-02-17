@@ -14,8 +14,9 @@ import {
 import {
   Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
-import { CATEGORIAS, GENEROS, CONDICIONES, useCreateDisfraz, useUpdateDisfraz, useUbicaciones } from "@/hooks/useDisfraces";
+import { CATEGORIAS, GENEROS, CONDICIONES, useCreateDisfraz, useUpdateDisfraz } from "@/hooks/useDisfraces";
 import type { Disfraz } from "@/hooks/useDisfraces";
+import { useUbicaciones } from "@/hooks/useUbicaciones";
 
 const schema = z.object({
   sku: z.string().trim().max(50).optional().default(""),

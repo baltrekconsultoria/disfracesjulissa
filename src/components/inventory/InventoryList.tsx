@@ -170,7 +170,7 @@ export default function InventoryList() {
       <DisfrazDetail
         open={!!detailDisfraz} onClose={() => setDetailDisfraz(null)} disfraz={detailDisfraz}
         onEdit={handleEdit}
-        onDelete={(id) => softDelete.mutate({ id })}
+        onDelete={(id, reason) => softDelete.mutate({ id, reason })}
         onReactivate={(id) => reactivate.mutate(id)}
       />
     </div>

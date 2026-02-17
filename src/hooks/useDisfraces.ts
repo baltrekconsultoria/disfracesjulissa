@@ -126,20 +126,6 @@ export function useDisfraz(id: string | null) {
   });
 }
 
-export function useUbicaciones() {
-  return useQuery({
-    queryKey: ["ubicaciones"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("ubicaciones")
-        .select("*")
-        .eq("activo", true)
-        .order("path");
-      if (error) throw error;
-      return data as Ubicacion[];
-    },
-  });
-}
 
 export function usePiezas(disfrazId: string | null) {
   return useQuery({

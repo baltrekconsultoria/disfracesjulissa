@@ -1,0 +1,128 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+export type UbicacionTipo = "almacen" | "piso" | "cuarto";
+
+export interface Ubicacion {
+  id: string;
+  parent_id: string | null;
+  tipo: UbicacionTipo;
+  nombre: string;
+  path: string;
+  level: number;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UbicacionInsert {
+  nombre: string;
+  tipo: UbicacionTipo;
+  parent_id?: string | null;
+}
+
+export const UBICACION_TIPOS: { value: UbicacionTipo; label: string }[] = [
+  { value: "almacen", label: "Almacén" },
+  { value: "piso", label: "Piso" },
+  { value: "cuarto", label: "Cuarto" },
+];
+
+// Hierarchy rules: almacen is root, piso under almacen, cuarto under piso
+export const CHILD_TIPO: Record<UbicacionTipo, UbicacionTipo | null> = {
+  almacen: "piso",
+  piso: "cuarto",
+  cuarto: null,
+};
+
+export function useUbicaciones() {
+  return useQuery({
+    queryKey: ["ubicaciones"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ubicaciones")
+        .select("*")
+        .eq("activo", true)
+        .order("path");
+      if (error) throw error;
+      return data as Ubicacion[];
+    },
+  });
+}
+
+export function useCreateUbicacion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ubicacion: UbicacionInsert) => {
+      const { data, error } = await supabase
+        .from("ubicaciones")
+        .insert(ubicacion)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ubicaciones"] });
+      toast.success("Ubicación creada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export function useUpdateUbicacion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: Partial<Ubicacion> & { id: string }) => {
+      const { data, error } = await supabase
+        .from("ubicaciones")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ubicaciones"] });
+      toast.success("Ubicación actualizada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export function useSoftDeleteUbicacion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("ubicaciones")
+        .update({ activo: false })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ubicaciones"] });
+      toast.success("Ubicación desactivada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+/** Build tree structure from flat list */
+export function buildTree(ubicaciones: Ubicacion[]): (Ubicacion & { children: Ubicacion[] })[] {
+  const map = new Map<string, Ubicacion & { children: Ubicacion[] }>();
+  const roots: (Ubicacion & { children: Ubicacion[] })[] = [];
+
+  ubicaciones.forEach((u) => map.set(u.id, { ...u, children: [] }));
+  ubicaciones.forEach((u) => {
+    const node = map.get(u.id)!;
+    if (u.parent_id && map.has(u.parent_id)) {
+      map.get(u.parent_id)!.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  });
+
+  return roots;
+}

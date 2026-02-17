@@ -83,7 +83,8 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
 
   const categoriaLabel = CATEGORIAS.find((c) => c.value === disfraz.categoria)?.label ?? disfraz.categoria;
   const generoLabel = GENEROS.find((g) => g.value === disfraz.genero)?.label ?? disfraz.genero;
-  const qrData = JSON.stringify({ id: disfraz.id, sku: disfraz.sku });
+  // QR codifica SOLO el UUID — inmutable y único
+  const qrData = disfraz.id;
 
   const handlePrint = () => {
     const svg = qrRef.current?.querySelector("svg");
@@ -96,21 +97,34 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
       <html>
       <head><title>Etiqueta QR - ${disfraz.sku}</title>
       <style>
-        body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; font-family: system-ui, sans-serif; }
-        .sku { font-size: 18px; font-weight: 700; font-family: monospace; margin-top: 12px; }
-        .name { font-size: 14px; color: #666; margin-top: 4px; max-width: 280px; text-align: center; }
-        @media print { body { padding: 20mm; } }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; }
+        .label { border: 2px dashed #ccc; padding: 16px 24px; border-radius: 8px; text-align: center; }
+        .label svg { display: block; margin: 0 auto; }
+        .sku { font-size: 20px; font-weight: 800; font-family: 'Courier New', monospace; margin-top: 10px; letter-spacing: 1px; }
+        .name { font-size: 13px; color: #555; margin-top: 4px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .uuid { font-size: 8px; color: #aaa; margin-top: 6px; font-family: monospace; word-break: break-all; max-width: 200px; }
+        @media print {
+          body { padding: 0; }
+          .label { border: none; padding: 0; }
+          @page { size: 62mm 40mm; margin: 3mm; }
+        }
+        @media screen { .print-hint { margin-top: 20px; font-size: 12px; color: #999; } }
       </style>
       </head>
       <body>
-        ${svgData}
-        <div class="sku">${disfraz.sku}</div>
-        <div class="name">${disfraz.nombre}</div>
+        <div class="label">
+          ${svgData}
+          <div class="sku">${disfraz.sku}</div>
+          <div class="name">${disfraz.nombre}</div>
+          <div class="uuid">${disfraz.id}</div>
+        </div>
+        <p class="print-hint">Presiona Ctrl+P para imprimir</p>
       </body>
       </html>
     `);
     win.document.close();
-    setTimeout(() => { win.print(); }, 250);
+    setTimeout(() => { win.print(); }, 300);
   };
 
   return (

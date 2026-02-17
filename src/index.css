@@ -6,85 +6,85 @@
 
 @layer base {
   :root {
-    --background: 30 25% 97%;
-    --foreground: 20 20% 12%;
+    --background: 35 30% 97%;
+    --foreground: 15 15% 15%;
 
-    --card: 30 20% 99%;
-    --card-foreground: 20 20% 12%;
+    --card: 35 25% 99%;
+    --card-foreground: 15 15% 15%;
 
-    --popover: 30 20% 99%;
-    --popover-foreground: 20 20% 12%;
+    --popover: 35 25% 99%;
+    --popover-foreground: 15 15% 15%;
 
-    --primary: 350 65% 38%;
-    --primary-foreground: 30 25% 97%;
+    --primary: 10 85% 52%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 30 15% 92%;
-    --secondary-foreground: 20 20% 18%;
+    --secondary: 35 18% 92%;
+    --secondary-foreground: 15 15% 20%;
 
-    --muted: 30 12% 94%;
-    --muted-foreground: 20 10% 46%;
+    --muted: 35 14% 94%;
+    --muted-foreground: 15 8% 46%;
 
-    --accent: 25 80% 52%;
-    --accent-foreground: 30 25% 97%;
+    --accent: 175 65% 45%;
+    --accent-foreground: 0 0% 100%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 30 15% 88%;
-    --input: 30 15% 88%;
-    --ring: 350 65% 38%;
+    --border: 35 18% 88%;
+    --input: 35 18% 88%;
+    --ring: 10 85% 52%;
 
     --radius: 0.625rem;
 
-    --sidebar-background: 20 18% 14%;
-    --sidebar-foreground: 30 15% 85%;
-    --sidebar-primary: 350 65% 55%;
-    --sidebar-primary-foreground: 30 25% 97%;
-    --sidebar-accent: 20 15% 20%;
-    --sidebar-accent-foreground: 30 15% 90%;
-    --sidebar-border: 20 12% 22%;
-    --sidebar-ring: 350 65% 55%;
+    --sidebar-background: 15 18% 14%;
+    --sidebar-foreground: 35 15% 85%;
+    --sidebar-primary: 10 85% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 15 15% 20%;
+    --sidebar-accent-foreground: 35 15% 90%;
+    --sidebar-border: 15 12% 22%;
+    --sidebar-ring: 10 85% 55%;
 
     --success: 152 60% 40%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
-    --warning-foreground: 20 20% 12%;
+    --warning-foreground: 15 15% 15%;
     --info: 210 70% 50%;
     --info-foreground: 0 0% 100%;
   }
 
   .dark {
-    --background: 20 18% 10%;
-    --foreground: 30 15% 90%;
-    --card: 20 16% 14%;
-    --card-foreground: 30 15% 90%;
-    --popover: 20 16% 14%;
-    --popover-foreground: 30 15% 90%;
-    --primary: 350 65% 55%;
-    --primary-foreground: 30 25% 97%;
-    --secondary: 20 12% 20%;
-    --secondary-foreground: 30 15% 85%;
-    --muted: 20 10% 18%;
-    --muted-foreground: 30 10% 55%;
-    --accent: 25 80% 52%;
-    --accent-foreground: 30 25% 97%;
+    --background: 15 18% 10%;
+    --foreground: 35 15% 90%;
+    --card: 15 16% 14%;
+    --card-foreground: 35 15% 90%;
+    --popover: 15 16% 14%;
+    --popover-foreground: 35 15% 90%;
+    --primary: 10 85% 55%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 15 12% 20%;
+    --secondary-foreground: 35 15% 85%;
+    --muted: 15 10% 18%;
+    --muted-foreground: 35 10% 55%;
+    --accent: 175 65% 45%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 100%;
-    --border: 20 12% 22%;
-    --input: 20 12% 22%;
-    --ring: 350 65% 55%;
-    --sidebar-background: 20 20% 8%;
-    --sidebar-foreground: 30 15% 85%;
-    --sidebar-primary: 350 65% 55%;
-    --sidebar-primary-foreground: 30 25% 97%;
-    --sidebar-accent: 20 15% 15%;
-    --sidebar-accent-foreground: 30 15% 90%;
-    --sidebar-border: 20 12% 16%;
-    --sidebar-ring: 350 65% 55%;
+    --border: 15 12% 22%;
+    --input: 15 12% 22%;
+    --ring: 10 85% 55%;
+    --sidebar-background: 15 20% 8%;
+    --sidebar-foreground: 35 15% 85%;
+    --sidebar-primary: 10 85% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 15 15% 15%;
+    --sidebar-accent-foreground: 35 15% 90%;
+    --sidebar-border: 15 12% 16%;
+    --sidebar-ring: 10 85% 55%;
     --success: 152 60% 40%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
-    --warning-foreground: 20 20% 12%;
+    --warning-foreground: 15 15% 15%;
     --info: 210 70% 50%;
     --info-foreground: 0 0% 100%;
   }

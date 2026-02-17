@@ -7,13 +7,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import CondicionBadge from "./CondicionBadge";
+import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
-  CATEGORIAS, CONDICIONES,
+  CATEGORIAS, CONDICIONES, ESTADOS_GENERALES,
 } from "@/hooks/useDisfraces";
-import type { Disfraz, DisfrazCategoria, DisfrazCondicion } from "@/hooks/useDisfraces";
+import type { Disfraz, DisfrazCategoria, DisfrazCondicion, DisfrazEstadoGeneral } from "@/hooks/useDisfraces";
 
 const PAGE_SIZE = 20;
 
@@ -22,6 +23,7 @@ export default function InventoryList() {
   const [search, setSearch] = useState("");
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
   const [condicionFilter, setCondicionFilter] = useState<DisfrazCondicion | "">("");
+  const [estadoFilter, setEstadoFilter] = useState<DisfrazEstadoGeneral | "">("");
   const [soloActivos, setSoloActivos] = useState(true);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -33,6 +35,7 @@ export default function InventoryList() {
     search: search || undefined,
     categoria: categoriaFilter,
     condicion: condicionFilter,
+    estadoGeneral: estadoFilter,
     soloActivos,
   });
 
@@ -48,9 +51,12 @@ export default function InventoryList() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Inventario de Disfraces</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {data?.count ?? 0} {soloActivos ? "unidades activas" : "unidades totales"}
-          </p>
+          <div className="flex items-center gap-3 mt-1">
+            <p className="text-sm text-muted-foreground">
+              {data?.count ?? 0} {soloActivos ? "unidades activas" : "unidades totales"}
+            </p>
+            <EstadoInfoTooltip />
+          </div>
         </div>
         <Button onClick={handleCreate}>
           <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
@@ -74,8 +80,18 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
-        <Select value={condicionFilter || "__all__"} onValueChange={(v) => { setCondicionFilter(v === "__all__" ? "" : v as DisfrazCondicion); setPage(0); }}>
+        <Select value={estadoFilter || "__all__"} onValueChange={(v) => { setEstadoFilter(v === "__all__" ? "" : v as DisfrazEstadoGeneral); setPage(0); }}>
           <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="Estado" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Todos</SelectItem>
+            {ESTADOS_GENERALES.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={condicionFilter || "__all__"} onValueChange={(v) => { setCondicionFilter(v === "__all__" ? "" : v as DisfrazCondicion); setPage(0); }}>
+          <SelectTrigger className="w-[150px]">
             <SelectValue placeholder="Condición" />
           </SelectTrigger>
           <SelectContent>
@@ -94,12 +110,12 @@ export default function InventoryList() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
-              <TableHead className="w-[120px]">SKU</TableHead>
+              <TableHead className="w-[110px]">SKU</TableHead>
               <TableHead>Nombre</TableHead>
               <TableHead className="w-[100px]">Categoría</TableHead>
-              <TableHead className="w-[80px]">Género</TableHead>
               <TableHead className="w-[80px]">Talla</TableHead>
-              <TableHead className="w-[120px]">Condición</TableHead>
+              <TableHead className="w-[110px]">Condición</TableHead>
+              <TableHead className="w-[130px]">Estado</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -126,9 +142,9 @@ export default function InventoryList() {
                   <TableCell className="font-mono text-xs">{d.sku}</TableCell>
                   <TableCell className="font-medium">{d.nombre}</TableCell>
                   <TableCell className="text-sm capitalize">{d.categoria}</TableCell>
-                  <TableCell className="text-sm capitalize">{d.genero}</TableCell>
                   <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
                   <TableCell><CondicionBadge condicion={d.condicion_general} /></TableCell>
+                  <TableCell><EstadoBadge estado={d.estado_general} /></TableCell>
                 </TableRow>
               ))
             )}

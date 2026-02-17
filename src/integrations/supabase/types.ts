@@ -56,6 +56,7 @@ export type Database = {
           deactivated_at: string | null
           deactivated_reason: string | null
           descripcion: string | null
+          estado_general: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta: string
           genero: Database["public"]["Enums"]["disfraz_genero"]
           id: string
@@ -77,6 +78,7 @@ export type Database = {
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null
+          estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -98,6 +100,7 @@ export type Database = {
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null
+          estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -211,6 +214,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      compute_estado_general: {
+        Args: { p_disfraz_id: string }
+        Returns: Database["public"]["Enums"]["disfraz_estado_general"]
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
@@ -223,6 +230,11 @@ export type Database = {
         | "accesorios"
         | "otros"
       disfraz_condicion: "nuevo" | "bueno" | "desgastado" | "dañado"
+      disfraz_estado_general:
+        | "disponible"
+        | "incompleto"
+        | "no_disponible"
+        | "baja"
       disfraz_genero: "masculino" | "femenino" | "unisex"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
       ubicacion_tipo: "almacen" | "piso" | "cuarto"
@@ -362,6 +374,12 @@ export const Constants = {
         "otros",
       ],
       disfraz_condicion: ["nuevo", "bueno", "desgastado", "dañado"],
+      disfraz_estado_general: [
+        "disponible",
+        "incompleto",
+        "no_disponible",
+        "baja",
+      ],
       disfraz_genero: ["masculino", "femenino", "unisex"],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
       ubicacion_tipo: ["almacen", "piso", "cuarto"],

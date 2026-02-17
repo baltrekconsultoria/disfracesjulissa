@@ -4,6 +4,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import CondicionBadge from "./CondicionBadge";
+import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import type { Disfraz } from "@/hooks/useDisfraces";
 import { CATEGORIAS, GENEROS, useUbicaciones } from "@/hooks/useDisfraces";
@@ -42,9 +43,13 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
         <DialogHeader>
           <DialogTitle className="font-display text-xl flex items-center gap-3">
             {disfraz.nombre}
+            <EstadoBadge estado={disfraz.estado_general} />
             <CondicionBadge condicion={disfraz.condicion_general} />
           </DialogTitle>
-          <p className="text-sm text-muted-foreground font-mono">{disfraz.sku}</p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-muted-foreground font-mono">{disfraz.sku}</p>
+            <EstadoInfoTooltip />
+          </div>
         </DialogHeader>
 
         <Separator />

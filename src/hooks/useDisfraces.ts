@@ -3,34 +3,69 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export type DisfrazCategoria = "infantil" | "adulto" | "unisex" | "accesorios" | "otros";
-export type DisfrazEstado = "disponible" | "alquilado" | "en_lavanderia" | "en_taller" | "dañado";
+export type DisfrazGenero = "masculino" | "femenino" | "unisex";
+export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
+export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
+
+export interface Ubicacion {
+  id: string;
+  parent_id: string | null;
+  tipo: "almacen" | "piso" | "cuarto";
+  nombre: string;
+  path: string;
+  level: number;
+  activo: boolean;
+}
 
 export interface Disfraz {
   id: string;
-  codigo: string;
+  sku: string;
   nombre: string;
   categoria: DisfrazCategoria;
+  subcategoria: string | null;
+  genero: DisfrazGenero;
   talla: string | null;
-  color_principal: string | null;
+  temporada: string | null;
+  condicion_general: DisfrazCondicion;
+  ubicacion_id: string | null;
   descripcion: string | null;
-  estado: DisfrazEstado;
   imagen_url: string | null;
   notas: string | null;
   activo: boolean;
   fecha_alta: string;
-  fecha_baja: string | null;
+  deactivated_at: string | null;
+  deactivated_reason: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export type DisfrazInsert = Omit<Disfraz, "id" | "created_at" | "updated_at" | "fecha_alta" | "fecha_baja" | "activo">;
+export interface Pieza {
+  id: string;
+  disfraz_id: string;
+  nombre_pieza: string;
+  estado_pieza: PiezaEstado;
+  observaciones: string | null;
+  orden: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DisfrazInsert = Pick<Disfraz, "sku" | "nombre" | "categoria" | "genero" | "condicion_general"> & {
+  subcategoria?: string | null;
+  talla?: string | null;
+  temporada?: string | null;
+  ubicacion_id?: string | null;
+  descripcion?: string | null;
+  imagen_url?: string | null;
+  notas?: string | null;
+};
 
 interface FetchParams {
   page: number;
   pageSize: number;
   search?: string;
   categoria?: DisfrazCategoria | "";
-  estado?: DisfrazEstado | "";
+  condicion?: DisfrazCondicion | "";
   soloActivos?: boolean;
 }
 
@@ -46,13 +81,13 @@ export function useDisfraces(params: FetchParams) {
         query = query.eq("activo", true);
       }
       if (params.search) {
-        query = query.or(`codigo.ilike.%${params.search}%,nombre.ilike.%${params.search}%`);
+        query = query.or(`sku.ilike.%${params.search}%,nombre.ilike.%${params.search}%`);
       }
       if (params.categoria) {
         query = query.eq("categoria", params.categoria);
       }
-      if (params.estado) {
-        query = query.eq("estado", params.estado);
+      if (params.condicion) {
+        query = query.eq("condicion_general", params.condicion);
       }
 
       const from = params.page * params.pageSize;
@@ -80,6 +115,37 @@ export function useDisfraz(id: string | null) {
         .single();
       if (error) throw error;
       return data as Disfraz;
+    },
+  });
+}
+
+export function useUbicaciones() {
+  return useQuery({
+    queryKey: ["ubicaciones"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ubicaciones")
+        .select("*")
+        .eq("activo", true)
+        .order("path");
+      if (error) throw error;
+      return data as Ubicacion[];
+    },
+  });
+}
+
+export function usePiezas(disfrazId: string | null) {
+  return useQuery({
+    queryKey: ["piezas", disfrazId],
+    enabled: !!disfrazId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("piezas")
+        .select("*")
+        .eq("disfraz_id", disfrazId!)
+        .order("orden");
+      if (error) throw error;
+      return data as Pieza[];
     },
   });
 }
@@ -133,10 +199,10 @@ export function useUpdateDisfraz() {
 export function useSoftDeleteDisfraz() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
       const { error } = await supabase
         .from("disfraces")
-        .update({ activo: false, fecha_baja: new Date().toISOString() })
+        .update({ activo: false, deactivated_at: new Date().toISOString(), deactivated_reason: reason || null })
         .eq("id", id);
       if (error) throw error;
     },
@@ -156,7 +222,7 @@ export function useReactivateDisfraz() {
     mutationFn: async (id: string) => {
       const { error } = await supabase
         .from("disfraces")
-        .update({ activo: true, fecha_baja: null })
+        .update({ activo: true, deactivated_at: null, deactivated_reason: null })
         .eq("id", id);
       if (error) throw error;
     },
@@ -170,6 +236,54 @@ export function useReactivateDisfraz() {
   });
 }
 
+export function useCreatePieza() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (pieza: Omit<Pieza, "id" | "created_at" | "updated_at">) => {
+      const { data, error } = await supabase.from("piezas").insert(pieza).select().single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["piezas", vars.disfraz_id] });
+      toast.success("Pieza agregada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export function useUpdatePieza() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: Partial<Pieza> & { id: string }) => {
+      const { data, error } = await supabase.from("piezas").update(updates).eq("id", id).select().single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["piezas"] });
+      toast.success("Pieza actualizada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export function useDeletePieza() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, disfrazId }: { id: string; disfrazId: string }) => {
+      const { error } = await supabase.from("piezas").delete().eq("id", id);
+      if (error) throw error;
+      return disfrazId;
+    },
+    onSuccess: (disfrazId) => {
+      qc.invalidateQueries({ queryKey: ["piezas", disfrazId] });
+      toast.success("Pieza eliminada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
 export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
   { value: "infantil", label: "Infantil" },
   { value: "adulto", label: "Adulto" },
@@ -178,10 +292,22 @@ export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
   { value: "otros", label: "Otros" },
 ];
 
-export const ESTADOS: { value: DisfrazEstado; label: string }[] = [
-  { value: "disponible", label: "Disponible" },
-  { value: "alquilado", label: "Alquilado" },
-  { value: "en_lavanderia", label: "En Lavandería" },
-  { value: "en_taller", label: "En Taller" },
+export const GENEROS: { value: DisfrazGenero; label: string }[] = [
+  { value: "masculino", label: "Masculino" },
+  { value: "femenino", label: "Femenino" },
+  { value: "unisex", label: "Unisex" },
+];
+
+export const CONDICIONES: { value: DisfrazCondicion; label: string }[] = [
+  { value: "nuevo", label: "Nuevo" },
+  { value: "bueno", label: "Bueno" },
+  { value: "desgastado", label: "Desgastado" },
   { value: "dañado", label: "Dañado" },
+];
+
+export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
+  { value: "ok", label: "OK" },
+  { value: "dañado", label: "Dañado" },
+  { value: "perdido", label: "Perdido" },
+  { value: "en_reparacion", label: "En Reparación" },
 ];

@@ -3,43 +3,32 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
+  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
-import { CATEGORIAS, ESTADOS, useCreateDisfraz, useUpdateDisfraz } from "@/hooks/useDisfraces";
+import { CATEGORIAS, GENEROS, CONDICIONES, useCreateDisfraz, useUpdateDisfraz, useUbicaciones } from "@/hooks/useDisfraces";
 import type { Disfraz } from "@/hooks/useDisfraces";
 
 const schema = z.object({
-  codigo: z.string().trim().min(1, "Código requerido").max(50, "Máx. 50 caracteres"),
-  nombre: z.string().trim().min(1, "Nombre requerido").max(200, "Máx. 200 caracteres"),
+  sku: z.string().trim().min(1, "SKU requerido").max(50),
+  nombre: z.string().trim().min(1, "Nombre requerido").max(200),
   categoria: z.enum(["infantil", "adulto", "unisex", "accesorios", "otros"]),
-  talla: z.string().max(20).nullable().optional(),
-  color_principal: z.string().max(50).nullable().optional(),
-  descripcion: z.string().max(1000).nullable().optional(),
-  estado: z.enum(["disponible", "alquilado", "en_lavanderia", "en_taller", "dañado"]),
-  imagen_url: z.string().url("URL inválida").max(500).nullable().optional().or(z.literal("")),
-  notas: z.string().max(2000).nullable().optional(),
+  subcategoria: z.string().max(100).optional(),
+  genero: z.enum(["masculino", "femenino", "unisex"]),
+  talla: z.string().max(20).optional(),
+  temporada: z.string().max(50).optional(),
+  condicion_general: z.enum(["nuevo", "bueno", "desgastado", "dañado"]),
+  ubicacion_id: z.string().optional(),
+  descripcion: z.string().max(1000).optional(),
+  notas: z.string().max(2000).optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -54,60 +43,49 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const isEditing = !!disfraz;
   const createMutation = useCreateDisfraz();
   const updateMutation = useUpdateDisfraz();
+  const { data: ubicaciones } = useUbicaciones();
+  const cuartos = ubicaciones?.filter((u) => u.tipo === "cuarto") ?? [];
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      codigo: "",
-      nombre: "",
-      categoria: "otros",
-      talla: "",
-      color_principal: "",
-      descripcion: "",
-      estado: "disponible",
-      imagen_url: "",
-      notas: "",
+      sku: "", nombre: "", categoria: "otros", subcategoria: "",
+      genero: "unisex", talla: "", temporada: "",
+      condicion_general: "nuevo", ubicacion_id: "", descripcion: "", notas: "",
     },
   });
 
   useEffect(() => {
     if (disfraz) {
       form.reset({
-        codigo: disfraz.codigo,
-        nombre: disfraz.nombre,
-        categoria: disfraz.categoria,
-        talla: disfraz.talla ?? "",
-        color_principal: disfraz.color_principal ?? "",
-        descripcion: disfraz.descripcion ?? "",
-        estado: disfraz.estado,
-        imagen_url: disfraz.imagen_url ?? "",
+        sku: disfraz.sku, nombre: disfraz.nombre, categoria: disfraz.categoria,
+        subcategoria: disfraz.subcategoria ?? "", genero: disfraz.genero,
+        talla: disfraz.talla ?? "", temporada: disfraz.temporada ?? "",
+        condicion_general: disfraz.condicion_general,
+        ubicacion_id: disfraz.ubicacion_id ?? "", descripcion: disfraz.descripcion ?? "",
         notas: disfraz.notas ?? "",
       });
     } else {
       form.reset({
-        codigo: "",
-        nombre: "",
-        categoria: "otros",
-        talla: "",
-        color_principal: "",
-        descripcion: "",
-        estado: "disponible",
-        imagen_url: "",
-        notas: "",
+        sku: "", nombre: "", categoria: "otros", subcategoria: "",
+        genero: "unisex", talla: "", temporada: "",
+        condicion_general: "nuevo", ubicacion_id: "", descripcion: "", notas: "",
       });
     }
   }, [disfraz, open]);
 
   const onSubmit = async (values: FormValues) => {
     const payload = {
-      codigo: values.codigo,
+      sku: values.sku,
       nombre: values.nombre,
       categoria: values.categoria,
-      estado: values.estado,
+      genero: values.genero,
+      condicion_general: values.condicion_general,
+      subcategoria: values.subcategoria || null,
       talla: values.talla || null,
-      color_principal: values.color_principal || null,
+      temporada: values.temporada || null,
+      ubicacion_id: values.ubicacion_id || null,
       descripcion: values.descripcion || null,
-      imagen_url: values.imagen_url || null,
       notas: values.notas || null,
     };
 
@@ -123,7 +101,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-xl">
             {isEditing ? "Editar Disfraz" : "Registrar Nuevo Disfraz"}
@@ -133,140 +111,117 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="codigo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Código *</FormLabel>
-                    <FormControl>
-                      <Input placeholder="DJ-0001" {...field} disabled={isEditing} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="nombre"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nombre *</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Princesa Elsa Talla M" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormField control={form.control} name="sku" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>SKU *</FormLabel>
+                  <FormControl><Input placeholder="DJ-0001" {...field} disabled={isEditing} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="nombre" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nombre *</FormLabel>
+                  <FormControl><Input placeholder="Princesa Elsa Talla M" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
             </div>
 
             <div className="grid grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="categoria"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Categoría *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {CATEGORIAS.map((c) => (
-                          <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="talla"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Talla</FormLabel>
-                    <FormControl>
-                      <Input placeholder="M, L, 4-6 años..." {...field} value={field.value ?? ""} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="color_principal"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Color principal</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Azul, Rojo..." {...field} value={field.value ?? ""} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="estado"
-              render={({ field }) => (
+              <FormField control={form.control} name="categoria" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Estado *</FormLabel>
+                  <FormLabel>Categoría *</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
-                      {ESTADOS.map((e) => (
-                        <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
-                      ))}
+                      {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <FormMessage />
                 </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="descripcion"
-              render={({ field }) => (
+              )} />
+              <FormField control={form.control} name="subcategoria" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Descripción</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Descripción detallada del disfraz..." rows={3} {...field} value={field.value ?? ""} />
-                  </FormControl>
+                  <FormLabel>Subcategoría</FormLabel>
+                  <FormControl><Input placeholder="Superhéroe, Princesa..." {...field} value={field.value ?? ""} /></FormControl>
                   <FormMessage />
                 </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="notas"
-              render={({ field }) => (
+              )} />
+              <FormField control={form.control} name="genero" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Notas internas</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Notas internas, observaciones..." rows={2} {...field} value={field.value ?? ""} />
-                  </FormControl>
+                  <FormLabel>Género *</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      {GENEROS.map((g) => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
-              )}
-            />
+              )} />
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <FormField control={form.control} name="talla" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Talla</FormLabel>
+                  <FormControl><Input placeholder="M, L, 4-6 años..." {...field} value={field.value ?? ""} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="temporada" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Temporada</FormLabel>
+                  <FormControl><Input placeholder="Halloween, Navidad..." {...field} value={field.value ?? ""} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="condicion_general" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Condición *</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      {CONDICIONES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            </div>
+
+            <FormField control={form.control} name="ubicacion_id" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Ubicación</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value || "__none__"}>
+                  <FormControl><SelectTrigger><SelectValue placeholder="Sin asignar" /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    <SelectItem value="__none__">Sin asignar</SelectItem>
+                    {cuartos.map((u) => <SelectItem key={u.id} value={u.id}>{u.path}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )} />
+
+            <FormField control={form.control} name="descripcion" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Descripción</FormLabel>
+                <FormControl><Textarea placeholder="Descripción detallada..." rows={3} {...field} value={field.value ?? ""} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+
+            <FormField control={form.control} name="notas" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Notas internas</FormLabel>
+                <FormControl><Textarea placeholder="Observaciones..." rows={2} {...field} value={field.value ?? ""} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
 
             <div className="flex justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
-                Cancelar
-              </Button>
+              <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>Cancelar</Button>
               <Button type="submit" disabled={isPending}>
                 {isPending ? "Guardando..." : isEditing ? "Guardar Cambios" : "Registrar Disfraz"}
               </Button>

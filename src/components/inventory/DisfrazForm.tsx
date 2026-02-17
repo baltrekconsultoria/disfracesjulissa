@@ -20,6 +20,7 @@ import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import QRScanner from "./alta/QRScanner";
 import { ChevronLeft, ChevronRight, Loader2, QrCode } from "lucide-react";
+import QRLabelPrint from "./QRLabelPrint";
 
 const FORM_STEPS = [
   { key: "identificacion", label: "Identificación" },
@@ -61,6 +62,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormData>(INITIAL);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [createdDisfraz, setCreatedDisfraz] = useState<{ id: string; sku: string; nombre: string } | null>(null);
   const [originalPiezaIds, setOriginalPiezaIds] = useState<Set<string>>(new Set());
 
   const createMutation = useCreateDisfraz();
@@ -187,6 +189,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           if (!p.nombre_pieza.trim()) continue;
           await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
         }
+        // Show QR print dialog
+        setCreatedDisfraz({ id: created.id, sku: created.sku, nombre: created.nombre });
+        return;
       }
       onClose();
       setForm(INITIAL);
@@ -219,7 +224,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const currentStep = FORM_STEPS[step];
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open={open && !createdDisfraz} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
         <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="font-display text-xl">
@@ -398,5 +404,21 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         </div>
       </DialogContent>
     </Dialog>
+
+    {createdDisfraz && (
+      <QRLabelPrint
+        open={!!createdDisfraz}
+        onClose={() => {
+          setCreatedDisfraz(null);
+          onClose();
+          setForm(INITIAL);
+          setStep(0);
+        }}
+        disfrazId={createdDisfraz.id}
+        sku={createdDisfraz.sku}
+        nombre={createdDisfraz.nombre}
+      />
+    )}
+    </>
   );
 }

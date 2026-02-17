@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { z } from "zod";
+import { useState, useEffect } from "react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -11,7 +10,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
-import { CATEGORIAS, GENEROS, CONDICIONES, useCreateDisfraz, useCreatePieza, useUpdateDisfraz, type Disfraz, type DisfrazCondicion } from "@/hooks/useDisfraces";
+import {
+  CATEGORIAS, GENEROS, CONDICIONES,
+  useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
+  useUpdatePieza, useDeletePieza, usePiezas,
+  type Disfraz, type DisfrazCondicion,
+} from "@/hooks/useDisfraces";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import PiezasBuilder, { createEmptyPieza, type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
@@ -53,27 +57,23 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormData>(INITIAL);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Track original pieza IDs for diffing on edit
+  const [originalPiezaIds, setOriginalPiezaIds] = useState<Set<string>>(new Set());
 
   const createMutation = useCreateDisfraz();
   const updateMutation = useUpdateDisfraz();
   const createPieza = useCreatePieza();
+  const updatePieza = useUpdatePieza();
+  const deletePieza = useDeletePieza();
 
-  // Reset form on open
-  const handleOpenChange = (o: boolean) => {
-    if (!o) {
-      onClose();
-      return;
-    }
-  };
+  // Load existing piezas when editing
+  const { data: existingPiezas } = usePiezas(isEditing && open ? disfraz!.id : null);
 
-  // Reset when dialog opens
-  useState(() => {
-    if (open && !isEditing) {
-      setForm(INITIAL);
-      setStep(0);
-      setErrors({});
-    }
-    if (open && disfraz) {
+  // Reset form when dialog opens/closes or disfraz changes
+  useEffect(() => {
+    if (!open) return;
+
+    if (isEditing && disfraz) {
       setForm({
         nombre: disfraz.nombre,
         categoria: disfraz.categoria,
@@ -83,13 +83,29 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         temporada: disfraz.temporada ?? "",
         ubicacion_id: disfraz.ubicacion_id,
         ubicacion_path: disfraz.ubicaciones?.path ?? null,
-        piezas: [],
+        piezas: [], // will be populated by existingPiezas effect
         condicion_general: disfraz.condicion_general,
       });
-      setStep(0);
-      setErrors({});
+    } else {
+      setForm(INITIAL);
+      setOriginalPiezaIds(new Set());
     }
-  });
+    setStep(0);
+    setErrors({});
+  }, [open, disfraz?.id]);
+
+  // Populate piezas when loaded for editing
+  useEffect(() => {
+    if (!isEditing || !existingPiezas || !open) return;
+    const drafts: PiezaDraft[] = existingPiezas.map((p) => ({
+      key: p.id, // use real ID as key for diffing
+      nombre_pieza: p.nombre_pieza,
+      estado_pieza: p.estado_pieza,
+      observaciones: p.observaciones ?? "",
+    }));
+    setForm((prev) => ({ ...prev, piezas: drafts }));
+    setOriginalPiezaIds(new Set(existingPiezas.map((p) => p.id)));
+  }, [existingPiezas, open, isEditing]);
 
   const set = <K extends keyof FormData>(key: K, value: FormData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -119,7 +135,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   };
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
-  const isPending = createMutation.isPending || updateMutation.isPending || createPieza.isPending;
+  const isPending = createMutation.isPending || updateMutation.isPending || createPieza.isPending || updatePieza.isPending || deletePieza.isPending;
 
   const handleSubmit = async () => {
     if (!validateStep()) return;
@@ -140,10 +156,56 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
     try {
       if (isEditing) {
-        await updateMutation.mutateAsync({ id: disfraz!.id, ...payload });
+        const disfrazId = disfraz!.id;
+        await updateMutation.mutateAsync({ id: disfrazId, ...payload });
+
+        // Diff piezas: determine creates, updates, and deletes
+        const currentKeys = new Set(form.piezas.map((p) => p.key));
+
+        // Delete removed piezas
+        for (const origId of originalPiezaIds) {
+          if (!currentKeys.has(origId)) {
+            await deletePieza.mutateAsync({ id: origId, disfrazId });
+          }
+        }
+
+        // Create or update piezas
+        for (let i = 0; i < form.piezas.length; i++) {
+          const p = form.piezas[i];
+          if (!p.nombre_pieza.trim()) continue;
+
+          if (originalPiezaIds.has(p.key)) {
+            // Existing pieza - update
+            const orig = existingPiezas?.find((ep) => ep.id === p.key);
+            const changed =
+              orig?.nombre_pieza !== p.nombre_pieza ||
+              orig?.estado_pieza !== p.estado_pieza ||
+              (orig?.observaciones ?? "") !== p.observaciones ||
+              orig?.orden !== i;
+
+            if (changed) {
+              await updatePieza.mutateAsync({
+                id: p.key,
+                nombre_pieza: p.nombre_pieza,
+                estado_pieza: p.estado_pieza,
+                observaciones: p.observaciones || null,
+                orden: i,
+              });
+            }
+          } else {
+            // New pieza - create
+            await createPieza.mutateAsync({
+              disfraz_id: disfrazId,
+              nombre_pieza: p.nombre_pieza,
+              estado_pieza: p.estado_pieza,
+              observaciones: p.observaciones || null,
+              orden: i,
+            });
+          }
+        }
       } else {
         const created = await createMutation.mutateAsync(payload);
-        // Create piezas
+        // Create all piezas
         for (let i = 0; i < form.piezas.length; i++) {
           const p = form.piezas[i];
           if (!p.nombre_pieza.trim()) continue;
@@ -167,12 +229,17 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const currentStep = STEPS[step];
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
         <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="font-display text-xl">
             {isEditing ? "Editar Disfraz" : "Alta de Disfraz"}
           </DialogTitle>
+          {isEditing && (
+            <p className="text-xs text-muted-foreground">
+              SKU: <span className="font-mono">{disfraz!.sku}</span> · Los cambios se registran en auditoría automáticamente
+            </p>
+          )}
         </DialogHeader>
 
         {/* Step indicator */}
@@ -271,7 +338,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           {currentStep.key === "ubicacion" && (
             <div className="space-y-3">
               <div>
-                <Label className="text-base font-medium">Ubicación inicial</Label>
+                <Label className="text-base font-medium">Ubicación {isEditing ? "actual" : "inicial"}</Label>
                 <p className="text-sm text-muted-foreground mb-3">
                   Selecciona el cuarto donde se guardará el disfraz. Solo puedes elegir ubicaciones de tipo "Cuarto".
                 </p>
@@ -291,7 +358,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div>
                 <Label className="text-base font-medium">Piezas del disfraz</Label>
                 <p className="text-sm text-muted-foreground mb-3">
-                  Define las piezas que componen este disfraz. El estado general se calculará automáticamente.
+                  {isEditing
+                    ? "Modifica, agrega o elimina piezas. Los cambios en piezas recalculan el estado general automáticamente."
+                    : "Define las piezas que componen este disfraz. El estado general se calculará automáticamente."}
                 </p>
               </div>
               <PiezasBuilder
@@ -311,7 +380,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div>
                 <Label className="text-base font-medium">Condición general del disfraz</Label>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Indica el estado físico general del disfraz al momento del alta.
+                  Indica el estado físico general del disfraz.
                 </p>
               </div>
               <RadioGroup
@@ -329,16 +398,14 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                     }`}
                   >
                     <RadioGroupItem value={c.value} />
-                    <div>
-                      <span className="font-medium">{c.label}</span>
-                    </div>
+                    <span className="font-medium">{c.label}</span>
                   </label>
                 ))}
               </RadioGroup>
 
               {/* Summary */}
               <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2">
-                <p className="text-sm font-medium">Resumen del alta</p>
+                <p className="text-sm font-medium">{isEditing ? "Resumen de cambios" : "Resumen del alta"}</p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">Nombre:</span>
                   <span className="font-medium truncate">{form.nombre || "—"}</span>
@@ -361,9 +428,16 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                     {CONDICIONES.find((c) => c.value === form.condicion_general)?.label}
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  El SKU se generará automáticamente. El estado general se calculará según las piezas.
-                </p>
+                {isEditing && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Todos los cambios quedan registrados en el historial de auditoría con antes/después.
+                  </p>
+                )}
+                {!isEditing && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    El SKU se generará automáticamente. El estado general se calculará según las piezas.
+                  </p>
+                )}
               </div>
             </div>
           )}

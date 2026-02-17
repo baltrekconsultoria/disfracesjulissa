@@ -8,15 +8,8 @@ export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja";
 
-export interface Ubicacion {
-  id: string;
-  parent_id: string | null;
-  tipo: "almacen" | "piso" | "cuarto";
-  nombre: string;
-  path: string;
-  level: number;
-  activo: boolean;
-}
+export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_general" | "created_at";
+export type SortDirection = "asc" | "desc";
 
 export interface Disfraz {
   id: string;
@@ -39,6 +32,8 @@ export interface Disfraz {
   created_at: string;
   updated_at: string;
   estado_general: DisfrazEstadoGeneral;
+  // Joined
+  ubicaciones?: { path: string; nombre: string } | null;
 }
 
 export interface Pieza {
@@ -63,14 +58,18 @@ export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "c
   notas?: string | null;
 };
 
-interface FetchParams {
+export interface FetchParams {
   page: number;
   pageSize: number;
   search?: string;
   categoria?: DisfrazCategoria | "";
   condicion?: DisfrazCondicion | "";
   estadoGeneral?: DisfrazEstadoGeneral | "";
+  talla?: string;
+  ubicacionId?: string;
   soloActivos?: boolean;
+  sortBy?: SortColumn;
+  sortDir?: SortDirection;
 }
 
 export function useDisfraces(params: FetchParams) {
@@ -79,13 +78,16 @@ export function useDisfraces(params: FetchParams) {
     queryFn: async () => {
       let query = supabase
         .from("disfraces")
-        .select("*", { count: "exact" });
+        .select("*, ubicaciones(path, nombre)", { count: "exact" });
 
       if (params.soloActivos !== false) {
         query = query.eq("activo", true);
       }
       if (params.search) {
-        query = query.or(`sku.ilike.%${params.search}%,nombre.ilike.%${params.search}%`);
+        const s = params.search.replace(/%/g, "");
+        query = query.or(
+          `sku.ilike.%${s}%,nombre.ilike.%${s}%,subcategoria.ilike.%${s}%`
+        );
       }
       if (params.categoria) {
         query = query.eq("categoria", params.categoria);
@@ -96,17 +98,27 @@ export function useDisfraces(params: FetchParams) {
       if (params.estadoGeneral) {
         query = query.eq("estado_general", params.estadoGeneral);
       }
+      if (params.talla) {
+        query = query.ilike("talla", `%${params.talla}%`);
+      }
+      if (params.ubicacionId) {
+        query = query.eq("ubicacion_id", params.ubicacionId);
+      }
+
+      const sortBy = params.sortBy ?? "created_at";
+      const ascending = (params.sortDir ?? "desc") === "asc";
 
       const from = params.page * params.pageSize;
       const to = from + params.pageSize - 1;
 
       const { data, error, count } = await query
-        .order("created_at", { ascending: false })
+        .order(sortBy, { ascending })
         .range(from, to);
 
       if (error) throw error;
       return { data: data as Disfraz[], count: count ?? 0 };
     },
+    placeholderData: (prev) => prev, // keep previous data while loading next page
   });
 }
 
@@ -117,7 +129,7 @@ export function useDisfraz(id: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("disfraces")
-        .select("*")
+        .select("*, ubicaciones(path, nombre)")
         .eq("id", id!)
         .single();
       if (error) throw error;
@@ -125,7 +137,6 @@ export function useDisfraz(id: string | null) {
     },
   });
 }
-
 
 export function usePiezas(disfrazId: string | null) {
   return useQuery({

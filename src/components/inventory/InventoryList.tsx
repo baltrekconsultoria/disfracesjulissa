@@ -1,61 +1,133 @@
-import { useState } from "react";
-import { Search, Plus, Filter, ChevronLeft, ChevronRight, Package } from "lucide-react";
+import { useState, useCallback } from "react";
+import {
+  Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
+  ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
+  AlertTriangle, ImageIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import CondicionBadge from "./CondicionBadge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
 import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
-  CATEGORIAS, CONDICIONES, ESTADOS_GENERALES,
+  CATEGORIAS, ESTADOS_GENERALES,
 } from "@/hooks/useDisfraces";
-import type { Disfraz, DisfrazCategoria, DisfrazCondicion, DisfrazEstadoGeneral } from "@/hooks/useDisfraces";
+import type {
+  Disfraz, DisfrazCategoria, DisfrazEstadoGeneral,
+  SortColumn, SortDirection,
+} from "@/hooks/useDisfraces";
+import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
+
+// Sortable column header component
+function SortableHeader({
+  label, column, currentSort, currentDir, onSort,
+}: {
+  label: string;
+  column: SortColumn;
+  currentSort: SortColumn;
+  currentDir: SortDirection;
+  onSort: (col: SortColumn) => void;
+}) {
+  const isActive = currentSort === column;
+  const Icon = isActive ? (currentDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+
+  return (
+    <button
+      className="flex items-center gap-1 hover:text-foreground transition-colors text-left w-full"
+      onClick={() => onSort(column)}
+    >
+      {label}
+      <Icon className={cn("h-3 w-3", isActive ? "text-foreground" : "text-muted-foreground/40")} />
+    </button>
+  );
+}
 
 export default function InventoryList() {
+  // Filters
   const [page, setPage] = useState(0);
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebounce(searchInput, 350);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
-  const [condicionFilter, setCondicionFilter] = useState<DisfrazCondicion | "">("");
   const [estadoFilter, setEstadoFilter] = useState<DisfrazEstadoGeneral | "">("");
+  const [tallaInput, setTallaInput] = useState("");
+  const talla = useDebounce(tallaInput, 350);
+  const [ubicacionFilter, setUbicacionFilter] = useState("");
   const [soloActivos, setSoloActivos] = useState(true);
 
+  // Sorting
+  const [sortBy, setSortBy] = useState<SortColumn>("created_at");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
+
+  // Modals
   const [formOpen, setFormOpen] = useState(false);
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
 
-  const { data, isLoading } = useDisfraces({
+  // Data
+  const { data: ubicaciones } = useUbicaciones();
+  const cuartos = ubicaciones?.filter((u) => u.tipo === "cuarto") ?? [];
+
+  const { data, isLoading, isError, error, isFetching } = useDisfraces({
     page, pageSize: PAGE_SIZE,
     search: search || undefined,
     categoria: categoriaFilter,
-    condicion: condicionFilter,
     estadoGeneral: estadoFilter,
+    talla: talla || undefined,
+    ubicacionId: ubicacionFilter || undefined,
     soloActivos,
+    sortBy,
+    sortDir,
   });
 
   const softDelete = useSoftDeleteDisfraz();
   const reactivate = useReactivateDisfraz();
   const totalPages = Math.ceil((data?.count ?? 0) / PAGE_SIZE);
 
+  const handleSort = useCallback((col: SortColumn) => {
+    if (sortBy === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(col);
+      setSortDir("asc");
+    }
+    setPage(0);
+  }, [sortBy]);
+
   const handleEdit = (d: Disfraz) => { setDetailDisfraz(null); setEditingDisfraz(d); setFormOpen(true); };
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
+  const resetFilters = () => {
+    setSearchInput(""); setCategoriaFilter(""); setEstadoFilter("");
+    setTallaInput(""); setUbicacionFilter(""); setPage(0);
+  };
+
+  const hasFilters = !!(searchInput || categoriaFilter || estadoFilter || tallaInput || ubicacionFilter);
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-5 animate-fade-in">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Inventario de Disfraces</h1>
           <div className="flex items-center gap-3 mt-1">
             <p className="text-sm text-muted-foreground">
-              {data?.count ?? 0} {soloActivos ? "unidades activas" : "unidades totales"}
+              {data?.count != null ? data.count.toLocaleString("es-PE") : "—"} {soloActivos ? "activos" : "totales"}
             </p>
             <EstadoInfoTooltip />
+            {isFetching && !isLoading && (
+              <span className="text-xs text-muted-foreground animate-pulse">Actualizando...</span>
+            )}
           </div>
         </div>
         <Button onClick={handleCreate}>
@@ -63,14 +135,20 @@ export default function InventoryList() {
         </Button>
       </div>
 
+      {/* Filters row 1: search + quick filters */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px] max-w-sm">
+        <div className="relative flex-1 min-w-[260px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Buscar por SKU o nombre..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
+          <Input
+            placeholder="Buscar SKU, nombre, subcategoría..."
+            value={searchInput}
+            onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+            className="pl-9"
+          />
         </div>
 
         <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger className="w-[140px]">
             <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
             <SelectValue placeholder="Categoría" />
           </SelectTrigger>
@@ -81,7 +159,7 @@ export default function InventoryList() {
         </Select>
 
         <Select value={estadoFilter || "__all__"} onValueChange={(v) => { setEstadoFilter(v === "__all__" ? "" : v as DisfrazEstadoGeneral); setPage(0); }}>
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger className="w-[150px]">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
@@ -90,77 +168,229 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
-        <Select value={condicionFilter || "__all__"} onValueChange={(v) => { setCondicionFilter(v === "__all__" ? "" : v as DisfrazCondicion); setPage(0); }}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Condición" />
+        <Input
+          placeholder="Talla..."
+          value={tallaInput}
+          onChange={(e) => { setTallaInput(e.target.value); setPage(0); }}
+          className="w-[100px]"
+        />
+
+        <Select value={ubicacionFilter || "__all__"} onValueChange={(v) => { setUbicacionFilter(v === "__all__" ? "" : v); setPage(0); }}>
+          <SelectTrigger className="w-[200px]">
+            <SelectValue placeholder="Ubicación" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__all__">Todas</SelectItem>
-            {CONDICIONES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+            {cuartos.map((u) => <SelectItem key={u.id} value={u.id}>{u.path}</SelectItem>)}
           </SelectContent>
         </Select>
 
         <div className="flex items-center gap-2 ml-auto">
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs text-muted-foreground">
+              Limpiar filtros
+            </Button>
+          )}
           <Switch id="activos" checked={soloActivos} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
-          <Label htmlFor="activos" className="text-sm text-muted-foreground cursor-pointer">Solo activos</Label>
+          <Label htmlFor="activos" className="text-sm text-muted-foreground cursor-pointer whitespace-nowrap">Solo activos</Label>
         </div>
       </div>
 
-      <div className="rounded-lg border bg-card overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="w-[110px]">SKU</TableHead>
-              <TableHead>Nombre</TableHead>
-              <TableHead className="w-[100px]">Categoría</TableHead>
-              <TableHead className="w-[80px]">Talla</TableHead>
-              <TableHead className="w-[110px]">Condición</TableHead>
-              <TableHead className="w-[130px]">Estado</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  {Array.from({ length: 6 }).map((_, j) => (
-                    <TableCell key={j}><div className="h-4 w-20 animate-pulse rounded bg-muted" /></TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : data?.data.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="h-32 text-center">
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Package className="h-8 w-8" />
-                    <p>No se encontraron disfraces</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              data?.data.map((d) => (
-                <TableRow key={d.id} className="cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => setDetailDisfraz(d)}>
-                  <TableCell className="font-mono text-xs">{d.sku}</TableCell>
-                  <TableCell className="font-medium">{d.nombre}</TableCell>
-                  <TableCell className="text-sm capitalize">{d.categoria}</TableCell>
-                  <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
-                  <TableCell><CondicionBadge condicion={d.condicion_general} /></TableCell>
-                  <TableCell><EstadoBadge estado={d.estado_general} /></TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {/* Error state */}
+      {isError && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 flex items-center gap-4">
+          <AlertTriangle className="h-8 w-8 text-destructive shrink-0" />
+          <div>
+            <p className="font-medium text-destructive">Error al cargar inventario</p>
+            <p className="text-sm text-muted-foreground mt-1">{(error as Error)?.message || "Intenta recargar la página"}</p>
+          </div>
+        </div>
+      )}
 
-      {totalPages > 1 && (
+      {/* Table */}
+      {!isError && (
+        <div className="rounded-lg border bg-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead className="w-[52px]" />
+                  <TableHead className="w-[110px]">
+                    <SortableHeader label="SKU" column="sku" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                  </TableHead>
+                  <TableHead className="min-w-[180px]">
+                    <SortableHeader label="Nombre" column="nombre" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                  </TableHead>
+                  <TableHead className="w-[100px]">
+                    <SortableHeader label="Categoría" column="categoria" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                  </TableHead>
+                  <TableHead className="w-[80px]">
+                    <SortableHeader label="Talla" column="talla" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                  </TableHead>
+                  <TableHead className="w-[120px]">
+                    <SortableHeader label="Estado" column="estado_general" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                  </TableHead>
+                  <TableHead className="w-[180px]">Ubicación</TableHead>
+                  <TableHead className="w-[120px] text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  Array.from({ length: 8 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-8 w-8 rounded" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-36" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : data?.data.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-40 text-center">
+                      <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                        <Package className="h-10 w-10" />
+                        <div>
+                          <p className="font-medium">No se encontraron disfraces</p>
+                          {hasFilters && (
+                            <p className="text-xs mt-1">
+                              Intenta ajustar los filtros o{" "}
+                              <button onClick={resetFilters} className="text-primary underline">limpiarlos</button>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  data?.data.map((d) => (
+                    <TableRow
+                      key={d.id}
+                      className={cn(
+                        "group transition-colors",
+                        !d.activo && "opacity-60"
+                      )}
+                    >
+                      {/* Thumbnail */}
+                      <TableCell className="pr-0">
+                        {d.imagen_url ? (
+                          <img
+                            src={d.imagen_url}
+                            alt={d.nombre}
+                            className="h-8 w-8 rounded object-cover bg-muted"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="h-8 w-8 rounded bg-muted/60 flex items-center justify-center">
+                            <ImageIcon className="h-3.5 w-3.5 text-muted-foreground/40" />
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="font-mono text-xs">{d.sku}</TableCell>
+
+                      <TableCell>
+                        <p className="font-medium text-sm truncate max-w-[250px]">{d.nombre}</p>
+                        {d.subcategoria && (
+                          <p className="text-xs text-muted-foreground truncate">{d.subcategoria}</p>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="text-sm capitalize">{d.categoria}</TableCell>
+
+                      <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
+
+                      <TableCell>
+                        <EstadoBadge estado={d.estado_general} />
+                      </TableCell>
+
+                      <TableCell>
+                        <span className="text-xs text-muted-foreground truncate block max-w-[170px]">
+                          {d.ubicaciones?.path ?? "Sin asignar"}
+                        </span>
+                      </TableCell>
+
+                      {/* Actions */}
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost" size="sm"
+                                className="h-7 w-7 p-0"
+                                onClick={(e) => { e.stopPropagation(); handleEdit(d); }}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Editar</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost" size="sm"
+                                className="h-7 w-7 p-0"
+                                onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Ver detalle</TooltipContent>
+                          </Tooltip>
+
+                          {d.activo && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost" size="sm"
+                                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                                  onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Dar de baja</TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 0 && (
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Página {page + 1} de {totalPages}</p>
-          <div className="flex gap-2">
+          <p className="text-sm text-muted-foreground">
+            Página {page + 1} de {totalPages.toLocaleString("es-PE")}
+            {data?.count != null && (
+              <span className="ml-2">· {data.count.toLocaleString("es-PE")} registros</span>
+            )}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(0)}>
+              Primera
+            </Button>
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
+            <span className="text-sm font-medium text-muted-foreground min-w-[60px] text-center">
+              {page + 1} / {totalPages}
+            </span>
             <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
               <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>
+              Última
             </Button>
           </div>
         </div>

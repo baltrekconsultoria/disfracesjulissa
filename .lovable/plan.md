@@ -1,112 +1,82 @@
 
+## Optimizar Etiquetas QR para Impresora Termica 3NSTAR L TT 334 (203 dpi)
 
-## Rediseño de Paleta de Colores - Disfraces Julissa
+### Resumen
+Redisenar el componente `QRLabelPrint` para generar etiquetas QR optimizadas para la impresora termica 3NSTAR L TT 334 a 203 dpi, con exportacion PNG y PDF, impresion individual y en lote, y texto legible debajo del QR.
 
-### Analisis del Logo
-Del logo se extraen estos colores clave:
-- **Rojo-Naranja vibrante** (la letra "j"): aproximadamente `hsl(10, 92%, 55%)`
-- **Naranja calido** (parte del gradiente): `hsl(30, 95%, 55%)`
-- **Amarillo festivo**: `hsl(45, 95%, 60%)`
-- **Turquesa/Cian** (parte superior del gradiente): `hsl(175, 70%, 48%)`
+### Cambios de diseno de la etiqueta
 
-### Principios de Armonia Visual
-- **Color primario**: Rojo-naranja del logo (energico, festivo, identidad de marca)
-- **Color de acento**: Turquesa/cian del gradiente (complementario, frescura)
-- **Fondos**: Neutros calidos con un toque cremoso para suavizar la intensidad
-- **Sidebar**: Tono oscuro neutro-calido con detalles en rojo-naranja
-- **Estados semanticos**: Se mantienen verde (exito), amarillo (advertencia), azul (info), rojo (destructivo)
+**Dimensiones fisicas:**
+- Etiqueta: ~50mm x 43mm (ancho x alto) para acomodar QR de 35mm + texto + quiet zone
+- QR: 35mm x 35mm (3.5cm x 3.5cm)
+- Quiet zone: 4mm minimo alrededor del QR
+- Texto del SKU debajo del QR, centrado
 
-### Paleta Propuesta (Modo Claro)
+**Parametros del QR:**
+- Nivel de correccion de error: "H" (alto, 30% de recuperacion)
+- Tamaño en pixeles a 203 dpi: 35mm = ~280px (203 dpi * 35mm / 25.4)
+- Codifica solo el UUID del disfraz
+- Quiet zone incluida (4 modulos minimo)
 
-| Variable | Actual (burgundy) | Nuevo (rojo-naranja) | Razon |
-|---|---|---|---|
-| `--primary` | `350 65% 38%` | `10 85% 52%` | Rojo-naranja del logo como color principal |
-| `--primary-foreground` | `30 25% 97%` | `0 0% 100%` | Blanco puro para contraste sobre rojo |
-| `--accent` | `25 80% 52%` | `175 65% 45%` | Turquesa del gradiente del logo |
-| `--accent-foreground` | `30 25% 97%` | `0 0% 100%` | Blanco sobre turquesa |
-| `--background` | `30 25% 97%` | `35 30% 97%` | Crema muy sutil, mas calido |
-| `--ring` | `350 65% 38%` | `10 85% 52%` | Mismo que primary |
-| `--sidebar-primary` | `350 65% 55%` | `10 85% 55%` | Rojo-naranja para el sidebar |
-| `--sidebar-ring` | `350 65% 55%` | `10 85% 55%` | Consistente con sidebar-primary |
+**Layout de la etiqueta (vertical):**
+```text
++---------------------------+
+|        (quiet zone)       |
+|   +-------------------+   |
+|   |                   |   |
+|   |     QR CODE       |   |
+|   |   35mm x 35mm     |   |
+|   |                   |   |
+|   +-------------------+   |
+|        (quiet zone)       |
+|       DJ-000052           |
+|     HOMBRE ARANA          |
++---------------------------+
+```
 
-### Paleta Modo Oscuro
-Los mismos ajustes de tono aplicados al modo oscuro, elevando ligeramente la luminosidad del primary para mantener visibilidad sobre fondos oscuros.
+### Funcionalidades nuevas
+
+1. **Exportar PNG** - Genera un Canvas a 203 dpi con el QR + texto, descarga como PNG
+2. **Exportar PDF** - Genera un PDF con la etiqueta usando jsPDF (se agregara como dependencia)
+3. **Impresion directa** - Abre ventana de impresion con las dimensiones correctas para la impresora
+4. **Preview mejorado** - Muestra la etiqueta con el nuevo layout vertical en el dialogo
 
 ### Archivos a modificar
 
-**`src/index.css`** (unico archivo)
-- Actualizar todas las variables CSS en `:root` (modo claro)
-- Actualizar todas las variables CSS en `.dark` (modo oscuro)
-- Mantener las mismas variables semanticas (success, warning, info, destructive)
-- No se tocan fuentes ni estructura
+**`src/components/inventory/QRLabelPrint.tsx`** (reescritura completa)
+- Cambiar layout de horizontal a vertical: QR arriba, texto debajo
+- Usar `QRCodeCanvas` en lugar de `QRCodeSVG` para facilitar exportacion PNG
+- Nivel de correccion "H" en lugar de "M"
+- Tamaño del QR: 280px (equivalente a 35mm a 203 dpi)
+- Quiet zone de 4mm (~32px a 203 dpi)
+- Funcion `exportPNG()`: renderiza un canvas off-screen a 203 dpi y descarga
+- Funcion `exportPDF()`: usa jsPDF para crear PDF con la etiqueta a tamaño real
+- Funcion `handlePrint()`: actualizar la ventana de impresion con el nuevo layout y dimensiones
+- Botones: "Cerrar", "Descargar PNG", "Descargar PDF", "Imprimir"
+- Texto informativo actualizado: "Optimizado para impresora termica 203 dpi"
 
-### Resultado esperado
-- La app se sentira alineada con la marca Disfraces Julissa
-- Los botones principales seran rojo-naranja (identidad del logo)
-- Los acentos turquesa daran frescura y contraste armonioso
-- El sidebar oscuro con detalles rojo-naranja mantendra profesionalismo
-- Los fondos cremosos suavizaran la interfaz sin perder calidez
+### Dependencia nueva
+- **jsPDF** (`jspdf`): para generar archivos PDF con la etiqueta. Libreria ligera y sin dependencias adicionales.
 
-### Detalle tecnico completo de variables
+### Calculo de pixeles a 203 dpi
+- 35mm QR = 280px
+- 4mm quiet zone = 32px
+- Ancho total etiqueta: 280 + 64 (quiet zones) = 344px (~43mm)
+- Alto total: 280 (QR) + 64 (quiet zones) + ~60px (texto) = ~404px (~50mm)
 
-**Modo Claro (:root)**
-```text
---background:          35 30% 97%
---foreground:          15 15% 15%
---card:                35 25% 99%
---card-foreground:     15 15% 15%
---popover:             35 25% 99%
---popover-foreground:  15 15% 15%
---primary:             10 85% 52%
---primary-foreground:  0 0% 100%
---secondary:           35 18% 92%
---secondary-foreground: 15 15% 20%
---muted:               35 14% 94%
---muted-foreground:    15 8% 46%
---accent:              175 65% 45%
---accent-foreground:   0 0% 100%
---destructive:         0 72% 51%
---destructive-foreground: 0 0% 100%
---border:              35 18% 88%
---input:               35 18% 88%
---ring:                10 85% 52%
---sidebar-background:  15 18% 14%
---sidebar-foreground:  35 15% 85%
---sidebar-primary:     10 85% 55%
---sidebar-primary-foreground: 0 0% 100%
---sidebar-accent:      15 15% 20%
---sidebar-accent-foreground: 35 15% 90%
---sidebar-border:      15 12% 22%
---sidebar-ring:        10 85% 55%
-```
+### Detalle tecnico
 
-**Modo Oscuro (.dark)**
-```text
---background:          15 18% 10%
---foreground:          35 15% 90%
---card:                15 16% 14%
---card-foreground:     35 15% 90%
---popover:             15 16% 14%
---popover-foreground:  35 15% 90%
---primary:             10 85% 55%
---primary-foreground:  0 0% 100%
---secondary:           15 12% 20%
---secondary-foreground: 35 15% 85%
---muted:               15 10% 18%
---muted-foreground:    35 10% 55%
---accent:              175 65% 45%
---accent-foreground:   0 0% 100%
---destructive:         0 62.8% 30.6%
---destructive-foreground: 0 0% 100%
---border:              15 12% 22%
---input:               15 12% 22%
---ring:                10 85% 55%
---sidebar-background:  15 20% 8%
---sidebar-foreground:  35 15% 85%
---sidebar-primary:     10 85% 55%
---sidebar-primary-foreground: 0 0% 100%
---sidebar-accent:      15 15% 15%
---sidebar-accent-foreground: 35 15% 90%
---sidebar-border:      15 12% 16%
---sidebar-ring:        10 85% 55%
-```
+**Generacion PNG a 203 dpi:**
+- Crear un `<canvas>` off-screen con dimensiones exactas en pixeles para 203 dpi
+- Dibujar fondo blanco, QR desde el canvas de qrcode.react, y texto con font monospace
+- Usar `canvas.toBlob()` para descargar como PNG
+
+**Generacion PDF:**
+- Crear documento jsPDF con tamaño de pagina personalizado (43mm x 50mm)
+- Insertar imagen del canvas como PNG dentro del PDF
+- Descargar automaticamente
+
+**Impresion termica:**
+- La ventana de impresion usara `@page { size: 43mm 50mm; margin: 0; }`
+- Layout vertical con QR centrado y texto debajo
+- Fuente monospace para el SKU, sans-serif para el nombre

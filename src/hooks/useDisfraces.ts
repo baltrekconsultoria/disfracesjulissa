@@ -52,7 +52,8 @@ export interface Pieza {
   updated_at: string;
 }
 
-export type DisfrazInsert = Pick<Disfraz, "sku" | "nombre" | "categoria" | "genero" | "condicion_general"> & {
+export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "condicion_general"> & {
+  sku: string;
   subcategoria?: string | null;
   talla?: string | null;
   temporada?: string | null;

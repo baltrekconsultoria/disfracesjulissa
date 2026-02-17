@@ -97,25 +97,25 @@ export default function InventoryList() {
           />
         </div>
 
-        <Select value={categoriaFilter} onValueChange={(v) => { setCategoriaFilter(v as DisfrazCategoria | ""); setPage(0); }}>
+        <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
           <SelectTrigger className="w-[150px]">
             <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
             <SelectValue placeholder="Categoría" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">Todas</SelectItem>
+            <SelectItem value="__all__">Todas</SelectItem>
             {CATEGORIAS.map((c) => (
               <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Select value={estadoFilter} onValueChange={(v) => { setEstadoFilter(v as DisfrazEstado | ""); setPage(0); }}>
+        <Select value={estadoFilter || "__all__"} onValueChange={(v) => { setEstadoFilter(v === "__all__" ? "" : v as DisfrazEstado); setPage(0); }}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">Todos</SelectItem>
+            <SelectItem value="__all__">Todos</SelectItem>
             {ESTADOS.map((e) => (
               <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
             ))}

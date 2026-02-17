@@ -18,7 +18,7 @@ import { CATEGORIAS, GENEROS, CONDICIONES, useCreateDisfraz, useUpdateDisfraz, u
 import type { Disfraz } from "@/hooks/useDisfraces";
 
 const schema = z.object({
-  sku: z.string().trim().min(1, "SKU requerido").max(50),
+  sku: z.string().trim().max(50).optional().default(""),
   nombre: z.string().trim().min(1, "Nombre requerido").max(200),
   categoria: z.enum(["infantil", "adulto", "unisex", "accesorios", "otros"]),
   subcategoria: z.string().max(100).optional(),
@@ -76,7 +76,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   const onSubmit = async (values: FormValues) => {
     const payload = {
-      sku: values.sku,
+      sku: values.sku || "",
       nombre: values.nombre,
       categoria: values.categoria,
       genero: values.genero,
@@ -114,7 +114,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <FormField control={form.control} name="sku" render={({ field }) => (
                 <FormItem>
                   <FormLabel>SKU *</FormLabel>
-                  <FormControl><Input placeholder="DJ-0001" {...field} disabled={isEditing} /></FormControl>
+                   <FormControl><Input placeholder="Auto: DJ-000001" {...field} disabled={isEditing} /></FormControl>
+                   {!isEditing && <p className="text-xs text-muted-foreground">Déjalo vacío para generar automáticamente</p>}
                   <FormMessage />
                 </FormItem>
               )} />

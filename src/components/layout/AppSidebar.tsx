@@ -1,9 +1,11 @@
-import { Package, LayoutDashboard, Truck, RotateCcw, Sparkles, Wrench, QrCode } from "lucide-react";
+import { Package, LayoutDashboard, Truck, RotateCcw, Sparkles, Wrench, QrCode, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocation } from "react-router-dom";
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard", href: "#", disabled: true },
   { icon: Package, label: "Inventario", href: "/", disabled: false },
+  { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false },
   { icon: Truck, label: "Movimientos", href: "#", disabled: true },
   { icon: RotateCcw, label: "Alquileres", href: "#", disabled: true },
   { icon: Sparkles, label: "Lavandería", href: "#", disabled: true },
@@ -12,6 +14,7 @@ const NAV_ITEMS = [
 ];
 
 export default function AppSidebar() {
+  const location = useLocation();
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
       <div className="flex h-16 items-center gap-3 px-6 border-b border-sidebar-border">
@@ -34,7 +37,7 @@ export default function AppSidebar() {
               item.disabled
                 ? "text-sidebar-foreground/30 cursor-not-allowed"
                 : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              !item.disabled && item.label === "Inventario" && "bg-sidebar-accent text-sidebar-accent-foreground"
+              !item.disabled && location.pathname === item.href && "bg-sidebar-accent text-sidebar-accent-foreground"
             )}
           >
             <item.icon className="h-4 w-4" />

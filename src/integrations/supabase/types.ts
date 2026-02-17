@@ -14,80 +14,218 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          accion: Database["public"]["Enums"]["audit_accion"]
+          antes: Json | null
+          created_at: string
+          despues: Json | null
+          entidad: string
+          entidad_id: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          accion: Database["public"]["Enums"]["audit_accion"]
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          entidad: string
+          entidad_id: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          accion?: Database["public"]["Enums"]["audit_accion"]
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          entidad?: string
+          entidad_id?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       disfraces: {
         Row: {
           activo: boolean
           categoria: Database["public"]["Enums"]["disfraz_categoria"]
-          codigo: string
-          color_principal: string | null
+          condicion_general: Database["public"]["Enums"]["disfraz_condicion"]
           created_at: string
+          deactivated_at: string | null
+          deactivated_reason: string | null
           descripcion: string | null
-          estado: Database["public"]["Enums"]["disfraz_estado"]
           fecha_alta: string
-          fecha_baja: string | null
+          genero: Database["public"]["Enums"]["disfraz_genero"]
           id: string
           imagen_url: string | null
           nombre: string
           notas: string | null
+          sku: string
+          subcategoria: string | null
           talla: string | null
+          temporada: string | null
+          ubicacion_id: string | null
           updated_at: string
         }
         Insert: {
           activo?: boolean
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
-          codigo: string
-          color_principal?: string | null
+          condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
+          deactivated_at?: string | null
+          deactivated_reason?: string | null
           descripcion?: string | null
-          estado?: Database["public"]["Enums"]["disfraz_estado"]
           fecha_alta?: string
-          fecha_baja?: string | null
+          genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
           imagen_url?: string | null
           nombre: string
           notas?: string | null
+          sku: string
+          subcategoria?: string | null
           talla?: string | null
+          temporada?: string | null
+          ubicacion_id?: string | null
           updated_at?: string
         }
         Update: {
           activo?: boolean
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
-          codigo?: string
-          color_principal?: string | null
+          condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
+          deactivated_at?: string | null
+          deactivated_reason?: string | null
           descripcion?: string | null
-          estado?: Database["public"]["Enums"]["disfraz_estado"]
           fecha_alta?: string
-          fecha_baja?: string | null
+          genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
           imagen_url?: string | null
           nombre?: string
           notas?: string | null
+          sku?: string
+          subcategoria?: string | null
           talla?: string | null
+          temporada?: string | null
+          ubicacion_id?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "disfraces_ubicacion_id_fkey"
+            columns: ["ubicacion_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      piezas: {
+        Row: {
+          created_at: string
+          disfraz_id: string
+          estado_pieza: Database["public"]["Enums"]["pieza_estado"]
+          id: string
+          nombre_pieza: string
+          observaciones: string | null
+          orden: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          disfraz_id: string
+          estado_pieza?: Database["public"]["Enums"]["pieza_estado"]
+          id?: string
+          nombre_pieza: string
+          observaciones?: string | null
+          orden?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          disfraz_id?: string
+          estado_pieza?: Database["public"]["Enums"]["pieza_estado"]
+          id?: string
+          nombre_pieza?: string
+          observaciones?: string | null
+          orden?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "piezas_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ubicaciones: {
+        Row: {
+          activo: boolean
+          created_at: string
+          id: string
+          level: number
+          nombre: string
+          parent_id: string | null
+          path: string
+          tipo: Database["public"]["Enums"]["ubicacion_tipo"]
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          id?: string
+          level?: number
+          nombre: string
+          parent_id?: string | null
+          path?: string
+          tipo: Database["public"]["Enums"]["ubicacion_tipo"]
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          id?: string
+          level?: number
+          nombre?: string
+          parent_id?: string | null
+          path?: string
+          tipo?: Database["public"]["Enums"]["ubicacion_tipo"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ubicaciones_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
+      audit_accion: "CREATE" | "UPDATE" | "SOFT_DELETE"
       disfraz_categoria:
         | "infantil"
         | "adulto"
         | "unisex"
         | "accesorios"
         | "otros"
-      disfraz_estado:
-        | "disponible"
-        | "alquilado"
-        | "en_lavanderia"
-        | "en_taller"
-        | "dañado"
+      disfraz_condicion: "nuevo" | "bueno" | "desgastado" | "dañado"
+      disfraz_genero: "masculino" | "femenino" | "unisex"
+      pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
+      ubicacion_tipo: "almacen" | "piso" | "cuarto"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -215,6 +353,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      audit_accion: ["CREATE", "UPDATE", "SOFT_DELETE"],
       disfraz_categoria: [
         "infantil",
         "adulto",
@@ -222,13 +361,10 @@ export const Constants = {
         "accesorios",
         "otros",
       ],
-      disfraz_estado: [
-        "disponible",
-        "alquilado",
-        "en_lavanderia",
-        "en_taller",
-        "dañado",
-      ],
+      disfraz_condicion: ["nuevo", "bueno", "desgastado", "dañado"],
+      disfraz_genero: ["masculino", "femenino", "unisex"],
+      pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
+      ubicacion_tipo: ["almacen", "piso", "cuarto"],
     },
   },
 } as const

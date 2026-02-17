@@ -6,6 +6,7 @@ export type DisfrazCategoria = "infantil" | "adulto" | "unisex" | "accesorios" |
 export type DisfrazGenero = "masculino" | "femenino" | "unisex";
 export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
+export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja";
 
 export interface Ubicacion {
   id: string;
@@ -37,6 +38,7 @@ export interface Disfraz {
   deactivated_reason: string | null;
   created_at: string;
   updated_at: string;
+  estado_general: DisfrazEstadoGeneral;
 }
 
 export interface Pieza {
@@ -66,6 +68,7 @@ interface FetchParams {
   search?: string;
   categoria?: DisfrazCategoria | "";
   condicion?: DisfrazCondicion | "";
+  estadoGeneral?: DisfrazEstadoGeneral | "";
   soloActivos?: boolean;
 }
 
@@ -88,6 +91,9 @@ export function useDisfraces(params: FetchParams) {
       }
       if (params.condicion) {
         query = query.eq("condicion_general", params.condicion);
+      }
+      if (params.estadoGeneral) {
+        query = query.eq("estado_general", params.estadoGeneral);
       }
 
       const from = params.page * params.pageSize;
@@ -310,4 +316,11 @@ export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
   { value: "dañado", label: "Dañado" },
   { value: "perdido", label: "Perdido" },
   { value: "en_reparacion", label: "En Reparación" },
+];
+
+export const ESTADOS_GENERALES: { value: DisfrazEstadoGeneral; label: string }[] = [
+  { value: "disponible", label: "Disponible" },
+  { value: "incompleto", label: "Incompleto" },
+  { value: "no_disponible", label: "No Disponible" },
+  { value: "baja", label: "Baja" },
 ];

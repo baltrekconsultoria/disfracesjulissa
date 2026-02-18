@@ -1,11 +1,14 @@
-import { Package, LayoutDashboard, Truck, RotateCcw, Sparkles, Wrench, QrCode, Building2 } from "lucide-react";
+import { Package, LayoutDashboard, Truck, RotateCcw, Sparkles, Wrench, QrCode, Building2, Users, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard", href: "#", disabled: true },
   { icon: Package, label: "Inventario", href: "/", disabled: false },
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false },
+  { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, adminOnly: true },
   { icon: Truck, label: "Movimientos", href: "#", disabled: true },
   { icon: RotateCcw, label: "Alquileres", href: "#", disabled: true },
   { icon: Sparkles, label: "Lavandería", href: "#", disabled: true },
@@ -15,6 +18,18 @@ const NAV_ITEMS = [
 
 export default function AppSidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isAdmin, profile, signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/login");
+  };
+
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => !item.adminOnly || isAdmin
+  );
+
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
       <div className="flex h-16 items-center gap-3 px-6 border-b border-sidebar-border">
@@ -28,7 +43,7 @@ export default function AppSidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-4">
-        {NAV_ITEMS.map((item) => (
+        {visibleItems.map((item) => (
           <a
             key={item.label}
             href={item.disabled ? undefined : item.href}
@@ -49,7 +64,19 @@ export default function AppSidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-sidebar-border px-4 py-3">
+      <div className="border-t border-sidebar-border px-4 py-3 space-y-2">
+        {profile && (
+          <p className="text-xs text-sidebar-foreground/60 truncate">{profile.nombre_completo}</p>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+          onClick={handleSignOut}
+        >
+          <LogOut className="h-3.5 w-3.5 mr-2" />
+          Cerrar Sesión
+        </Button>
         <p className="text-[10px] text-sidebar-foreground/30">v1.0 · Inventario</p>
       </div>
     </aside>

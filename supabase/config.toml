@@ -1,1 +1,7 @@
 project_id = "tnaivhxvihivwlwwzcyv"
+
+[functions.admin-create-user]
+verify_jwt = false
+
+[functions.admin-update-user]
+verify_jwt = false

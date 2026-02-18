@@ -165,6 +165,33 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          activo: boolean
+          created_at: string
+          dni: string
+          id: string
+          nombre_completo: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          dni: string
+          id: string
+          nombre_completo: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          dni?: string
+          id?: string
+          nombre_completo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       qrcodes: {
         Row: {
           assigned_at: string | null
@@ -241,6 +268,24 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -250,10 +295,18 @@ export type Database = {
         Args: { p_disfraz_id: string }
         Returns: Database["public"]["Enums"]["disfraz_estado_general"]
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
+      app_role: "admin" | "usuario"
       audit_accion: "CREATE" | "UPDATE" | "SOFT_DELETE"
       disfraz_categoria:
         | "infantil"
@@ -399,6 +452,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_role: ["admin", "usuario"],
       audit_accion: ["CREATE", "UPDATE", "SOFT_DELETE"],
       disfraz_categoria: [
         "infantil",

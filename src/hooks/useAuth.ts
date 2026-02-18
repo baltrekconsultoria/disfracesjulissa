@@ -39,8 +39,7 @@ export function useAuth() {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          // defer profile fetch to avoid deadlocks
-          setTimeout(() => fetchProfileAndRole(session.user.id), 0);
+          await fetchProfileAndRole(session.user.id);
         } else {
           setProfile(null);
           setRole(null);
@@ -50,11 +49,11 @@ export function useAuth() {
     );
 
     // THEN check existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchProfileAndRole(session.user.id);
+        await fetchProfileAndRole(session.user.id);
       }
       setLoading(false);
     });

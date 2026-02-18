@@ -7,9 +7,9 @@ interface Props {
 }
 
 export default function ProtectedRoute({ children, requireAdmin = false }: Props) {
-  const { session, isAdmin, loading } = useAuth();
+  const { session, isAdmin, role, loading } = useAuth();
 
-  if (loading) {
+  if (loading || (session && requireAdmin && role === null)) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />

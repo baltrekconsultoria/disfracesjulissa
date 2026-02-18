@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -146,6 +147,12 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     };
 
     try {
+      // Add created_by for new disfraces
+      if (!isEditing) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) payload.created_by = user.id;
+      }
+
       if (isEditing) {
         const disfrazId = disfraz!.id;
         await updateMutation.mutateAsync({ id: disfrazId, ...payload });

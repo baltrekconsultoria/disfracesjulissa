@@ -231,6 +231,7 @@ export default function InventoryList() {
                     <SortableHeader label="Estado" column="estado_general" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[180px]">Ubicación</TableHead>
+                  <TableHead className="w-[130px]">Registrado por</TableHead>
                   <TableHead className="w-[120px] text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
@@ -246,11 +247,12 @@ export default function InventoryList() {
                       <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                     </TableRow>
                   ))
                 ) : data?.data.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="h-40 text-center">
+                    <TableCell colSpan={9} className="h-40 text-center">
                       <div className="flex flex-col items-center gap-3 text-muted-foreground">
                         <Package className="h-10 w-10" />
                         <div>
@@ -310,6 +312,12 @@ export default function InventoryList() {
                       <TableCell>
                         <span className="text-xs text-muted-foreground truncate block max-w-[170px]">
                           {d.ubicaciones?.path ?? "Sin asignar"}
+                        </span>
+                      </TableCell>
+
+                      <TableCell>
+                        <span className="text-xs text-muted-foreground truncate block max-w-[120px]">
+                          {d.created_by_profile?.nombre_completo ?? "—"}
                         </span>
                       </TableCell>
 

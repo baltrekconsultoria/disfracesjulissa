@@ -7,6 +7,7 @@ import Index from "./pages/Index";
 import Ubicaciones from "./pages/Ubicaciones";
 import Usuarios from "./pages/Usuarios";
 import Login from "./pages/Login";
+import DisfrazPage from "./pages/DisfrazPage";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
@@ -30,6 +31,7 @@ const App = () => (
           <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
           <Route path="/ubicaciones" element={<ProtectedRoute><Ubicaciones /></ProtectedRoute>} />
           <Route path="/usuarios" element={<ProtectedRoute requireAdmin><Usuarios /></ProtectedRoute>} />
+          <Route path="/disfraz/:id" element={<ProtectedRoute><DisfrazPage /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

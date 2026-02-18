@@ -37,7 +37,7 @@ export default function BajaDialog({ open, onClose, onConfirm, nombre }: Props) 
             id="reason"
             placeholder="Ej: Dañado irreparablemente, perdido, duplicado..."
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => setReason(e.target.value.toUpperCase())}
             maxLength={500}
             rows={3}
           />

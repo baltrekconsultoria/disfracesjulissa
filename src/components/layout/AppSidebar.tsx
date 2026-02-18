@@ -44,11 +44,13 @@ export default function AppSidebar() {
 
       <nav className="flex-1 space-y-1 px-3 py-4">
         {visibleItems.map((item) => (
-          <a
+          <button
             key={item.label}
-            href={item.disabled ? undefined : item.href}
+            type="button"
+            disabled={item.disabled}
+            onClick={() => !item.disabled && navigate(item.href)}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors text-left",
               item.disabled
                 ? "text-sidebar-foreground/30 cursor-not-allowed"
                 : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -60,7 +62,7 @@ export default function AppSidebar() {
             {item.disabled && (
               <span className="ml-auto text-[10px] uppercase tracking-wider text-sidebar-foreground/25">Próx.</span>
             )}
-          </a>
+          </button>
         ))}
       </nav>
 

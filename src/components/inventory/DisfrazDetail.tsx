@@ -12,7 +12,7 @@ import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";
 import type { Disfraz } from "@/hooks/useDisfraces";
-import { CATEGORIAS, GENEROS } from "@/hooks/useDisfraces";
+import { CATEGORIAS, GENEROS, usePiezas } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   Pencil, Trash2, RotateCcw, Printer, Building2, Layers, DoorOpen,
@@ -77,6 +77,7 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
 
 export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete, onReactivate }: Props) {
   const { data: ubicaciones } = useUbicaciones();
+  const { data: piezasData } = usePiezas(disfraz?.id ?? null);
   const [showBaja, setShowBaja] = useState(false);
   const [showQRLabel, setShowQRLabel] = useState(false);
 
@@ -261,6 +262,9 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
         disfrazId={disfraz.id}
         sku={disfraz.sku}
         nombre={disfraz.nombre}
+        genero={generoLabel}
+        talla={disfraz.talla || undefined}
+        cantidadPiezas={piezasData?.length}
       />
     </>
   );

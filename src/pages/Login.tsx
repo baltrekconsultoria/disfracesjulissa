@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LogIn } from "lucide-react";
+import logoJulissa from "@/assets/logo-julissa.jpg";
 
 export default function Login() {
   const [dni, setDni] = useState("");
@@ -49,9 +50,7 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center space-y-2 pb-2">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-xl">
-            J
-          </div>
+          <img src={logoJulissa} alt="Logo Disfraces Julissa" className="mx-auto h-16 w-16 rounded-xl object-cover" />
           <h1 className="text-xl font-bold text-foreground">Disfraces Julissa</h1>
           <p className="text-sm text-muted-foreground">Ingresá con tu DNI y contraseña</p>
         </CardHeader>

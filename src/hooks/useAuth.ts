@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Session, User } from "@supabase/supabase-js";
 
@@ -17,27 +17,20 @@ export function useAuth() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
-  const fetchingRef = useRef(false);
 
   const fetchProfileAndRole = useCallback(async (userId: string) => {
-    if (fetchingRef.current) return;
-    fetchingRef.current = true;
-    try {
-      const [profileRes, roleRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-        supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-      ]);
+    const [profileRes, roleRes] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
+    ]);
 
-      if (profileRes.data) {
-        setProfile(profileRes.data as unknown as UserProfile);
-      }
-      if (roleRes.data) {
-        setRole(roleRes.data.role as AppRole);
-      }
-    } finally {
-      fetchingRef.current = false;
-      setLoading(false);
+    if (profileRes.data) {
+      setProfile(profileRes.data as unknown as UserProfile);
     }
+    if (roleRes.data) {
+      setRole(roleRes.data.role as AppRole);
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -46,7 +39,6 @@ export function useAuth() {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          // Use setTimeout to avoid Supabase auth deadlock
           setTimeout(() => fetchProfileAndRole(session.user.id), 0);
         } else {
           setProfile(null);

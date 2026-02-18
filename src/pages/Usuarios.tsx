@@ -86,6 +86,31 @@ export default function Usuarios() {
   };
 
   const handleSubmit = async () => {
+    // Validaciones frontend
+    if (!editUser) {
+      if (!/^\d{7,8}$/.test(formDni)) {
+        toast({ title: "Error", description: "El DNI debe tener 7 u 8 dígitos numéricos", variant: "destructive" });
+        return;
+      }
+      if (!formNombre.trim()) {
+        toast({ title: "Error", description: "El nombre es obligatorio", variant: "destructive" });
+        return;
+      }
+      if (formPassword.length < 6) {
+        toast({ title: "Error", description: "La contraseña debe tener al menos 6 caracteres", variant: "destructive" });
+        return;
+      }
+    } else {
+      if (!formNombre.trim()) {
+        toast({ title: "Error", description: "El nombre es obligatorio", variant: "destructive" });
+        return;
+      }
+      if (formPassword && formPassword.length < 6) {
+        toast({ title: "Error", description: "La contraseña debe tener al menos 6 caracteres", variant: "destructive" });
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       if (editUser) {
@@ -238,7 +263,7 @@ export default function Usuarios() {
               <Label>Nombre completo</Label>
               <Input
                 value={formNombre}
-                onChange={(e) => setFormNombre(e.target.value)}
+                onChange={(e) => setFormNombre(e.target.value.toUpperCase())}
                 placeholder="Juan Pérez"
               />
             </div>

@@ -76,7 +76,7 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
             <Input
               placeholder="Nombre de pieza *"
               value={p.nombre_pieza}
-              onChange={(e) => update(i, "nombre_pieza", e.target.value)}
+              onChange={(e) => update(i, "nombre_pieza", e.target.value.toUpperCase())}
               className="sm:col-span-1"
             />
             <Select
@@ -95,7 +95,7 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
             <Input
               placeholder="Observaciones (opcional)"
               value={p.observaciones}
-              onChange={(e) => update(i, "observaciones", e.target.value)}
+              onChange={(e) => update(i, "observaciones", e.target.value.toUpperCase())}
             />
           </div>
 

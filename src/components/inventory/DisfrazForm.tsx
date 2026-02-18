@@ -132,7 +132,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (!validateStep()) return;
 
     const payload: any = {
-      sku: "",
       nombre: form.nombre,
       categoria: form.categoria,
       genero: form.genero,
@@ -143,6 +142,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       ubicacion_id: form.ubicacion_id || null,
       descripcion: null,
       notas: null,
+      ...(isEditing ? {} : { sku: "" }),
     };
 
     try {
@@ -238,7 +238,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             <div className="space-y-4">
               <div>
                 <Label htmlFor="nombre">Nombre *</Label>
-                <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value)} className={errors.nombre ? "border-destructive" : ""} />
+                <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value.toUpperCase())} className={errors.nombre ? "border-destructive" : ""} />
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -251,7 +251,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 </div>
                 <div>
                   <Label>Subcategoría</Label>
-                  <Input placeholder="Superhéroe, Princesa..." value={form.subcategoria} onChange={(e) => set("subcategoria", e.target.value)} />
+                  <Input placeholder="Superhéroe, Princesa..." value={form.subcategoria} onChange={(e) => set("subcategoria", e.target.value.toUpperCase())} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4">
@@ -264,11 +264,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 </div>
                 <div>
                   <Label>Talla</Label>
-                  <Input placeholder="M, L, 4-6 años..." value={form.talla} onChange={(e) => set("talla", e.target.value)} />
+                  <Input placeholder="M, L, 4-6 años..." value={form.talla} onChange={(e) => set("talla", e.target.value.toUpperCase())} />
                 </div>
                 <div>
                   <Label>Temporada</Label>
-                  <Input placeholder="Halloween, Navidad..." value={form.temporada} onChange={(e) => set("temporada", e.target.value)} />
+                  <Input placeholder="Halloween, Navidad..." value={form.temporada} onChange={(e) => set("temporada", e.target.value.toUpperCase())} />
                 </div>
               </div>
             </div>

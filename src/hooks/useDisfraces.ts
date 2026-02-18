@@ -171,8 +171,12 @@ export function useCreateDisfraz() {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       toast.success("Disfraz registrado exitosamente");
     },
-    onError: (e: Error) => {
-      toast.error("Error al registrar: " + e.message);
+    onError: (e: any) => {
+      if (e?.code === "23505" || e?.message?.includes("idx_disfraces_unique_active")) {
+        toast.error("Ya existe un disfraz activo con el mismo nombre, categoría y talla");
+      } else {
+        toast.error("Error al registrar: " + e.message);
+      }
     },
   });
 }

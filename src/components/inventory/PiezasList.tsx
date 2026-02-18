@@ -101,7 +101,7 @@ export default function PiezasList({ disfrazId }: { disfrazId: string }) {
                   <Textarea
                     placeholder="Observaciones..."
                     value={editObs}
-                    onChange={(e) => setEditObs(e.target.value)}
+                    onChange={(e) => setEditObs(e.target.value.toUpperCase())}
                     className="text-xs h-16"
                     maxLength={500}
                   />
@@ -144,7 +144,7 @@ export default function PiezasList({ disfrazId }: { disfrazId: string }) {
         <Input
           placeholder="Nueva pieza..."
           value={newName}
-          onChange={(e) => setNewName(e.target.value)}
+          onChange={(e) => setNewName(e.target.value.toUpperCase())}
           className="h-8 text-sm"
           maxLength={200}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}

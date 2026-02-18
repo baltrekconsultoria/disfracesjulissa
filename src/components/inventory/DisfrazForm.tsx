@@ -370,6 +370,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         disfrazId={createdDisfraz.id}
         sku={createdDisfraz.sku}
         nombre={createdDisfraz.nombre}
+        genero={GENEROS.find((g) => g.value === form.genero)?.label}
+        talla={form.talla || undefined}
+        cantidadPiezas={form.piezas.length}
       />
     )}
     </>

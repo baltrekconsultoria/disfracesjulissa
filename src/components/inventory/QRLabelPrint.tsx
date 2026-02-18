@@ -15,10 +15,10 @@ const QR_PX = Math.round(QR_MM * MM_TO_PX); // 280
 const QUIET_MM = 4;
 const QUIET_PX = Math.round(QUIET_MM * MM_TO_PX); // 32
 const LABEL_W_MM = QR_MM + QUIET_MM * 2; // 43
-const TEXT_HEIGHT_PX = 60;
+const TEXT_HEIGHT_PX = 80;
 const LABEL_W_PX = QR_PX + QUIET_PX * 2; // 344
-const LABEL_H_PX = QR_PX + QUIET_PX * 2 + TEXT_HEIGHT_PX; // 404
-const LABEL_H_MM = Math.round(LABEL_H_PX / MM_TO_PX); // ~50
+const LABEL_H_PX = QR_PX + QUIET_PX * 2 + TEXT_HEIGHT_PX; // 424
+const LABEL_H_MM = Math.round(LABEL_H_PX / MM_TO_PX); // ~53
 
 interface Props {
   open: boolean;
@@ -26,9 +26,12 @@ interface Props {
   disfrazId: string;
   sku: string;
   nombre: string;
+  genero?: string;
+  talla?: string;
+  cantidadPiezas?: number;
 }
 
-export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre }: Props) {
+export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre, genero, talla, cantidadPiezas }: Props) {
   const qrRef = useRef<HTMLCanvasElement>(null);
 
   const buildLabelCanvas = useCallback((): HTMLCanvasElement => {
@@ -64,10 +67,21 @@ export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre }: 
       }
       displayName += "…";
     }
-    ctx.fillText(displayName, LABEL_W_PX / 2, textY + 38);
+    ctx.fillText(displayName, LABEL_W_PX / 2, textY + 36);
+
+    // Details line: Genero | Talla: X | N pzas
+    const detailParts: string[] = [];
+    if (genero) detailParts.push(genero);
+    if (talla) detailParts.push(`Talla: ${talla}`);
+    if (cantidadPiezas !== undefined) detailParts.push(`${cantidadPiezas} pza${cantidadPiezas !== 1 ? "s" : ""}`);
+    if (detailParts.length > 0) {
+      ctx.font = `${Math.round(7 * MM_TO_PX / 2.83)}px sans-serif`; // ~7pt
+      const detailText = detailParts.join(" | ");
+      ctx.fillText(detailText, LABEL_W_PX / 2, textY + 56);
+    }
 
     return canvas;
-  }, [sku, nombre]);
+  }, [sku, nombre, genero, talla, cantidadPiezas]);
 
   const exportPNG = useCallback(() => {
     const canvas = buildLabelCanvas();
@@ -173,6 +187,22 @@ export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre }: 
                 }}>
                   {nombre.toUpperCase()}
                 </p>
+                {(() => {
+                  const parts: string[] = [];
+                  if (genero) parts.push(genero);
+                  if (talla) parts.push(`Talla: ${talla}`);
+                  if (cantidadPiezas !== undefined) parts.push(`${cantidadPiezas} pza${cantidadPiezas !== 1 ? "s" : ""}`);
+                  return parts.length > 0 ? (
+                    <p style={{
+                      fontFamily: "sans-serif",
+                      fontSize: Math.round(7 * MM_TO_PX / 2.83),
+                      color: "#000",
+                      marginTop: 2,
+                    }}>
+                      {parts.join(" | ")}
+                    </p>
+                  ) : null;
+                })()}
               </div>
             </div>
           </div>

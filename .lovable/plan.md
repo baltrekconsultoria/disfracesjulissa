@@ -1,65 +1,46 @@
 
-# Agregar trazabilidad de usuario en inventario
 
-## Objetivo
-Mostrar quien registro, modifico y dio de baja cada disfraz, tanto en la tabla del inventario como en el detalle.
+# Plan: QR con URL completa + ruta de detalle por escaneo
 
-## Diagnostico actual
-- La tabla `audit_log` tiene columna `user_id` pero siempre esta en NULL porque los triggers no capturan `auth.uid()`.
-- La tabla `disfraces` no tiene columna `created_by` para saber quien registro el disfraz.
+## Problema actual
+El QR codifica solo el UUID del disfraz. Los escaneres 2D industriales lo leen sin problema, pero los celulares no saben que hacer con un texto que no es URL.
 
-## Cambios propuestos
+## Solucion propuesta
+Cambiar el contenido del QR para que incluya la URL completa de la aplicacion, y crear una ruta que reciba ese UUID y muestre el detalle del disfraz.
 
-### 1. Migracion SQL
+## Cambios
 
-**Agregar columna `created_by` a disfraces:**
-```sql
-ALTER TABLE disfraces ADD COLUMN created_by uuid REFERENCES auth.users(id);
-```
+### 1. Nueva ruta `/disfraz/:id`
+- Crear una nueva pagina `src/pages/DisfrazPage.tsx`
+- Recibe el UUID del disfraz desde la URL
+- Carga los datos del disfraz y muestra su detalle (reutilizando el componente `DisfrazDetail` existente)
+- Ruta protegida (requiere autenticacion)
 
-**Corregir triggers de auditoria para capturar el usuario:**
-Actualizar `fn_audit_trigger` y `fn_audit_piezas_trigger` para que registren `auth.uid()` en la columna `user_id`.
+### 2. Registrar la ruta en App.tsx
+- Agregar `<Route path="/disfraz/:id" ...>` dentro de `ProtectedRoute`
 
-**Actualizar registros existentes:** Asignar el usuario admin actual a los disfraces existentes que no tienen `created_by`.
+### 3. Actualizar el QR para codificar la URL completa
+- En `QRLabelPrint.tsx`: cambiar el valor del QR de `disfrazId` a `https://disfracesjulissa.lovable.app/disfraz/{disfrazId}`
+- En `DisfrazDetail.tsx`: actualizar el QR mini del encabezado de la misma forma
+- Usar una variable base URL para facilitar cambios futuros
 
-### 2. Hook `useDisfraces.ts`
-- Agregar `created_by` al tipo `Disfraz`
-- Modificar la query principal para hacer join con `profiles` via `created_by` y traer el nombre del usuario que registro:
-  ```
-  select *, ubicaciones(path, nombre), created_by_profile:profiles!created_by(nombre_completo)
-  ```
+### Resultado
+- Escaneres 2D: siguen funcionando, leen la URL y la envian como texto
+- Celulares: abren la URL directamente en el navegador y ven el detalle del disfraz
+- El QR sigue siendo del mismo tamano y nivel de correccion H
 
-### 3. `DisfrazForm.tsx`
-- Incluir `created_by: auth.uid()` en el payload al crear un disfraz nuevo (no al editar)
+## Seccion tecnica
 
-### 4. `InventoryList.tsx`
-- Agregar columna "Registrado por" en la tabla con el nombre del usuario
-- Agregar skeleton y celda correspondiente
-
-### 5. `DisfrazDetail.tsx`
-- En la seccion "Fechas y registro", mostrar quien registro el disfraz
-- Agregar seccion "Ultimo cambio" consultando el audit_log para mostrar quien hizo la ultima modificacion y quien dio de baja
-
-### 6. Hook auxiliar `useAuditInfo`
-Crear un pequeno hook que consulte el audit_log para un disfraz especifico y devuelva:
-- Usuario que dio de alta (de `created_by` en disfraces)
-- Usuario que dio de baja (ultimo SOFT_DELETE en audit_log)
-- Ultimo usuario que modifico (ultimo UPDATE en audit_log)
-Hacer join con `profiles` para mostrar nombres.
-
----
-
-## Detalle tecnico
+### Archivos a crear
+- `src/pages/DisfrazPage.tsx` - Pagina que extrae el `:id` de la URL, consulta el disfraz y muestra el detalle
 
 ### Archivos a modificar
-1. **Migracion SQL** - columna `created_by`, fix triggers auditoria
-2. `src/hooks/useDisfraces.ts` - tipo Disfraz, query con join profiles
-3. `src/hooks/useAuditInfo.ts` - nuevo hook para consultar audit_log
-4. `src/components/inventory/DisfrazForm.tsx` - enviar created_by en creacion
-5. `src/components/inventory/InventoryList.tsx` - columna "Registrado por"
-6. `src/components/inventory/DisfrazDetail.tsx` - mostrar usuario en fechas y baja
+- `src/App.tsx` - Agregar ruta `/disfraz/:id`
+- `src/components/inventory/QRLabelPrint.tsx` - Cambiar `value={disfrazId}` por `value={\`${BASE_URL}/disfraz/${disfrazId}\`}`
+- `src/components/inventory/DisfrazDetail.tsx` - Mismo cambio en el QR mini del encabezado
 
-### Resultado esperado
-- En la tabla de inventario aparece una columna con el nombre de quien registro cada disfraz
-- En el detalle se ve quien registro, quien modifico por ultima vez, y quien dio de baja
-- El audit_log empieza a capturar el user_id en cada accion futura
+### Consideraciones
+- La URL publicada es `https://disfracesjulissa.lovable.app`, se usara como base
+- El QR con URL es mas largo que un UUID solo, pero con el tamano actual de 3.5cm y correccion H, hay capacidad de sobra
+- Los disfraces existentes tendran QR con UUID viejo; habria que reimprimir las etiquetas
+

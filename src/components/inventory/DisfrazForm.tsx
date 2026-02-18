@@ -42,7 +42,7 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "otros", subcategoria: "", genero: "unisex",
+  nombre: "", categoria: "disfraz", subcategoria: "", genero: "unisex",
   talla: "", temporada: "", ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
 };

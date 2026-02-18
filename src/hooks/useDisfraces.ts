@@ -290,11 +290,8 @@ export function useDeletePieza() {
 }
 
 export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
-  { value: "infantil", label: "Infantil" },
-  { value: "adulto", label: "Adulto" },
-  { value: "unisex", label: "Unisex" },
-  { value: "accesorios", label: "Accesorios" },
-  { value: "otros", label: "Otros" },
+  { value: "vestuario" as DisfrazCategoria, label: "Vestuario" },
+  { value: "disfraz" as DisfrazCategoria, label: "Disfraz" },
 ];
 
 export const GENEROS: { value: DisfrazGenero; label: string }[] = [

@@ -6,6 +6,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Printer, X, Download, FileText } from "lucide-react";
 import jsPDF from "jspdf";
+import { APP_BASE_URL } from "@/lib/constants";
 
 // 203 dpi constants
 const DPI = 203;
@@ -164,7 +165,7 @@ export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre, ge
               <div style={{ paddingTop: QUIET_PX, display: "flex", justifyContent: "center" }}>
                 <QRCodeCanvas
                   ref={qrRef}
-                  value={disfrazId}
+                  value={`${APP_BASE_URL}/disfraz/${disfrazId}`}
                   size={QR_PX}
                   level="H"
                   marginSize={0}

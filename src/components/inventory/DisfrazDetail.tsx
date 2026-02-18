@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -10,6 +10,7 @@ import CondicionBadge from "./CondicionBadge";
 import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
+import QRLabelPrint from "./QRLabelPrint";
 import type { Disfraz } from "@/hooks/useDisfraces";
 import { CATEGORIAS, GENEROS } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -77,55 +78,12 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
 export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete, onReactivate }: Props) {
   const { data: ubicaciones } = useUbicaciones();
   const [showBaja, setShowBaja] = useState(false);
-  const qrRef = useRef<HTMLDivElement>(null);
+  const [showQRLabel, setShowQRLabel] = useState(false);
 
   if (!disfraz) return null;
 
   const categoriaLabel = CATEGORIAS.find((c) => c.value === disfraz.categoria)?.label ?? disfraz.categoria;
   const generoLabel = GENEROS.find((g) => g.value === disfraz.genero)?.label ?? disfraz.genero;
-  // QR codifica SOLO el UUID — inmutable y único
-  const qrData = disfraz.id;
-
-  const handlePrint = () => {
-    const svg = qrRef.current?.querySelector("svg");
-    if (!svg) return;
-    const svgData = new XMLSerializer().serializeToString(svg);
-    const win = window.open("", "_blank", "width=400,height=500");
-    if (!win) return;
-    win.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head><title>Etiqueta QR - ${disfraz.sku}</title>
-      <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; }
-        .label { border: 2px dashed #ccc; padding: 16px 24px; border-radius: 8px; text-align: center; }
-        .label svg { display: block; margin: 0 auto; }
-        .sku { font-size: 20px; font-weight: 800; font-family: 'Courier New', monospace; margin-top: 10px; letter-spacing: 1px; }
-        .name { font-size: 13px; color: #555; margin-top: 4px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .uuid { font-size: 8px; color: #aaa; margin-top: 6px; font-family: monospace; word-break: break-all; max-width: 200px; }
-        @media print {
-          body { padding: 0; }
-          .label { border: none; padding: 0; }
-          @page { size: 62mm 40mm; margin: 3mm; }
-        }
-        @media screen { .print-hint { margin-top: 20px; font-size: 12px; color: #999; } }
-      </style>
-      </head>
-      <body>
-        <div class="label">
-          ${svgData}
-          <div class="sku">${disfraz.sku}</div>
-          <div class="name">${disfraz.nombre}</div>
-          <div class="uuid">${disfraz.id}</div>
-        </div>
-        <p class="print-hint">Presiona Ctrl+P para imprimir</p>
-      </body>
-      </html>
-    `);
-    win.document.close();
-    setTimeout(() => { win.print(); }, 300);
-  };
 
   return (
     <>
@@ -145,8 +103,8 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
                 </div>
               </div>
               {/* QR mini */}
-              <div ref={qrRef} className="shrink-0 p-2 bg-card border rounded-lg">
-                <QRCodeSVG value={qrData} size={72} level="M" />
+              <div className="shrink-0 p-2 bg-card border rounded-lg">
+                <QRCodeSVG value={disfraz.id} size={72} level="M" />
               </div>
             </div>
           </DialogHeader>
@@ -167,7 +125,7 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reactivar
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={handlePrint}>
+            <Button variant="outline" size="sm" onClick={() => setShowQRLabel(true)}>
               <Printer className="mr-1.5 h-3.5 w-3.5" /> Imprimir QR
             </Button>
             <div className="ml-auto">
@@ -294,6 +252,14 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
           setShowBaja(false);
           onClose();
         }}
+        nombre={disfraz.nombre}
+      />
+
+      <QRLabelPrint
+        open={showQRLabel}
+        onClose={() => setShowQRLabel(false)}
+        disfrazId={disfraz.id}
+        sku={disfraz.sku}
         nombre={disfraz.nombre}
       />
     </>

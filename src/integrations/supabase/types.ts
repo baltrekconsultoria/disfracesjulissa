@@ -53,6 +53,7 @@ export type Database = {
           categoria: Database["public"]["Enums"]["disfraz_categoria"]
           condicion_general: Database["public"]["Enums"]["disfraz_condicion"]
           created_at: string
+          created_by: string | null
           deactivated_at: string | null
           deactivated_reason: string | null
           descripcion: string | null
@@ -75,6 +76,7 @@ export type Database = {
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
           condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
+          created_by?: string | null
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null
@@ -97,6 +99,7 @@ export type Database = {
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
           condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
+          created_by?: string | null
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null

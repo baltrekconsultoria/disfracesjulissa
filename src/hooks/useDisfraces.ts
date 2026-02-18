@@ -32,8 +32,10 @@ export interface Disfraz {
   created_at: string;
   updated_at: string;
   estado_general: DisfrazEstadoGeneral;
+  created_by: string | null;
   // Joined
   ubicaciones?: { path: string; nombre: string } | null;
+  created_by_profile?: { nombre_completo: string } | null;
 }
 
 export interface Pieza {
@@ -117,9 +119,28 @@ export function useDisfraces(params: FetchParams) {
         .range(from, to);
 
       if (error) throw error;
-      return { data: data as Disfraz[], count: count ?? 0 };
+
+      // Resolve created_by profile names
+      const rows = data as Disfraz[];
+      const creatorIds = [...new Set(rows.map((r) => r.created_by).filter(Boolean))] as string[];
+      if (creatorIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id, nombre_completo")
+          .in("id", creatorIds);
+        if (profiles) {
+          const map = Object.fromEntries(profiles.map((p) => [p.id, p.nombre_completo]));
+          rows.forEach((r) => {
+            if (r.created_by && map[r.created_by]) {
+              r.created_by_profile = { nombre_completo: map[r.created_by] };
+            }
+          });
+        }
+      }
+
+      return { data: rows, count: count ?? 0 };
     },
-    placeholderData: (prev) => prev, // keep previous data while loading next page
+    placeholderData: (prev) => prev,
   });
 }
 

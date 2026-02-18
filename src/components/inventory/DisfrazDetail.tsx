@@ -14,9 +14,10 @@ import QRLabelPrint from "./QRLabelPrint";
 import type { Disfraz } from "@/hooks/useDisfraces";
 import { CATEGORIAS, GENEROS, usePiezas } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
+import { useAuditInfo } from "@/hooks/useAuditInfo";
 import {
   Pencil, Trash2, RotateCcw, Printer, Building2, Layers, DoorOpen,
-  Calendar, ImageIcon, Clock,
+  Calendar, ImageIcon, Clock, UserCircle,
 } from "lucide-react";
 
 interface Props {
@@ -78,6 +79,7 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
 export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete, onReactivate }: Props) {
   const { data: ubicaciones } = useUbicaciones();
   const { data: piezasData } = usePiezas(disfraz?.id ?? null);
+  const { data: auditInfo } = useAuditInfo(disfraz?.id ?? null);
   const [showBaja, setShowBaja] = useState(false);
   const [showQRLabel, setShowQRLabel] = useState(false);
 
@@ -207,21 +209,37 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
 
             <Separator />
 
-            {/* Fechas */}
+            {/* Fechas y trazabilidad */}
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-3">Fechas y registro</h3>
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 <Field label="Fecha de alta" value={new Date(disfraz.fecha_alta).toLocaleDateString("es-PE")} icon={Calendar} />
                 <Field label="Creado" value={new Date(disfraz.created_at).toLocaleDateString("es-PE")} icon={Clock} />
+                <Field label="Registrado por" value={disfraz.created_by_profile?.nombre_completo ?? "—"} icon={UserCircle} />
                 <Field label="Actualizado" value={new Date(disfraz.updated_at).toLocaleDateString("es-PE")} icon={Clock} />
+                {auditInfo?.lastUpdate && (
+                  <Field
+                    label="Última modificación por"
+                    value={`${auditInfo.lastUpdate.user_name ?? "—"} · ${new Date(auditInfo.lastUpdate.created_at).toLocaleDateString("es-PE")}`}
+                    icon={Pencil}
+                  />
+                )}
                 <Field
                   label="Baja"
                   value={disfraz.deactivated_at ? new Date(disfraz.deactivated_at).toLocaleDateString("es-PE") : null}
                   icon={Trash2}
                 />
               </dl>
-              {disfraz.deactivated_reason && (
+              {auditInfo?.lastBaja && (
                 <div className="mt-3 p-3 rounded-md bg-destructive/5 border border-destructive/20">
+                  <p className="text-xs font-medium text-destructive">Dado de baja por: {auditInfo.lastBaja.user_name ?? "Desconocido"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {new Date(auditInfo.lastBaja.created_at).toLocaleDateString("es-PE")}
+                  </p>
+                </div>
+              )}
+              {disfraz.deactivated_reason && (
+                <div className="mt-2 p-3 rounded-md bg-destructive/5 border border-destructive/20">
                   <p className="text-xs font-medium text-destructive">Motivo de baja</p>
                   <p className="text-sm mt-0.5">{disfraz.deactivated_reason}</p>
                 </div>

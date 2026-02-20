@@ -319,6 +319,7 @@ export type Database = {
         | "otros"
         | "vestuario"
         | "disfraz"
+        | "muñeco"
       disfraz_condicion: "nuevo" | "bueno" | "desgastado" | "dañado"
       disfraz_estado_general:
         | "disponible"
@@ -465,6 +466,7 @@ export const Constants = {
         "otros",
         "vestuario",
         "disfraz",
+        "muñeco",
       ],
       disfraz_condicion: ["nuevo", "bueno", "desgastado", "dañado"],
       disfraz_estado_general: [

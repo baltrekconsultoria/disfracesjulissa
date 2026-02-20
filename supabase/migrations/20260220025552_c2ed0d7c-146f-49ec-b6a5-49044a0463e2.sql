@@ -1,0 +1,1 @@
+ALTER TYPE disfraz_categoria ADD VALUE IF NOT EXISTS 'muñeco';

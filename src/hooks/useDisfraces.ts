@@ -315,7 +315,7 @@ export function useDeletePieza() {
 }
 
 export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
-  { value: "disfraz" as DisfrazCategoria, label: "Disfraz" },
+  { value: "vestuario" as DisfrazCategoria, label: "Vestuario" },
   { value: "muñeco" as DisfrazCategoria, label: "Muñeco" },
 ];
 

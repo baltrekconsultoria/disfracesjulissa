@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type UbicacionTipo = "almacen" | "piso" | "cuarto";
+export type UbicacionTipo = "almacen" | "piso" | "bloque" | "seccion" | "sector";
 
 export interface Ubicacion {
   id: string;
@@ -25,14 +25,18 @@ export interface UbicacionInsert {
 export const UBICACION_TIPOS: { value: UbicacionTipo; label: string }[] = [
   { value: "almacen", label: "Almacén" },
   { value: "piso", label: "Piso" },
-  { value: "cuarto", label: "Cuarto" },
+  { value: "bloque", label: "Bloque" },
+  { value: "seccion", label: "Sección" },
+  { value: "sector", label: "Sector" },
 ];
 
-// Hierarchy rules: almacen is root, piso under almacen, cuarto under piso
+// Hierarchy rules: almacen > piso > bloque > seccion > sector
 export const CHILD_TIPO: Record<UbicacionTipo, UbicacionTipo | null> = {
   almacen: "piso",
-  piso: "cuarto",
-  cuarto: null,
+  piso: "bloque",
+  bloque: "seccion",
+  seccion: "sector",
+  sector: null,
 };
 
 export function useUbicaciones() {

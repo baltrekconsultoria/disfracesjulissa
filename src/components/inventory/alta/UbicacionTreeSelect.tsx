@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, ChevronDown, Building2, Layers, DoorOpen, Check } from "lucide-react";
+import { ChevronRight, ChevronDown, Building2, Layers, LayoutGrid, Grid3X3, MapPin, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUbicaciones, buildTree, type Ubicacion } from "@/hooks/useUbicaciones";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,7 +9,9 @@ type TreeNode = Ubicacion & { children: TreeNode[] };
 const ICONS: Record<string, React.ElementType> = {
   almacen: Building2,
   piso: Layers,
-  cuarto: DoorOpen,
+  bloque: LayoutGrid,
+  seccion: Grid3X3,
+  sector: MapPin,
 };
 
 interface NodeProps {
@@ -22,7 +24,7 @@ interface NodeProps {
 
 function TreeNodeItem({ node, selected, onSelect, expanded, toggle }: NodeProps) {
   const Icon = ICONS[node.tipo] ?? Building2;
-  const isCuarto = node.tipo === "cuarto";
+  const isCuarto = node.tipo === "sector";
   const isExpanded = expanded.has(node.id);
   const isSelected = selected === node.id;
   const hasChildren = node.children.length > 0;

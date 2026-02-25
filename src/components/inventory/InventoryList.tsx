@@ -76,7 +76,7 @@ export default function InventoryList() {
 
   // Data
   const { data: ubicaciones } = useUbicaciones();
-  const cuartos = ubicaciones?.filter((u) => u.tipo === "cuarto") ?? [];
+  const cuartos = ubicaciones?.filter((u) => u.tipo === "sector") ?? [];
 
   const { data, isLoading, isError, error, isFetching } = useDisfraces({
     page, pageSize: PAGE_SIZE,

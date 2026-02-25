@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
-  CATEGORIAS, GENEROS, CONDICIONES,
+  CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion,
@@ -258,7 +258,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 </div>
                 <div>
                   <Label>Subcategoría</Label>
-                  <Input placeholder="Superhéroe, Princesa..." value={form.subcategoria} onChange={(e) => set("subcategoria", e.target.value.toUpperCase())} />
+                  <Select value={form.subcategoria} onValueChange={(v) => set("subcategoria", v)}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                    <SelectContent>{SUBCATEGORIAS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4">

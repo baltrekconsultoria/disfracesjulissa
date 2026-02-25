@@ -328,7 +328,13 @@ export type Database = {
         | "baja"
       disfraz_genero: "masculino" | "femenino" | "unisex"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
-      ubicacion_tipo: "almacen" | "piso" | "cuarto"
+      ubicacion_tipo:
+        | "almacen"
+        | "piso"
+        | "cuarto"
+        | "bloque"
+        | "seccion"
+        | "sector"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -477,7 +483,14 @@ export const Constants = {
       ],
       disfraz_genero: ["masculino", "femenino", "unisex"],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
-      ubicacion_tipo: ["almacen", "piso", "cuarto"],
+      ubicacion_tipo: [
+        "almacen",
+        "piso",
+        "cuarto",
+        "bloque",
+        "seccion",
+        "sector",
+      ],
     },
   },
 } as const

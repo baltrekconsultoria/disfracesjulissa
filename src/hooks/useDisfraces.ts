@@ -371,10 +371,14 @@ export const TEMPORADAS: string[] = [
 ];
 
 export const GENEROS: { value: DisfrazGenero; label: string }[] = [
-  { value: "masculino", label: "Masculino" },
-  { value: "femenino", label: "Femenino" },
-  { value: "unisex", label: "Unisex" },
+  { value: "adulto" as DisfrazGenero, label: "Adulto" },
+  { value: "niño" as DisfrazGenero, label: "Niño" },
 ];
+
+export const TALLAS_POR_GENERO: Record<string, string[]> = {
+  adulto: ["XS", "S", "M", "L", "XL", "XXL"],
+  niño: ["2", "4", "6", "8", "10", "12", "14", "16"],
+};
 
 export const CONDICIONES: { value: DisfrazCondicion; label: string }[] = [
   { value: "nuevo", label: "Nuevo" },

@@ -360,6 +360,16 @@ export const SUBCATEGORIAS: string[] = [
   "VIRREYNAL",
 ];
 
+export const TEMPORADAS: string[] = [
+  "28 DE JULIO",
+  "CARNAVAL",
+  "HALLOWEEN",
+  "NAVIDAD",
+  "PRIMAVERA",
+  "SAN VALENTIN",
+  "SEMANA SANTA",
+];
+
 export const GENEROS: { value: DisfrazGenero; label: string }[] = [
   { value: "masculino", label: "Masculino" },
   { value: "femenino", label: "Femenino" },

@@ -326,7 +326,7 @@ export type Database = {
         | "incompleto"
         | "no_disponible"
         | "baja"
-      disfraz_genero: "masculino" | "femenino" | "unisex"
+      disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
       ubicacion_tipo:
         | "almacen"
@@ -481,7 +481,7 @@ export const Constants = {
         "no_disponible",
         "baja",
       ],
-      disfraz_genero: ["masculino", "femenino", "unisex"],
+      disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
       ubicacion_tipo: [
         "almacen",

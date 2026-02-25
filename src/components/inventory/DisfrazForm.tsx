@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
-  CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS,
+  CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion,
@@ -43,7 +43,7 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "disfraz", subcategoria: "", genero: "unisex",
+  nombre: "", categoria: "disfraz", subcategoria: "", genero: "adulto",
   talla: "", temporada: "", ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
 };
@@ -108,7 +108,12 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   }, [existingPiezas, open, isEditing]);
 
   const set = <K extends keyof FormData>(key: K, value: FormData[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      // Reset talla when genero changes
+      if (key === "genero") next.talla = "";
+      return next;
+    });
     setErrors((prev) => { const next = { ...prev }; delete next[key]; return next; });
   };
 
@@ -274,7 +279,14 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 </div>
                 <div>
                   <Label>Talla</Label>
-                  <Input placeholder="M, L, 4-6 años..." value={form.talla} onChange={(e) => set("talla", e.target.value.toUpperCase())} />
+                  <Select value={form.talla} onValueChange={(v) => set("talla", v)}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                    <SelectContent>
+                      {(TALLAS_POR_GENERO[form.genero] ?? []).map((t) => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label>Temporada</Label>

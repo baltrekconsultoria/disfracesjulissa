@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, Building2, Layers, DoorOpen } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, Building2, Layers, LayoutGrid, Grid3X3, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,7 +22,9 @@ import { cn } from "@/lib/utils";
 const TIPO_ICON: Record<UbicacionTipo, typeof Building2> = {
   almacen: Building2,
   piso: Layers,
-  cuarto: DoorOpen,
+  bloque: LayoutGrid,
+  seccion: Grid3X3,
+  sector: MapPin,
 };
 
 type TreeNode = Ubicacion & { children: TreeNode[] };
@@ -141,7 +143,7 @@ export default function UbicacionesTree() {
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Ubicaciones</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gestiona almacenes, pisos y cuartos. Solo los cuartos pueden asignarse a disfraces.
+            Gestiona almacenes, pisos, bloques, secciones y sectores. Solo los sectores pueden asignarse a disfraces.
           </p>
         </div>
         <Button onClick={() => openCreate(null, "almacen")}>

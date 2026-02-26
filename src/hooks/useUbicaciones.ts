@@ -47,7 +47,8 @@ export function useUbicaciones() {
         .from("ubicaciones")
         .select("*")
         .eq("activo", true)
-        .order("path");
+        .order("path")
+        .range(0, 4999);
       if (error) throw error;
       return data as Ubicacion[];
     },

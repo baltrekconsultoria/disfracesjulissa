@@ -43,14 +43,28 @@ export function useUbicaciones() {
   return useQuery({
     queryKey: ["ubicaciones"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("ubicaciones")
-        .select("*")
-        .eq("activo", true)
-        .order("path")
-        .range(0, 4999);
-      if (error) throw error;
-      return data as Ubicacion[];
+      const allData: Ubicacion[] = [];
+      let offset = 0;
+      const batchSize = 1000;
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from("ubicaciones")
+          .select("*")
+          .eq("activo", true)
+          .order("path")
+          .range(offset, offset + batchSize - 1);
+        if (error) throw error;
+        if (data && data.length > 0) {
+          allData.push(...(data as Ubicacion[]));
+          offset += batchSize;
+          hasMore = data.length === batchSize;
+        } else {
+          hasMore = false;
+        }
+      }
+      return allData;
     },
   });
 }

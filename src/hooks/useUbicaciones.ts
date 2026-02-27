@@ -128,6 +128,10 @@ export function useSoftDeleteUbicacion() {
   });
 }
 
+function naturalSort(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
 /** Build tree structure from flat list */
 export function buildTree(ubicaciones: Ubicacion[]): (Ubicacion & { children: Ubicacion[] })[] {
   const map = new Map<string, Ubicacion & { children: Ubicacion[] }>();
@@ -142,6 +146,11 @@ export function buildTree(ubicaciones: Ubicacion[]): (Ubicacion & { children: Ub
       roots.push(node);
     }
   });
+
+  map.forEach((node) => {
+    node.children.sort((a, b) => naturalSort(a.nombre, b.nombre));
+  });
+  roots.sort((a, b) => naturalSort(a.nombre, b.nombre));
 
   return roots;
 }

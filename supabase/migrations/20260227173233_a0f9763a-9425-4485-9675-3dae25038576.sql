@@ -1,0 +1,1 @@
+ALTER SEQUENCE disfraces_sku_seq RESTART WITH 1;

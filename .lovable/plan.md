@@ -1,30 +1,33 @@
 
 
-## Problema
+## Problem
 
-En `UbicacionTreeSelect.tsx`, la línea 27 restringe la selección solo a nodos de tipo `"sector"`:
+The tree sorts sections lexicographically by `path` (Sección 1, Sección 10, Sección 11... instead of Sección 1, Sección 2, Sección 3...). This is because the query uses `.order("path")` and path is text-based.
+
+## Solution
+
+Add a natural sort comparator to the `buildTree` function so that children are sorted numerically. This is a client-side fix — sort each node's children using a natural sort that extracts numbers from names.
+
+### Changes
+
+**File: `src/hooks/useUbicaciones.ts`**
+
+1. Add a `naturalSort` helper function that compares strings by extracting numeric parts for proper numerical ordering.
+2. Update `buildTree` to sort each node's `children` array and the `roots` array using this comparator.
 
 ```typescript
-const isCuarto = node.tipo === "sector";
+function naturalSort(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
 ```
 
-Esto impide seleccionar bloques o secciones cuando no tienen hijos configurados. El usuario necesita poder seleccionar **cualquier nodo hoja** (sin hijos), independientemente de su tipo.
-
-## Cambio
-
-**`src/components/inventory/alta/UbicacionTreeSelect.tsx`** — Cambiar la lógica de selección para que un nodo sea seleccionable cuando **no tiene hijos** (es nodo hoja), en lugar de verificar si es tipo `"sector"`:
-
+Then in `buildTree`, after building the tree, sort children:
 ```typescript
-// Línea 27: Reemplazar
-const isCuarto = node.tipo === "sector";
-// Por
-const isLeaf = node.children.length === 0;
+map.forEach((node) => {
+  node.children.sort((a, b) => naturalSort(a.nombre, b.nombre));
+});
+roots.sort((a, b) => naturalSort(a.nombre, b.nombre));
 ```
 
-Y actualizar las referencias a `isCuarto` por `isLeaf` en las líneas 37-38 y 44:
-
-- Línea 37-38: El estilo de cursor clickable se aplica a nodos hoja
-- Línea 44: El click para seleccionar se aplica a nodos hoja
-
-Esto permitirá seleccionar el último subnivel disponible: si un bloque no tiene secciones, se podrá seleccionar directamente; si tiene secciones pero no sectores, se selecciona la sección; y si tiene sectores, se selecciona el sector.
+This ensures Sección 1, 2, 3... 9, 10, 11... in correct numerical order, and also sorts sectors (A, B, C...) and blocks alphabetically. No database changes needed.
 

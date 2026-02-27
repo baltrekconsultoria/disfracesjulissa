@@ -1,41 +1,30 @@
 
 
-## Diagnóstico
+## Problema
 
-El código ya tiene `.range(0, 4999)` aplicado, pero la solicitud de red capturada en tu navegador **no incluye el header Range**, lo que indica que estás viendo una versión cacheada de la página anterior al cambio. 
-
-Sin embargo, para hacerlo más robusto y evitar que esto vuelva a pasar si los datos crecen, voy a implementar una función de paginación automática.
-
-## Cambios
-
-**`src/hooks/useUbicaciones.ts`** — Reemplazar la consulta simple con una función `fetchAllRows` que pagina automáticamente en lotes de 1000:
+En `UbicacionTreeSelect.tsx`, la línea 27 restringe la selección solo a nodos de tipo `"sector"`:
 
 ```typescript
-queryFn: async () => {
-  const allData: Ubicacion[] = [];
-  let offset = 0;
-  const batchSize = 1000;
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await supabase
-      .from("ubicaciones")
-      .select("*")
-      .eq("activo", true)
-      .order("path")
-      .range(offset, offset + batchSize - 1);
-    if (error) throw error;
-    if (data && data.length > 0) {
-      allData.push(...(data as Ubicacion[]));
-      offset += batchSize;
-      hasMore = data.length === batchSize;
-    } else {
-      hasMore = false;
-    }
-  }
-  return allData;
-},
+const isCuarto = node.tipo === "sector";
 ```
 
-Esto garantiza que **todos** los registros se carguen sin importar el volumen, y Piso 1 y Piso 4 aparecerán correctamente. Después de aplicar el cambio, refresca la página para ver los resultados.
+Esto impide seleccionar bloques o secciones cuando no tienen hijos configurados. El usuario necesita poder seleccionar **cualquier nodo hoja** (sin hijos), independientemente de su tipo.
+
+## Cambio
+
+**`src/components/inventory/alta/UbicacionTreeSelect.tsx`** — Cambiar la lógica de selección para que un nodo sea seleccionable cuando **no tiene hijos** (es nodo hoja), en lugar de verificar si es tipo `"sector"`:
+
+```typescript
+// Línea 27: Reemplazar
+const isCuarto = node.tipo === "sector";
+// Por
+const isLeaf = node.children.length === 0;
+```
+
+Y actualizar las referencias a `isCuarto` por `isLeaf` en las líneas 37-38 y 44:
+
+- Línea 37-38: El estilo de cursor clickable se aplica a nodos hoja
+- Línea 44: El click para seleccionar se aplica a nodos hoja
+
+Esto permitirá seleccionar el último subnivel disponible: si un bloque no tiene secciones, se podrá seleccionar directamente; si tiene secciones pero no sectores, se selecciona la sección; y si tiene sectores, se selecciona el sector.
 

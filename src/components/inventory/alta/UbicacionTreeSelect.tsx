@@ -24,7 +24,7 @@ interface NodeProps {
 
 function TreeNodeItem({ node, selected, onSelect, expanded, toggle }: NodeProps) {
   const Icon = ICONS[node.tipo] ?? Building2;
-  const isCuarto = node.tipo === "sector";
+  const isLeaf = node.children.length === 0;
   const isExpanded = expanded.has(node.id);
   const isSelected = selected === node.id;
   const hasChildren = node.children.length > 0;
@@ -34,14 +34,14 @@ function TreeNodeItem({ node, selected, onSelect, expanded, toggle }: NodeProps)
       <div
         className={cn(
           "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm transition-colors",
-          isCuarto
+          isLeaf
             ? "cursor-pointer hover:bg-accent/10"
             : "cursor-default text-muted-foreground",
           isSelected && "bg-primary/10 text-primary font-medium"
         )}
         style={{ paddingLeft: `${node.level * 20 + 8}px` }}
         onClick={() => {
-          if (isCuarto) onSelect(node.id, node.path);
+          if (isLeaf) onSelect(node.id, node.path);
           else if (hasChildren) toggle(node.id);
         }}
       >

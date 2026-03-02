@@ -1,0 +1,290 @@
+import { useState } from "react";
+import AppLayout from "@/components/layout/AppLayout";
+import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
+import { useDisfraces } from "@/hooks/useDisfraces";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock } from "lucide-react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+
+const ESTADO_COLORS: Record<string, string> = {
+  reservado: "bg-info/10 text-info border-info/20",
+  activo: "bg-warning/10 text-warning border-warning/20",
+  devuelto: "bg-success/10 text-success border-success/20",
+  vencido: "bg-destructive/10 text-destructive border-destructive/20",
+};
+
+// Search active rentals by SKU
+function useAlquilerActivoPorSKU(sku: string) {
+  return useQuery({
+    queryKey: ["alquiler-activo-sku", sku],
+    enabled: sku.length >= 2,
+    queryFn: async () => {
+      // First find disfraces matching the SKU
+      const { data: disfraces } = await supabase
+        .from("disfraces")
+        .select("id, sku, nombre, talla, categoria")
+        .ilike("sku", `%${sku}%`)
+        .limit(10);
+
+      if (!disfraces || disfraces.length === 0) return [];
+
+      const ids = disfraces.map((d) => d.id);
+
+      // Find active alquileres for those disfraces
+      const { data: alquileres } = await supabase
+        .from("alquileres")
+        .select("*, clientes(nombre, dni, telefono)")
+        .in("disfraz_id", ids)
+        .in("estado", ["activo", "reservado"]);
+
+      if (!alquileres) return [];
+
+      // Merge disfraz info
+      return alquileres.map((a) => {
+        const disfraz = disfraces.find((d) => d.id === a.disfraz_id);
+        return { ...a, disfraz };
+      });
+    },
+  });
+}
+
+export default function Recepcion() {
+  const [page, setPage] = useState(0);
+  const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("");
+  const [searchSKU, setSearchSKU] = useState("");
+  const [selectedAlquiler, setSelectedAlquiler] = useState<any | null>(null);
+  const [fechaDevolucion, setFechaDevolucion] = useState<Date>(new Date());
+  const [comentarios, setComentarios] = useState("");
+
+  const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
+  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "devuelto" });
+  const devolucion = useDevolucionAlquiler();
+
+  const handleSelectAlquiler = (alquiler: any) => {
+    setSelectedAlquiler(alquiler);
+    setSearchSKU("");
+  };
+
+  const handleRegistrarIngreso = async () => {
+    if (!selectedAlquiler) return;
+    await devolucion.mutateAsync({
+      id: selectedAlquiler.id,
+      disfrazId: selectedAlquiler.disfraz_id,
+      fechaDevolucionReal: fechaDevolucion.toISOString(),
+      comentarios,
+    });
+    setSelectedAlquiler(null);
+    setComentarios("");
+    setFechaDevolucion(new Date());
+  };
+
+  const totalPages = Math.ceil((historial?.count ?? 0) / 15);
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center gap-3">
+          <ClipboardCheck className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold">Recepción</h1>
+        </div>
+
+        {/* Reception Form */}
+        <Card className="border-primary/20">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <PackageCheck className="h-5 w-5" />
+              Registrar Ingreso de Devolución
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!selectedAlquiler ? (
+              <div>
+                <Label>Buscar por SKU o escanear QR</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Ingrese SKU del vestuario/muñeco..."
+                    value={searchSKU}
+                    onChange={(e) => setSearchSKU(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+                {resultados && resultados.length > 0 && searchSKU && (
+                  <div className="border rounded-md mt-2 max-h-48 overflow-y-auto divide-y">
+                    {resultados.map((r: any) => (
+                      <button
+                        key={r.id}
+                        className="w-full text-left px-4 py-3 hover:bg-muted transition-colors"
+                        onClick={() => handleSelectAlquiler(r)}
+                      >
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <p className="font-medium text-sm">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
+                            <p className="text-xs text-muted-foreground">Cliente: {r.clientes?.nombre} {r.clientes?.dni ? `(${r.clientes.dni})` : ""}</p>
+                          </div>
+                          <Badge variant="outline" className={ESTADO_COLORS[r.estado]}>
+                            {ALQUILER_ESTADOS.find((e) => e.value === r.estado)?.label}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
+                          {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {resultados && resultados.length === 0 && searchSKU.length >= 2 && (
+                  <p className="text-sm text-muted-foreground mt-2">No se encontraron alquileres activos para este SKU.</p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Selected rental card */}
+                <div className="bg-muted/50 rounded-lg p-4 border space-y-2">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold">{selectedAlquiler.disfraz?.sku} — {selectedAlquiler.disfraz?.nombre}</p>
+                      <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
+                        <User className="h-3.5 w-3.5" /> {selectedAlquiler.clientes?.nombre}
+                        {selectedAlquiler.clientes?.telefono && ` · Tel: ${selectedAlquiler.clientes.telefono}`}
+                      </p>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedAlquiler(null)}>Cambiar</Button>
+                  </div>
+                  <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {format(new Date(selectedAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}</span>
+                    {selectedAlquiler.fecha_devolucion_esperada && (
+                      <span>Dev. esperada: {format(new Date(selectedAlquiler.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
+                    )}
+                    {selectedAlquiler.monto && <span>Monto: S/ {selectedAlquiler.monto}</span>}
+                  </div>
+                </div>
+
+                {/* Date and comments */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label>Fecha real de devolución</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn("w-full justify-start text-left font-normal", !fechaDevolucion && "text-muted-foreground")}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {fechaDevolucion ? format(fechaDevolucion, "PPP", { locale: es }) : "Seleccionar fecha"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={fechaDevolucion}
+                          onSelect={(d) => d && setFechaDevolucion(d)}
+                          initialFocus
+                          className={cn("p-3 pointer-events-auto")}
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div>
+                    <Label>Comentarios (estado al recibir)</Label>
+                    <Textarea
+                      placeholder="Ej: Sin daños aparentes, limpio. / Faltan accesorios, manchas en manga..."
+                      value={comentarios}
+                      onChange={(e) => setComentarios(e.target.value)}
+                      rows={3}
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  className="w-full"
+                  size="lg"
+                  onClick={handleRegistrarIngreso}
+                  disabled={devolucion.isPending}
+                >
+                  <PackageCheck className="h-4 w-4 mr-2" />
+                  {devolucion.isPending ? "Registrando..." : "Registrar Ingreso"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* History */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Historial de Recepciones</h2>
+            <Select value={estadoFilter || "devuelto"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
+              <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ALQUILER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="border rounded-lg">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha Devolución</TableHead>
+                  <TableHead>Disfraz</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Comentarios</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+                ) : historial?.data.length === 0 ? (
+                  <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Sin recepciones registradas</TableCell></TableRow>
+                ) : (
+                  historial?.data.map((a) => (
+                    <TableRow key={a.id}>
+                      <TableCell className="text-sm">
+                        {a.fecha_devolucion_real ? format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es }) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-medium text-sm">{a.disfraces?.nombre}</p>
+                        <p className="text-xs text-muted-foreground">{a.disfraces?.sku}</p>
+                      </TableCell>
+                      <TableCell className="text-sm">{a.clientes?.nombre}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={ESTADO_COLORS[a.estado] || ""}>{ALQUILER_ESTADOS.find((e) => e.value === a.estado)?.label}</Badge>
+                      </TableCell>
+                      <TableCell className="text-sm max-w-[200px] truncate">{a.notas || "—"}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex justify-center gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
+              <span className="text-sm text-muted-foreground py-2">Página {page + 1} de {totalPages}</span>
+              <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Siguiente</Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

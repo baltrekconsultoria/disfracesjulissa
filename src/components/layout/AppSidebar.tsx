@@ -1,4 +1,4 @@
-import { Package, LayoutDashboard, Truck, RotateCcw, Sparkles, Wrench, QrCode, Building2, Users, LogOut } from "lucide-react";
+import { Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles, Wrench, QrCode, Building2, Users, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false },
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, adminOnly: true },
   { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false },
-  { icon: RotateCcw, label: "Alquileres", href: "/alquileres", disabled: false },
+  { icon: ClipboardCheck, label: "Recepción", href: "/recepcion", disabled: false },
   { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false },
   { icon: Wrench, label: "Taller", href: "/taller", disabled: false },
   { icon: QrCode, label: "Trazabilidad QR", href: "/trazabilidad", disabled: false },

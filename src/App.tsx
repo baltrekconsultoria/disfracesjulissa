@@ -8,6 +8,11 @@ import Ubicaciones from "./pages/Ubicaciones";
 import Usuarios from "./pages/Usuarios";
 import Login from "./pages/Login";
 import DisfrazPage from "./pages/DisfrazPage";
+import Movimientos from "./pages/Movimientos";
+import Alquileres from "./pages/Alquileres";
+import Lavanderia from "./pages/Lavanderia";
+import Taller from "./pages/Taller";
+import Trazabilidad from "./pages/Trazabilidad";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
@@ -32,6 +37,11 @@ const App = () => (
           <Route path="/ubicaciones" element={<ProtectedRoute><Ubicaciones /></ProtectedRoute>} />
           <Route path="/usuarios" element={<ProtectedRoute requireAdmin><Usuarios /></ProtectedRoute>} />
           <Route path="/disfraz/:id" element={<ProtectedRoute><DisfrazPage /></ProtectedRoute>} />
+          <Route path="/movimientos" element={<ProtectedRoute><Movimientos /></ProtectedRoute>} />
+          <Route path="/alquileres" element={<ProtectedRoute><Alquileres /></ProtectedRoute>} />
+          <Route path="/lavanderia" element={<ProtectedRoute><Lavanderia /></ProtectedRoute>} />
+          <Route path="/taller" element={<ProtectedRoute><Taller /></ProtectedRoute>} />
+          <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

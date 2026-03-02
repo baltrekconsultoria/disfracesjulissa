@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      alquileres: {
+        Row: {
+          cliente_id: string
+          created_at: string
+          disfraz_id: string
+          estado: Database["public"]["Enums"]["alquiler_estado"]
+          fecha_devolucion_esperada: string | null
+          fecha_devolucion_real: string | null
+          fecha_salida: string
+          garantia: number | null
+          id: string
+          monto: number | null
+          notas: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cliente_id: string
+          created_at?: string
+          disfraz_id: string
+          estado?: Database["public"]["Enums"]["alquiler_estado"]
+          fecha_devolucion_esperada?: string | null
+          fecha_devolucion_real?: string | null
+          fecha_salida?: string
+          garantia?: number | null
+          id?: string
+          monto?: number | null
+          notas?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          cliente_id?: string
+          created_at?: string
+          disfraz_id?: string
+          estado?: Database["public"]["Enums"]["alquiler_estado"]
+          fecha_devolucion_esperada?: string | null
+          fecha_devolucion_real?: string | null
+          fecha_salida?: string
+          garantia?: number | null
+          id?: string
+          monto?: number | null
+          notas?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alquileres_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alquileres_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           accion: Database["public"]["Enums"]["audit_accion"]
@@ -44,6 +107,45 @@ export type Database = {
           entidad_id?: string
           id?: string
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      clientes: {
+        Row: {
+          activo: boolean
+          created_at: string
+          direccion: string | null
+          dni: string | null
+          email: string | null
+          id: string
+          nombre: string
+          notas: string | null
+          telefono: string | null
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          direccion?: string | null
+          dni?: string | null
+          email?: string | null
+          id?: string
+          nombre: string
+          notas?: string | null
+          telefono?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          direccion?: string | null
+          dni?: string | null
+          email?: string | null
+          id?: string
+          nombre?: string
+          notas?: string | null
+          telefono?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -123,6 +225,180 @@ export type Database = {
             columns: ["ubicacion_id"]
             isOneToOne: false
             referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      movimientos: {
+        Row: {
+          created_at: string
+          disfraz_id: string
+          id: string
+          motivo: string | null
+          tipo: Database["public"]["Enums"]["movimiento_tipo"]
+          ubicacion_destino_id: string | null
+          ubicacion_origen_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          disfraz_id: string
+          id?: string
+          motivo?: string | null
+          tipo: Database["public"]["Enums"]["movimiento_tipo"]
+          ubicacion_destino_id?: string | null
+          ubicacion_origen_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          disfraz_id?: string
+          id?: string
+          motivo?: string | null
+          tipo?: Database["public"]["Enums"]["movimiento_tipo"]
+          ubicacion_destino_id?: string | null
+          ubicacion_origen_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "movimientos_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimientos_ubicacion_destino_id_fkey"
+            columns: ["ubicacion_destino_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimientos_ubicacion_origen_id_fkey"
+            columns: ["ubicacion_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ordenes_lavanderia: {
+        Row: {
+          comentarios: string | null
+          created_at: string
+          disfraz_id: string
+          estado: Database["public"]["Enums"]["orden_lavanderia_estado"]
+          fecha_ingreso: string
+          fecha_salida_estimada: string | null
+          fecha_salida_real: string | null
+          id: string
+          prioridad: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          tipo_lavado: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          comentarios?: string | null
+          created_at?: string
+          disfraz_id: string
+          estado?: Database["public"]["Enums"]["orden_lavanderia_estado"]
+          fecha_ingreso?: string
+          fecha_salida_estimada?: string | null
+          fecha_salida_real?: string | null
+          id?: string
+          prioridad?: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          tipo_lavado?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          comentarios?: string | null
+          created_at?: string
+          disfraz_id?: string
+          estado?: Database["public"]["Enums"]["orden_lavanderia_estado"]
+          fecha_ingreso?: string
+          fecha_salida_estimada?: string | null
+          fecha_salida_real?: string | null
+          id?: string
+          prioridad?: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          tipo_lavado?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ordenes_lavanderia_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ordenes_taller: {
+        Row: {
+          comentarios: string | null
+          costo: number | null
+          created_at: string
+          disfraz_id: string
+          estado: Database["public"]["Enums"]["orden_taller_estado"]
+          fecha_ingreso: string
+          fecha_salida_estimada: string | null
+          fecha_salida_real: string | null
+          id: string
+          origen: Database["public"]["Enums"]["orden_taller_origen"]
+          pieza_id: string | null
+          tipo_trabajo: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          comentarios?: string | null
+          costo?: number | null
+          created_at?: string
+          disfraz_id: string
+          estado?: Database["public"]["Enums"]["orden_taller_estado"]
+          fecha_ingreso?: string
+          fecha_salida_estimada?: string | null
+          fecha_salida_real?: string | null
+          id?: string
+          origen?: Database["public"]["Enums"]["orden_taller_origen"]
+          pieza_id?: string | null
+          tipo_trabajo?: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          comentarios?: string | null
+          costo?: number | null
+          created_at?: string
+          disfraz_id?: string
+          estado?: Database["public"]["Enums"]["orden_taller_estado"]
+          fecha_ingreso?: string
+          fecha_salida_estimada?: string | null
+          fecha_salida_real?: string | null
+          id?: string
+          origen?: Database["public"]["Enums"]["orden_taller_origen"]
+          pieza_id?: string | null
+          tipo_trabajo?: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ordenes_taller_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordenes_taller_pieza_id_fkey"
+            columns: ["pieza_id"]
+            isOneToOne: false
+            referencedRelation: "piezas"
             referencedColumns: ["id"]
           },
         ]
@@ -309,6 +585,7 @@ export type Database = {
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
+      alquiler_estado: "reservado" | "activo" | "devuelto" | "vencido"
       app_role: "admin" | "usuario"
       audit_accion: "CREATE" | "UPDATE" | "SOFT_DELETE"
       disfraz_categoria:
@@ -327,6 +604,24 @@ export type Database = {
         | "no_disponible"
         | "baja"
       disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
+      movimiento_tipo:
+        | "entrada"
+        | "salida"
+        | "transferencia"
+        | "envio_lavanderia"
+        | "retorno_lavanderia"
+        | "envio_taller"
+        | "retorno_taller"
+      orden_lavanderia_estado: "pendiente" | "en_proceso" | "completado"
+      orden_lavanderia_prioridad: "normal" | "urgente"
+      orden_taller_estado: "pendiente" | "en_reparacion" | "completado"
+      orden_taller_origen: "lavanderia" | "devolucion" | "inspeccion"
+      orden_taller_tipo_trabajo:
+        | "costura"
+        | "parche"
+        | "reemplazo"
+        | "limpieza_profunda"
+        | "otro"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
       ubicacion_tipo:
         | "almacen"
@@ -462,6 +757,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      alquiler_estado: ["reservado", "activo", "devuelto", "vencido"],
       app_role: ["admin", "usuario"],
       audit_accion: ["CREATE", "UPDATE", "SOFT_DELETE"],
       disfraz_categoria: [
@@ -482,6 +778,26 @@ export const Constants = {
         "baja",
       ],
       disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
+      movimiento_tipo: [
+        "entrada",
+        "salida",
+        "transferencia",
+        "envio_lavanderia",
+        "retorno_lavanderia",
+        "envio_taller",
+        "retorno_taller",
+      ],
+      orden_lavanderia_estado: ["pendiente", "en_proceso", "completado"],
+      orden_lavanderia_prioridad: ["normal", "urgente"],
+      orden_taller_estado: ["pendiente", "en_reparacion", "completado"],
+      orden_taller_origen: ["lavanderia", "devolucion", "inspeccion"],
+      orden_taller_tipo_trabajo: [
+        "costura",
+        "parche",
+        "reemplazo",
+        "limpieza_profunda",
+        "otro",
+      ],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
       ubicacion_tipo: [
         "almacen",

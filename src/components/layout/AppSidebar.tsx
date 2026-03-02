@@ -9,11 +9,11 @@ const NAV_ITEMS = [
   { icon: Package, label: "Inventario", href: "/", disabled: false },
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false },
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, adminOnly: true },
-  { icon: Truck, label: "Movimientos", href: "#", disabled: true },
-  { icon: RotateCcw, label: "Alquileres", href: "#", disabled: true },
-  { icon: Sparkles, label: "Lavandería", href: "#", disabled: true },
-  { icon: Wrench, label: "Taller", href: "#", disabled: true },
-  { icon: QrCode, label: "Trazabilidad QR", href: "#", disabled: true },
+  { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false },
+  { icon: RotateCcw, label: "Alquileres", href: "/alquileres", disabled: false },
+  { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false },
+  { icon: Wrench, label: "Taller", href: "/taller", disabled: false },
+  { icon: QrCode, label: "Trazabilidad QR", href: "/trazabilidad", disabled: false },
 ];
 
 export default function AppSidebar() {

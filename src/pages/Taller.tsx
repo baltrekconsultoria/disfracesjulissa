@@ -1,0 +1,208 @@
+import { useState } from "react";
+import AppLayout from "@/components/layout/AppLayout";
+import { useTaller, useCreateOrdenTaller, useCompletarTaller, TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES, type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen } from "@/hooks/useTaller";
+import { useDisfraces, usePiezas } from "@/hooks/useDisfraces";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Wrench, CheckCircle2 } from "lucide-react";
+import { format, differenceInDays } from "date-fns";
+import { es } from "date-fns/locale";
+
+const ESTADO_COLORS: Record<string, string> = {
+  pendiente: "bg-warning/10 text-warning border-warning/20",
+  en_reparacion: "bg-info/10 text-info border-info/20",
+  completado: "bg-success/10 text-success border-success/20",
+};
+
+export default function Taller() {
+  const [page, setPage] = useState(0);
+  const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
+  const [openNew, setOpenNew] = useState(false);
+
+  const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter });
+  const createOrden = useCreateOrdenTaller();
+  const completar = useCompletarTaller();
+
+  const [form, setForm] = useState({
+    disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16),
+    tipo_trabajo: "otro" as OrdenTallerTipoTrabajo, comentarios: "", costo: "", origen: "inspeccion" as OrdenTallerOrigen,
+  });
+  const [disfrazSearch, setDisfrazSearch] = useState("");
+  const { data: disfrazResults } = useDisfraces({ page: 0, pageSize: 10, search: disfrazSearch, soloActivos: true });
+  const { data: piezas } = usePiezas(form.disfraz_id || null);
+
+  const handleSubmit = async () => {
+    if (!form.disfraz_id) return;
+    await createOrden.mutateAsync({
+      disfraz_id: form.disfraz_id,
+      pieza_id: form.pieza_id || null,
+      fecha_ingreso: form.fecha_ingreso ? new Date(form.fecha_ingreso).toISOString() : undefined,
+      tipo_trabajo: form.tipo_trabajo,
+      comentarios: form.comentarios || null,
+      costo: form.costo ? parseFloat(form.costo) : null,
+      origen: form.origen,
+    });
+    setOpenNew(false);
+    setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion" });
+    setDisfrazSearch("");
+  };
+
+  const totalPages = Math.ceil((data?.count ?? 0) / 20);
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Wrench className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold">Taller</h1>
+          </div>
+          <Dialog open={openNew} onOpenChange={setOpenNew}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-2" />Enviar a Taller</Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader><DialogTitle>Enviar a Taller</DialogTitle></DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label>Disfraz</Label>
+                  <Input placeholder="Buscar por SKU o nombre..." value={disfrazSearch} onChange={(e) => setDisfrazSearch(e.target.value)} />
+                  {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
+                    <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
+                      {disfrazResults.data.map((d) => (
+                        <button key={d.id} className="w-full text-left px-3 py-2 hover:bg-muted text-sm" onClick={() => { setForm({ ...form, disfraz_id: d.id, pieza_id: "" }); setDisfrazSearch(`${d.sku} - ${d.nombre}`); }}>
+                          {d.sku} — {d.nombre}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {form.disfraz_id && piezas && piezas.length > 0 && (
+                  <div>
+                    <Label>Pieza (opcional)</Label>
+                    <Select value={form.pieza_id} onValueChange={(v) => setForm({ ...form, pieza_id: v })}>
+                      <SelectTrigger><SelectValue placeholder="Seleccionar pieza" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Sin pieza específica</SelectItem>
+                        {piezas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre_pieza} ({p.estado_pieza})</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div>
+                  <Label>Fecha de Ingreso</Label>
+                  <Input type="datetime-local" value={form.fecha_ingreso} onChange={(e) => setForm({ ...form, fecha_ingreso: e.target.value })} />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Tipo de Trabajo</Label>
+                    <Select value={form.tipo_trabajo} onValueChange={(v) => setForm({ ...form, tipo_trabajo: v as OrdenTallerTipoTrabajo })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {TALLER_TIPOS_TRABAJO.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Origen</Label>
+                    <Select value={form.origen} onValueChange={(v) => setForm({ ...form, origen: v as OrdenTallerOrigen })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {TALLER_ORIGENES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label>Costo (S/) — opcional</Label>
+                  <Input type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Comentarios / Descripción de Imperfección</Label>
+                  <Textarea value={form.comentarios} onChange={(e) => setForm({ ...form, comentarios: e.target.value })} placeholder="Describir la imperfección y el trabajo a realizar..." />
+                </div>
+                <Button className="w-full" onClick={handleSubmit} disabled={!form.disfraz_id || createOrden.isPending}>
+                  {createOrden.isPending ? "Enviando..." : "Enviar a Taller"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="flex gap-3">
+          <Select value={estadoFilter} onValueChange={(v) => { setEstadoFilter(v as OrdenTallerEstado | ""); setPage(0); }}>
+            <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Todos</SelectItem>
+              {TALLER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="border rounded-lg">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha Ingreso</TableHead>
+                <TableHead>Disfraz</TableHead>
+                <TableHead>Pieza</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead>Días</TableHead>
+                <TableHead>Comentarios</TableHead>
+                <TableHead>Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+              ) : data?.data.length === 0 ? (
+                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Sin órdenes de taller</TableCell></TableRow>
+              ) : (
+                data?.data.map((o) => {
+                  const dias = o.fecha_salida_real
+                    ? differenceInDays(new Date(o.fecha_salida_real), new Date(o.fecha_ingreso))
+                    : differenceInDays(new Date(), new Date(o.fecha_ingreso));
+                  return (
+                    <TableRow key={o.id}>
+                      <TableCell className="text-sm">{format(new Date(o.fecha_ingreso), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
+                      <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
+                      <TableCell className="text-sm">{o.piezas?.nombre_pieza || "—"}</TableCell>
+                      <TableCell className="text-sm">{TALLER_TIPOS_TRABAJO.find((t) => t.value === o.tipo_trabajo)?.label}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{TALLER_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
+                      </TableCell>
+                      <TableCell className="text-sm font-medium">{dias}d</TableCell>
+                      <TableCell className="text-sm max-w-[180px] truncate">{o.comentarios || "—"}</TableCell>
+                      <TableCell>
+                        {o.estado !== "completado" && (
+                          <Button variant="outline" size="sm" onClick={() => completar.mutate({ id: o.id, disfrazId: o.disfraz_id, piezaId: o.pieza_id })} disabled={completar.isPending}>
+                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />Completar
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex justify-center gap-2">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
+            <span className="text-sm text-muted-foreground py-2">Página {page + 1} de {totalPages}</span>
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Siguiente</Button>
+          </div>
+        )}
+      </div>
+    </AppLayout>
+  );
+}

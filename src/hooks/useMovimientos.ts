@@ -1,6 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 
 export type MovimientoTipo =
   | "entrada"
@@ -20,18 +19,10 @@ export interface Movimiento {
   motivo: string | null;
   user_id: string;
   created_at: string;
-  disfraces?: { sku: string; nombre: string } | null;
+  disfraces?: { sku: string; nombre: string; estado_general: string } | null;
   ubicacion_origen?: { nombre: string; path: string } | null;
   ubicacion_destino?: { nombre: string; path: string } | null;
   profiles?: { nombre_completo: string } | null;
-}
-
-export interface MovimientoInsert {
-  disfraz_id: string;
-  tipo: MovimientoTipo;
-  ubicacion_origen_id?: string | null;
-  ubicacion_destino_id?: string | null;
-  motivo?: string | null;
 }
 
 export const MOVIMIENTO_TIPOS: { value: MovimientoTipo; label: string }[] = [
@@ -44,12 +35,19 @@ export const MOVIMIENTO_TIPOS: { value: MovimientoTipo; label: string }[] = [
   { value: "retorno_taller", label: "Retorno de Taller" },
 ];
 
+export const ESTADO_LABELS: Record<string, string> = {
+  disponible: "Disponible",
+  no_disponible: "No disponible",
+  incompleto: "Incompleto",
+  baja: "Baja",
+};
+
 export interface MovimientoFetchParams {
   page: number;
   pageSize: number;
   tipo?: MovimientoTipo | "";
-  disfrazId?: string;
   search?: string;
+  mesAnio?: string; // "YYYY-MM"
 }
 
 export function useMovimientos(params: MovimientoFetchParams) {
@@ -59,15 +57,20 @@ export function useMovimientos(params: MovimientoFetchParams) {
       let query = supabase
         .from("movimientos")
         .select(
-          "*, disfraces(sku, nombre), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre, path), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre, path)",
+          "*, disfraces(sku, nombre, estado_general), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre, path), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre, path)",
           { count: "exact" }
         );
 
       if (params.tipo) {
         query = query.eq("tipo", params.tipo);
       }
-      if (params.disfrazId) {
-        query = query.eq("disfraz_id", params.disfrazId);
+
+      // Date range filter by month
+      if (params.mesAnio) {
+        const [year, month] = params.mesAnio.split("-").map(Number);
+        const start = new Date(year, month - 1, 1).toISOString();
+        const end = new Date(year, month, 0, 23, 59, 59, 999).toISOString();
+        query = query.gte("created_at", start).lte("created_at", end);
       }
 
       const from = params.page * params.pageSize;
@@ -79,9 +82,21 @@ export function useMovimientos(params: MovimientoFetchParams) {
 
       if (error) throw error;
 
-      // Resolve user names
       const rows = data as any[];
-      const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))] as string[];
+
+      // Client-side search filter on disfraz sku/nombre
+      let filtered = rows;
+      if (params.search) {
+        const s = params.search.toLowerCase();
+        filtered = rows.filter(
+          (r) =>
+            r.disfraces?.sku?.toLowerCase().includes(s) ||
+            r.disfraces?.nombre?.toLowerCase().includes(s)
+        );
+      }
+
+      // Resolve user names
+      const userIds = [...new Set(filtered.map((r) => r.user_id).filter(Boolean))] as string[];
       if (userIds.length > 0) {
         const { data: profiles } = await supabase
           .from("profiles")
@@ -89,7 +104,7 @@ export function useMovimientos(params: MovimientoFetchParams) {
           .in("id", userIds);
         if (profiles) {
           const map = Object.fromEntries(profiles.map((p) => [p.id, p.nombre_completo]));
-          rows.forEach((r) => {
+          filtered.forEach((r) => {
             if (r.user_id && map[r.user_id]) {
               r.profiles = { nombre_completo: map[r.user_id] };
             }
@@ -97,28 +112,76 @@ export function useMovimientos(params: MovimientoFetchParams) {
         }
       }
 
-      return { data: rows as Movimiento[], count: count ?? 0 };
+      return { data: filtered as Movimiento[], count: count ?? 0 };
     },
     placeholderData: (prev) => prev,
   });
 }
 
-export function useCreateMovimiento() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (mov: MovimientoInsert) => {
-      const { data, error } = await supabase
-        .from("movimientos")
-        .insert(mov as any)
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Movimiento registrado");
-    },
-    onError: (e: Error) => toast.error("Error: " + e.message),
-  });
+export async function exportMovimientosCSV(params: Omit<MovimientoFetchParams, "page" | "pageSize">) {
+  let query = supabase
+    .from("movimientos")
+    .select(
+      "*, disfraces(sku, nombre, estado_general), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre)"
+    );
+
+  if (params.tipo) query = query.eq("tipo", params.tipo);
+  if (params.mesAnio) {
+    const [year, month] = params.mesAnio.split("-").map(Number);
+    const start = new Date(year, month - 1, 1).toISOString();
+    const end = new Date(year, month, 0, 23, 59, 59, 999).toISOString();
+    query = query.gte("created_at", start).lte("created_at", end);
+  }
+
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(5000);
+  if (error) throw error;
+
+  let rows = data as any[];
+  if (params.search) {
+    const s = params.search.toLowerCase();
+    rows = rows.filter(
+      (r) =>
+        r.disfraces?.sku?.toLowerCase().includes(s) ||
+        r.disfraces?.nombre?.toLowerCase().includes(s)
+    );
+  }
+
+  // Resolve user names
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))] as string[];
+  if (userIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, nombre_completo")
+      .in("id", userIds);
+    if (profiles) {
+      const map = Object.fromEntries(profiles.map((p) => [p.id, p.nombre_completo]));
+      rows.forEach((r) => {
+        if (r.user_id && map[r.user_id]) r.profiles = { nombre_completo: map[r.user_id] };
+      });
+    }
+  }
+
+  const tipoLabel = (t: string) => MOVIMIENTO_TIPOS.find((m) => m.value === t)?.label || t;
+  const header = "Fecha,Tipo,Disfraz,SKU,Origen,Destino,Usuario,Estado";
+  const csvRows = rows.map((r) =>
+    [
+      r.created_at,
+      tipoLabel(r.tipo),
+      `"${r.disfraces?.nombre || ""}"`,
+      r.disfraces?.sku || "",
+      `"${r.ubicacion_origen?.nombre || ""}"`,
+      `"${r.ubicacion_destino?.nombre || ""}"`,
+      `"${r.profiles?.nombre_completo || ""}"`,
+      ESTADO_LABELS[r.disfraces?.estado_general] || r.disfraces?.estado_general || "",
+    ].join(",")
+  );
+
+  const csv = [header, ...csvRows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `movimientos_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }

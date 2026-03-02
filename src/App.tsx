@@ -9,7 +9,7 @@ import Usuarios from "./pages/Usuarios";
 import Login from "./pages/Login";
 import DisfrazPage from "./pages/DisfrazPage";
 import Movimientos from "./pages/Movimientos";
-import Alquileres from "./pages/Alquileres";
+import Recepcion from "./pages/Recepcion";
 import Lavanderia from "./pages/Lavanderia";
 import Taller from "./pages/Taller";
 import Trazabilidad from "./pages/Trazabilidad";
@@ -38,7 +38,7 @@ const App = () => (
           <Route path="/usuarios" element={<ProtectedRoute requireAdmin><Usuarios /></ProtectedRoute>} />
           <Route path="/disfraz/:id" element={<ProtectedRoute><DisfrazPage /></ProtectedRoute>} />
           <Route path="/movimientos" element={<ProtectedRoute><Movimientos /></ProtectedRoute>} />
-          <Route path="/alquileres" element={<ProtectedRoute><Alquileres /></ProtectedRoute>} />
+          <Route path="/recepcion" element={<ProtectedRoute><Recepcion /></ProtectedRoute>} />
           <Route path="/lavanderia" element={<ProtectedRoute><Lavanderia /></ProtectedRoute>} />
           <Route path="/taller" element={<ProtectedRoute><Taller /></ProtectedRoute>} />
           <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />

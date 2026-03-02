@@ -112,12 +112,13 @@ export function useCreateAlquiler() {
 export function useDevolucionAlquiler() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId }: { id: string; disfrazId: string }) => {
+    mutationFn: async ({ id, disfrazId, fechaDevolucionReal, comentarios }: { id: string; disfrazId: string; fechaDevolucionReal?: string; comentarios?: string }) => {
       const { error } = await supabase
         .from("alquileres")
         .update({
           estado: "devuelto",
-          fecha_devolucion_real: new Date().toISOString(),
+          fecha_devolucion_real: fechaDevolucionReal || new Date().toISOString(),
+          notas: comentarios || null,
         } as any)
         .eq("id", id);
       if (error) throw error;
@@ -126,7 +127,7 @@ export function useDevolucionAlquiler() {
       await supabase.from("movimientos").insert({
         disfraz_id: disfrazId,
         tipo: "entrada",
-        motivo: `Devolución alquiler #${id.slice(0, 8)}`,
+        motivo: `Devolución alquiler #${id.slice(0, 8)}${comentarios ? ` — ${comentarios}` : ""}`,
       } as any);
 
       // Set disfraz back to disponible

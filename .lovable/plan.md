@@ -1,42 +1,43 @@
 
 
-## Plan: Rediseñar módulo Movimientos como vista de trazabilidad (read-only)
+## Plan: Redisenar Alquileres como modulo "Recepcion"
 
-Basado en el mockup proporcionado, el módulo Movimientos debe ser una **vista de consulta/trazabilidad**, no un formulario de registro. Los movimientos se generan automáticamente desde los otros módulos (alquileres, lavandería, taller).
+El modulo actual de Alquileres se transforma en **Recepcion**, enfocado en registrar la devolucion de vestuarios/munecos con escaneo QR, fecha real de devolucion y comentarios sobre el estado.
 
-### Cambios principales
+### Cambios
 
-**1. Página `src/pages/Movimientos.tsx` — Reescribir completamente:**
-- Eliminar el dialog de "Registrar Movimiento" y toda la lógica de creación
-- Eliminar imports de Dialog, Textarea, Label, useCreateMovimiento, useUbicaciones
-- Título: "Registro de Movimientos"
-- Agregar botón "Exportar CSV" en la esquina superior derecha
-- Agregar barra de búsqueda grande: "Buscar por disfraz, QR..."
-- Agregar filtro de tipo (dropdown "Todos los Tipos") + filtro de mes/año (date picker por mes)
-- Reordenar columnas de la tabla según mockup: FECHA/HORA, TIPO, DISFRAZ (nombre + SKU), ORIGEN, DESTINO, USUARIO, ESTADO FINAL
-- Tipo badges con iconos y colores diferenciados (flechas según tipo)
-- Columna ESTADO FINAL: badge mostrando el `estado_general` actual del disfraz
-- Disfraz: mostrar nombre en negrita + SKU debajo en gris
+**1. Renombrar en sidebar y rutas:**
+- `AppSidebar.tsx`: Cambiar label "Alquileres" a "Recepcion", icono a `ClipboardCheck`, href a `/recepcion`
+- `App.tsx`: Cambiar ruta `/alquileres` a `/recepcion`, import del componente renombrado
+- Renombrar archivo `src/pages/Alquileres.tsx` a `src/pages/Recepcion.tsx`
 
-**2. Hook `src/hooks/useMovimientos.ts` — Actualizar:**
-- Agregar `search` param al query: filtrar por SKU o nombre del disfraz usando `or` con `ilike`
-- Agregar `mesAnio` param para filtrar por mes/año (rango de fechas)
-- Incluir `estado_general` del disfraz en el select join: `disfraces(sku, nombre, estado_general)`
-- Agregar función `exportMovimientosCSV` para descargar datos
+**2. Redisenar la pagina `Recepcion.tsx`:**
 
-**3. Detalles visuales del mockup:**
-- Tipo "Salida": icono flecha diagonal arriba + texto rojo
-- Tipo "Entrada": icono flecha abajo + texto verde
-- Tipo "Mantenimiento" (envio_taller/envio_lavanderia): icono herramienta + texto azul
-- Tipo "Transferencia": icono flechas + texto teal
-- Estado Final badges: "Alquilado" verde, "Disponible" verde, "repair" gris oscuro, "transit" gris
-- Mapear estados a español: disponible→Disponible, no_disponible→No disponible, etc.
+La vista principal tiene dos secciones:
 
-**4. Exportar CSV:**
-- Función que descarga todos los movimientos filtrados como CSV
-- Columnas: Fecha, Tipo, Disfraz, SKU, Origen, Destino, Usuario, Estado
+**Seccion superior: Formulario de recepcion (ingreso de devolucion)**
+- Campo de busqueda/escaneo QR para encontrar el alquiler activo por SKU del disfraz
+- Al encontrar, mostrar tarjeta con info del alquiler: disfraz (SKU + nombre), cliente, fecha salida, fecha devolucion esperada
+- Campo **Fecha real de devolucion** (date picker, por defecto hoy)
+- Campo **Comentarios** (textarea, para registrar imperfecciones/estado al recibir)
+- Boton "Registrar Ingreso" que:
+  - Actualiza el alquiler a estado "devuelto" con fecha_devolucion_real y notas
+  - Genera movimiento tipo "entrada"
+  - Actualiza estado del disfraz a "disponible"
+  - Invalida queries de alquileres, disfraces, movimientos
+
+**Seccion inferior: Historial de recepciones recientes**
+- Tabla con las devoluciones registradas (filtro por estado, paginacion)
+- Columnas: Fecha Devolucion, Disfraz, Cliente, Estado, Comentarios
+
+**3. Actualizar `useAlquileres.ts` (hook useDevolucionAlquiler):**
+- Ampliar parametros para aceptar `fecha_devolucion_real` (string) y `comentarios` (string)
+- Guardar los comentarios en el campo `notas` del alquiler
+- Usar la fecha proporcionada en vez de `new Date().toISOString()`
 
 ### Archivos afectados
-- `src/pages/Movimientos.tsx` — reescritura
-- `src/hooks/useMovimientos.ts` — agregar search, filtro mes, estado_general en select, exportCSV
+- `src/pages/Alquileres.tsx` → eliminar, crear `src/pages/Recepcion.tsx`
+- `src/hooks/useAlquileres.ts` — actualizar useDevolucionAlquiler
+- `src/components/layout/AppSidebar.tsx` — renombrar nav item
+- `src/App.tsx` — actualizar ruta e import
 

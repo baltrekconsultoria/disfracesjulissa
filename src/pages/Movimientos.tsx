@@ -122,10 +122,10 @@ export default function Movimientos() {
         </div>
 
         <div className="flex gap-3">
-          <Select value={tipoFilter} onValueChange={(v) => { setTipoFilter(v as MovimientoTipo | ""); setPage(0); }}>
+          <Select value={tipoFilter || "all"} onValueChange={(v) => { setTipoFilter(v === "all" ? "" : v as MovimientoTipo); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por tipo" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Todos</SelectItem>
+              <SelectItem value="all">Todos</SelectItem>
               {MOVIMIENTO_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
             </SelectContent>
           </Select>

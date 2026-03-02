@@ -1,55 +1,68 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
-import { useMovimientos, useCreateMovimiento, MOVIMIENTO_TIPOS, type MovimientoTipo } from "@/hooks/useMovimientos";
-import { useDisfraces } from "@/hooks/useDisfraces";
-import { useUbicaciones } from "@/hooks/useUbicaciones";
+import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
+import { useDebounce } from "@/hooks/useDebounce";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Truck } from "lucide-react";
+import { Search, Download, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Wrench, ClipboardList } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { toast } from "sonner";
 
-const BADGE_COLORS: Record<string, string> = {
-  entrada: "bg-success/10 text-success border-success/20",
-  salida: "bg-destructive/10 text-destructive border-destructive/20",
-  transferencia: "bg-info/10 text-info border-info/20",
-  envio_lavanderia: "bg-warning/10 text-warning border-warning/20",
-  retorno_lavanderia: "bg-success/10 text-success border-success/20",
-  envio_taller: "bg-warning/10 text-warning border-warning/20",
-  retorno_taller: "bg-success/10 text-success border-success/20",
+const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; label: string }> = {
+  salida: { icon: ArrowUpRight, className: "bg-destructive/10 text-destructive border-destructive/20", label: "Salida" },
+  entrada: { icon: ArrowDownLeft, className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", label: "Entrada" },
+  transferencia: { icon: ArrowLeftRight, className: "bg-teal-500/10 text-teal-600 border-teal-500/20", label: "Transferencia" },
+  envio_lavanderia: { icon: Wrench, className: "bg-blue-500/10 text-blue-600 border-blue-500/20", label: "Mantenimiento" },
+  retorno_lavanderia: { icon: ArrowDownLeft, className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", label: "Retorno Lav." },
+  envio_taller: { icon: Wrench, className: "bg-blue-500/10 text-blue-600 border-blue-500/20", label: "Mantenimiento" },
+  retorno_taller: { icon: ArrowDownLeft, className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", label: "Retorno Taller" },
 };
+
+const ESTADO_BADGE: Record<string, string> = {
+  disponible: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+  no_disponible: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  incompleto: "bg-warning/10 text-warning border-warning/20",
+  baja: "bg-destructive/10 text-destructive border-destructive/20",
+};
+
+// Generate month options for the last 12 months
+function getMonthOptions() {
+  const options: { value: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = format(d, "MMMM yyyy", { locale: es });
+    options.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
+  }
+  return options;
+}
 
 export default function Movimientos() {
   const [page, setPage] = useState(0);
   const [tipoFilter, setTipoFilter] = useState<MovimientoTipo | "">("");
-  const [open, setOpen] = useState(false);
+  const [mesAnio, setMesAnio] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebounce(searchInput, 300);
+  const [exporting, setExporting] = useState(false);
 
-  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter });
-  const createMov = useCreateMovimiento();
+  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, search, mesAnio });
+  const monthOptions = getMonthOptions();
 
-  // Form state
-  const [form, setForm] = useState({ disfraz_id: "", tipo: "entrada" as MovimientoTipo, ubicacion_origen_id: "", ubicacion_destino_id: "", motivo: "" });
-  const [disfrazSearch, setDisfrazSearch] = useState("");
-  const { data: disfrazResults } = useDisfraces({ page: 0, pageSize: 10, search: disfrazSearch, soloActivos: true });
-  const { data: ubicaciones } = useUbicaciones();
-
-  const handleSubmit = async () => {
-    if (!form.disfraz_id || !form.tipo) return;
-    await createMov.mutateAsync({
-      disfraz_id: form.disfraz_id,
-      tipo: form.tipo,
-      ubicacion_origen_id: form.ubicacion_origen_id || null,
-      ubicacion_destino_id: form.ubicacion_destino_id || null,
-      motivo: form.motivo || null,
-    });
-    setOpen(false);
-    setForm({ disfraz_id: "", tipo: "entrada", ubicacion_origen_id: "", ubicacion_destino_id: "", motivo: "" });
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await exportMovimientosCSV({ tipo: tipoFilter, search, mesAnio });
+      toast.success("CSV exportado");
+    } catch (e: any) {
+      toast.error("Error al exportar: " + e.message);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const totalPages = Math.ceil((data?.count ?? 0) / 20);
@@ -57,91 +70,57 @@ export default function Movimientos() {
   return (
     <AppLayout>
       <div className="space-y-6">
+        {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Truck className="h-6 w-6 text-primary" />
-            <h1 className="text-2xl font-bold">Movimientos</h1>
+            <ClipboardList className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold">Registro de Movimientos</h1>
           </div>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button><Plus className="h-4 w-4 mr-2" />Registrar Movimiento</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Nuevo Movimiento</DialogTitle></DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label>Buscar Disfraz</Label>
-                  <Input placeholder="SKU o nombre..." value={disfrazSearch} onChange={(e) => setDisfrazSearch(e.target.value)} />
-                  {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
-                    <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
-                      {disfrazResults.data.map((d) => (
-                        <button key={d.id} className="w-full text-left px-3 py-2 hover:bg-muted text-sm" onClick={() => { setForm({ ...form, disfraz_id: d.id }); setDisfrazSearch(`${d.sku} - ${d.nombre}`); }}>
-                          {d.sku} — {d.nombre}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <Label>Tipo</Label>
-                  <Select value={form.tipo} onValueChange={(v) => setForm({ ...form, tipo: v as MovimientoTipo })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {MOVIMIENTO_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Ubicación Origen</Label>
-                  <Select value={form.ubicacion_origen_id} onValueChange={(v) => setForm({ ...form, ubicacion_origen_id: v })}>
-                    <SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger>
-                    <SelectContent>
-                      {ubicaciones?.map((u) => <SelectItem key={u.id} value={u.id}>{u.path || u.nombre}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Ubicación Destino</Label>
-                  <Select value={form.ubicacion_destino_id} onValueChange={(v) => setForm({ ...form, ubicacion_destino_id: v })}>
-                    <SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger>
-                    <SelectContent>
-                      {ubicaciones?.map((u) => <SelectItem key={u.id} value={u.id}>{u.path || u.nombre}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Motivo</Label>
-                  <Textarea value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })} placeholder="Motivo del movimiento..." />
-                </div>
-                <Button className="w-full" onClick={handleSubmit} disabled={!form.disfraz_id || createMov.isPending}>
-                  {createMov.isPending ? "Registrando..." : "Registrar"}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <Button variant="outline" onClick={handleExport} disabled={exporting}>
+            <Download className="h-4 w-4 mr-2" />
+            {exporting ? "Exportando..." : "Exportar CSV"}
+          </Button>
         </div>
 
-        <div className="flex gap-3">
+        {/* Search + Filters */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por disfraz, SKU..."
+              value={searchInput}
+              onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+              className="pl-10"
+            />
+          </div>
           <Select value={tipoFilter || "all"} onValueChange={(v) => { setTipoFilter(v === "all" ? "" : v as MovimientoTipo); setPage(0); }}>
-            <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por tipo" /></SelectTrigger>
+            <SelectTrigger className="w-48"><SelectValue placeholder="Todos los Tipos" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="all">Todos los Tipos</SelectItem>
               {MOVIMIENTO_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={mesAnio || "all"} onValueChange={(v) => { setMesAnio(v === "all" ? "" : v); setPage(0); }}>
+            <SelectTrigger className="w-52"><SelectValue placeholder="Todos los Meses" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Meses</SelectItem>
+              {monthOptions.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
 
+        {/* Table */}
         <div className="border rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Disfraz</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Origen</TableHead>
-                <TableHead>Destino</TableHead>
-                <TableHead>Motivo</TableHead>
-                <TableHead>Usuario</TableHead>
+                <TableHead>FECHA/HORA</TableHead>
+                <TableHead>TIPO</TableHead>
+                <TableHead>DISFRAZ</TableHead>
+                <TableHead>ORIGEN</TableHead>
+                <TableHead>DESTINO</TableHead>
+                <TableHead>USUARIO</TableHead>
+                <TableHead>ESTADO FINAL</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -150,26 +129,46 @@ export default function Movimientos() {
               ) : data?.data.length === 0 ? (
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin movimientos registrados</TableCell></TableRow>
               ) : (
-                data?.data.map((m) => (
-                  <TableRow key={m.id}>
-                    <TableCell className="text-sm">{format(new Date(m.created_at), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
-                    <TableCell className="font-medium text-sm">{m.disfraces?.sku} — {m.disfraces?.nombre}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={BADGE_COLORS[m.tipo] || ""}>
-                        {MOVIMIENTO_TIPOS.find((t) => t.value === m.tipo)?.label || m.tipo}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{m.ubicacion_origen?.nombre || "—"}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{m.ubicacion_destino?.nombre || "—"}</TableCell>
-                    <TableCell className="text-sm max-w-[200px] truncate">{m.motivo || "—"}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{m.profiles?.nombre_completo || "—"}</TableCell>
-                  </TableRow>
-                ))
+                data?.data.map((m) => {
+                  const tipoConf = TIPO_CONFIG[m.tipo] || { icon: ArrowLeftRight, className: "", label: m.tipo };
+                  const TipoIcon = tipoConf.icon;
+                  const estadoKey = m.disfraces?.estado_general || "";
+                  return (
+                    <TableRow key={m.id}>
+                      <TableCell className="text-sm whitespace-nowrap">
+                        {format(new Date(m.created_at), "dd/MM/yy HH:mm", { locale: es })}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`gap-1 ${tipoConf.className}`}>
+                          <TipoIcon className="h-3 w-3" />
+                          {tipoConf.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium text-sm">{m.disfraces?.nombre || "—"}</div>
+                          <div className="text-xs text-muted-foreground">{m.disfraces?.sku || ""}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{m.ubicacion_origen?.nombre || "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{m.ubicacion_destino?.nombre || "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{m.profiles?.nombre_completo || "—"}</TableCell>
+                      <TableCell>
+                        {estadoKey ? (
+                          <Badge variant="outline" className={ESTADO_BADGE[estadoKey] || ""}>
+                            {ESTADO_LABELS[estadoKey] || estadoKey}
+                          </Badge>
+                        ) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
         </div>
 
+        {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex justify-center gap-2">
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>

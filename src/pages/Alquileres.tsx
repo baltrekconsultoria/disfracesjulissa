@@ -144,10 +144,10 @@ export default function Alquileres() {
         </div>
 
         <div className="flex gap-3">
-          <Select value={estadoFilter} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado | ""); setPage(0); }}>
+          <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v as AlquilerEstado); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Todos</SelectItem>
+              <SelectItem value="all">Todos</SelectItem>
               {ALQUILER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
             </SelectContent>
           </Select>

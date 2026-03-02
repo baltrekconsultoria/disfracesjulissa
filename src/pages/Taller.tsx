@@ -86,10 +86,10 @@ export default function Taller() {
                 {form.disfraz_id && piezas && piezas.length > 0 && (
                   <div>
                     <Label>Pieza (opcional)</Label>
-                    <Select value={form.pieza_id} onValueChange={(v) => setForm({ ...form, pieza_id: v })}>
+                    <Select value={form.pieza_id || "none"} onValueChange={(v) => setForm({ ...form, pieza_id: v === "none" ? "" : v })}>
                       <SelectTrigger><SelectValue placeholder="Seleccionar pieza" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Sin pieza específica</SelectItem>
+                        <SelectItem value="none">Sin pieza específica</SelectItem>
                         {piezas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre_pieza} ({p.estado_pieza})</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -136,10 +136,10 @@ export default function Taller() {
         </div>
 
         <div className="flex gap-3">
-          <Select value={estadoFilter} onValueChange={(v) => { setEstadoFilter(v as OrdenTallerEstado | ""); setPage(0); }}>
+          <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v as OrdenTallerEstado); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Todos</SelectItem>
+              <SelectItem value="all">Todos</SelectItem>
               {TALLER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
             </SelectContent>
           </Select>

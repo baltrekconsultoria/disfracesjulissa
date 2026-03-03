@@ -1,0 +1,1 @@
+ALTER TABLE public.disfraces ADD COLUMN precio_alquiler numeric DEFAULT NULL;

@@ -1,65 +1,27 @@
 
 
-## Plan: Redisenar Lavanderia con flujo post-recepcion
+## Plan: Agregar campo "Precio de Alquiler" (PEN)
 
-El modulo de Lavanderia se transforma para reflejar el flujo real del negocio segun el diagrama: lo que se recepciona va primero a lavanderia, luego se inspecciona y segun el estado se envia a Inventario (disponible) o a Taller (si esta danado).
+### 1. Migración de base de datos
+Agregar columna `precio_alquiler` tipo `numeric` nullable a la tabla `disfraces`, default `NULL`.
 
-### Flujo
-
-```text
-Recepcion (devolucion)
-    │
-    ▼
-LAVANDERIA (lavado, ~2 dias)
-    │
-    ▼
-Inspeccion de piezas + comentarios
-    │
-    ├─ OK ──────► INVENTARIO (disponible)
-    │
-    └─ Danado ──► TALLER (orden automatica)
+```sql
+ALTER TABLE public.disfraces ADD COLUMN precio_alquiler numeric DEFAULT NULL;
 ```
 
-### Cambios
+### 2. Formulario (`src/components/inventory/DisfrazForm.tsx`)
+- Agregar `precio_alquiler: string` al `FormData` (string para control del input, se convierte a number al guardar).
+- En el paso "Identificación", debajo del grid de Género/Talla/Temporada, agregar un campo Input tipo number con prefijo "S/" y placeholder "0.00".
+- Incluir en el payload de creación/edición: `precio_alquiler: parseFloat(form.precio_alquiler) || null`.
+- Mostrar en el resumen del paso "Condición".
+- Pre-llenar al editar.
 
-**1. Fuente de datos: mostrar disfraces recepcionados**
-
-Actualmente Lavanderia tiene un boton "Enviar a Lavanderia" manual. El nuevo flujo es:
-- Al registrar una devolucion en Recepcion, el disfraz **automaticamente** debe llegar a Lavanderia como orden pendiente.
-- Modificar `useDevolucionAlquiler` en `useAlquileres.ts` para que al devolver un alquiler, ademas de marcar el alquiler como "devuelto", cree automaticamente una orden de lavanderia (`ordenes_lavanderia`) con estado "pendiente".
-- Eliminar el disfraz de "disponible" inmediatamente — dejarlo en "no_disponible" hasta que pase por lavanderia.
-
-**2. Redisenar la pagina `Lavanderia.tsx` con flujo de inspeccion:**
-
-Reemplazar el boton "Completar" simple por un **dialogo de inspeccion** que incluya:
-- Lista de piezas del disfraz (fetch de `piezas` por `disfraz_id`) con estado actual
-- Posibilidad de cambiar el estado de cada pieza (ok, danado, perdido)
-- Campo de comentarios generales sobre el estado post-lavado
-- **Dos acciones de cierre:**
-  - **"Enviar a Inventario"** — si todas las piezas estan OK: marca orden completada, disfraz a "disponible", genera movimiento `retorno_lavanderia`
-  - **"Enviar a Taller"** — si hay piezas danadas: marca orden completada, crea automaticamente una `orden_taller` con origen "lavanderia", genera movimiento `envio_taller`
-
-- Mantener el boton "Enviar a Lavanderia" manual como opcion secundaria (para casos fuera de recepcion como inspeccion directa).
-
-**3. Actualizar hook `useLavanderia.ts`:**
-
-- Modificar `useCompletarLavanderia` para aceptar parametros adicionales:
-  - `destino: "inventario" | "taller"` 
-  - `piezasActualizadas: { id: string; estado_pieza: PiezaEstado }[]` (estados de piezas inspeccionadas)
-  - `comentarios: string`
-  - `tipoTrabajo?: OrdenTallerTipoTrabajo` (si va a taller)
-- Si destino es "taller": crear orden en `ordenes_taller` con origen "lavanderia" y datos del disfraz
-- Si destino es "inventario": actualizar disfraz a "disponible"
-
-**4. Actualizar `useAlquileres.ts` (useDevolucionAlquiler):**
-
-- Al registrar devolucion, ademas de lo actual:
-  - Crear orden en `ordenes_lavanderia` con `disfraz_id`, estado "pendiente"
-  - NO poner el disfraz como "disponible" (dejarlo "no_disponible" hasta que pase lavanderia)
+### 3. Hook (`src/hooks/useDisfraces.ts`)
+- Agregar `precio_alquiler: number | null` a la interfaz `Disfraz`.
+- Agregar `precio_alquiler?: number | null` a `DisfrazInsert`.
 
 ### Archivos afectados
-- `src/hooks/useAlquileres.ts` — devolucion crea orden de lavanderia automaticamente, no marca disponible
-- `src/hooks/useLavanderia.ts` — completar con inspeccion, destino inventario/taller
-- `src/pages/Lavanderia.tsx` — dialogo de inspeccion con lista de piezas y doble destino
-- (sin cambios en DB: usa tablas existentes `ordenes_lavanderia`, `ordenes_taller`, `piezas`)
+- `supabase/migrations/` — nueva migración
+- `src/hooks/useDisfraces.ts` — tipos
+- `src/components/inventory/DisfrazForm.tsx` — campo en formulario y payload
 

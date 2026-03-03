@@ -4,6 +4,8 @@ import { toast } from "sonner";
 
 export type OrdenLavanderiaEstado = "pendiente" | "en_proceso" | "completado";
 export type OrdenLavanderiaPrioridad = "normal" | "urgente";
+export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
+export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
 
 export interface OrdenLavanderia {
   id: string;
@@ -68,6 +70,23 @@ export function useLavanderia(params: LavanderiaFetchParams) {
   });
 }
 
+export function usePiezasByDisfraz(disfrazId: string | null) {
+  return useQuery({
+    queryKey: ["piezas", disfrazId],
+    queryFn: async () => {
+      if (!disfrazId) return [];
+      const { data, error } = await supabase
+        .from("piezas")
+        .select("*")
+        .eq("disfraz_id", disfrazId)
+        .order("orden", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!disfrazId,
+  });
+}
+
 export function useCreateOrdenLavanderia() {
   const qc = useQueryClient();
   return useMutation({
@@ -104,15 +123,33 @@ export function useCreateOrdenLavanderia() {
   });
 }
 
+export interface CompletarLavanderiaParams {
+  id: string;
+  disfrazId: string;
+  destino: "inventario" | "taller";
+  piezasActualizadas: { id: string; estado_pieza: PiezaEstado }[];
+  comentarios: string;
+  tipoTrabajo?: OrdenTallerTipoTrabajo;
+}
+
 export function useCompletarLavanderia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, comentarios }: { id: string; disfrazId: string; comentarios?: string }) => {
+    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo }: CompletarLavanderiaParams) => {
+      // 1. Update piezas states
+      for (const p of piezasActualizadas) {
+        await supabase
+          .from("piezas")
+          .update({ estado_pieza: p.estado_pieza } as any)
+          .eq("id", p.id);
+      }
+
+      // 2. Complete lavanderia order
       const updates: any = {
         estado: "completado",
         fecha_salida_real: new Date().toISOString(),
       };
-      if (comentarios !== undefined) updates.comentarios = comentarios;
+      if (comentarios) updates.comentarios = comentarios;
 
       const { error } = await supabase
         .from("ordenes_lavanderia")
@@ -120,24 +157,46 @@ export function useCompletarLavanderia() {
         .eq("id", id);
       if (error) throw error;
 
-      // Generate return movement
-      await supabase.from("movimientos").insert({
-        disfraz_id: disfrazId,
-        tipo: "retorno_lavanderia",
-        motivo: `Retorno lavandería #${id.slice(0, 8)}`,
-      } as any);
+      if (destino === "inventario") {
+        // Set disfraz to disponible
+        await supabase
+          .from("disfraces")
+          .update({ estado_general: "disponible" } as any)
+          .eq("id", disfrazId);
 
-      // Set disfraz back to disponible
-      await supabase
-        .from("disfraces")
-        .update({ estado_general: "disponible" } as any)
-        .eq("id", disfrazId);
+        // Generate return movement
+        await supabase.from("movimientos").insert({
+          disfraz_id: disfrazId,
+          tipo: "retorno_lavanderia",
+          motivo: `Retorno lavandería → inventario #${id.slice(0, 8)}`,
+        } as any);
+      } else {
+        // destino === "taller"
+        // Create taller order
+        const damagedPieza = piezasActualizadas.find(p => p.estado_pieza === "dañado" || p.estado_pieza === "perdido");
+        await supabase.from("ordenes_taller").insert({
+          disfraz_id: disfrazId,
+          origen: "lavanderia",
+          tipo_trabajo: tipoTrabajo || "otro",
+          comentarios: comentarios || null,
+          pieza_id: damagedPieza?.id || null,
+        } as any);
+
+        // Generate taller movement
+        await supabase.from("movimientos").insert({
+          disfraz_id: disfrazId,
+          tipo: "envio_taller",
+          motivo: `Lavandería → taller #${id.slice(0, 8)}`,
+        } as any);
+      }
     },
-    onSuccess: () => {
+    onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["lavanderia"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Orden de lavandería completada");
+      qc.invalidateQueries({ queryKey: ["piezas"] });
+      qc.invalidateQueries({ queryKey: ["taller"] });
+      toast.success(vars.destino === "inventario" ? "Enviado a inventario como disponible" : "Enviado a taller para reparación");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

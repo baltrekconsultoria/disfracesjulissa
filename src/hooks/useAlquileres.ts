@@ -130,11 +130,23 @@ export function useDevolucionAlquiler() {
         motivo: `Devolución alquiler #${id.slice(0, 8)}${comentarios ? ` — ${comentarios}` : ""}`,
       } as any);
 
-      // Set disfraz back to disponible
-      await supabase
-        .from("disfraces")
-        .update({ estado_general: "disponible" } as any)
-        .eq("id", disfrazId);
+      // Keep disfraz as no_disponible until it passes through lavanderia
+      // (do NOT set to disponible here)
+
+      // Auto-create lavanderia order
+      await supabase.from("ordenes_lavanderia").insert({
+        disfraz_id: disfrazId,
+        estado: "pendiente",
+        prioridad: "normal",
+        comentarios: comentarios || null,
+      } as any);
+
+      // Generate lavanderia movement
+      await supabase.from("movimientos").insert({
+        disfraz_id: disfrazId,
+        tipo: "envio_lavanderia",
+        motivo: `Auto desde devolución alquiler #${id.slice(0, 8)}`,
+      } as any);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });

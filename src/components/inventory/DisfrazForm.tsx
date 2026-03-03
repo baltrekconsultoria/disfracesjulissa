@@ -36,6 +36,7 @@ interface FormData {
   genero: string;
   talla: string;
   temporada: string;
+  precio_alquiler: string;
   ubicacion_id: string | null;
   ubicacion_path: string | null;
   piezas: PiezaDraft[];
@@ -44,7 +45,7 @@ interface FormData {
 
 const INITIAL: FormData = {
   nombre: "", categoria: "disfraz", subcategoria: "", genero: "adulto",
-  talla: "", temporada: "", ubicacion_id: null, ubicacion_path: null,
+  talla: "", temporada: "", precio_alquiler: "", ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
 };
 
@@ -81,6 +82,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         genero: disfraz.genero,
         talla: disfraz.talla ?? "",
         temporada: disfraz.temporada ?? "",
+        precio_alquiler: disfraz.precio_alquiler != null ? String(disfraz.precio_alquiler) : "",
         ubicacion_id: disfraz.ubicacion_id,
         ubicacion_path: disfraz.ubicaciones?.path ?? null,
         piezas: [],
@@ -146,6 +148,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       talla: form.talla || null,
       temporada: form.temporada || null,
       ubicacion_id: form.ubicacion_id || null,
+      precio_alquiler: parseFloat(form.precio_alquiler) || null,
       descripcion: null,
       notas: null,
       ...(isEditing ? {} : { sku: "" }),
@@ -296,6 +299,22 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </Select>
                 </div>
               </div>
+              <div>
+                <Label htmlFor="precio_alquiler">Precio de Alquiler (S/)</Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">S/</span>
+                  <Input
+                    id="precio_alquiler"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    className="pl-9"
+                    value={form.precio_alquiler}
+                    onChange={(e) => set("precio_alquiler", e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -349,6 +368,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <span className="text-muted-foreground">Género:</span>
                   <span>{GENEROS.find((g) => g.value === form.genero)?.label}</span>
                   {form.talla && (<><span className="text-muted-foreground">Talla:</span><span>{form.talla}</span></>)}
+                  <span className="text-muted-foreground">Precio Alquiler:</span>
+                  <span>{form.precio_alquiler ? `S/ ${parseFloat(form.precio_alquiler).toFixed(2)}` : "—"}</span>
                   <span className="text-muted-foreground">Ubicación:</span>
                   <span className="truncate">{form.ubicacion_path || "Sin asignar"}</span>
                   <span className="text-muted-foreground">Piezas:</span>

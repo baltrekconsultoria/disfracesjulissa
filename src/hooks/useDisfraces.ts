@@ -32,6 +32,7 @@ export interface Disfraz {
   created_at: string;
   updated_at: string;
   estado_general: DisfrazEstadoGeneral;
+  precio_alquiler: number | null;
   created_by: string | null;
   // Joined
   ubicaciones?: { path: string; nombre: string } | null;
@@ -59,6 +60,7 @@ export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "c
   descripcion?: string | null;
   imagen_url?: string | null;
   notas?: string | null;
+  precio_alquiler?: number | null;
 };
 
 export interface FetchParams {

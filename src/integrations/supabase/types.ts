@@ -166,6 +166,7 @@ export type Database = {
           imagen_url: string | null
           nombre: string
           notas: string | null
+          precio_alquiler: number | null
           sku: string
           subcategoria: string | null
           talla: string | null
@@ -189,6 +190,7 @@ export type Database = {
           imagen_url?: string | null
           nombre: string
           notas?: string | null
+          precio_alquiler?: number | null
           sku: string
           subcategoria?: string | null
           talla?: string | null
@@ -212,6 +214,7 @@ export type Database = {
           imagen_url?: string | null
           nombre?: string
           notas?: string | null
+          precio_alquiler?: number | null
           sku?: string
           subcategoria?: string | null
           talla?: string | null

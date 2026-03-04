@@ -1,19 +1,26 @@
 
 
-## Plan: Optimizar vista del modulo Ubicaciones
+## Plan: Agregar filtro "Alquilado" en Recepción + 5 datos de prueba
 
-El problema es que el arbol se expande completamente mostrando cientos de nodos (sectores) lo que hace la vista muy cargada. La solución es cambiar la estrategia de visualización:
+### 1. Filtro "Alquilado" en el historial
 
-### Cambios en `src/components/ubicaciones/UbicacionesTree.tsx`
+En `src/pages/Recepcion.tsx`:
+- Agregar una opción "Alquilado" al Select de filtro del historial, con valor `"activo"`. Este valor ya existe en el enum `alquiler_estado` y representa los disfraces que están fuera de tienda (alquilados actualmente).
+- Cambiar el default del filtro de `"devuelto"` a `"activo"` para que al entrar se vean primero los alquilados.
+- Asegurar que la opción "Alquilado" aparezca como primera opción en el dropdown, separada visualmente de las demás.
 
-1. **Colapsar por defecto**: Cambiar `useState(true)` a `useState(false)` en el `TreeItem` para que los nodos inicien colapsados en lugar de expandidos. Solo el primer nivel (almacenes) se verá al cargar.
+Alternativamente, se puede agregar como una opción adicional con label "Alquilado (fuera de tienda)" que filtre por estado `activo`.
 
-2. **Sectores como grid compacto**: Cuando un nodo tipo `seccion` tiene hijos (sectores), en lugar de listarlos verticalmente como sub-items del arbol, mostrarlos en un grid horizontal compacto de badges/chips (ej. `A B C D E F`). Esto reduce drasticamente el espacio vertical.
+En `src/hooks/useAlquileres.ts`:
+- No requiere cambios, ya soporta filtrar por estado `activo`.
 
-3. **Contador de hijos**: En los nodos colapsados que tengan hijos, mostrar un badge con la cantidad (ej. "7 secciones", "6 sectores") para dar contexto sin expandir.
+### 2. Datos de prueba
 
-4. **ScrollArea**: Envolver el arbol en un `ScrollArea` con altura maxima para mejor control del scroll.
+Insertar 5 alquileres con estado `activo` en la base de datos vía migración SQL, usando disfraces y clientes existentes. Si no hay suficientes, crear clientes de prueba también.
 
-### Archivo afectado
-- `src/components/ubicaciones/UbicacionesTree.tsx` -- toda la logica visual
+Se necesita verificar qué disfraces y clientes existen antes de crear los datos.
+
+### Archivos afectados
+- `src/pages/Recepcion.tsx` — agregar opción "Alquilado" al Select del historial
+- `supabase/migrations/` — nueva migración con 5 registros de prueba
 

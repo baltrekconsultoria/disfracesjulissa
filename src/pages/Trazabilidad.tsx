@@ -1,6 +1,8 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useTrazabilidad, useBuscarDisfrazPorSku } from "@/hooks/useTrazabilidad";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { QrCode, Truck, RotateCcw, Sparkles, Wrench, Clock } from "lucide-react";
@@ -41,9 +43,29 @@ export default function Trazabilidad() {
 
         <div className="max-w-md">
           <Input
-            placeholder="Ingrese SKU del disfraz (ej: DJ-000001)..."
+            placeholder="Escanee QR o ingrese SKU (ej: DJ-000001)..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setSelectedId(null); }}
+            onKeyDown={async (e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              const scannedId = extractDisfrazIdFromScan(search);
+              if (scannedId) {
+                const disfraz = await fetchDisfrazById(scannedId);
+                if (disfraz) {
+                  setSelectedId(disfraz.id);
+                  setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+                  setSearch(disfraz.sku);
+                } else {
+                  toast.error("Disfraz no encontrado.");
+                  setSearch("");
+                }
+              } else if (results && results.length === 1) {
+                setSelectedId(results[0].id);
+                setSelectedLabel(`${results[0].sku} — ${results[0].nombre}`);
+                setSearch(results[0].sku);
+              }
+            }}
           />
           {results && results.length > 0 && !selectedId && (
             <div className="border rounded-md mt-1 max-h-40 overflow-y-auto">

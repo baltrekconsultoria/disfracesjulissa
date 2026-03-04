@@ -64,14 +64,14 @@ function useAlquilerActivoPorSKU(sku: string) {
 
 export default function Recepcion() {
   const [page, setPage] = useState(0);
-  const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("");
+  const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");
   const [searchSKU, setSearchSKU] = useState("");
   const [selectedAlquiler, setSelectedAlquiler] = useState<any | null>(null);
   const [fechaDevolucion, setFechaDevolucion] = useState<Date>(new Date());
   const [comentarios, setComentarios] = useState("");
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
-  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "devuelto" });
+  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });
   const devolucion = useDevolucionAlquiler();
 
   const handleSelectAlquiler = (alquiler: any) => {
@@ -230,10 +230,13 @@ export default function Recepcion() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Historial de Recepciones</h2>
-            <Select value={estadoFilter || "devuelto"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
-              <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <Select value={estadoFilter || "activo"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
+              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {ALQUILER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+                <SelectItem value="activo">🔴 Alquilado (fuera de tienda)</SelectItem>
+                <SelectItem value="reservado">Reservado</SelectItem>
+                <SelectItem value="devuelto">Devuelto</SelectItem>
+                <SelectItem value="vencido">Vencido</SelectItem>
               </SelectContent>
             </Select>
           </div>

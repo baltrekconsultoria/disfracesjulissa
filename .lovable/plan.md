@@ -1,26 +1,39 @@
 
 
-## Plan: Agregar filtro "Alquilado" en Recepción + 5 datos de prueba
+## Plan: Soporte para escáner QR y escritura manual de SKU
 
-### 1. Filtro "Alquilado" en el historial
+El escáner 3nstar SC506 actúa como teclado: "escribe" el contenido del QR (una URL como `https://disfracesjulissa.lovable.app/disfraz/{uuid}`) en el campo enfocado y envía Enter. El sistema debe soportar ambos modos: escaneo QR (URL completa) y escritura manual de SKU como contingencia.
 
-En `src/pages/Recepcion.tsx`:
-- Agregar una opción "Alquilado" al Select de filtro del historial, con valor `"activo"`. Este valor ya existe en el enum `alquiler_estado` y representa los disfraces que están fuera de tienda (alquilados actualmente).
-- Cambiar el default del filtro de `"devuelto"` a `"activo"` para que al entrar se vean primero los alquilados.
-- Asegurar que la opción "Alquilado" aparezca como primera opción en el dropdown, separada visualmente de las demás.
+### 1. Nuevo hook: `src/hooks/useScannerInput.ts`
+- Función `extractDisfrazIdFromScan(input: string): string | null` que detecta si el texto contiene `/disfraz/{uuid}` y extrae el UUID.
+- Si no es una URL, retorna `null` (indicando que es escritura manual de SKU).
 
-Alternativamente, se puede agregar como una opción adicional con label "Alquilado (fuera de tienda)" que filtre por estado `activo`.
+### 2. Módulos a actualizar
 
-En `src/hooks/useAlquileres.ts`:
-- No requiere cambios, ya soporta filtrar por estado `activo`.
+**`src/pages/Recepcion.tsx`**
+- En el Input de búsqueda, agregar `onKeyDown` para capturar Enter (el escáner lo envía automáticamente).
+- Al detectar Enter: verificar si el texto es una URL escaneada (extraer UUID) o un SKU manual.
+  - Si es UUID: buscar el disfraz por ID directo y sus alquileres activos, auto-seleccionar.
+  - Si es SKU: comportamiento actual (búsqueda por ilike).
 
-### 2. Datos de prueba
+**`src/pages/Trazabilidad.tsx`**
+- Mismo patrón en el Input de búsqueda: detectar URL escaneada → auto-seleccionar disfraz por ID. Si es SKU → búsqueda normal.
 
-Insertar 5 alquileres con estado `activo` en la base de datos vía migración SQL, usando disfraces y clientes existentes. Si no hay suficientes, crear clientes de prueba también.
+**`src/pages/Lavanderia.tsx`**
+- En el Input de búsqueda del diálogo "Enviar a Lavandería": soportar scan QR → auto-seleccionar. SKU manual sigue funcionando.
 
-Se necesita verificar qué disfraces y clientes existen antes de crear los datos.
+**`src/pages/Taller.tsx`**
+- En el Input de búsqueda del diálogo "Enviar a Taller": mismo tratamiento.
+
+### Flujo de usuario
+1. Usuario enfoca el campo de búsqueda
+2. **Opción A (escáner):** Escanea QR → se escribe la URL → Enter automático → sistema detecta UUID → auto-selecciona disfraz
+3. **Opción B (manual):** Escribe SKU (ej. "DJ-000001") → aparecen resultados → selecciona manualmente (o presiona Enter si hay 1 solo resultado)
 
 ### Archivos afectados
-- `src/pages/Recepcion.tsx` — agregar opción "Alquilado" al Select del historial
-- `supabase/migrations/` — nueva migración con 5 registros de prueba
+- `src/hooks/useScannerInput.ts` — nuevo
+- `src/pages/Recepcion.tsx` — onKeyDown + lógica de detección
+- `src/pages/Trazabilidad.tsx` — onKeyDown + lógica de detección
+- `src/pages/Lavanderia.tsx` — onKeyDown + lógica de detección
+- `src/pages/Taller.tsx` — onKeyDown + lógica de detección
 

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, Building2, Layers, LayoutGrid, Grid3X3, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -27,7 +29,49 @@ const TIPO_ICON: Record<UbicacionTipo, typeof Building2> = {
   sector: MapPin,
 };
 
+const CHILD_LABEL: Record<UbicacionTipo, string> = {
+  almacen: "pisos",
+  piso: "bloques",
+  bloque: "secciones",
+  seccion: "sectores",
+  sector: "",
+};
+
 type TreeNode = Ubicacion & { children: TreeNode[] };
+
+function SectorGrid({
+  sectors,
+  onEdit,
+  onDelete,
+}: {
+  sectors: TreeNode[];
+  onEdit: (u: Ubicacion) => void;
+  onDelete: (u: Ubicacion) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5 ml-6 mt-1 mb-1">
+      {sectors.map((s) => (
+        <div key={s.id} className="group/sector relative">
+          <Badge
+            variant="outline"
+            className="text-xs cursor-default hover:bg-accent/10 pr-1"
+          >
+            <MapPin className="h-3 w-3 mr-1 text-muted-foreground" />
+            {s.nombre}
+            <span className="ml-1 opacity-0 group-hover/sector:opacity-100 inline-flex gap-0.5 transition-opacity">
+              <button onClick={() => onEdit(s)} className="hover:text-foreground text-muted-foreground">
+                <Pencil className="h-3 w-3" />
+              </button>
+              <button onClick={() => onDelete(s)} className="hover:text-destructive text-muted-foreground">
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </span>
+          </Badge>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function TreeItem({
   node, onEdit, onDelete, onAddChild,
@@ -37,10 +81,11 @@ function TreeItem({
   onDelete: (u: Ubicacion) => void;
   onAddChild: (parentId: string, tipo: UbicacionTipo) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const Icon = TIPO_ICON[node.tipo];
   const childTipo = CHILD_TIPO[node.tipo];
   const hasChildren = node.children.length > 0;
+  const isSectionWithSectors = node.tipo === "seccion" && hasChildren;
 
   return (
     <div>
@@ -58,7 +103,14 @@ function TreeItem({
         </button>
         <Icon className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium flex-1">{node.nombre}</span>
-        <span className="text-xs text-muted-foreground capitalize">{UBICACION_TIPOS.find(t => t.value === node.tipo)?.label}</span>
+        {hasChildren && !expanded && (
+          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">
+            {node.children.length} {CHILD_LABEL[node.tipo] || "hijos"}
+          </Badge>
+        )}
+        <span className="text-xs text-muted-foreground capitalize hidden sm:inline">
+          {UBICACION_TIPOS.find(t => t.value === node.tipo)?.label}
+        </span>
         <div className="opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity">
           {childTipo && (
             <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onAddChild(node.id, childTipo)}>
@@ -74,11 +126,15 @@ function TreeItem({
         </div>
       </div>
       {expanded && hasChildren && (
-        <div className="ml-6 border-l border-border pl-2">
-          {node.children.map((child) => (
-            <TreeItem key={child.id} node={child as TreeNode} onEdit={onEdit} onDelete={onDelete} onAddChild={onAddChild} />
-          ))}
-        </div>
+        isSectionWithSectors ? (
+          <SectorGrid sectors={node.children} onEdit={onEdit} onDelete={onDelete} />
+        ) : (
+          <div className="ml-6 border-l border-border pl-2">
+            {node.children.map((child) => (
+              <TreeItem key={child.id} node={child as TreeNode} onEdit={onEdit} onDelete={onDelete} onAddChild={onAddChild} />
+            ))}
+          </div>
+        )
       )}
     </div>
   );
@@ -151,32 +207,36 @@ export default function UbicacionesTree() {
         </Button>
       </div>
 
-      <div className="rounded-lg border bg-card p-4">
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-8 w-full animate-pulse rounded bg-muted" />
-            ))}
+      <div className="rounded-lg border bg-card">
+        <ScrollArea className="max-h-[calc(100vh-220px)]">
+          <div className="p-4">
+            {isLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-8 w-full animate-pulse rounded bg-muted" />
+                ))}
+              </div>
+            ) : tree.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Building2 className="h-8 w-8 mx-auto mb-2" />
+                <p>No hay ubicaciones registradas</p>
+                <p className="text-xs mt-1">Comienza creando un almacén</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {tree.map((node) => (
+                  <TreeItem
+                    key={node.id}
+                    node={node as TreeNode}
+                    onEdit={openEdit}
+                    onDelete={setDeleteTarget}
+                    onAddChild={openCreate}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        ) : tree.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <Building2 className="h-8 w-8 mx-auto mb-2" />
-            <p>No hay ubicaciones registradas</p>
-            <p className="text-xs mt-1">Comienza creando un almacén</p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {tree.map((node) => (
-              <TreeItem
-                key={node.id}
-                node={node as TreeNode}
-                onEdit={openEdit}
-                onDelete={setDeleteTarget}
-                onAddChild={openCreate}
-              />
-            ))}
-          </div>
-        )}
+        </ScrollArea>
       </div>
 
       {/* Form dialog */}

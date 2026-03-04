@@ -1,0 +1,1 @@
+ALTER TYPE public.alquiler_estado ADD VALUE IF NOT EXISTS 'observado';

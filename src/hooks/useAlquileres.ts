@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido";
+export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado";
 
 export interface Alquiler {
   id: string;
@@ -36,6 +36,7 @@ export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [
   { value: "reservado", label: "Reservado" },
   { value: "activo", label: "Activo" },
   { value: "devuelto", label: "Devuelto" },
+  { value: "observado", label: "Observado" },
   { value: "vencido", label: "Vencido" },
 ];
 
@@ -44,6 +45,12 @@ export interface AlquilerFetchParams {
   pageSize: number;
   estado?: AlquilerEstado | "";
   search?: string;
+}
+
+export interface PiezaInspeccion {
+  id: string;
+  estado: "ok" | "dañado";
+  observacion?: string;
 }
 
 export function useAlquileres(params: AlquilerFetchParams) {
@@ -76,7 +83,6 @@ export function useCreateAlquiler() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (alquiler: AlquilerInsert) => {
-      // Create the alquiler
       const { data, error } = await supabase
         .from("alquileres")
         .insert(alquiler as any)
@@ -84,14 +90,12 @@ export function useCreateAlquiler() {
         .single();
       if (error) throw error;
 
-      // Generate movement
       await supabase.from("movimientos").insert({
         disfraz_id: alquiler.disfraz_id,
         tipo: "salida",
         motivo: `Alquiler #${data.id.slice(0, 8)}`,
       } as any);
 
-      // Update disfraz to no_disponible
       await supabase
         .from("disfraces")
         .update({ estado_general: "no_disponible" } as any)
@@ -112,33 +116,74 @@ export function useCreateAlquiler() {
 export function useDevolucionAlquiler() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, fechaDevolucionReal, comentarios }: { id: string; disfrazId: string; fechaDevolucionReal?: string; comentarios?: string }) => {
+    mutationFn: async ({
+      id,
+      disfrazId,
+      fechaDevolucionReal,
+      comentarios,
+      piezasInspeccion,
+      cobroAdicional,
+    }: {
+      id: string;
+      disfrazId: string;
+      fechaDevolucionReal?: string;
+      comentarios?: string;
+      piezasInspeccion?: PiezaInspeccion[];
+      cobroAdicional?: number | null;
+    }) => {
+      // Determine if there are damages
+      const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;
+      const estadoAlquiler = hayDanos ? "observado" : "devuelto";
+
+      // Build notes
+      let notasFinales = comentarios || "";
+      if (hayDanos && piezasInspeccion) {
+        const dañadas = piezasInspeccion
+          .filter((p) => p.estado === "dañado")
+          .map((p) => `• ${p.observacion || "Dañado"}`)
+          .join("\n");
+        notasFinales += (notasFinales ? "\n" : "") + "DAÑOS:\n" + dañadas;
+      }
+      if (cobroAdicional && cobroAdicional > 0) {
+        notasFinales += `\nCobro adicional: S/ ${cobroAdicional}`;
+      }
+
       const { error } = await supabase
         .from("alquileres")
         .update({
-          estado: "devuelto",
+          estado: estadoAlquiler,
           fecha_devolucion_real: fechaDevolucionReal || new Date().toISOString(),
-          notas: comentarios || null,
+          notas: notasFinales || null,
         } as any)
         .eq("id", id);
       if (error) throw error;
+
+      // Update pieza states if inspection provided
+      if (piezasInspeccion && piezasInspeccion.length > 0) {
+        for (const pieza of piezasInspeccion) {
+          await supabase
+            .from("piezas")
+            .update({
+              estado_pieza: pieza.estado === "dañado" ? "dañado" : "ok",
+              observaciones: pieza.observacion || null,
+            } as any)
+            .eq("id", pieza.id);
+        }
+      }
 
       // Generate return movement
       await supabase.from("movimientos").insert({
         disfraz_id: disfrazId,
         tipo: "entrada",
-        motivo: `Devolución alquiler #${id.slice(0, 8)}${comentarios ? ` — ${comentarios}` : ""}`,
+        motivo: `Devolución alquiler #${id.slice(0, 8)}${hayDanos ? " (con daños)" : ""}${comentarios ? ` — ${comentarios}` : ""}`,
       } as any);
-
-      // Keep disfraz as no_disponible until it passes through lavanderia
-      // (do NOT set to disponible here)
 
       // Auto-create lavanderia order
       await supabase.from("ordenes_lavanderia").insert({
         disfraz_id: disfrazId,
         estado: "pendiente",
-        prioridad: "normal",
-        comentarios: comentarios || null,
+        prioridad: hayDanos ? "urgente" : "normal",
+        comentarios: notasFinales || null,
       } as any);
 
       // Generate lavanderia movement
@@ -152,6 +197,7 @@ export function useDevolucionAlquiler() {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
+      qc.invalidateQueries({ queryKey: ["piezas"] });
       toast.success("Devolución registrada");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),

@@ -588,7 +588,12 @@ export type Database = {
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
-      alquiler_estado: "reservado" | "activo" | "devuelto" | "vencido"
+      alquiler_estado:
+        | "reservado"
+        | "activo"
+        | "devuelto"
+        | "vencido"
+        | "observado"
       app_role: "admin" | "usuario"
       audit_accion: "CREATE" | "UPDATE" | "SOFT_DELETE"
       disfraz_categoria:
@@ -760,7 +765,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      alquiler_estado: ["reservado", "activo", "devuelto", "vencido"],
+      alquiler_estado: [
+        "reservado",
+        "activo",
+        "devuelto",
+        "vencido",
+        "observado",
+      ],
       app_role: ["admin", "usuario"],
       audit_accion: ["CREATE", "UPDATE", "SOFT_DELETE"],
       disfraz_categoria: [

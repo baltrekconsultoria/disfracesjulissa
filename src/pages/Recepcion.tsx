@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { useDisfraces } from "@/hooks/useDisfraces";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -118,9 +119,37 @@ export default function Recepcion() {
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Ingrese SKU del vestuario/muñeco..."
+                    placeholder="Escanee QR o ingrese SKU..."
                     value={searchSKU}
                     onChange={(e) => setSearchSKU(e.target.value)}
+                    onKeyDown={async (e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      const scannedId = extractDisfrazIdFromScan(searchSKU);
+                      if (scannedId) {
+                        // QR scan: fetch disfraz by ID, then find active rental
+                        const disfraz = await fetchDisfrazById(scannedId);
+                        if (disfraz) {
+                          const { data: alquileres } = await (await import("@/integrations/supabase/client")).supabase
+                            .from("alquileres")
+                            .select("*, clientes(nombre, dni, telefono)")
+                            .eq("disfraz_id", scannedId)
+                            .in("estado", ["activo", "reservado"])
+                            .limit(1);
+                          if (alquileres && alquileres.length > 0) {
+                            handleSelectAlquiler({ ...alquileres[0], disfraz });
+                          } else {
+                            toast.info("No se encontró alquiler activo para este disfraz.");
+                          }
+                          setSearchSKU("");
+                        } else {
+                          toast.error("Disfraz no encontrado.");
+                          setSearchSKU("");
+                        }
+                      } else if (resultados && resultados.length === 1) {
+                        handleSelectAlquiler(resultados[0]);
+                      }
+                    }}
                     className="pl-10"
                   />
                 </div>

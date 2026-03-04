@@ -1,6 +1,8 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useTaller, useCreateOrdenTaller, useCompletarTaller, TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES, type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen } from "@/hooks/useTaller";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { toast } from "sonner";
 import { useDisfraces, usePiezas } from "@/hooks/useDisfraces";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -72,7 +74,29 @@ export default function Taller() {
               <div className="space-y-4">
                 <div>
                   <Label>Disfraz</Label>
-                  <Input placeholder="Buscar por SKU o nombre..." value={disfrazSearch} onChange={(e) => setDisfrazSearch(e.target.value)} />
+                  <Input
+                    placeholder="Escanee QR o busque por SKU..."
+                    value={disfrazSearch}
+                    onChange={(e) => setDisfrazSearch(e.target.value)}
+                    onKeyDown={async (e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      const scannedId = extractDisfrazIdFromScan(disfrazSearch);
+                      if (scannedId) {
+                        const disfraz = await fetchDisfrazById(scannedId);
+                        if (disfraz) {
+                          setForm({ ...form, disfraz_id: disfraz.id, pieza_id: "" });
+                          setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
+                        } else {
+                          toast.error("Disfraz no encontrado.");
+                        }
+                      } else if (disfrazResults?.data && disfrazResults.data.length === 1) {
+                        const d = disfrazResults.data[0];
+                        setForm({ ...form, disfraz_id: d.id, pieza_id: "" });
+                        setDisfrazSearch(`${d.sku} - ${d.nombre}`);
+                      }
+                    }}
+                  />
                   {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
                     <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
                       {disfrazResults.data.map((d) => (

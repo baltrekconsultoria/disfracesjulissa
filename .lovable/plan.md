@@ -1,39 +1,38 @@
 
 
-## Plan: Soporte para escáner QR y escritura manual de SKU
+## Plan: Checklist de piezas en Recepción con cobro adicional por daños
 
-El escáner 3nstar SC506 actúa como teclado: "escribe" el contenido del QR (una URL como `https://disfracesjulissa.lovable.app/disfraz/{uuid}`) en el campo enfocado y envía Enter. El sistema debe soportar ambos modos: escaneo QR (URL completa) y escritura manual de SKU como contingencia.
+### Contexto
+Al recepcionar un disfraz, el operador necesita verificar el estado de cada pieza (OK/Dañado) antes de registrar el ingreso. Si hay daños, se puede registrar un cobro adicional al cliente. El estado del alquiler cambia según el resultado de la inspección.
 
-### 1. Nuevo hook: `src/hooks/useScannerInput.ts`
-- Función `extractDisfrazIdFromScan(input: string): string | null` que detecta si el texto contiene `/disfraz/{uuid}` y extrae el UUID.
-- Si no es una URL, retorna `null` (indicando que es escritura manual de SKU).
+### 1. Migración de base de datos
+- Agregar valor `'observado'` al enum `alquiler_estado` para representar devoluciones con daños detectados.
 
-### 2. Módulos a actualizar
+### 2. Cambios en `src/pages/Recepcion.tsx`
+- Al seleccionar un alquiler, **cargar automáticamente las piezas** del disfraz usando `usePiezasByDisfraz` (ya existe en `useLavanderia.ts`).
+- Mostrar un **checklist de piezas** entre la info del alquiler y la fecha/comentarios:
+  - Cada pieza muestra su nombre y dos opciones: ✅ OK / ⚠️ Dañado
+  - Si una pieza se marca como "Dañado", aparece un campo de observación opcional para esa pieza
+- Si **alguna pieza está dañada**, aparece un campo de **"Cobro adicional por daños"** (monto numérico, opcional)
+- Al registrar:
+  - Si todas las piezas OK → estado = `devuelto`, flujo normal a lavandería
+  - Si alguna pieza dañada → estado = `observado`, igual pasa a lavandería pero con las notas de daños
 
-**`src/pages/Recepcion.tsx`**
-- En el Input de búsqueda, agregar `onKeyDown` para capturar Enter (el escáner lo envía automáticamente).
-- Al detectar Enter: verificar si el texto es una URL escaneada (extraer UUID) o un SKU manual.
-  - Si es UUID: buscar el disfraz por ID directo y sus alquileres activos, auto-seleccionar.
-  - Si es SKU: comportamiento actual (búsqueda por ilike).
+### 3. Cambios en `src/hooks/useAlquileres.ts`
+- Actualizar `useDevolucionAlquiler` para recibir:
+  - `piezasInspeccion`: array de `{ id, estado: 'ok' | 'dañado', observacion? }`
+  - `cobroAdicional`: number | null
+- La mutación actualiza el estado de cada pieza en la tabla `piezas`
+- Determina el estado del alquiler (`devuelto` vs `observado`) según si hay daños
+- Incluye el cobro adicional en las notas del alquiler
+- Actualizar `ALQUILER_ESTADOS` para incluir "Observado"
 
-**`src/pages/Trazabilidad.tsx`**
-- Mismo patrón en el Input de búsqueda: detectar URL escaneada → auto-seleccionar disfraz por ID. Si es SKU → búsqueda normal.
-
-**`src/pages/Lavanderia.tsx`**
-- En el Input de búsqueda del diálogo "Enviar a Lavandería": soportar scan QR → auto-seleccionar. SKU manual sigue funcionando.
-
-**`src/pages/Taller.tsx`**
-- En el Input de búsqueda del diálogo "Enviar a Taller": mismo tratamiento.
-
-### Flujo de usuario
-1. Usuario enfoca el campo de búsqueda
-2. **Opción A (escáner):** Escanea QR → se escribe la URL → Enter automático → sistema detecta UUID → auto-selecciona disfraz
-3. **Opción B (manual):** Escribe SKU (ej. "DJ-000001") → aparecen resultados → selecciona manualmente (o presiona Enter si hay 1 solo resultado)
+### 4. Actualizar historial en Recepción
+- Agregar color para estado `observado` (naranja/amber)
+- Mostrar el estado "Observado" en el filtro del Select
 
 ### Archivos afectados
-- `src/hooks/useScannerInput.ts` — nuevo
-- `src/pages/Recepcion.tsx` — onKeyDown + lógica de detección
-- `src/pages/Trazabilidad.tsx` — onKeyDown + lógica de detección
-- `src/pages/Lavanderia.tsx` — onKeyDown + lógica de detección
-- `src/pages/Taller.tsx` — onKeyDown + lógica de detección
+- `supabase/migrations/` — nueva migración para agregar `observado` al enum
+- `src/hooks/useAlquileres.ts` — ampliar mutación y tipos
+- `src/pages/Recepcion.tsx` — checklist de piezas + cobro adicional
 

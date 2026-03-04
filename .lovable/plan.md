@@ -1,27 +1,19 @@
 
 
-## Plan: Agregar campo "Precio de Alquiler" (PEN)
+## Plan: Optimizar vista del modulo Ubicaciones
 
-### 1. Migración de base de datos
-Agregar columna `precio_alquiler` tipo `numeric` nullable a la tabla `disfraces`, default `NULL`.
+El problema es que el arbol se expande completamente mostrando cientos de nodos (sectores) lo que hace la vista muy cargada. La solución es cambiar la estrategia de visualización:
 
-```sql
-ALTER TABLE public.disfraces ADD COLUMN precio_alquiler numeric DEFAULT NULL;
-```
+### Cambios en `src/components/ubicaciones/UbicacionesTree.tsx`
 
-### 2. Formulario (`src/components/inventory/DisfrazForm.tsx`)
-- Agregar `precio_alquiler: string` al `FormData` (string para control del input, se convierte a number al guardar).
-- En el paso "Identificación", debajo del grid de Género/Talla/Temporada, agregar un campo Input tipo number con prefijo "S/" y placeholder "0.00".
-- Incluir en el payload de creación/edición: `precio_alquiler: parseFloat(form.precio_alquiler) || null`.
-- Mostrar en el resumen del paso "Condición".
-- Pre-llenar al editar.
+1. **Colapsar por defecto**: Cambiar `useState(true)` a `useState(false)` en el `TreeItem` para que los nodos inicien colapsados en lugar de expandidos. Solo el primer nivel (almacenes) se verá al cargar.
 
-### 3. Hook (`src/hooks/useDisfraces.ts`)
-- Agregar `precio_alquiler: number | null` a la interfaz `Disfraz`.
-- Agregar `precio_alquiler?: number | null` a `DisfrazInsert`.
+2. **Sectores como grid compacto**: Cuando un nodo tipo `seccion` tiene hijos (sectores), en lugar de listarlos verticalmente como sub-items del arbol, mostrarlos en un grid horizontal compacto de badges/chips (ej. `A B C D E F`). Esto reduce drasticamente el espacio vertical.
 
-### Archivos afectados
-- `supabase/migrations/` — nueva migración
-- `src/hooks/useDisfraces.ts` — tipos
-- `src/components/inventory/DisfrazForm.tsx` — campo en formulario y payload
+3. **Contador de hijos**: En los nodos colapsados que tengan hijos, mostrar un badge con la cantidad (ej. "7 secciones", "6 sectores") para dar contexto sin expandir.
+
+4. **ScrollArea**: Envolver el arbol en un `ScrollArea` con altura maxima para mejor control del scroll.
+
+### Archivo afectado
+- `src/components/ubicaciones/UbicacionesTree.tsx` -- toda la logica visual
 

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
-import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
+import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
-import { useDisfraces } from "@/hooks/useDisfraces";
+import { usePiezasByDisfraz } from "@/hooks/useLavanderia";
+import PiezasChecklist from "@/components/recepcion/PiezasChecklist";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,6 +26,7 @@ const ESTADO_COLORS: Record<string, string> = {
   reservado: "bg-info/10 text-info border-info/20",
   activo: "bg-warning/10 text-warning border-warning/20",
   devuelto: "bg-success/10 text-success border-success/20",
+  observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
   vencido: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
@@ -34,7 +36,6 @@ function useAlquilerActivoPorSKU(sku: string) {
     queryKey: ["alquiler-activo-sku", sku],
     enabled: sku.length >= 2,
     queryFn: async () => {
-      // First find disfraces matching the SKU
       const { data: disfraces } = await supabase
         .from("disfraces")
         .select("id, sku, nombre, talla, categoria")
@@ -45,7 +46,6 @@ function useAlquilerActivoPorSKU(sku: string) {
 
       const ids = disfraces.map((d) => d.id);
 
-      // Find active alquileres for those disfraces
       const { data: alquileres } = await supabase
         .from("alquileres")
         .select("*, clientes(nombre, dni, telefono)")
@@ -54,7 +54,6 @@ function useAlquilerActivoPorSKU(sku: string) {
 
       if (!alquileres) return [];
 
-      // Merge disfraz info
       return alquileres.map((a) => {
         const disfraz = disfraces.find((d) => d.id === a.disfraz_id);
         return { ...a, disfraz };
@@ -70,14 +69,26 @@ export default function Recepcion() {
   const [selectedAlquiler, setSelectedAlquiler] = useState<any | null>(null);
   const [fechaDevolucion, setFechaDevolucion] = useState<Date>(new Date());
   const [comentarios, setComentarios] = useState("");
+  const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
+  const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });
   const devolucion = useDevolucionAlquiler();
 
+  // Load piezas for selected alquiler's disfraz
+  const { data: piezas, isLoading: loadingPiezas } = usePiezasByDisfraz(selectedAlquiler?.disfraz_id ?? null);
+
   const handleSelectAlquiler = (alquiler: any) => {
     setSelectedAlquiler(alquiler);
     setSearchSKU("");
+    setPiezasInspeccion([]);
+    setCobroAdicional(null);
+  };
+
+  const handleInspeccionChange = (inspeccion: PiezaInspeccion[], cobro: number | null) => {
+    setPiezasInspeccion(inspeccion);
+    setCobroAdicional(cobro);
   };
 
   const handleRegistrarIngreso = async () => {
@@ -87,10 +98,14 @@ export default function Recepcion() {
       disfrazId: selectedAlquiler.disfraz_id,
       fechaDevolucionReal: fechaDevolucion.toISOString(),
       comentarios,
+      piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
+      cobroAdicional,
     });
     setSelectedAlquiler(null);
     setComentarios("");
     setFechaDevolucion(new Date());
+    setPiezasInspeccion([]);
+    setCobroAdicional(null);
   };
 
   const totalPages = Math.ceil((historial?.count ?? 0) / 15);
@@ -127,10 +142,9 @@ export default function Recepcion() {
                       e.preventDefault();
                       const scannedId = extractDisfrazIdFromScan(searchSKU);
                       if (scannedId) {
-                        // QR scan: fetch disfraz by ID, then find active rental
                         const disfraz = await fetchDisfrazById(scannedId);
                         if (disfraz) {
-                          const { data: alquileres } = await (await import("@/integrations/supabase/client")).supabase
+                          const { data: alquileres } = await supabase
                             .from("alquileres")
                             .select("*, clientes(nombre, dni, telefono)")
                             .eq("disfraz_id", scannedId)
@@ -205,6 +219,13 @@ export default function Recepcion() {
                   </div>
                 </div>
 
+                {/* Piezas checklist */}
+                <PiezasChecklist
+                  piezas={piezas || []}
+                  loading={loadingPiezas}
+                  onInspeccionChange={handleInspeccionChange}
+                />
+
                 {/* Date and comments */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -264,7 +285,8 @@ export default function Recepcion() {
               <SelectContent>
                 <SelectItem value="activo">🔴 Alquilado (fuera de tienda)</SelectItem>
                 <SelectItem value="reservado">Reservado</SelectItem>
-                <SelectItem value="devuelto">Devuelto</SelectItem>
+                <SelectItem value="devuelto">✅ Devuelto</SelectItem>
+                <SelectItem value="observado">⚠️ Observado (con daños)</SelectItem>
                 <SelectItem value="vencido">Vencido</SelectItem>
               </SelectContent>
             </Select>

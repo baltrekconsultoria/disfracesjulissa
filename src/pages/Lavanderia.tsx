@@ -1,6 +1,11 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
-import { useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, usePiezasByDisfraz, LAVANDERIA_ESTADOS, type OrdenLavanderiaEstado, type OrdenLavanderiaPrioridad, type PiezaEstado, type OrdenTallerTipoTrabajo, type OrdenLavanderia } from "@/hooks/useLavanderia";
+import {
+  useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, useIniciarLavado,
+  usePiezasByDisfraz, LAVANDERIA_ESTADOS,
+  type OrdenLavanderiaEstado, type OrdenLavanderiaPrioridad, type PiezaEstado,
+  type OrdenTallerTipoTrabajo, type OrdenLavanderia,
+} from "@/hooks/useLavanderia";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { useDisfraces } from "@/hooks/useDisfraces";
@@ -12,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Sparkles, ClipboardCheck, Package, Wrench } from "lucide-react";
+import { Plus, Sparkles, Package, Wrench, Play } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -36,15 +41,15 @@ const TIPO_TRABAJO_OPTIONS: { value: OrdenTallerTipoTrabajo; label: string }[] =
   { value: "otro", label: "Otro" },
 ];
 
-function InspeccionDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose: () => void }) {
+function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose: () => void }) {
   const { data: piezas, isLoading: loadingPiezas } = usePiezasByDisfraz(orden.disfraz_id);
+  const iniciarLavado = useIniciarLavado();
   const completar = useCompletarLavanderia();
 
   const [piezasState, setPiezasState] = useState<Record<string, PiezaEstado>>({});
   const [comentarios, setComentarios] = useState(orden.comentarios || "");
   const [tipoTrabajo, setTipoTrabajo] = useState<OrdenTallerTipoTrabajo>("otro");
 
-  // Initialize piezas state when loaded
   const currentPiezas = piezas || [];
   const getPiezaEstado = (p: any): PiezaEstado => piezasState[p.id] ?? p.estado_pieza;
 
@@ -54,12 +59,16 @@ function InspeccionDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose:
     return est === "dañado" || est === "perdido";
   });
 
-  const handleSubmit = async (destino: "inventario" | "taller") => {
+  const handleIniciar = async () => {
+    await iniciarLavado.mutateAsync(orden.id);
+    onClose();
+  };
+
+  const handleFinalizar = async (destino: "inventario" | "taller") => {
     const piezasActualizadas = currentPiezas.map(p => ({
       id: p.id,
       estado_pieza: getPiezaEstado(p),
     }));
-
     await completar.mutateAsync({
       id: orden.id,
       disfrazId: orden.disfraz_id,
@@ -73,90 +82,116 @@ function InspeccionDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose:
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border bg-muted/30 p-3">
-        <p className="text-sm font-medium">{orden.disfraces?.sku} — {orden.disfraces?.nombre}</p>
-      </div>
-
-      {/* Piezas inspection */}
-      <div>
-        <Label className="text-sm font-semibold">Inspección de Piezas</Label>
-        {loadingPiezas ? (
-          <p className="text-sm text-muted-foreground mt-2">Cargando piezas...</p>
-        ) : currentPiezas.length === 0 ? (
-          <p className="text-sm text-muted-foreground mt-2">Sin piezas registradas</p>
-        ) : (
-          <div className="mt-2 space-y-2">
-            {currentPiezas.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5">
-                <span className="text-sm font-medium flex-1">{p.nombre_pieza}</span>
-                <Select
-                  value={getPiezaEstado(p)}
-                  onValueChange={(v) => setPiezasState(prev => ({ ...prev, [p.id]: v as PiezaEstado }))}
-                >
-                  <SelectTrigger className="w-36 h-8 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PIEZA_ESTADO_OPTIONS.map(opt => (
-                      <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ))}
-          </div>
+      {/* Costume info */}
+      <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+        <p className="text-sm font-semibold">{orden.disfraces?.sku} — {orden.disfraces?.nombre}</p>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
+            {LAVANDERIA_ESTADOS.find(e => e.value === orden.estado)?.label}
+          </Badge>
+          {orden.prioridad === "urgente" && <Badge variant="destructive">Urgente ⚡</Badge>}
+        </div>
+        {orden.comentarios && (
+          <p className="text-xs text-muted-foreground mt-1">📝 {orden.comentarios}</p>
         )}
       </div>
 
-      {/* Comments */}
-      <div>
-        <Label>Comentarios post-lavado</Label>
-        <Textarea
-          value={comentarios}
-          onChange={(e) => setComentarios(e.target.value)}
-          placeholder="Estado general, observaciones..."
-          className="mt-1"
-        />
-      </div>
-
-      {/* Tipo trabajo (only if damaged) */}
-      {hasDamaged && (
-        <div>
-          <Label>Tipo de trabajo (taller)</Label>
-          <Select value={tipoTrabajo} onValueChange={(v) => setTipoTrabajo(v as OrdenTallerTipoTrabajo)}>
-            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {TIPO_TRABAJO_OPTIONS.map(opt => (
-                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {/* PENDIENTE: show "Iniciar Lavado" button */}
+      {orden.estado === "pendiente" && (
+        <div className="flex flex-col items-center gap-3 py-4">
+          <p className="text-sm text-muted-foreground">Este disfraz está en cola de lavado.</p>
+          <Button onClick={handleIniciar} disabled={iniciarLavado.isPending} className="w-full">
+            <Play className="h-4 w-4 mr-2" />
+            {iniciarLavado.isPending ? "Iniciando..." : "Iniciar Lavado"}
+          </Button>
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-3 pt-2">
-        <Button
-          className="flex-1"
-          variant="default"
-          onClick={() => handleSubmit("inventario")}
-          disabled={completar.isPending || (!allOk && currentPiezas.length > 0)}
-        >
-          <Package className="h-4 w-4 mr-2" />
-          Enviar a Inventario
-        </Button>
-        <Button
-          className="flex-1"
-          variant="destructive"
-          onClick={() => handleSubmit("taller")}
-          disabled={completar.isPending || !hasDamaged}
-        >
-          <Wrench className="h-4 w-4 mr-2" />
-          Enviar a Taller
-        </Button>
-      </div>
-      {currentPiezas.length > 0 && !allOk && !hasDamaged && (
-        <p className="text-xs text-muted-foreground text-center">Revisa el estado de las piezas antes de continuar</p>
+      {/* EN_PROCESO: show inspection + finalize */}
+      {orden.estado === "en_proceso" && (
+        <>
+          {/* Piezas inspection */}
+          <div>
+            <Label className="text-sm font-semibold">Inspección de Piezas</Label>
+            {loadingPiezas ? (
+              <p className="text-sm text-muted-foreground mt-2">Cargando piezas...</p>
+            ) : currentPiezas.length === 0 ? (
+              <p className="text-sm text-muted-foreground mt-2">Sin piezas registradas</p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {currentPiezas.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5">
+                    <span className="text-sm font-medium flex-1">{p.nombre_pieza}</span>
+                    <Select
+                      value={getPiezaEstado(p)}
+                      onValueChange={(v) => setPiezasState(prev => ({ ...prev, [p.id]: v as PiezaEstado }))}
+                    >
+                      <SelectTrigger className="w-36 h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PIEZA_ESTADO_OPTIONS.map(opt => (
+                          <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Comments */}
+          <div>
+            <Label>Comentarios post-lavado</Label>
+            <Textarea
+              value={comentarios}
+              onChange={(e) => setComentarios(e.target.value)}
+              placeholder="Estado general, observaciones..."
+              className="mt-1"
+            />
+          </div>
+
+          {/* Tipo trabajo (only if damaged) */}
+          {hasDamaged && (
+            <div>
+              <Label>Tipo de trabajo (taller)</Label>
+              <Select value={tipoTrabajo} onValueChange={(v) => setTipoTrabajo(v as OrdenTallerTipoTrabajo)}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {TIPO_TRABAJO_OPTIONS.map(opt => (
+                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-3 pt-2">
+            <Button
+              className="flex-1"
+              variant="default"
+              onClick={() => handleFinalizar("inventario")}
+              disabled={completar.isPending || (!allOk && currentPiezas.length > 0)}
+            >
+              <Package className="h-4 w-4 mr-2" />
+              Finalizar → Inventario
+            </Button>
+            <Button
+              className="flex-1"
+              variant="destructive"
+              onClick={() => handleFinalizar("taller")}
+              disabled={completar.isPending || !hasDamaged}
+            >
+              <Wrench className="h-4 w-4 mr-2" />
+              Enviar a Taller
+            </Button>
+          </div>
+          {currentPiezas.length > 0 && !allOk && !hasDamaged && (
+            <p className="text-xs text-muted-foreground text-center">Revisa el estado de las piezas antes de continuar</p>
+          )}
+        </>
       )}
     </div>
   );
@@ -166,7 +201,7 @@ export default function Lavanderia() {
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<OrdenLavanderiaEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
-  const [inspeccionOrden, setInspeccionOrden] = useState<OrdenLavanderia | null>(null);
+  const [selectedOrden, setSelectedOrden] = useState<OrdenLavanderia | null>(null);
 
   const { data, isLoading } = useLavanderia({ page, pageSize: 20, estado: estadoFilter });
   const createOrden = useCreateOrdenLavanderia();
@@ -291,21 +326,24 @@ export default function Lavanderia() {
                 <TableHead>Prioridad</TableHead>
                 <TableHead>Días</TableHead>
                 <TableHead>Comentarios</TableHead>
-                <TableHead>Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
               ) : data?.data.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin órdenes de lavandería</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Sin órdenes de lavandería</TableCell></TableRow>
               ) : (
                 data?.data.map((o) => {
                   const dias = o.fecha_salida_real
                     ? differenceInDays(new Date(o.fecha_salida_real), new Date(o.fecha_ingreso))
                     : differenceInDays(new Date(), new Date(o.fecha_ingreso));
                   return (
-                    <TableRow key={o.id}>
+                    <TableRow
+                      key={o.id}
+                      className={o.estado !== "completado" ? "cursor-pointer hover:bg-muted/50" : ""}
+                      onClick={() => { if (o.estado !== "completado") setSelectedOrden(o); }}
+                    >
                       <TableCell className="text-sm">{format(new Date(o.fecha_ingreso), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
                       <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
                       <TableCell>
@@ -316,13 +354,6 @@ export default function Lavanderia() {
                       </TableCell>
                       <TableCell className="text-sm font-medium">{dias}d</TableCell>
                       <TableCell className="text-sm max-w-[200px] truncate">{o.comentarios || "—"}</TableCell>
-                      <TableCell>
-                        {o.estado !== "completado" && (
-                          <Button variant="outline" size="sm" onClick={() => setInspeccionOrden(o)}>
-                            <ClipboardCheck className="h-3.5 w-3.5 mr-1" />Inspeccionar
-                          </Button>
-                        )}
-                      </TableCell>
                     </TableRow>
                   );
                 })
@@ -339,12 +370,12 @@ export default function Lavanderia() {
           </div>
         )}
 
-        {/* Inspection Dialog */}
-        <Dialog open={!!inspeccionOrden} onOpenChange={(open) => { if (!open) setInspeccionOrden(null); }}>
+        {/* Detail modal */}
+        <Dialog open={!!selectedOrden} onOpenChange={(open) => { if (!open) setSelectedOrden(null); }}>
           <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle>Inspección Post-Lavado</DialogTitle></DialogHeader>
-            {inspeccionOrden && (
-              <InspeccionDialog orden={inspeccionOrden} onClose={() => setInspeccionOrden(null)} />
+            <DialogHeader><DialogTitle>Detalle de Orden de Lavandería</DialogTitle></DialogHeader>
+            {selectedOrden && (
+              <DetalleOrdenDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} />
             )}
           </DialogContent>
         </Dialog>

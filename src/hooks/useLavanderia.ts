@@ -98,14 +98,12 @@ export function useCreateOrdenLavanderia() {
         .single();
       if (error) throw error;
 
-      // Generate movement
       await supabase.from("movimientos").insert({
         disfraz_id: orden.disfraz_id,
         tipo: "envio_lavanderia",
         motivo: `Orden lavandería #${data.id.slice(0, 8)}`,
       } as any);
 
-      // Update disfraz
       await supabase
         .from("disfraces")
         .update({ estado_general: "no_disponible" } as any)
@@ -118,6 +116,24 @@ export function useCreateOrdenLavanderia() {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       toast.success("Enviado a lavandería");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export function useIniciarLavado() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("ordenes_lavanderia")
+        .update({ estado: "en_proceso" } as any)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lavanderia"] });
+      toast.success("Lavado iniciado");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
@@ -136,7 +152,6 @@ export function useCompletarLavanderia() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo }: CompletarLavanderiaParams) => {
-      // 1. Update piezas states
       for (const p of piezasActualizadas) {
         await supabase
           .from("piezas")
@@ -144,7 +159,6 @@ export function useCompletarLavanderia() {
           .eq("id", p.id);
       }
 
-      // 2. Complete lavanderia order
       const updates: any = {
         estado: "completado",
         fecha_salida_real: new Date().toISOString(),
@@ -158,21 +172,17 @@ export function useCompletarLavanderia() {
       if (error) throw error;
 
       if (destino === "inventario") {
-        // Set disfraz to disponible
         await supabase
           .from("disfraces")
           .update({ estado_general: "disponible" } as any)
           .eq("id", disfrazId);
 
-        // Generate return movement
         await supabase.from("movimientos").insert({
           disfraz_id: disfrazId,
           tipo: "retorno_lavanderia",
           motivo: `Retorno lavandería → inventario #${id.slice(0, 8)}`,
         } as any);
       } else {
-        // destino === "taller"
-        // Create taller order
         const damagedPieza = piezasActualizadas.find(p => p.estado_pieza === "dañado" || p.estado_pieza === "perdido");
         await supabase.from("ordenes_taller").insert({
           disfraz_id: disfrazId,
@@ -182,7 +192,6 @@ export function useCompletarLavanderia() {
           pieza_id: damagedPieza?.id || null,
         } as any);
 
-        // Generate taller movement
         await supabase.from("movimientos").insert({
           disfraz_id: disfrazId,
           tipo: "envio_taller",

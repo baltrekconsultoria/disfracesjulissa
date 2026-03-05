@@ -1,6 +1,10 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
-import { useTaller, useCreateOrdenTaller, useCompletarTaller, TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES, type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen } from "@/hooks/useTaller";
+import {
+  useTaller, useCreateOrdenTaller, useCompletarTaller, useIniciarTaller,
+  TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES,
+  type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen, type OrdenTaller,
+} from "@/hooks/useTaller";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { useDisfraces, usePiezas } from "@/hooks/useDisfraces";
@@ -12,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Wrench, CheckCircle2 } from "lucide-react";
+import { Plus, Wrench, Play, Sparkles, Package } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -22,14 +26,115 @@ const ESTADO_COLORS: Record<string, string> = {
   completado: "bg-success/10 text-success border-success/20",
 };
 
+function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onClose: () => void }) {
+  const iniciar = useIniciarTaller();
+  const completar = useCompletarTaller();
+  const [comentarios, setComentarios] = useState(orden.comentarios || "");
+
+  const handleIniciar = async () => {
+    await iniciar.mutateAsync(orden.id);
+    onClose();
+  };
+
+  const handleCompletar = async (destino: "lavanderia" | "inventario") => {
+    await completar.mutateAsync({
+      id: orden.id,
+      disfrazId: orden.disfraz_id,
+      piezaId: orden.pieza_id,
+      comentarios,
+      destino,
+    });
+    onClose();
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Costume info */}
+      <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+        <p className="text-sm font-semibold">{orden.disfraces?.sku} — {orden.disfraces?.nombre}</p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
+            {TALLER_ESTADOS.find(e => e.value === orden.estado)?.label}
+          </Badge>
+          <Badge variant="secondary">
+            {TALLER_TIPOS_TRABAJO.find(t => t.value === orden.tipo_trabajo)?.label}
+          </Badge>
+          <Badge variant="outline">
+            Origen: {TALLER_ORIGENES.find(o => o.value === orden.origen)?.label}
+          </Badge>
+        </div>
+        {orden.piezas?.nombre_pieza && (
+          <p className="text-xs text-muted-foreground">🔧 Pieza: {orden.piezas.nombre_pieza}</p>
+        )}
+        {orden.comentarios && (
+          <p className="text-xs text-muted-foreground">📝 {orden.comentarios}</p>
+        )}
+        {orden.costo && (
+          <p className="text-xs text-muted-foreground">💰 Costo: S/ {orden.costo}</p>
+        )}
+      </div>
+
+      {/* PENDIENTE */}
+      {orden.estado === "pendiente" && (
+        <div className="flex flex-col items-center gap-3 py-4">
+          <p className="text-sm text-muted-foreground">Esta orden está pendiente de reparación.</p>
+          <Button onClick={handleIniciar} disabled={iniciar.isPending} className="w-full">
+            <Play className="h-4 w-4 mr-2" />
+            {iniciar.isPending ? "Iniciando..." : "Iniciar Reparación"}
+          </Button>
+        </div>
+      )}
+
+      {/* EN_REPARACION */}
+      {orden.estado === "en_reparacion" && (
+        <>
+          <div>
+            <Label>Comentarios de reparación</Label>
+            <Textarea
+              value={comentarios}
+              onChange={(e) => setComentarios(e.target.value)}
+              placeholder="Describir el trabajo realizado..."
+              className="mt-1"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <Button
+              className="flex-1"
+              variant="default"
+              onClick={() => handleCompletar("lavanderia")}
+              disabled={completar.isPending}
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              Enviar a Lavandería
+            </Button>
+            <Button
+              className="flex-1"
+              variant="secondary"
+              onClick={() => handleCompletar("inventario")}
+              disabled={completar.isPending}
+            >
+              <Package className="h-4 w-4 mr-2" />
+              Finalizar → Inventario
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground text-center">
+            Regla: todo disfraz debe pasar por lavandería al menos una vez antes de volver al inventario.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function Taller() {
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
+  const [selectedOrden, setSelectedOrden] = useState<OrdenTaller | null>(null);
 
   const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter });
   const createOrden = useCreateOrdenTaller();
-  const completar = useCompletarTaller();
 
   const [form, setForm] = useState({
     disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16),
@@ -180,21 +285,24 @@ export default function Taller() {
                 <TableHead>Estado</TableHead>
                 <TableHead>Días</TableHead>
                 <TableHead>Comentarios</TableHead>
-                <TableHead>Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
               ) : data?.data.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Sin órdenes de taller</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin órdenes de taller</TableCell></TableRow>
               ) : (
                 data?.data.map((o) => {
                   const dias = o.fecha_salida_real
                     ? differenceInDays(new Date(o.fecha_salida_real), new Date(o.fecha_ingreso))
                     : differenceInDays(new Date(), new Date(o.fecha_ingreso));
                   return (
-                    <TableRow key={o.id}>
+                    <TableRow
+                      key={o.id}
+                      className={o.estado !== "completado" ? "cursor-pointer hover:bg-muted/50" : ""}
+                      onClick={() => { if (o.estado !== "completado") setSelectedOrden(o); }}
+                    >
                       <TableCell className="text-sm">{format(new Date(o.fecha_ingreso), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
                       <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
                       <TableCell className="text-sm">{o.piezas?.nombre_pieza || "—"}</TableCell>
@@ -204,13 +312,6 @@ export default function Taller() {
                       </TableCell>
                       <TableCell className="text-sm font-medium">{dias}d</TableCell>
                       <TableCell className="text-sm max-w-[180px] truncate">{o.comentarios || "—"}</TableCell>
-                      <TableCell>
-                        {o.estado !== "completado" && (
-                          <Button variant="outline" size="sm" onClick={() => completar.mutate({ id: o.id, disfrazId: o.disfraz_id, piezaId: o.pieza_id })} disabled={completar.isPending}>
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />Completar
-                          </Button>
-                        )}
-                      </TableCell>
                     </TableRow>
                   );
                 })
@@ -226,6 +327,16 @@ export default function Taller() {
             <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Siguiente</Button>
           </div>
         )}
+
+        {/* Detail modal */}
+        <Dialog open={!!selectedOrden} onOpenChange={(open) => { if (!open) setSelectedOrden(null); }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Detalle de Orden de Taller</DialogTitle></DialogHeader>
+            {selectedOrden && (
+              <DetalleOrdenTallerDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </AppLayout>
   );

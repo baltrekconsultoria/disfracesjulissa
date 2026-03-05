@@ -1,44 +1,54 @@
 
 
-## Plan: Lógica funcional completa para Lavandería y Taller
+## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
 
-### Resumen
-Implementar el flujo interactivo completo en ambos módulos con modales de detalle, transiciones de estado paso a paso, y las dos opciones de destino en Taller (lavandería o inventario). La regla de negocio es: todo disfraz debe pasar por lavandería al menos una vez antes de volver al inventario.
+### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
 
-### 1. Hook `useLavanderia.ts` — nueva mutación `useIniciarLavado`
-- Mutación que cambia estado de `pendiente` → `en_proceso` en `ordenes_lavanderia`.
-- No requiere cambios en DB, el enum ya soporta `en_proceso`.
+**Nuevo modelo de `TimelineEvent`** con campos adicionales:
+- `esAutomatico: boolean` — para identificar eventos generados por el sistema
+- `costo?: number` — cobro adicional asociado
+- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
 
-### 2. Hook `useTaller.ts` — dos cambios
-- **Nueva mutación `useIniciarTaller`**: cambia estado de `pendiente` → `en_reparacion`.
-- **Modificar `useCompletarTaller`**: agregar parámetro `destino: "lavanderia" | "inventario"`.
-  - Si `destino === "lavanderia"`: crear orden de lavandería automática, generar movimiento `envio_lavanderia`, mantener disfraz como `no_disponible`.
-  - Si `destino === "inventario"`: comportamiento actual (disfraz → disponible).
+**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
+- **Movimientos**: Mapear cada `tipo` a título legible:
+  - `entrada` → "Entrada por devolución"
+  - `envio_lavanderia` → "Envío a lavandería"
+  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
+  - `envio_taller` → "Envío a taller"
+  - `retorno_taller` → "Retorno de taller → Inventario"
+  - `transferencia` → "Transferencia de ubicación"
+- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
+- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
+- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
+- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
 
-### 3. Página `Lavanderia.tsx` — modal de detalle con flujo paso a paso
-- Al hacer click en una fila (no completada), abrir un **modal de detalle** que muestre:
-  - Info del disfraz (SKU, nombre, estado actual)
-  - Comentarios de daños registrados (desde recepción u origen)
-  - Estado actual de la orden
-- **Si estado = `pendiente`**: mostrar botón "Iniciar Lavado" que cambia a `en_proceso`.
-- **Si estado = `en_proceso`**: mostrar la inspección de piezas actual (checklist OK/Dañado) + botones "Finalizar → Inventario" y "Enviar a Taller".
-- Filtro por defecto: `pendiente` para ver la cola de trabajo.
-- Órdenes completadas desaparecen de la vista por defecto.
+**Nueva query de resumen** dentro del mismo hook que retorne:
+- Estado actual del disfraz
+- Total de alquileres
+- Total de reparaciones (órdenes taller)
+- Última fecha de mantenimiento (última orden lavandería o taller completada)
 
-### 4. Página `Taller.tsx` — modal de detalle con flujo paso a paso
-- Al hacer click en una fila, abrir **modal de detalle** con:
-  - Info del disfraz y pieza afectada
-  - Comentarios de daño
-  - Estado actual de la orden
-- **Si estado = `pendiente`**: botón "Iniciar Reparación" (→ `en_reparacion`).
-- **Si estado = `en_reparacion`**: mostrar dos opciones:
-  - "Enviar a Lavandería" — crea orden lavandería automática, completa la orden de taller
-  - "Finalizar Reparación" — envía directo a inventario como disponible
-- Campo de comentarios editable antes de completar.
+Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
+
+### 2. Rediseñar `src/pages/Trazabilidad.tsx`
+
+**Tarjeta de resumen** (encima de la línea de tiempo):
+- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
+- Disposición horizontal en cards compactas
+
+**Línea de tiempo mejorada**:
+- Colores específicos por módulo con clases Tailwind directas:
+  - Alquiler: `border-l-orange-500`, icono naranja
+  - Movimiento: `border-l-blue-500`, icono azul  
+  - Lavandería: `border-l-green-500`, icono verde
+  - Taller: `border-l-red-500`, icono rojo
+  - Inventario: `border-l-gray-400`, icono gris
+- Badge de "Sistema" si `esAutomatico === true`
+- Mostrar usuario (nombre) cuando disponible
+- Mostrar costo adicional cuando aplique (formato moneda S/)
+- Línea vertical continua conectando todos los eventos
 
 ### Archivos afectados
-- `src/hooks/useLavanderia.ts` — agregar `useIniciarLavado`
-- `src/hooks/useTaller.ts` — agregar `useIniciarTaller`, modificar `useCompletarTaller` con destino
-- `src/pages/Lavanderia.tsx` — reemplazar flujo con modal de detalle paso a paso
-- `src/pages/Taller.tsx` — reemplazar botón "Completar" con modal de detalle paso a paso
+- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
+- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
 

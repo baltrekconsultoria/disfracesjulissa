@@ -99,14 +99,12 @@ export function useCreateOrdenTaller() {
         .single();
       if (error) throw error;
 
-      // Generate movement
       await supabase.from("movimientos").insert({
         disfraz_id: orden.disfraz_id,
         tipo: "envio_taller",
         motivo: `Orden taller #${data.id.slice(0, 8)}`,
       } as any);
 
-      // Update pieza if specified
       if (orden.pieza_id) {
         await supabase
           .from("piezas")
@@ -114,7 +112,6 @@ export function useCreateOrdenTaller() {
           .eq("id", orden.pieza_id);
       }
 
-      // Update disfraz
       await supabase
         .from("disfraces")
         .update({ estado_general: "no_disponible" } as any)
@@ -133,10 +130,34 @@ export function useCreateOrdenTaller() {
   });
 }
 
+export function useIniciarTaller() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("ordenes_taller")
+        .update({ estado: "en_reparacion" } as any)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["taller"] });
+      toast.success("Reparación iniciada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
 export function useCompletarTaller() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, piezaId, comentarios }: { id: string; disfrazId: string; piezaId?: string | null; comentarios?: string }) => {
+    mutationFn: async ({ id, disfrazId, piezaId, comentarios, destino }: {
+      id: string;
+      disfrazId: string;
+      piezaId?: string | null;
+      comentarios?: string;
+      destino: "lavanderia" | "inventario";
+    }) => {
       const updates: any = {
         estado: "completado",
         fecha_salida_real: new Date().toISOString(),
@@ -149,13 +170,6 @@ export function useCompletarTaller() {
         .eq("id", id);
       if (error) throw error;
 
-      // Generate return movement
-      await supabase.from("movimientos").insert({
-        disfraz_id: disfrazId,
-        tipo: "retorno_taller",
-        motivo: `Retorno taller #${id.slice(0, 8)}`,
-      } as any);
-
       // Update pieza back to ok
       if (piezaId) {
         await supabase
@@ -164,19 +178,41 @@ export function useCompletarTaller() {
           .eq("id", piezaId);
       }
 
-      // Recompute estado_general (trigger will handle it via piezas change)
-      // But also set to disponible if no other issues
-      await supabase
-        .from("disfraces")
-        .update({ estado_general: "disponible" } as any)
-        .eq("id", disfrazId);
+      if (destino === "lavanderia") {
+        // Create automatic laundry order
+        await supabase.from("ordenes_lavanderia").insert({
+          disfraz_id: disfrazId,
+          comentarios: `Desde taller #${id.slice(0, 8)}`,
+          prioridad: "normal",
+        } as any);
+
+        await supabase.from("movimientos").insert({
+          disfraz_id: disfrazId,
+          tipo: "envio_lavanderia",
+          motivo: `Taller → lavandería #${id.slice(0, 8)}`,
+        } as any);
+        // Keep disfraz as no_disponible
+      } else {
+        // Return to inventory
+        await supabase
+          .from("disfraces")
+          .update({ estado_general: "disponible" } as any)
+          .eq("id", disfrazId);
+
+        await supabase.from("movimientos").insert({
+          disfraz_id: disfrazId,
+          tipo: "retorno_taller",
+          motivo: `Retorno taller → inventario #${id.slice(0, 8)}`,
+        } as any);
+      }
     },
-    onSuccess: () => {
+    onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["taller"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       qc.invalidateQueries({ queryKey: ["piezas"] });
-      toast.success("Orden de taller completada");
+      qc.invalidateQueries({ queryKey: ["lavanderia"] });
+      toast.success(vars.destino === "lavanderia" ? "Enviado a lavandería" : "Reparación completada, disfraz disponible");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
+import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";

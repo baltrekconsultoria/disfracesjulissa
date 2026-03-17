@@ -224,14 +224,11 @@ export default function InventoryList() {
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
-                <Switch id="activos" checked={soloActivos} disabled={estadoFilter === "baja"} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
+                <Switch id="activos" checked={soloActivos} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
               </span>
             </TooltipTrigger>
-            {estadoFilter === "baja" && (
-              <TooltipContent>Los disfraces dados de baja no están activos</TooltipContent>
-            )}
           </Tooltip>
-          <Label htmlFor="activos" className={cn("text-sm cursor-pointer whitespace-nowrap", estadoFilter === "baja" ? "text-muted-foreground/50" : "text-muted-foreground")}>Solo activos</Label>
+          <Label htmlFor="activos" className={cn("text-sm cursor-pointer whitespace-nowrap", "text-muted-foreground")}>Solo activos</Label>
         </div>
       </div>
 

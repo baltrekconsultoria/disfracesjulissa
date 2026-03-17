@@ -73,6 +73,7 @@ export interface FetchParams {
   categoria?: DisfrazCategoria | "";
   condicion?: DisfrazCondicion | "";
   estadoGeneral?: DisfrazEstadoGeneral | "";
+  estadoAlquiler?: DisfrazEstadoAlquiler | "";
   talla?: string;
   ubicacionId?: string;
   soloActivos?: boolean;

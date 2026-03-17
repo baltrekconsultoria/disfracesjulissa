@@ -87,6 +87,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         talla: disfraz.talla ?? "",
         temporada: disfraz.temporada ?? "",
         precio_alquiler: disfraz.precio_alquiler != null ? String(disfraz.precio_alquiler) : "",
+        estado_alquiler: (disfraz as any).estado_alquiler ?? "disponible",
         ubicacion_id: disfraz.ubicacion_id,
         ubicacion_path: disfraz.ubicaciones?.path ?? null,
         piezas: [],

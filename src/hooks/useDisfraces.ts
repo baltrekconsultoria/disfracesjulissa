@@ -407,3 +407,13 @@ export const ESTADOS_GENERALES: { value: DisfrazEstadoGeneral; label: string }[]
   { value: "no_disponible", label: "No Disponible" },
   { value: "baja", label: "Baja" },
 ];
+
+export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[] = [
+  { value: "disponible", label: "Disponible" },
+  { value: "alquilado", label: "Alquilado" },
+  { value: "reservado", label: "Reservado" },
+  { value: "devuelto", label: "Devuelto" },
+  { value: "observado", label: "Observado" },
+  { value: "perdido", label: "Perdido" },
+  { value: "vencido", label: "Vencido" },
+];

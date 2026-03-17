@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { DisfrazEstadoGeneral } from "@/hooks/useDisfraces";
+import type { DisfrazEstadoGeneral, DisfrazEstadoAlquiler } from "@/hooks/useDisfraces";
 import { Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -26,6 +26,41 @@ export default function EstadoBadge({ estado }: { estado: DisfrazEstadoGeneral }
       )}
     >
       {ESTADO_LABELS[estado]}
+    </span>
+  );
+}
+
+// --- Estado Alquiler Badge ---
+
+const ALQUILER_STYLES: Record<DisfrazEstadoAlquiler, string> = {
+  disponible: "bg-success/15 text-success border-success/25",
+  alquilado: "bg-primary/15 text-primary border-primary/25",
+  reservado: "bg-warning/15 text-warning border-warning/25",
+  devuelto: "bg-muted-foreground/15 text-muted-foreground border-muted-foreground/25",
+  observado: "bg-accent/15 text-accent border-accent/25",
+  perdido: "bg-destructive/15 text-destructive border-destructive/25",
+  vencido: "bg-destructive/15 text-destructive border-destructive/25",
+};
+
+const ALQUILER_LABELS: Record<DisfrazEstadoAlquiler, string> = {
+  disponible: "Disponible",
+  alquilado: "Alquilado",
+  reservado: "Reservado",
+  devuelto: "Devuelto",
+  observado: "Observado",
+  perdido: "Perdido",
+  vencido: "Vencido",
+};
+
+export function EstadoAlquilerBadge({ estado }: { estado: DisfrazEstadoAlquiler }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        ALQUILER_STYLES[estado]
+      )}
+    >
+      {ALQUILER_LABELS[estado]}
     </span>
   );
 }

@@ -149,6 +149,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
+      estado_alquiler: form.estado_alquiler,
       subcategoria: form.subcategoria || null,
       talla: form.talla || null,
       temporada: form.temporada || null,

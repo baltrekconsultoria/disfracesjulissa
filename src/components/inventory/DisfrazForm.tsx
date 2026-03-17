@@ -39,6 +39,7 @@ interface FormData {
   talla: string;
   temporada: string;
   precio_alquiler: string;
+  estado_alquiler: DisfrazEstadoAlquiler;
   ubicacion_id: string | null;
   ubicacion_path: string | null;
   piezas: PiezaDraft[];
@@ -47,7 +48,8 @@ interface FormData {
 
 const INITIAL: FormData = {
   nombre: "", categoria: "disfraz", subcategoria: "", genero: "adulto",
-  talla: "", temporada: "", precio_alquiler: "", ubicacion_id: null, ubicacion_path: null,
+  talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
+  ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
 };
 

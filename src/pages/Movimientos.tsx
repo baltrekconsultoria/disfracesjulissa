@@ -11,6 +11,7 @@ import { Search, Download, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Wrench, 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 
 const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; label: string }> = {
   salida: { icon: ArrowUpRight, className: "bg-destructive/10 text-destructive border-destructive/20", label: "Salida" },

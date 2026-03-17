@@ -57,6 +57,40 @@ function SortableHeader({
   );
 }
 
+// Inline status selector with popover
+function InlineStatusSelect({
+  disfrazId, currentStatus, onChangeStatus,
+}: {
+  disfrazId: string;
+  currentStatus: DisfrazEstadoAlquiler;
+  onChangeStatus: (id: string, estado: DisfrazEstadoAlquiler) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="cursor-pointer hover:ring-2 hover:ring-primary/30 rounded-full transition-all">
+          <EstadoAlquilerBadge estado={currentStatus} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-40 p-1" align="start">
+        {ESTADOS_ALQUILER.map((e) => (
+          <button
+            key={e.value}
+            onClick={() => { onChangeStatus(disfrazId, e.value); setOpen(false); }}
+            className={cn(
+              "w-full text-left px-3 py-1.5 text-sm rounded-md hover:bg-muted transition-colors",
+              e.value === currentStatus && "bg-muted font-medium"
+            )}
+          >
+            {e.label}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function InventoryList() {
   // Filters
   const [page, setPage] = useState(0);

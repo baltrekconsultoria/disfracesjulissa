@@ -59,12 +59,29 @@ export function useAlquileres(params: AlquilerFetchParams) {
   return useQuery({
     queryKey: ["alquileres", params],
     queryFn: async () => {
+      // If filtering by categoria, first get matching disfraz IDs
+      let disfrazIds: string[] | null = null;
+      if (params.categoria) {
+        const { data: disfraces } = await supabase
+          .from("disfraces")
+          .select("id")
+          .eq("categoria", params.categoria);
+        disfrazIds = disfraces?.map((d) => d.id) ?? [];
+        if (disfrazIds.length === 0) {
+          return { data: [] as Alquiler[], count: 0 };
+        }
+      }
+
       let query = supabase
         .from("alquileres")
         .select("*, disfraces(sku, nombre), clientes(nombre, dni)", { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
+      }
+
+      if (disfrazIds) {
+        query = query.in("disfraz_id", disfrazIds);
       }
 
       const from = params.page * params.pageSize;

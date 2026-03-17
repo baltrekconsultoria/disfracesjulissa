@@ -19,10 +19,10 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
-  CATEGORIAS, ESTADOS_GENERALES, ESTADOS_ALQUILER,
+  CATEGORIAS, ESTADOS_ALQUILER,
 } from "@/hooks/useDisfraces";
 import type {
-  Disfraz, DisfrazCategoria, DisfrazEstadoGeneral, DisfrazEstadoAlquiler,
+  Disfraz, DisfrazCategoria, DisfrazEstadoAlquiler,
   SortColumn, SortDirection,
 } from "@/hooks/useDisfraces";
 import { cn } from "@/lib/utils";

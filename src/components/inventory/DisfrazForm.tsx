@@ -13,11 +13,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
   CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
+  ESTADOS_ALQUILER,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
-  type Disfraz, type DisfrazCondicion,
+  type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,
 } from "@/hooks/useDisfraces";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
+import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import QRLabelPrint from "./QRLabelPrint";

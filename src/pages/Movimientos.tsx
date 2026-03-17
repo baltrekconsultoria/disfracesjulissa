@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, KeyboardEvent } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -11,6 +11,7 @@ import { Search, Download, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Wrench, 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 
 const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; label: string }> = {
   salida: { icon: ArrowUpRight, className: "bg-destructive/10 text-destructive border-destructive/20", label: "Salida" },
@@ -53,6 +54,29 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
+  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const value = (e.target as HTMLInputElement).value.trim();
+    const disfrazId = extractDisfrazIdFromScan(value);
+    if (!disfrazId) return;
+
+    e.preventDefault();
+    try {
+      const disfraz = await fetchDisfrazById(disfrazId);
+      if (disfraz) {
+        setSearchInput(disfraz.sku);
+        setPage(0);
+        toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
+      } else {
+        toast.error("No se encontró el disfraz escaneado");
+        setSearchInput("");
+      }
+    } catch {
+      toast.error("Error al buscar el disfraz");
+      setSearchInput("");
+    }
+  }, []);
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -87,9 +111,10 @@ export default function Movimientos() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por disfraz, SKU..."
+              placeholder="Buscar por disfraz, SKU o escanear QR..."
               value={searchInput}
               onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+              onKeyDown={handleSearchKeyDown}
               className="pl-10"
             />
           </div>

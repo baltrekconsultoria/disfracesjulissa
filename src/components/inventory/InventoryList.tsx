@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, KeyboardEvent } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
@@ -26,6 +26,9 @@ import type {
   SortColumn, SortDirection,
 } from "@/hooks/useDisfraces";
 import { cn } from "@/lib/utils";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 const PAGE_SIZE = 25;
 
@@ -107,6 +110,28 @@ export default function InventoryList() {
   const handleEdit = (d: Disfraz) => { setDetailDisfraz(null); setEditingDisfraz(d); setFormOpen(true); };
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
+  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const value = (e.target as HTMLInputElement).value.trim();
+    const disfrazId = extractDisfrazIdFromScan(value);
+    if (!disfrazId) return; // not a QR URL, let normal search work
+
+    e.preventDefault();
+    setSearchInput("");
+
+    const { data: d, error } = await supabase
+      .from("disfraces")
+      .select("*, ubicaciones(path, nombre)")
+      .eq("id", disfrazId)
+      .maybeSingle();
+
+    if (error || !d) {
+      toast.error("No se encontró el disfraz escaneado");
+      return;
+    }
+    setDetailDisfraz(d as unknown as Disfraz);
+  }, []);
+
   const resetFilters = () => {
     setSearchInput(""); setCategoriaFilter(""); setEstadoFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
@@ -140,9 +165,10 @@ export default function InventoryList() {
         <div className="relative flex-1 min-w-[260px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar SKU, nombre, subcategoría..."
+            placeholder="Buscar SKU, nombre o escanear QR..."
             value={searchInput}
             onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+            onKeyDown={handleSearchKeyDown}
             className="pl-9"
           />
         </div>

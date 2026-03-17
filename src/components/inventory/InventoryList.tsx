@@ -185,10 +185,8 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
-        <Select value={estadoFilter || "__all__"} onValueChange={(v) => {
-          const val = v === "__all__" ? "" : v as DisfrazEstadoGeneral;
-          setEstadoFilter(val);
-          if (val === "baja") setSoloActivos(false);
+        <Select value={estadoAlquilerFilter || "__all__"} onValueChange={(v) => {
+          setEstadoAlquilerFilter(v === "__all__" ? "" : v as DisfrazEstadoAlquiler);
           setPage(0);
         }}>
           <SelectTrigger className="w-[150px]">
@@ -196,7 +194,7 @@ export default function InventoryList() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__all__">Todos</SelectItem>
-            {ESTADOS_GENERALES.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
           </SelectContent>
         </Select>
 

@@ -33,6 +33,7 @@ export interface Disfraz {
   created_at: string;
   updated_at: string;
   estado_general: DisfrazEstadoGeneral;
+  estado_alquiler: DisfrazEstadoAlquiler;
   precio_alquiler: number | null;
   created_by: string | null;
   // Joined

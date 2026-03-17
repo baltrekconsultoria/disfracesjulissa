@@ -259,8 +259,9 @@ export function useReactivateDisfraz() {
         .eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraz", id] });
       toast.success("Disfraz reactivado");
     },
     onError: (e: Error) => {

@@ -62,7 +62,7 @@ export default function InventoryList() {
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 350);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
-  const [estadoFilter, setEstadoFilter] = useState<DisfrazEstadoGeneral | "">("");
+  
   const [estadoAlquilerFilter, setEstadoAlquilerFilter] = useState<DisfrazEstadoAlquiler | "">("");
   const [tallaInput, setTallaInput] = useState("");
   const talla = useDebounce(tallaInput, 350);

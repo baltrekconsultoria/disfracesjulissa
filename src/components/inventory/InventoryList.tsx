@@ -12,13 +12,14 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
-  useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
+  useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz, useUpdateDisfraz,
   CATEGORIAS, ESTADOS_ALQUILER,
 } from "@/hooks/useDisfraces";
 import type {
@@ -53,6 +54,40 @@ function SortableHeader({
       {label}
       <Icon className={cn("h-3 w-3", isActive ? "text-foreground" : "text-muted-foreground/40")} />
     </button>
+  );
+}
+
+// Inline status selector with popover
+function InlineStatusSelect({
+  disfrazId, currentStatus, onChangeStatus,
+}: {
+  disfrazId: string;
+  currentStatus: DisfrazEstadoAlquiler;
+  onChangeStatus: (id: string, estado: DisfrazEstadoAlquiler) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="cursor-pointer hover:ring-2 hover:ring-primary/30 rounded-full transition-all">
+          <EstadoAlquilerBadge estado={currentStatus} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-40 p-1" align="start">
+        {ESTADOS_ALQUILER.map((e) => (
+          <button
+            key={e.value}
+            onClick={() => { onChangeStatus(disfrazId, e.value); setOpen(false); }}
+            className={cn(
+              "w-full text-left px-3 py-1.5 text-sm rounded-md hover:bg-muted transition-colors",
+              e.value === currentStatus && "bg-muted font-medium"
+            )}
+          >
+            {e.label}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -96,7 +131,12 @@ export default function InventoryList() {
 
   const softDelete = useSoftDeleteDisfraz();
   const reactivate = useReactivateDisfraz();
+  const updateDisfraz = useUpdateDisfraz();
   const totalPages = Math.ceil((data?.count ?? 0) / PAGE_SIZE);
+
+  const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
+    updateDisfraz.mutate({ id, estado_alquiler: estado } as any);
+  }, [updateDisfraz]);
 
   const handleSort = useCallback((col: SortColumn) => {
     if (sortBy === col) {
@@ -264,7 +304,7 @@ export default function InventoryList() {
                     <SortableHeader label="Talla" column="talla" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[120px]">
-                    <SortableHeader label="Estado" column="estado_general" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                    <SortableHeader label="Estado" column="estado_alquiler" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[180px]">Ubicación</TableHead>
                   <TableHead className="w-[130px]">Registrado por</TableHead>
@@ -342,7 +382,11 @@ export default function InventoryList() {
                       <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
 
                       <TableCell>
-                        <EstadoAlquilerBadge estado={(d as any).estado_alquiler ?? "disponible"} />
+                        <InlineStatusSelect
+                          disfrazId={d.id}
+                          currentStatus={(d as any).estado_alquiler ?? "disponible"}
+                          onChangeStatus={handleInlineStatusChange}
+                        />
                       </TableCell>
 
                       <TableCell>

@@ -86,7 +86,7 @@ export default function InventoryList() {
     page, pageSize: PAGE_SIZE,
     search: search || undefined,
     categoria: categoriaFilter,
-    estadoGeneral: estadoFilter,
+    estadoAlquiler: estadoAlquilerFilter,
     talla: talla || undefined,
     ubicacionId: ubicacionFilter || undefined,
     soloActivos,

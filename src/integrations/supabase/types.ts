@@ -159,6 +159,7 @@ export type Database = {
           deactivated_at: string | null
           deactivated_reason: string | null
           descripcion: string | null
+          estado_alquiler: Database["public"]["Enums"]["disfraz_estado_alquiler"]
           estado_general: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta: string
           genero: Database["public"]["Enums"]["disfraz_genero"]
@@ -183,6 +184,7 @@ export type Database = {
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null
+          estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
           estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
@@ -207,6 +209,7 @@ export type Database = {
           deactivated_at?: string | null
           deactivated_reason?: string | null
           descripcion?: string | null
+          estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
           estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
@@ -606,6 +609,14 @@ export type Database = {
         | "disfraz"
         | "muñeco"
       disfraz_condicion: "nuevo" | "bueno" | "desgastado" | "dañado"
+      disfraz_estado_alquiler:
+        | "disponible"
+        | "alquilado"
+        | "reservado"
+        | "devuelto"
+        | "observado"
+        | "perdido"
+        | "vencido"
       disfraz_estado_general:
         | "disponible"
         | "incompleto"
@@ -785,6 +796,15 @@ export const Constants = {
         "muñeco",
       ],
       disfraz_condicion: ["nuevo", "bueno", "desgastado", "dañado"],
+      disfraz_estado_alquiler: [
+        "disponible",
+        "alquilado",
+        "reservado",
+        "devuelto",
+        "observado",
+        "perdido",
+        "vencido",
+      ],
       disfraz_estado_general: [
         "disponible",
         "incompleto",

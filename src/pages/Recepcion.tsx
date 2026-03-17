@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock } from "lucide-react";
+import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock, Info, X } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,13 @@ const ESTADO_COLORS: Record<string, string> = {
   devuelto: "bg-success/10 text-success border-success/20",
   observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
   vencido: "bg-destructive/10 text-destructive border-destructive/20",
+};
+
+const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
+  disponible: "Disponible",
+  incompleto: "Incompleto",
+  no_disponible: "No disponible",
+  baja: "Baja",
 };
 
 // Search active rentals by SKU
@@ -71,6 +78,7 @@ export default function Recepcion() {
   const [comentarios, setComentarios] = useState("");
   const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
   const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
+  const [disfrazSinAlquiler, setDisfrazSinAlquiler] = useState<{ disfraz: any; ultimoAlquiler: any | null } | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });
@@ -81,6 +89,7 @@ export default function Recepcion() {
 
   const handleSelectAlquiler = (alquiler: any) => {
     setSelectedAlquiler(alquiler);
+    setDisfrazSinAlquiler(null);
     setSearchSKU("");
     setPiezasInspeccion([]);
     setCobroAdicional(null);
@@ -136,7 +145,7 @@ export default function Recepcion() {
                   <Input
                     placeholder="Escanee QR o ingrese SKU..."
                     value={searchSKU}
-                    onChange={(e) => setSearchSKU(e.target.value)}
+                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazSinAlquiler(null); }}
                     onKeyDown={async (e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
@@ -153,9 +162,19 @@ export default function Recepcion() {
                           if (alquileres && alquileres.length > 0) {
                             handleSelectAlquiler({ ...alquileres[0], disfraz });
                           } else {
-                            toast.info("No se encontró alquiler activo para este disfraz.");
+                            // No active rental — fetch last rental for context
+                            const { data: ultimoAlquiler } = await supabase
+                              .from("alquileres")
+                              .select("*, clientes(nombre, dni, telefono)")
+                              .eq("disfraz_id", scannedId)
+                              .order("updated_at", { ascending: false })
+                              .limit(1);
+                            setDisfrazSinAlquiler({
+                              disfraz,
+                              ultimoAlquiler: ultimoAlquiler?.[0] || null,
+                            });
+                            setSearchSKU("");
                           }
-                          setSearchSKU("");
                         } else {
                           toast.error("Disfraz no encontrado.");
                           setSearchSKU("");
@@ -167,6 +186,52 @@ export default function Recepcion() {
                     className="pl-10"
                   />
                 </div>
+
+                {/* Info card when scanned disfraz has no active rental */}
+                {disfrazSinAlquiler && (
+                  <div className="mt-3 border border-info/30 bg-info/5 rounded-lg p-4 space-y-3">
+                    <div className="flex justify-between items-start">
+                      <div className="flex items-center gap-2 text-info">
+                        <Info className="h-4 w-4" />
+                        <span className="font-medium text-sm">Disfraz sin alquiler activo</span>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setDisfrazSinAlquiler(null)}>
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-sm">
+                        {disfrazSinAlquiler.disfraz.sku} — {disfrazSinAlquiler.disfraz.nombre}
+                      </p>
+                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                        {disfrazSinAlquiler.disfraz.talla && <span>Talla: {disfrazSinAlquiler.disfraz.talla}</span>}
+                        {disfrazSinAlquiler.disfraz.categoria && <span>· {disfrazSinAlquiler.disfraz.categoria}</span>}
+                        <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[disfrazSinAlquiler.disfraz.estado_general] || disfrazSinAlquiler.disfraz.estado_general}</span></span>
+                      </div>
+                    </div>
+                    {disfrazSinAlquiler.ultimoAlquiler && (
+                      <div className="border-t border-info/20 pt-2 space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Último alquiler:</p>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={ESTADO_COLORS[disfrazSinAlquiler.ultimoAlquiler.estado] || ""}>
+                            {ALQUILER_ESTADOS.find((e) => e.value === disfrazSinAlquiler.ultimoAlquiler.estado)?.label || disfrazSinAlquiler.ultimoAlquiler.estado}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {disfrazSinAlquiler.ultimoAlquiler.clientes?.nombre}
+                            {disfrazSinAlquiler.ultimoAlquiler.fecha_devolucion_real
+                              ? ` · Devuelto: ${format(new Date(disfrazSinAlquiler.ultimoAlquiler.fecha_devolucion_real), "dd/MM/yyyy", { locale: es })}`
+                              : ` · Salida: ${format(new Date(disfrazSinAlquiler.ultimoAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}`
+                            }
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {!disfrazSinAlquiler.ultimoAlquiler && (
+                      <p className="text-xs text-muted-foreground">Este disfraz no tiene historial de alquileres.</p>
+                    )}
+                  </div>
+                )}
+
                 {resultados && resultados.length > 0 && searchSKU && (
                   <div className="border rounded-md mt-2 max-h-48 overflow-y-auto divide-y">
                     {resultados.map((r: any) => (

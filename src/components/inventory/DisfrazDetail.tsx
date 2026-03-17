@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 import CondicionBadge from "./CondicionBadge";
-import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
+import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";

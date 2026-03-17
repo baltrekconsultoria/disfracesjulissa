@@ -1,42 +1,54 @@
 
 
-## Diagnóstico
+## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
 
-Actualmente `estado_general` es un campo **auto-calculado** por triggers (disponible, incompleto, no_disponible, baja) basado en las piezas. Los estados que solicitas (alquilado, devuelto, perdido, disponible, reservado, observado, vencido) representan un concepto diferente: el **estado operativo/de alquiler** del disfraz. Se necesita un nuevo campo editable manualmente.
+### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
 
-## Plan
+**Nuevo modelo de `TimelineEvent`** con campos adicionales:
+- `esAutomatico: boolean` — para identificar eventos generados por el sistema
+- `costo?: number` — cobro adicional asociado
+- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
 
-### 1. Nueva columna en base de datos
+**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
+- **Movimientos**: Mapear cada `tipo` a título legible:
+  - `entrada` → "Entrada por devolución"
+  - `envio_lavanderia` → "Envío a lavandería"
+  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
+  - `envio_taller` → "Envío a taller"
+  - `retorno_taller` → "Retorno de taller → Inventario"
+  - `transferencia` → "Transferencia de ubicación"
+- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
+- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
+- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
+- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
 
-- Crear enum `disfraz_estado_alquiler` con valores: `disponible`, `alquilado`, `reservado`, `devuelto`, `observado`, `perdido`, `vencido`
-- Agregar columna `estado_alquiler` a la tabla `disfraces` con default `disponible`
-- Crear índice para filtrado
+**Nueva query de resumen** dentro del mismo hook que retorne:
+- Estado actual del disfraz
+- Total de alquileres
+- Total de reparaciones (órdenes taller)
+- Última fecha de mantenimiento (última orden lavandería o taller completada)
 
-### 2. Modificar formulario de edición (`DisfrazForm.tsx`)
+Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
 
-- En el paso 1 (Identificación), agregar junto al SKU un dropdown de "Estado" con los 7 valores
-- Agregar botón **"Guardar"** en el paso 1 que guarda solo los campos del paso actual sin necesidad de recorrer los 4 pasos — permite cambios rápidos de estado o nombre sin pasar por ubicación, piezas y condición
-- El botón "Siguiente" sigue existiendo para quien quiera editar todo
+### 2. Rediseñar `src/pages/Trazabilidad.tsx`
 
-### 3. Actualizar hooks y tipos (`useDisfraces.ts`)
+**Tarjeta de resumen** (encima de la línea de tiempo):
+- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
+- Disposición horizontal en cards compactas
 
-- Agregar tipo `DisfrazEstadoAlquiler` y constante `ESTADOS_ALQUILER`
-- Incluir `estado_alquiler` en interfaces `Disfraz`, `DisfrazInsert` y `FormData`
+**Línea de tiempo mejorada**:
+- Colores específicos por módulo con clases Tailwind directas:
+  - Alquiler: `border-l-orange-500`, icono naranja
+  - Movimiento: `border-l-blue-500`, icono azul  
+  - Lavandería: `border-l-green-500`, icono verde
+  - Taller: `border-l-red-500`, icono rojo
+  - Inventario: `border-l-gray-400`, icono gris
+- Badge de "Sistema" si `esAutomatico === true`
+- Mostrar usuario (nombre) cuando disponible
+- Mostrar costo adicional cuando aplique (formato moneda S/)
+- Línea vertical continua conectando todos los eventos
 
-### 4. Actualizar lista de inventario (`InventoryList.tsx`)
-
-- Mostrar badge de `estado_alquiler` en la tabla (reemplazando o junto al `estado_general`)
-- Agregar filtro por `estado_alquiler`
-
-### 5. Actualizar detalle (`DisfrazDetail.tsx`)
-
-- Mostrar el nuevo estado de alquiler prominentemente junto al SKU
-
-### Archivos a modificar
-- **Migración SQL** — nuevo enum + columna
-- `src/hooks/useDisfraces.ts` — tipos y constantes
-- `src/components/inventory/DisfrazForm.tsx` — dropdown estado + botón guardar rápido en paso 1
-- `src/components/inventory/InventoryList.tsx` — badge y filtro
-- `src/components/inventory/DisfrazDetail.tsx` — mostrar estado alquiler
-- `src/components/inventory/EstadoBadge.tsx` — nuevo badge para estado alquiler
+### Archivos afectados
+- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
+- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
 

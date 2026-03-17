@@ -13,13 +13,15 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
   CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
+  ESTADOS_ALQUILER,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
-  type Disfraz, type DisfrazCondicion,
+  type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,
 } from "@/hooks/useDisfraces";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
+import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Save } from "lucide-react";
 import QRLabelPrint from "./QRLabelPrint";
 
 const FORM_STEPS = [
@@ -37,6 +39,7 @@ interface FormData {
   talla: string;
   temporada: string;
   precio_alquiler: string;
+  estado_alquiler: DisfrazEstadoAlquiler;
   ubicacion_id: string | null;
   ubicacion_path: string | null;
   piezas: PiezaDraft[];
@@ -45,7 +48,8 @@ interface FormData {
 
 const INITIAL: FormData = {
   nombre: "", categoria: "disfraz", subcategoria: "", genero: "adulto",
-  talla: "", temporada: "", precio_alquiler: "", ubicacion_id: null, ubicacion_path: null,
+  talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
+  ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
 };
 
@@ -83,6 +87,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         talla: disfraz.talla ?? "",
         temporada: disfraz.temporada ?? "",
         precio_alquiler: disfraz.precio_alquiler != null ? String(disfraz.precio_alquiler) : "",
+        estado_alquiler: (disfraz as any).estado_alquiler ?? "disponible",
         ubicacion_id: disfraz.ubicacion_id,
         ubicacion_path: disfraz.ubicaciones?.path ?? null,
         piezas: [],
@@ -144,6 +149,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
+      estado_alquiler: form.estado_alquiler,
       subcategoria: form.subcategoria || null,
       talla: form.talla || null,
       temporada: form.temporada || null,
@@ -299,20 +305,29 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </Select>
                 </div>
               </div>
-              <div>
-                <Label htmlFor="precio_alquiler">Precio de Alquiler (S/)</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">S/</span>
-                  <Input
-                    id="precio_alquiler"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
-                    className="pl-9"
-                    value={form.precio_alquiler}
-                    onChange={(e) => set("precio_alquiler", e.target.value)}
-                  />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="precio_alquiler">Precio de Alquiler (S/)</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">S/</span>
+                    <Input
+                      id="precio_alquiler"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="0.00"
+                      className="pl-9"
+                      value={form.precio_alquiler}
+                      onChange={(e) => set("precio_alquiler", e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label>Estado</Label>
+                  <Select value={form.estado_alquiler} onValueChange={(v) => set("estado_alquiler", v as DisfrazEstadoAlquiler)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -392,7 +407,39 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           <Button type="button" variant="ghost" onClick={step === 0 ? onClose : prev} disabled={isPending}>
             {step === 0 ? "Cancelar" : (<><ChevronLeft className="h-4 w-4 mr-1" /> Anterior</>)}
           </Button>
-          <p className="text-xs text-muted-foreground">Paso {step + 1} de {FORM_STEPS.length}</p>
+          <div className="flex items-center gap-2">
+            {isEditing && step === 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={isPending || !form.nombre.trim()}
+                onClick={async () => {
+                  if (!form.nombre.trim()) return;
+                  try {
+                    await updateMutation.mutateAsync({
+                      id: disfraz!.id,
+                      nombre: form.nombre,
+                      categoria: form.categoria as any,
+                      genero: form.genero as any,
+                      subcategoria: form.subcategoria || null,
+                      talla: form.talla || null,
+                      temporada: form.temporada || null,
+                      precio_alquiler: parseFloat(form.precio_alquiler) || null,
+                      estado_alquiler: form.estado_alquiler as any,
+                    });
+                    onClose();
+                    setForm(INITIAL);
+                    setStep(0);
+                  } catch {}
+                }}
+              >
+                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
+                Guardar
+              </Button>
+            )}
+            <p className="text-xs text-muted-foreground">Paso {step + 1} de {FORM_STEPS.length}</p>
+          </div>
           {step < FORM_STEPS.length - 1 ? (
             <Button type="button" onClick={next}>Siguiente <ChevronRight className="h-4 w-4 ml-1" /></Button>
           ) : (

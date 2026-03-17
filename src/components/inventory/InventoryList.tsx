@@ -12,17 +12,17 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
+import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
-  CATEGORIAS, ESTADOS_GENERALES,
+  CATEGORIAS, ESTADOS_ALQUILER,
 } from "@/hooks/useDisfraces";
 import type {
-  Disfraz, DisfrazCategoria, DisfrazEstadoGeneral,
+  Disfraz, DisfrazCategoria, DisfrazEstadoAlquiler,
   SortColumn, SortDirection,
 } from "@/hooks/useDisfraces";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,8 @@ export default function InventoryList() {
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 350);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
-  const [estadoFilter, setEstadoFilter] = useState<DisfrazEstadoGeneral | "">("");
+  
+  const [estadoAlquilerFilter, setEstadoAlquilerFilter] = useState<DisfrazEstadoAlquiler | "">("");
   const [tallaInput, setTallaInput] = useState("");
   const talla = useDebounce(tallaInput, 350);
   const [ubicacionFilter, setUbicacionFilter] = useState("");
@@ -85,7 +86,7 @@ export default function InventoryList() {
     page, pageSize: PAGE_SIZE,
     search: search || undefined,
     categoria: categoriaFilter,
-    estadoGeneral: estadoFilter,
+    estadoAlquiler: estadoAlquilerFilter,
     talla: talla || undefined,
     ubicacionId: ubicacionFilter || undefined,
     soloActivos,
@@ -133,11 +134,11 @@ export default function InventoryList() {
   }, []);
 
   const resetFilters = () => {
-    setSearchInput(""); setCategoriaFilter(""); setEstadoFilter("");
+    setSearchInput(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(searchInput || categoriaFilter || estadoFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(searchInput || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -184,10 +185,8 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
-        <Select value={estadoFilter || "__all__"} onValueChange={(v) => {
-          const val = v === "__all__" ? "" : v as DisfrazEstadoGeneral;
-          setEstadoFilter(val);
-          if (val === "baja") setSoloActivos(false);
+        <Select value={estadoAlquilerFilter || "__all__"} onValueChange={(v) => {
+          setEstadoAlquilerFilter(v === "__all__" ? "" : v as DisfrazEstadoAlquiler);
           setPage(0);
         }}>
           <SelectTrigger className="w-[150px]">
@@ -195,7 +194,7 @@ export default function InventoryList() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__all__">Todos</SelectItem>
-            {ESTADOS_GENERALES.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
           </SelectContent>
         </Select>
 
@@ -225,14 +224,11 @@ export default function InventoryList() {
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
-                <Switch id="activos" checked={soloActivos} disabled={estadoFilter === "baja"} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
+                <Switch id="activos" checked={soloActivos} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
               </span>
             </TooltipTrigger>
-            {estadoFilter === "baja" && (
-              <TooltipContent>Los disfraces dados de baja no están activos</TooltipContent>
-            )}
           </Tooltip>
-          <Label htmlFor="activos" className={cn("text-sm cursor-pointer whitespace-nowrap", estadoFilter === "baja" ? "text-muted-foreground/50" : "text-muted-foreground")}>Solo activos</Label>
+          <Label htmlFor="activos" className={cn("text-sm cursor-pointer whitespace-nowrap", "text-muted-foreground")}>Solo activos</Label>
         </div>
       </div>
 
@@ -346,7 +342,7 @@ export default function InventoryList() {
                       <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
 
                       <TableCell>
-                        <EstadoBadge estado={d.estado_general} />
+                        <EstadoAlquilerBadge estado={(d as any).estado_alquiler ?? "disponible"} />
                       </TableCell>
 
                       <TableCell>

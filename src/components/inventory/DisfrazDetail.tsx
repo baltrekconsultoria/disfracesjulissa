@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 import CondicionBadge from "./CondicionBadge";
-import EstadoBadge, { EstadoInfoTooltip } from "./EstadoBadge";
+import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";
@@ -102,6 +102,7 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
                 </DialogTitle>
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <span className="text-sm font-mono text-muted-foreground">{disfraz.sku}</span>
+                  <EstadoAlquilerBadge estado={(disfraz as any).estado_alquiler ?? "disponible"} />
                   <EstadoBadge estado={disfraz.estado_general} />
                   <CondicionBadge condicion={disfraz.condicion_general} />
                 </div>

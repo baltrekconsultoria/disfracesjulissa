@@ -46,6 +46,7 @@ export interface AlquilerFetchParams {
   pageSize: number;
   estado?: AlquilerEstado | "";
   search?: string;
+  categoria?: "vestuario" | "muñeco" | "";
 }
 
 export interface PiezaInspeccion {

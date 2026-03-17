@@ -107,6 +107,9 @@ export function useDisfraces(params: FetchParams) {
       if (params.estadoGeneral) {
         query = query.eq("estado_general", params.estadoGeneral);
       }
+      if (params.estadoAlquiler) {
+        query = query.eq("estado_alquiler", params.estadoAlquiler);
+      }
       if (params.talla) {
         query = query.ilike("talla", `%${params.talla}%`);
       }

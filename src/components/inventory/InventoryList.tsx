@@ -134,11 +134,11 @@ export default function InventoryList() {
   }, []);
 
   const resetFilters = () => {
-    setSearchInput(""); setCategoriaFilter(""); setEstadoFilter("");
+    setSearchInput(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(searchInput || categoriaFilter || estadoFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(searchInput || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, KeyboardEvent } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
 import { useDebounce } from "@/hooks/useDebounce";

@@ -54,6 +54,29 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
+  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const value = (e.target as HTMLInputElement).value.trim();
+    const disfrazId = extractDisfrazIdFromScan(value);
+    if (!disfrazId) return;
+
+    e.preventDefault();
+    try {
+      const disfraz = await fetchDisfrazById(disfrazId);
+      if (disfraz) {
+        setSearchInput(disfraz.sku);
+        setPage(0);
+        toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
+      } else {
+        toast.error("No se encontró el disfraz escaneado");
+        setSearchInput("");
+      }
+    } catch {
+      toast.error("Error al buscar el disfraz");
+      setSearchInput("");
+    }
+  }, []);
+
   const handleExport = async () => {
     setExporting(true);
     try {

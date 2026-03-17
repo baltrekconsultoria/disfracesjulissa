@@ -83,7 +83,7 @@ export default function Recepcion() {
   const [disfrazSinAlquiler, setDisfrazSinAlquiler] = useState<{ disfraz: any; ultimoAlquiler: any | null } | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
-  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });
+  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
   const devolucion = useDevolucionAlquiler();
 
   // Load piezas for selected alquiler's disfraz

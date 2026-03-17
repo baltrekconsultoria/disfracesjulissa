@@ -71,6 +71,7 @@ function useAlquilerActivoPorSKU(sku: string) {
 }
 
 export default function Recepcion() {
+  const [categoriaFilter, setCategoriaFilter] = useState<"vestuario" | "muñeco">("vestuario");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");
   const [searchSKU, setSearchSKU] = useState("");

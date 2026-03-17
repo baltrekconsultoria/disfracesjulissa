@@ -165,9 +165,10 @@ export default function InventoryList() {
         <div className="relative flex-1 min-w-[260px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar SKU, nombre, subcategoría..."
+            placeholder="Buscar SKU, nombre o escanear QR..."
             value={searchInput}
             onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+            onKeyDown={handleSearchKeyDown}
             className="pl-9"
           />
         </div>

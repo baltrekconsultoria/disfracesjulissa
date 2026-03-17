@@ -111,9 +111,10 @@ export default function Movimientos() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por disfraz, SKU..."
+              placeholder="Buscar por disfraz, SKU o escanear QR..."
               value={searchInput}
               onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+              onKeyDown={handleSearchKeyDown}
               className="pl-10"
             />
           </div>

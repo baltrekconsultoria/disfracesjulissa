@@ -348,7 +348,11 @@ export default function InventoryList() {
                       <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
 
                       <TableCell>
-                        <EstadoAlquilerBadge estado={(d as any).estado_alquiler ?? "disponible"} />
+                        <InlineStatusSelect
+                          disfrazId={d.id}
+                          currentStatus={(d as any).estado_alquiler ?? "disponible"}
+                          onChangeStatus={handleInlineStatusChange}
+                        />
                       </TableCell>
 
                       <TableCell>

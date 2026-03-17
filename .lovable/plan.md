@@ -1,54 +1,19 @@
 
 
-## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
+## Problema identificado
 
-### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
+En la captura se ve el filtro **Estado = "Baja"** activo junto con el toggle **"Solo activos" = ON**. Los disfraces con estado "Baja" tienen `activo = false` por definición (el trigger de base de datos lo establece así). Esto crea un conflicto: el toggle filtra `activo = true` mientras el estado "Baja" solo existe en registros con `activo = false`, resultando siempre en 0 resultados.
 
-**Nuevo modelo de `TimelineEvent`** con campos adicionales:
-- `esAutomatico: boolean` — para identificar eventos generados por el sistema
-- `costo?: number` — cobro adicional asociado
-- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
+## Solución
 
-**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
-- **Movimientos**: Mapear cada `tipo` a título legible:
-  - `entrada` → "Entrada por devolución"
-  - `envio_lavanderia` → "Envío a lavandería"
-  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
-  - `envio_taller` → "Envío a taller"
-  - `retorno_taller` → "Retorno de taller → Inventario"
-  - `transferencia` → "Transferencia de ubicación"
-- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
-- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
-- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
-- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
+Modificar `src/components/inventory/InventoryList.tsx`:
 
-**Nueva query de resumen** dentro del mismo hook que retorne:
-- Estado actual del disfraz
-- Total de alquileres
-- Total de reparaciones (órdenes taller)
-- Última fecha de mantenimiento (última orden lavandería o taller completada)
+1. **Auto-desactivar "Solo activos"** cuando el usuario selecciona el filtro de estado "Baja". Al cambiar `estadoFilter` a `"baja"`, forzar `soloActivos = false` automáticamente.
 
-Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
+2. **Deshabilitar visualmente el toggle** mientras el filtro de estado sea "Baja", para que el usuario entienda que no aplica en ese contexto. Mostrar un tooltip explicativo.
 
-### 2. Rediseñar `src/pages/Trazabilidad.tsx`
+3. **Restaurar el toggle** cuando el usuario cambie el filtro de estado a otro valor o lo limpie.
 
-**Tarjeta de resumen** (encima de la línea de tiempo):
-- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
-- Disposición horizontal en cards compactas
-
-**Línea de tiempo mejorada**:
-- Colores específicos por módulo con clases Tailwind directas:
-  - Alquiler: `border-l-orange-500`, icono naranja
-  - Movimiento: `border-l-blue-500`, icono azul  
-  - Lavandería: `border-l-green-500`, icono verde
-  - Taller: `border-l-red-500`, icono rojo
-  - Inventario: `border-l-gray-400`, icono gris
-- Badge de "Sistema" si `esAutomatico === true`
-- Mostrar usuario (nombre) cuando disponible
-- Mostrar costo adicional cuando aplique (formato moneda S/)
-- Línea vertical continua conectando todos los eventos
-
-### Archivos afectados
-- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
-- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
+### Archivo afectado
+- `src/components/inventory/InventoryList.tsx` — lógica del `onChange` del Select de estado y estado del Switch.
 

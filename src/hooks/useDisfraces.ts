@@ -7,6 +7,7 @@ export type DisfrazGenero = "masculino" | "femenino" | "unisex";
 export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja";
+export type DisfrazEstadoAlquiler = "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido";
 
 export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_general" | "created_at";
 export type SortDirection = "asc" | "desc";

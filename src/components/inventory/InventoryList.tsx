@@ -158,7 +158,12 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
-        <Select value={estadoFilter || "__all__"} onValueChange={(v) => { setEstadoFilter(v === "__all__" ? "" : v as DisfrazEstadoGeneral); setPage(0); }}>
+        <Select value={estadoFilter || "__all__"} onValueChange={(v) => {
+          const val = v === "__all__" ? "" : v as DisfrazEstadoGeneral;
+          setEstadoFilter(val);
+          if (val === "baja") setSoloActivos(false);
+          setPage(0);
+        }}>
           <SelectTrigger className="w-[150px]">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
@@ -191,8 +196,17 @@ export default function InventoryList() {
               Limpiar filtros
             </Button>
           )}
-          <Switch id="activos" checked={soloActivos} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
-          <Label htmlFor="activos" className="text-sm text-muted-foreground cursor-pointer whitespace-nowrap">Solo activos</Label>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Switch id="activos" checked={soloActivos} disabled={estadoFilter === "baja"} onCheckedChange={(v) => { setSoloActivos(v); setPage(0); }} />
+              </span>
+            </TooltipTrigger>
+            {estadoFilter === "baja" && (
+              <TooltipContent>Los disfraces dados de baja no están activos</TooltipContent>
+            )}
+          </Tooltip>
+          <Label htmlFor="activos" className={cn("text-sm cursor-pointer whitespace-nowrap", estadoFilter === "baja" ? "text-muted-foreground/50" : "text-muted-foreground")}>Solo activos</Label>
         </div>
       </div>
 

@@ -63,6 +63,7 @@ export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "c
   imagen_url?: string | null;
   notas?: string | null;
   precio_alquiler?: number | null;
+  estado_alquiler?: DisfrazEstadoAlquiler;
 };
 
 export interface FetchParams {

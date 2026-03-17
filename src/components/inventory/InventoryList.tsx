@@ -110,6 +110,28 @@ export default function InventoryList() {
   const handleEdit = (d: Disfraz) => { setDetailDisfraz(null); setEditingDisfraz(d); setFormOpen(true); };
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
+  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const value = (e.target as HTMLInputElement).value.trim();
+    const disfrazId = extractDisfrazIdFromScan(value);
+    if (!disfrazId) return; // not a QR URL, let normal search work
+
+    e.preventDefault();
+    setSearchInput("");
+
+    const { data: d, error } = await supabase
+      .from("disfraces")
+      .select("*, ubicaciones(path, nombre)")
+      .eq("id", disfrazId)
+      .maybeSingle();
+
+    if (error || !d) {
+      toast.error("No se encontró el disfraz escaneado");
+      return;
+    }
+    setDetailDisfraz(d as unknown as Disfraz);
+  }, []);
+
   const resetFilters = () => {
     setSearchInput(""); setCategoriaFilter(""); setEstadoFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);

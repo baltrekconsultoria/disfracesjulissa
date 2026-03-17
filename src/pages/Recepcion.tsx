@@ -345,18 +345,45 @@ export default function Recepcion() {
 
         {/* History */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Historial de Recepciones</h2>
-            <Select value={estadoFilter || "activo"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
-              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="activo">🔴 Alquilado (fuera de tienda)</SelectItem>
-                <SelectItem value="reservado">Reservado</SelectItem>
-                <SelectItem value="devuelto">✅ Devuelto</SelectItem>
-                <SelectItem value="observado">⚠️ Observado (con daños)</SelectItem>
-                <SelectItem value="vencido">Vencido</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2">
+              {/* Category toggle buttons */}
+              <div className="inline-flex rounded-lg border p-0.5 bg-muted/50">
+                <button
+                  className={cn(
+                    "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                    categoriaFilter === "vestuario"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => { setCategoriaFilter("vestuario"); setPage(0); }}
+                >
+                  Vestuario
+                </button>
+                <button
+                  className={cn(
+                    "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                    categoriaFilter === "muñeco"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => { setCategoriaFilter("muñeco"); setPage(0); }}
+                >
+                  Muñeco
+                </button>
+              </div>
+
+              {/* Status filter */}
+              <Select value={estadoFilter || "activo"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
+                <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ALQUILER_ESTADOS.map((e) => (
+                    <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="border rounded-lg">

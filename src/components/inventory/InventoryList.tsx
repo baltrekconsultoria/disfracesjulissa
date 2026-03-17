@@ -265,7 +265,7 @@ export default function InventoryList() {
                     <SortableHeader label="Talla" column="talla" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[120px]">
-                    <SortableHeader label="Estado" column="estado_general" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                    <SortableHeader label="Estado" column="estado_alquiler" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[180px]">Ubicación</TableHead>
                   <TableHead className="w-[130px]">Registrado por</TableHead>

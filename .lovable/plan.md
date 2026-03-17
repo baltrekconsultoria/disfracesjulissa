@@ -1,34 +1,54 @@
 
 
-## Plan: Recepción — Botones de categoría y filtro de estados actualizado
+## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
 
-### 1. Botones de categoría (Vestuario / Muñeco)
+### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
 
-Agregar dos botones tipo toggle encima del historial de recepciones. Al presionar uno, se filtra la tabla mostrando solo alquileres cuyo disfraz pertenece a esa categoría (`disfraces.categoria`). Los valores en BD son `vestuario` y `muñeco`.
+**Nuevo modelo de `TimelineEvent`** con campos adicionales:
+- `esAutomatico: boolean` — para identificar eventos generados por el sistema
+- `costo?: number` — cobro adicional asociado
+- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
 
-**Implementación en `src/pages/Recepcion.tsx`:**
-- Nuevo state `categoriaFilter` con valores `"vestuario" | "muñeco"`, default `"vestuario"`
-- Dos botones estilo toggle (similar a tabs) antes del filtro de estado
-- Pasar `categoriaFilter` al hook `useAlquileres`
+**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
+- **Movimientos**: Mapear cada `tipo` a título legible:
+  - `entrada` → "Entrada por devolución"
+  - `envio_lavanderia` → "Envío a lavandería"
+  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
+  - `envio_taller` → "Envío a taller"
+  - `retorno_taller` → "Retorno de taller → Inventario"
+  - `transferencia` → "Transferencia de ubicación"
+- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
+- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
+- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
+- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
 
-**Implementación en `src/hooks/useAlquileres.ts`:**
-- Agregar parámetro `categoria` a `AlquilerFetchParams`
-- En la query, hacer un join filtrado: buscar primero los `disfraz_id` que coincidan con la categoría, o usar el filtro sobre la relación `disfraces.categoria`
+**Nueva query de resumen** dentro del mismo hook que retorne:
+- Estado actual del disfraz
+- Total de alquileres
+- Total de reparaciones (órdenes taller)
+- Última fecha de mantenimiento (última orden lavandería o taller completada)
 
-### 2. Actualizar filtro de estados
+Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
 
-Reemplazar los estados actuales del dropdown (activo, reservado, devuelto, observado, vencido) con los 7 estados del `estado_alquiler` del disfraz: **disponible, alquilado, reservado, devuelto, observado, perdido, vencido**.
+### 2. Rediseñar `src/pages/Trazabilidad.tsx`
 
-Esto implica filtrar por `disfraces.estado_alquiler` en vez de `alquileres.estado`, ya que los estados solicitados corresponden al campo manual del disfraz, no al estado del registro de alquiler.
+**Tarjeta de resumen** (encima de la línea de tiempo):
+- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
+- Disposición horizontal en cards compactas
 
-**Enfoque:** Cambiar la query del historial para filtrar por `disfraces.estado_alquiler` y mostrar los disfraces con ese estado junto a su último alquiler asociado.
+**Línea de tiempo mejorada**:
+- Colores específicos por módulo con clases Tailwind directas:
+  - Alquiler: `border-l-orange-500`, icono naranja
+  - Movimiento: `border-l-blue-500`, icono azul  
+  - Lavandería: `border-l-green-500`, icono verde
+  - Taller: `border-l-red-500`, icono rojo
+  - Inventario: `border-l-gray-400`, icono gris
+- Badge de "Sistema" si `esAutomatico === true`
+- Mostrar usuario (nombre) cuando disponible
+- Mostrar costo adicional cuando aplique (formato moneda S/)
+- Línea vertical continua conectando todos los eventos
 
-**Alternativa más simple:** Mantener la query sobre `alquileres` pero actualizar el `AlquilerEstado` type para incluir los nuevos valores y mapearlos. Sin embargo, el enum de alquileres en BD solo tiene: `reservado, activo, devuelto, vencido, observado` — no tiene `disponible`, `alquilado`, `perdido`.
-
-**Decisión:** Actualizar el enum `alquiler_estado` en la BD para incluir `alquilado` y `perdido`, y mapear `activo` → mostrar como "Alquilado" en la UI. Para `disponible`, no aplica a alquileres (un alquiler no es "disponible"), así que se omite del filtro de alquileres. El filtro quedará: **alquilado (=activo), reservado, devuelto, observado, perdido, vencido**.
-
-### Archivos a modificar
-- `src/pages/Recepcion.tsx` — botones categoría + filtro actualizado
-- `src/hooks/useAlquileres.ts` — parámetro categoría en query + actualizar labels
-- **Migración SQL** — agregar `perdido` al enum `alquiler_estado`
+### Archivos afectados
+- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
+- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
 

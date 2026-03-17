@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado";
+export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
 
 export interface Alquiler {
   id: string;
@@ -33,10 +33,11 @@ export interface AlquilerInsert {
 }
 
 export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [
+  { value: "activo", label: "Alquilado" },
   { value: "reservado", label: "Reservado" },
-  { value: "activo", label: "Activo" },
   { value: "devuelto", label: "Devuelto" },
   { value: "observado", label: "Observado" },
+  { value: "perdido", label: "Perdido" },
   { value: "vencido", label: "Vencido" },
 ];
 
@@ -45,6 +46,7 @@ export interface AlquilerFetchParams {
   pageSize: number;
   estado?: AlquilerEstado | "";
   search?: string;
+  categoria?: "vestuario" | "muñeco" | "";
 }
 
 export interface PiezaInspeccion {
@@ -57,12 +59,29 @@ export function useAlquileres(params: AlquilerFetchParams) {
   return useQuery({
     queryKey: ["alquileres", params],
     queryFn: async () => {
+      // If filtering by categoria, first get matching disfraz IDs
+      let disfrazIds: string[] | null = null;
+      if (params.categoria) {
+        const { data: disfraces } = await supabase
+          .from("disfraces")
+          .select("id")
+          .eq("categoria", params.categoria);
+        disfrazIds = disfraces?.map((d) => d.id) ?? [];
+        if (disfrazIds.length === 0) {
+          return { data: [] as Alquiler[], count: 0 };
+        }
+      }
+
       let query = supabase
         .from("alquileres")
         .select("*, disfraces(sku, nombre), clientes(nombre, dni)", { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
+      }
+
+      if (disfrazIds) {
+        query = query.in("disfraz_id", disfrazIds);
       }
 
       const from = params.page * params.pageSize;

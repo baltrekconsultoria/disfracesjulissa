@@ -28,6 +28,7 @@ const ESTADO_COLORS: Record<string, string> = {
   devuelto: "bg-success/10 text-success border-success/20",
   observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
   vencido: "bg-destructive/10 text-destructive border-destructive/20",
+  perdido: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
 const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
@@ -70,6 +71,7 @@ function useAlquilerActivoPorSKU(sku: string) {
 }
 
 export default function Recepcion() {
+  const [categoriaFilter, setCategoriaFilter] = useState<"vestuario" | "muñeco">("vestuario");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");
   const [searchSKU, setSearchSKU] = useState("");
@@ -81,7 +83,7 @@ export default function Recepcion() {
   const [disfrazSinAlquiler, setDisfrazSinAlquiler] = useState<{ disfraz: any; ultimoAlquiler: any | null } | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
-  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });
+  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
   const devolucion = useDevolucionAlquiler();
 
   // Load piezas for selected alquiler's disfraz
@@ -343,18 +345,45 @@ export default function Recepcion() {
 
         {/* History */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Historial de Recepciones</h2>
-            <Select value={estadoFilter || "activo"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
-              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="activo">🔴 Alquilado (fuera de tienda)</SelectItem>
-                <SelectItem value="reservado">Reservado</SelectItem>
-                <SelectItem value="devuelto">✅ Devuelto</SelectItem>
-                <SelectItem value="observado">⚠️ Observado (con daños)</SelectItem>
-                <SelectItem value="vencido">Vencido</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2">
+              {/* Category toggle buttons */}
+              <div className="inline-flex rounded-lg border p-0.5 bg-muted/50">
+                <button
+                  className={cn(
+                    "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                    categoriaFilter === "vestuario"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => { setCategoriaFilter("vestuario"); setPage(0); }}
+                >
+                  Vestuario
+                </button>
+                <button
+                  className={cn(
+                    "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                    categoriaFilter === "muñeco"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => { setCategoriaFilter("muñeco"); setPage(0); }}
+                >
+                  Muñeco
+                </button>
+              </div>
+
+              {/* Status filter */}
+              <Select value={estadoFilter || "activo"} onValueChange={(v) => { setEstadoFilter(v as AlquilerEstado); setPage(0); }}>
+                <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ALQUILER_ESTADOS.map((e) => (
+                    <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="border rounded-lg">

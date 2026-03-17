@@ -238,8 +238,9 @@ export function useSoftDeleteDisfraz() {
         .eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraz", vars.id] });
       toast.success("Disfraz dado de baja");
     },
     onError: (e: Error) => {
@@ -258,8 +259,9 @@ export function useReactivateDisfraz() {
         .eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraz", id] });
       toast.success("Disfraz reactivado");
     },
     onError: (e: Error) => {

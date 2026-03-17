@@ -1,42 +1,54 @@
 
-Problema confirmado: el disfraz `PRUEBA 200` quedó con `activo = false`, pero `estado_general = disponible`. Verifiqué además que `public.compute_estado_general(id)` para ese mismo registro ya devuelve `baja`, así que el problema no está en el badge ni en el filtro, sino en cómo se recalcula el estado al momento de la baja.
 
-Qué está pasando:
-- La baja lógica desde `src/hooks/useDisfraces.ts` sí marca `activo = false`.
-- El badge ya soporta `baja` correctamente en `src/components/inventory/EstadoBadge.tsx`.
-- El error está en la lógica de base de datos creada en `supabase/migrations/20260217175918_0d3dac33-293c-480e-9b24-2c4c21a8b3d3.sql`:
-  - `trg_estado_general_disfraces` es un `BEFORE INSERT OR UPDATE`
-  - dentro llama a `compute_estado_general(NEW.id)`
-  - pero esa función consulta la fila guardada en tabla (`SELECT activo FROM disfraces WHERE id = ...`)
-  - en un `BEFORE UPDATE`, esa consulta todavía ve el valor anterior (`activo = true`), por eso deja `disponible` en vez de `baja`
+## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
 
-Plan de corrección:
-1. Crear una migración para corregir `trg_recompute_estado_disfraces`.
-   - Haré que el trigger use `NEW.activo` directamente.
-   - Regla:
-     - si `NEW.activo = false` => `NEW.estado_general = 'baja'`
-     - si `NEW.activo = true` => recalcular por piezas:
-       - dañada/perdida => `incompleto`
-       - en reparación => `no_disponible`
-       - caso contrario => `disponible`
+### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
 
-2. Mantener `compute_estado_general(...)` como función de apoyo para recálculos sobre registros ya persistidos, pero evitar usarla sola para decidir el estado dentro del `BEFORE UPDATE` cuando cambia `activo`.
+**Nuevo modelo de `TimelineEvent`** con campos adicionales:
+- `esAutomatico: boolean` — para identificar eventos generados por el sistema
+- `costo?: number` — cobro adicional asociado
+- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
 
-3. Hacer un ajuste de datos para corregir registros ya afectados.
-   - Aplicaré una actualización para recomputar `estado_general` de los disfraces inconsistentes, incluyendo `PRUEBA 200`.
-   - Así quedarán alineados `activo` y `estado_general`.
+**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
+- **Movimientos**: Mapear cada `tipo` a título legible:
+  - `entrada` → "Entrada por devolución"
+  - `envio_lavanderia` → "Envío a lavandería"
+  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
+  - `envio_taller` → "Envío a taller"
+  - `retorno_taller` → "Retorno de taller → Inventario"
+  - `transferencia` → "Transferencia de ubicación"
+- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
+- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
+- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
+- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
 
-4. Ajuste menor en frontend para consistencia de caché.
-   - En `src/hooks/useDisfraces.ts`, invalidaré también la query individual `["disfraz"]` al dar de baja/reactivar, para evitar que algún detalle abierto siga mostrando el estado viejo temporalmente.
+**Nueva query de resumen** dentro del mismo hook que retorne:
+- Estado actual del disfraz
+- Total de alquileres
+- Total de reparaciones (órdenes taller)
+- Última fecha de mantenimiento (última orden lavandería o taller completada)
 
-Resultado esperado:
-- Al dar de baja un disfraz, se verá con estado `Baja` inmediatamente.
-- Al filtrar por `Baja`, aparecerá correctamente.
-- `PRUEBA 200` dejará de mostrarse como `Disponible`.
+Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
 
-Nota técnica:
-- El estilo gris de la fila viene de `InventoryList.tsx` por `!d.activo && "opacity-60"`. Eso es independiente del bug. Después de la corrección, seguirá viéndose como inactivo, pero con badge/estado `Baja`, que es lo correcto funcionalmente.
+### 2. Rediseñar `src/pages/Trazabilidad.tsx`
 
-Archivos a tocar:
-- `supabase/migrations/...` nueva migración correctiva
-- `src/hooks/useDisfraces.ts` para invalidación de caché
+**Tarjeta de resumen** (encima de la línea de tiempo):
+- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
+- Disposición horizontal en cards compactas
+
+**Línea de tiempo mejorada**:
+- Colores específicos por módulo con clases Tailwind directas:
+  - Alquiler: `border-l-orange-500`, icono naranja
+  - Movimiento: `border-l-blue-500`, icono azul  
+  - Lavandería: `border-l-green-500`, icono verde
+  - Taller: `border-l-red-500`, icono rojo
+  - Inventario: `border-l-gray-400`, icono gris
+- Badge de "Sistema" si `esAutomatico === true`
+- Mostrar usuario (nombre) cuando disponible
+- Mostrar costo adicional cuando aplique (formato moneda S/)
+- Línea vertical continua conectando todos los eventos
+
+### Archivos afectados
+- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
+- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
+

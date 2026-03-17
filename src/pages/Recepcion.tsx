@@ -71,6 +71,7 @@ export default function Recepcion() {
   const [comentarios, setComentarios] = useState("");
   const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
   const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
+  const [disfrazSinAlquiler, setDisfrazSinAlquiler] = useState<{ disfraz: any; ultimoAlquiler: any | null } | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo" });

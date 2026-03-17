@@ -1,10 +1,19 @@
-import { Plus, Trash2, ArrowUp, ArrowDown, GripVertical } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, GripVertical, PenLine } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
 import { PIEZA_ESTADOS, type PiezaEstado } from "@/hooks/useDisfraces";
+
+const PIEZAS_PREDEFINIDAS = [
+  "CABEZA", "CUERPO", "ZAPATOS", "ENTERIZO", "POLO",
+  "CAMISA", "BLUSA", "SHORT", "PANTALÓN", "VESTIDO", "TÚNICA",
+] as const;
 
 export interface PiezaDraft {
   key: string;
@@ -19,11 +28,13 @@ interface Props {
 }
 
 let counter = 0;
-export function createEmptyPieza(): PiezaDraft {
-  return { key: `p-${++counter}`, nombre_pieza: "", estado_pieza: "ok", observaciones: "" };
+export function createEmptyPieza(nombre = ""): PiezaDraft {
+  return { key: `p-${++counter}`, nombre_pieza: nombre, estado_pieza: "ok", observaciones: "" };
 }
 
 export default function PiezasBuilder({ piezas, onChange }: Props) {
+  const [popoverOpen, setPopoverOpen] = useState(false);
+
   const update = (index: number, field: keyof PiezaDraft, value: string) => {
     const next = [...piezas];
     next[index] = { ...next[index], [field]: value };
@@ -40,6 +51,11 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
     const next = [...piezas];
     [next[index], next[target]] = [next[target], next[index]];
     onChange(next);
+  };
+
+  const addFromList = (nombre: string) => {
+    onChange([...piezas, createEmptyPieza(nombre)]);
+    setPopoverOpen(false);
   };
 
   return (
@@ -111,15 +127,39 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
         </div>
       ))}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-full"
-        onClick={() => onChange([...piezas, createEmptyPieza()])}
-      >
-        <Plus className="h-4 w-4 mr-1" /> Agregar Pieza
-      </Button>
+      <div className="flex gap-2">
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="flex-1">
+              <Plus className="h-4 w-4 mr-1" /> Agregar Pieza
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-48 p-1" align="start">
+            <div className="flex flex-col">
+              {PIEZAS_PREDEFINIDAS.map((nombre) => (
+                <button
+                  key={nombre}
+                  type="button"
+                  className="text-left px-3 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+                  onClick={() => addFromList(nombre)}
+                >
+                  {nombre}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={() => onChange([...piezas, createEmptyPieza()])}
+        >
+          <PenLine className="h-4 w-4 mr-1" /> Agregar Artículo
+        </Button>
+      </div>
     </div>
   );
 }

@@ -97,7 +97,12 @@ export default function InventoryList() {
 
   const softDelete = useSoftDeleteDisfraz();
   const reactivate = useReactivateDisfraz();
+  const updateDisfraz = useUpdateDisfraz();
   const totalPages = Math.ceil((data?.count ?? 0) / PAGE_SIZE);
+
+  const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
+    updateDisfraz.mutate({ id, estado_alquiler: estado } as any);
+  }, [updateDisfraz]);
 
   const handleSort = useCallback((col: SortColumn) => {
     if (sortBy === col) {

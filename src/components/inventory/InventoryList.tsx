@@ -12,13 +12,14 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
-  useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz,
+  useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz, useUpdateDisfraz,
   CATEGORIAS, ESTADOS_ALQUILER,
 } from "@/hooks/useDisfraces";
 import type {

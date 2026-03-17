@@ -28,6 +28,7 @@ const ESTADO_COLORS: Record<string, string> = {
   devuelto: "bg-success/10 text-success border-success/20",
   observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
   vencido: "bg-destructive/10 text-destructive border-destructive/20",
+  perdido: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
 const ESTADO_DISFRAZ_LABELS: Record<string, string> = {

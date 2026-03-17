@@ -33,10 +33,11 @@ export interface AlquilerInsert {
 }
 
 export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [
+  { value: "activo", label: "Alquilado" },
   { value: "reservado", label: "Reservado" },
-  { value: "activo", label: "Activo" },
   { value: "devuelto", label: "Devuelto" },
   { value: "observado", label: "Observado" },
+  { value: "perdido", label: "Perdido" },
   { value: "vencido", label: "Vencido" },
 ];
 

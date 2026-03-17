@@ -1,54 +1,23 @@
 
 
-## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
+## Diagnóstico
 
-### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
+El escáner funciona correctamente: detecta la URL, extrae el UUID `f7cf7ea8-...` y encuentra el disfraz **AGUILA MARRÓN (DJ-000001)**. El problema es que este disfraz **no tiene alquileres activos** — sus alquileres son `observado` y `devuelto`. Por eso el sistema muestra "No se encontró alquiler activo para este disfraz" y limpia el campo, dejando al usuario sin contexto.
 
-**Nuevo modelo de `TimelineEvent`** con campos adicionales:
-- `esAutomatico: boolean` — para identificar eventos generados por el sistema
-- `costo?: number` — cobro adicional asociado
-- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
+No es un bug del escáner, sino una **deficiencia de UX**: cuando se escanea un disfraz sin alquiler activo, el sistema debería mostrar información útil en vez de solo un toast fugaz.
 
-**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
-- **Movimientos**: Mapear cada `tipo` a título legible:
-  - `entrada` → "Entrada por devolución"
-  - `envio_lavanderia` → "Envío a lavandería"
-  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
-  - `envio_taller` → "Envío a taller"
-  - `retorno_taller` → "Retorno de taller → Inventario"
-  - `transferencia` → "Transferencia de ubicación"
-- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
-- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
-- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
-- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
+## Solución
 
-**Nueva query de resumen** dentro del mismo hook que retorne:
-- Estado actual del disfraz
-- Total de alquileres
-- Total de reparaciones (órdenes taller)
-- Última fecha de mantenimiento (última orden lavandería o taller completada)
+Modificar `src/pages/Recepcion.tsx` para mejorar el flujo post-escaneo cuando no hay alquiler activo:
 
-Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
+1. **Mostrar información del disfraz encontrado** — En lugar de solo un toast, mostrar una tarjeta informativa con: SKU, nombre, talla, categoría y su estado actual (`disponible`, `baja`, etc.).
 
-### 2. Rediseñar `src/pages/Trazabilidad.tsx`
+2. **Mostrar el último alquiler relacionado** — Si existe un alquiler previo (devuelto, observado), mostrarlo con su estado para que el usuario entienda la situación.
 
-**Tarjeta de resumen** (encima de la línea de tiempo):
-- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
-- Disposición horizontal en cards compactas
+3. **No limpiar el contexto inmediatamente** — Mantener visible la info del disfraz con un botón para cerrar/buscar otro, en vez de volver al campo vacío.
 
-**Línea de tiempo mejorada**:
-- Colores específicos por módulo con clases Tailwind directas:
-  - Alquiler: `border-l-orange-500`, icono naranja
-  - Movimiento: `border-l-blue-500`, icono azul  
-  - Lavandería: `border-l-green-500`, icono verde
-  - Taller: `border-l-red-500`, icono rojo
-  - Inventario: `border-l-gray-400`, icono gris
-- Badge de "Sistema" si `esAutomatico === true`
-- Mostrar usuario (nombre) cuando disponible
-- Mostrar costo adicional cuando aplique (formato moneda S/)
-- Línea vertical continua conectando todos los eventos
+4. **Mejorar el mensaje del toast** — Cambiar de genérico a específico: incluir el SKU/nombre del disfraz y su estado actual.
 
-### Archivos afectados
-- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
-- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
+### Archivos a modificar
+- `src/pages/Recepcion.tsx` — lógica del `onKeyDown` del scanner y nuevo estado para mostrar info del disfraz sin alquiler activo.
 

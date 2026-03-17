@@ -347,7 +347,7 @@ export default function InventoryList() {
                       <TableCell className="text-sm">{d.talla ?? "—"}</TableCell>
 
                       <TableCell>
-                        <EstadoBadge estado={d.estado_general} />
+                        <EstadoAlquilerBadge estado={(d as any).estado_alquiler ?? "disponible"} />
                       </TableCell>
 
                       <TableCell>

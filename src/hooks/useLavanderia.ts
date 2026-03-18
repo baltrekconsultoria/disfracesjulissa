@@ -193,7 +193,9 @@ export function useCompletarLavanderia() {
           disfraz_id: disfrazId,
           origen: "lavanderia",
           tipo_trabajo: tipoTrabajo || "otro",
-          comentarios: comentarios || null,
+          comentarios: null,
+          comentarios_recepcion: comentariosRecepcion || null,
+          comentarios_lavanderia: comentarios || null,
           pieza_id: damagedPieza?.id || null,
         } as any);
 

@@ -60,6 +60,7 @@ export interface TallerFetchParams {
   page: number;
   pageSize: number;
   estado?: OrdenTallerEstado | "";
+  disfrazId?: string;
 }
 
 export function useTaller(params: TallerFetchParams) {
@@ -72,6 +73,9 @@ export function useTaller(params: TallerFetchParams) {
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
+      }
+      if (params.disfrazId) {
+        query = query.eq("disfraz_id", params.disfrazId);
       }
 
       const from = params.page * params.pageSize;

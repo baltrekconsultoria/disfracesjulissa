@@ -7,6 +7,7 @@ import {
 } from "@/hooks/useTaller";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useDisfraces, usePiezas } from "@/hooks/useDisfraces";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Wrench, Play, Sparkles, Package } from "lucide-react";
+import { Plus, Wrench, Play, Sparkles, Package, Search, X } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -132,8 +133,11 @@ export default function Taller() {
   const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
   const [selectedOrden, setSelectedOrden] = useState<OrdenTaller | null>(null);
+  const [scanFilter, setScanFilter] = useState("");
+  const [scanInput, setScanInput] = useState("");
+  const [scanLabel, setScanLabel] = useState("");
 
-  const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter });
+  const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter, disfrazId: scanFilter || undefined });
   const createOrden = useCreateOrdenTaller();
 
   const [form, setForm] = useState({
@@ -264,7 +268,7 @@ export default function Taller() {
           </Dialog>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-3 flex-wrap">
           <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v as OrdenTallerEstado); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Filtrar por estado" /></SelectTrigger>
             <SelectContent>
@@ -272,6 +276,58 @@ export default function Taller() {
               {TALLER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
             </SelectContent>
           </Select>
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-9 pr-9"
+              placeholder="Escanear QR o buscar SKU..."
+              value={scanInput}
+              onChange={(e) => setScanInput(e.target.value)}
+              onKeyDown={async (e) => {
+                if (e.key !== "Enter" || !scanInput.trim()) return;
+                e.preventDefault();
+                const scannedId = extractDisfrazIdFromScan(scanInput);
+                if (scannedId) {
+                  const disfraz = await fetchDisfrazById(scannedId);
+                  if (disfraz) {
+                    setScanFilter(disfraz.id);
+                    setScanLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+                    setScanInput("");
+                    setPage(0);
+                  } else {
+                    toast.error("Disfraz no encontrado");
+                  }
+                } else {
+                  const { data: results } = await supabase
+                    .from("disfraces")
+                    .select("id, sku, nombre")
+                    .ilike("sku", `%${scanInput.trim()}%`)
+                    .limit(1);
+                  if (results && results.length > 0) {
+                    setScanFilter(results[0].id);
+                    setScanLabel(`${results[0].sku} — ${results[0].nombre}`);
+                    setScanInput("");
+                    setPage(0);
+                  } else {
+                    toast.error("SKU no encontrado");
+                  }
+                }
+              }}
+            />
+            {scanFilter && (
+              <button className="absolute right-2 top-1/2 -translate-y-1/2" onClick={() => { setScanFilter(""); setScanLabel(""); setScanInput(""); }}>
+                <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+              </button>
+            )}
+          </div>
+          {scanFilter && (
+            <Badge variant="secondary" className="h-10 px-3 flex items-center gap-2 text-sm">
+              {scanLabel}
+              <button onClick={() => { setScanFilter(""); setScanLabel(""); setScanInput(""); }}>
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
         </div>
 
         <div className="border rounded-lg">

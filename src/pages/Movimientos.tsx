@@ -1,6 +1,7 @@
 import { useState, useCallback, KeyboardEvent } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
+import { ESTADOS_ALQUILER } from "@/hooks/useDisfraces";
 import { useDebounce } from "@/hooks/useDebounce";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";

@@ -336,7 +336,7 @@ export default function Recepcion() {
                   disabled={devolucion.isPending}
                 >
                   <PackageCheck className="h-4 w-4 mr-2" />
-                  {devolucion.isPending ? "Registrando..." : "Registrar Ingreso"}
+                  {devolucion.isPending ? "Registrando..." : "Confirmar Devolución"}
                 </Button>
               </div>
             )}

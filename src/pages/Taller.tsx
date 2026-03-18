@@ -173,7 +173,7 @@ export default function Taller() {
 
   const [form, setForm] = useState({
     disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16),
-    tipo_trabajo: "otro" as OrdenTallerTipoTrabajo, comentarios: "", costo: "", origen: "inspeccion" as OrdenTallerOrigen,
+    tipo_trabajo: "otro" as OrdenTallerTipoTrabajo, comentarios: "", costo: "", origen: "inspeccion" as OrdenTallerOrigen, prioridad: "media" as OrdenPrioridad,
   });
   const [disfrazSearch, setDisfrazSearch] = useState("");
   const { data: disfrazResults } = useDisfraces({ page: 0, pageSize: 10, search: disfrazSearch, soloActivos: true });

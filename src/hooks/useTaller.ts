@@ -158,7 +158,7 @@ export function useIniciarTaller() {
 export function useCompletarTaller() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, piezaId, comentarios, costo, destino, prioridad }: {
+    mutationFn: async ({ id, disfrazId, piezaId, comentarios, costo, destino, prioridad, sku, tipoTrabajo }: {
       id: string;
       disfrazId: string;
       piezaId?: string | null;
@@ -166,6 +166,8 @@ export function useCompletarTaller() {
       costo?: number | null;
       destino: "lavanderia" | "inventario";
       prioridad?: OrdenPrioridad;
+      sku?: string;
+      tipoTrabajo?: string;
     }) => {
       const updates: any = {
         estado: "completado",

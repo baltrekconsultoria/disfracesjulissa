@@ -129,6 +129,12 @@ export default function Movimientos() {
               <SelectItem value="all">Todos los Tipos</SelectItem>
               {MOVIMIENTO_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
             </SelectContent>
+          <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v); setPage(0); }}>
+            <SelectTrigger className="w-48"><SelectValue placeholder="Todos los Estados" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Estados</SelectItem>
+              {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            </SelectContent>
           </Select>
           <Select value={mesAnio || "all"} onValueChange={(v) => { setMesAnio(v === "all" ? "" : v); setPage(0); }}>
             <SelectTrigger className="w-52"><SelectValue placeholder="Todos los Meses" /></SelectTrigger>

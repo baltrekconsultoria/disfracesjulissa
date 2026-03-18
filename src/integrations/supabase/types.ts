@@ -298,7 +298,7 @@ export type Database = {
           fecha_salida_estimada: string | null
           fecha_salida_real: string | null
           id: string
-          prioridad: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          prioridad: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado: string | null
           updated_at: string
           user_id: string
@@ -313,7 +313,7 @@ export type Database = {
           fecha_salida_estimada?: string | null
           fecha_salida_real?: string | null
           id?: string
-          prioridad?: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado?: string | null
           updated_at?: string
           user_id?: string
@@ -328,7 +328,7 @@ export type Database = {
           fecha_salida_estimada?: string | null
           fecha_salida_real?: string | null
           id?: string
-          prioridad?: Database["public"]["Enums"]["orden_lavanderia_prioridad"]
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado?: string | null
           updated_at?: string
           user_id?: string
@@ -358,6 +358,7 @@ export type Database = {
           id: string
           origen: Database["public"]["Enums"]["orden_taller_origen"]
           pieza_id: string | null
+          prioridad: Database["public"]["Enums"]["orden_prioridad"]
           tipo_trabajo: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
           updated_at: string
           user_id: string
@@ -376,6 +377,7 @@ export type Database = {
           id?: string
           origen?: Database["public"]["Enums"]["orden_taller_origen"]
           pieza_id?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_trabajo?: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
           updated_at?: string
           user_id?: string
@@ -394,6 +396,7 @@ export type Database = {
           id?: string
           origen?: Database["public"]["Enums"]["orden_taller_origen"]
           pieza_id?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_trabajo?: Database["public"]["Enums"]["orden_taller_tipo_trabajo"]
           updated_at?: string
           user_id?: string
@@ -630,7 +633,7 @@ export type Database = {
         | "envio_taller"
         | "retorno_taller"
       orden_lavanderia_estado: "pendiente" | "en_proceso" | "completado"
-      orden_lavanderia_prioridad: "normal" | "urgente"
+      orden_prioridad: "alta" | "media" | "baja"
       orden_taller_estado: "pendiente" | "en_reparacion" | "completado"
       orden_taller_origen: "lavanderia" | "devolucion" | "inspeccion"
       orden_taller_tipo_trabajo:
@@ -815,7 +818,7 @@ export const Constants = {
         "retorno_taller",
       ],
       orden_lavanderia_estado: ["pendiente", "en_proceso", "completado"],
-      orden_lavanderia_prioridad: ["normal", "urgente"],
+      orden_prioridad: ["alta", "media", "baja"],
       orden_taller_estado: ["pendiente", "en_reparacion", "completado"],
       orden_taller_origen: ["lavanderia", "devolucion", "inspeccion"],
       orden_taller_tipo_trabajo: [

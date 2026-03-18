@@ -192,7 +192,7 @@ export default function Taller() {
       prioridad: form.prioridad,
     });
     setOpenNew(false);
-    setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion" });
+    setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion", prioridad: "media" });
     setDisfrazSearch("");
   };
 

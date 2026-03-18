@@ -298,6 +298,7 @@ export type Database = {
           fecha_salida_estimada: string | null
           fecha_salida_real: string | null
           id: string
+          origen: string | null
           prioridad: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado: string | null
           updated_at: string
@@ -313,6 +314,7 @@ export type Database = {
           fecha_salida_estimada?: string | null
           fecha_salida_real?: string | null
           id?: string
+          origen?: string | null
           prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado?: string | null
           updated_at?: string
@@ -328,6 +330,7 @@ export type Database = {
           fecha_salida_estimada?: string | null
           fecha_salida_real?: string | null
           id?: string
+          origen?: string | null
           prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           tipo_lavado?: string | null
           updated_at?: string

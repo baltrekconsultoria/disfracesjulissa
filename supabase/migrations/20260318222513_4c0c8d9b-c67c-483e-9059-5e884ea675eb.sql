@@ -1,0 +1,1 @@
+ALTER TABLE public.ordenes_lavanderia ADD COLUMN origen text DEFAULT NULL;

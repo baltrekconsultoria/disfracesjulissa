@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import {
   useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, useIniciarLavado,
@@ -97,6 +97,14 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
           <PrioridadBadge prioridad={orden.prioridad as OrdenPrioridad} />
         </div>
       </div>
+
+      {/* Reingreso desde taller indicator */}
+      {orden.origen === "taller" && (
+        <div className="rounded-lg border-l-4 border-l-destructive bg-destructive/5 p-3">
+          <p className="text-xs font-semibold text-destructive mb-1">🔧 Proviene de Taller</p>
+          <p className="text-sm whitespace-pre-wrap">{orden.comentarios}</p>
+        </div>
+      )}
 
       {/* Comentarios de Recepción (read-only) */}
       {orden.comentarios_recepcion && (
@@ -218,6 +226,18 @@ export default function Lavanderia() {
 
   const { data, isLoading } = useLavanderia({ page, pageSize: 20, estado: estadoFilter, disfrazId: scanFilter || undefined });
   const createOrden = useCreateOrdenLavanderia();
+
+  // Calculate reingreso counts per disfraz_id
+  const reingresoCounts = useMemo(() => {
+    if (!data?.data) return {};
+    const counts: Record<string, number> = {};
+    for (const o of data.data) {
+      if (o.origen === "taller") {
+        counts[o.disfraz_id] = (counts[o.disfraz_id] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [data?.data]);
 
   const [form, setForm] = useState({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "media" as OrdenPrioridad, tipo_lavado: "", comentarios: "" });
   const [disfrazSearch, setDisfrazSearch] = useState("");
@@ -411,7 +431,14 @@ export default function Lavanderia() {
                       onClick={() => { if (o.estado !== "completado") setSelectedOrden(o); }}
                     >
                       <TableCell className="text-sm">{format(new Date(o.fecha_ingreso), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
-                      <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
+                      <TableCell className="font-medium text-sm">
+                        {o.disfraces?.sku} — {o.disfraces?.nombre}
+                        {o.origen === "taller" && (
+                          <Badge variant="destructive" className="ml-2 text-[10px] px-1.5 py-0">
+                            🔧 Reingreso{(reingresoCounts[o.disfraz_id] || 0) > 1 ? ` x${reingresoCounts[o.disfraz_id]}` : ""}
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{LAVANDERIA_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>

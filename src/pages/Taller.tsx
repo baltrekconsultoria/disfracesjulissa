@@ -49,6 +49,8 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       costo: costo ? parseFloat(costo) : null,
       destino,
       prioridad: orden.prioridad,
+      sku: orden.disfraces?.sku || "",
+      tipoTrabajo: TALLER_TIPOS_TRABAJO.find(t => t.value === orden.tipo_trabajo)?.label || orden.tipo_trabajo,
     });
     onClose();
   };

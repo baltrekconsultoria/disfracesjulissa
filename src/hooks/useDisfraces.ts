@@ -400,12 +400,6 @@ export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
   { value: "en_reparacion", label: "En Reparación" },
 ];
 
-export const ESTADOS_GENERALES: { value: DisfrazEstadoGeneral; label: string }[] = [
-  { value: "disponible", label: "Disponible" },
-  { value: "incompleto", label: "Incompleto" },
-  { value: "no_disponible", label: "No Disponible" },
-  { value: "baja", label: "Baja" },
-];
 
 export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[] = [
   { value: "disponible", label: "Disponible" },

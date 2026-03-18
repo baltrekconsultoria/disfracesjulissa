@@ -1,11 +1,11 @@
-## Plan: Unificación de estados + Mejora escaneo Recepción — COMPLETADO ✅
+## Plan: Sistema unificado de prioridad (Alta/Media/Baja) — COMPLETADO ✅
 
 ### Cambios realizados
 
-1. **Migración DB**: Eliminados triggers (`trg_estado_general_disfraces`, `trg_recompute_estado_piezas`), funciones (`compute_estado_general`, `trg_recompute_estado_disfraces`, `trg_recompute_estado_piezas`), columna `estado_general` y enum `disfraz_estado_general`.
+1. **Migración DB**: Nuevo enum `orden_prioridad` (alta, media, baja). Columna `prioridad` agregada a `ordenes_taller`. Columna `prioridad` en `ordenes_lavanderia` migrada de `orden_lavanderia_prioridad` a `orden_prioridad` (normal→media, urgente→alta). Enum antiguo eliminado.
 
-2. **Hooks actualizados**: Todos los hooks usan solo `estado_alquiler` (7 estados). `useAlquileres` actualiza a `alquilado` al crear alquiler. `useLavanderia`/`useTaller` actualizan a `disponible` al completar → inventario.
+2. **Constantes compartidas**: `src/lib/prioridad.ts` con tipo `OrdenPrioridad`, constante `PRIORIDADES` con labels y colores, y función `getPrioridadConfig`. Badge reutilizable `PrioridadBadge`.
 
-3. **UI unificada**: `EstadoBadge` ahora muestra los 7 estados de alquiler. Se eliminó `EstadoInfoTooltip`. Movimientos y Trazabilidad usan los nuevos labels.
+3. **Hooks actualizados**: `useAlquileres` pasa prioridad al crear orden de lavandería desde devolución. `useLavanderia` propaga prioridad al enviar a taller. `useTaller` soporta campo prioridad.
 
-4. **Recepción mejorada**: Al escanear QR siempre muestra tarjeta informativa primero. Si hay alquiler activo, muestra datos del cliente + botón "Registrar Devolución". Si no, muestra último alquiler como referencia.
+4. **UI**: Recepción muestra selector visual de prioridad (Alta/rojo, Media/amarillo, Baja/verde). Lavandería usa las 3 opciones en formulario y tabla. Taller muestra columna y badge de prioridad en tabla y detalle.

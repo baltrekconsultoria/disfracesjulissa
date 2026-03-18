@@ -160,7 +160,6 @@ export type Database = {
           deactivated_reason: string | null
           descripcion: string | null
           estado_alquiler: Database["public"]["Enums"]["disfraz_estado_alquiler"]
-          estado_general: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta: string
           genero: Database["public"]["Enums"]["disfraz_genero"]
           id: string
@@ -185,7 +184,6 @@ export type Database = {
           deactivated_reason?: string | null
           descripcion?: string | null
           estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
-          estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -210,7 +208,6 @@ export type Database = {
           deactivated_reason?: string | null
           descripcion?: string | null
           estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
-          estado_general?: Database["public"]["Enums"]["disfraz_estado_general"]
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -585,10 +582,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      compute_estado_general: {
-        Args: { p_disfraz_id: string }
-        Returns: Database["public"]["Enums"]["disfraz_estado_general"]
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -627,11 +620,6 @@ export type Database = {
         | "observado"
         | "perdido"
         | "vencido"
-      disfraz_estado_general:
-        | "disponible"
-        | "incompleto"
-        | "no_disponible"
-        | "baja"
       disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
       movimiento_tipo:
         | "entrada"
@@ -815,12 +803,6 @@ export const Constants = {
         "observado",
         "perdido",
         "vencido",
-      ],
-      disfraz_estado_general: [
-        "disponible",
-        "incompleto",
-        "no_disponible",
-        "baja",
       ],
       disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
       movimiento_tipo: [

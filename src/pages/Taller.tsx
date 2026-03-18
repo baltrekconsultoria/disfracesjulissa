@@ -31,6 +31,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
   const iniciar = useIniciarTaller();
   const completar = useCompletarTaller();
   const [comentarios, setComentarios] = useState(orden.comentarios || "");
+  const [costo, setCosto] = useState(orden.costo?.toString() || "");
 
   const handleIniciar = async () => {
     await iniciar.mutateAsync(orden.id);

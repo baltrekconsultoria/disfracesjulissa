@@ -374,14 +374,14 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           {currentStep.key === "condicion" && (
             <div className="space-y-4">
               <div>
-                <Label className="text-base font-medium">Condición general</Label>
-                <p className="text-sm text-muted-foreground mb-4">Estado físico general del disfraz.</p>
+                <Label className="text-base font-medium">Estado de alquiler</Label>
+                <p className="text-sm text-muted-foreground mb-4">Estado operativo del disfraz.</p>
               </div>
-              <RadioGroup value={form.condicion_general} onValueChange={(v) => set("condicion_general", v as DisfrazCondicion)} className="grid grid-cols-2 gap-3">
-                {CONDICIONES.map((c) => (
-                  <label key={c.value} className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-colors ${form.condicion_general === c.value ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"}`}>
-                    <RadioGroupItem value={c.value} />
-                    <span className="font-medium">{c.label}</span>
+              <RadioGroup value={form.estado_alquiler} onValueChange={(v) => set("estado_alquiler", v as DisfrazEstadoAlquiler)} className="grid grid-cols-2 gap-3">
+                {ESTADOS_ALQUILER.map((e) => (
+                  <label key={e.value} className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-colors ${form.estado_alquiler === e.value ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"}`}>
+                    <RadioGroupItem value={e.value} />
+                    <span className="font-medium">{e.label}</span>
                   </label>
                 ))}
               </RadioGroup>
@@ -402,13 +402,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <span className="truncate">{form.ubicacion_path || "Sin asignar"}</span>
                   <span className="text-muted-foreground">Piezas:</span>
                   <span>{form.piezas.length} pieza{form.piezas.length !== 1 ? "s" : ""}</span>
-                  <span className="text-muted-foreground">Condición:</span>
-                  <Badge variant="secondary" className="w-fit">{CONDICIONES.find((c) => c.value === form.condicion_general)?.label}</Badge>
+                  <span className="text-muted-foreground">Estado:</span>
+                  <Badge variant="secondary" className="w-fit">{ESTADOS_ALQUILER.find((e) => e.value === form.estado_alquiler)?.label}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   {isEditing
                     ? "Cambios registrados en auditoría automáticamente."
-                    : "El SKU se generará automáticamente. El estado general se calculará según las piezas."}
+                    : "El SKU se generará automáticamente."}
                 </p>
               </div>
             </div>

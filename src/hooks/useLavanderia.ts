@@ -150,6 +150,7 @@ export interface CompletarLavanderiaParams {
   piezasActualizadas: { id: string; estado_pieza: PiezaEstado }[];
   comentarios: string;
   tipoTrabajo?: OrdenTallerTipoTrabajo;
+  comentariosRecepcion?: string | null;
 }
 
 export function useCompletarLavanderia() {

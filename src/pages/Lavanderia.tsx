@@ -92,10 +92,15 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
           </Badge>
           {orden.prioridad === "urgente" && <Badge variant="destructive">Urgente ⚡</Badge>}
         </div>
-        {orden.comentarios && (
-          <p className="text-xs text-muted-foreground mt-1">📝 {orden.comentarios}</p>
-        )}
       </div>
+
+      {/* Comentarios de Recepción (read-only) */}
+      {orden.comentarios_recepcion && (
+        <div className="rounded-lg border-l-4 border-l-orange-500 bg-muted/50 p-3">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">📋 Comentarios de Recepción</p>
+          <p className="text-sm whitespace-pre-wrap">{orden.comentarios_recepcion}</p>
+        </div>
+      )}
 
       {/* PENDIENTE: show "Iniciar Lavado" button */}
       {orden.estado === "pendiente" && (

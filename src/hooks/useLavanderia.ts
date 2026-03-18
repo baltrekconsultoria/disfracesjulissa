@@ -19,6 +19,7 @@ export interface OrdenLavanderia {
   comentarios_recepcion: string | null;
   prioridad: OrdenLavanderiaPrioridad;
   tipo_lavado: string | null;
+  origen: string | null;
   user_id: string;
   created_at: string;
   updated_at: string;

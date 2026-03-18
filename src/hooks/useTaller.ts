@@ -191,11 +191,17 @@ export function useCompletarTaller() {
       }
 
       if (destino === "lavanderia") {
+        const tipoLabel = tipoTrabajo || "reparación";
+        const skuLabel = sku || "";
+        const comentarioAuto = skuLabel
+          ? `Reingreso post-taller (${tipoLabel}) — ${skuLabel}`
+          : `Reingreso post-taller (${tipoLabel})`;
         // Create automatic laundry order
         await supabase.from("ordenes_lavanderia").insert({
           disfraz_id: disfrazId,
-          comentarios: `Desde taller #${id.slice(0, 8)}`,
+          comentarios: comentarioAuto,
           prioridad: prioridad ?? "media",
+          origen: "taller",
         } as any);
 
         await supabase.from("movimientos").insert({

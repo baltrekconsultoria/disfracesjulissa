@@ -48,6 +48,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       comentarios,
       costo: costo ? parseFloat(costo) : null,
       destino,
+      prioridad: orden.prioridad,
     });
     onClose();
   };

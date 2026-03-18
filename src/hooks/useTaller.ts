@@ -193,7 +193,7 @@ export function useCompletarTaller() {
         await supabase.from("ordenes_lavanderia").insert({
           disfraz_id: disfrazId,
           comentarios: `Desde taller #${id.slice(0, 8)}`,
-          prioridad: "normal",
+          prioridad: prioridad ?? "media",
         } as any);
 
         await supabase.from("movimientos").insert({

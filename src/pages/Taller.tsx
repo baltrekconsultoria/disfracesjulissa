@@ -114,6 +114,19 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
             />
           </div>
 
+          <div>
+            <Label>Costo de reparación (S/) — opcional</Label>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={costo}
+              onChange={(e) => setCosto(e.target.value)}
+              placeholder="0.00"
+              className="mt-1"
+            />
+          </div>
+
           <div className="flex gap-3 pt-2">
             <Button
               className="flex-1"

@@ -7,6 +7,7 @@ import {
 } from "@/hooks/useTaller";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useDisfraces, usePiezas } from "@/hooks/useDisfraces";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";

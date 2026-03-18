@@ -157,7 +157,7 @@ export default function Movimientos() {
                 data?.data.map((m) => {
                   const tipoConf = TIPO_CONFIG[m.tipo] || { icon: ArrowLeftRight, className: "", label: m.tipo };
                   const TipoIcon = tipoConf.icon;
-                  const estadoKey = m.disfraces?.estado_general || "";
+                  const estadoKey = m.disfraces?.estado_alquiler || "";
                   return (
                     <TableRow key={m.id}>
                       <TableCell className="text-sm whitespace-nowrap">

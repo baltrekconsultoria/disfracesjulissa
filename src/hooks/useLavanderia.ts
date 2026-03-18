@@ -109,10 +109,7 @@ export function useCreateOrdenLavanderia() {
         motivo: `Orden lavandería #${data.id.slice(0, 8)}`,
       } as any);
 
-      await supabase
-        .from("disfraces")
-        .update({ estado_general: "no_disponible" } as any)
-        .eq("id", orden.disfraz_id);
+      // estado_alquiler managed by the workflow — no change needed here
 
       return data;
     },

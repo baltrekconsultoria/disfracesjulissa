@@ -204,7 +204,7 @@ export function useDevolucionAlquiler() {
       await supabase.from("ordenes_lavanderia").insert({
         disfraz_id: disfrazId,
         estado: "pendiente",
-        prioridad: hayDanos ? "urgente" : "normal",
+        prioridad: prioridad || (hayDanos ? "alta" : "media"),
         comentarios_recepcion: notasFinales || null,
       } as any);
 

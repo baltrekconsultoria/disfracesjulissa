@@ -49,12 +49,13 @@ function getMonthOptions() {
 export default function Movimientos() {
   const [page, setPage] = useState(0);
   const [tipoFilter, setTipoFilter] = useState<MovimientoTipo | "">("");
+  const [estadoFilter, setEstadoFilter] = useState("");
   const [mesAnio, setMesAnio] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 300);
   const [exporting, setExporting] = useState(false);
 
-  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, search, mesAnio });
+  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
   const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {

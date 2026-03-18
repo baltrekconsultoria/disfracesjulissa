@@ -100,6 +100,7 @@ export default function Recepcion() {
     setSearchSKU("");
     setPiezasInspeccion([]);
     setCobroAdicional(null);
+    setPrioridad("media");
   };
 
   const handleInspeccionChange = (inspeccion: PiezaInspeccion[], cobro: number | null) => {

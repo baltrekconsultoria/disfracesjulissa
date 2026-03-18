@@ -338,6 +338,28 @@ export default function Recepcion() {
                   onInspeccionChange={handleInspeccionChange}
                 />
 
+                {/* Priority selector */}
+                <div>
+                  <Label className="text-sm font-semibold">Prioridad para Lavandería / Taller</Label>
+                  <div className="flex gap-2 mt-2">
+                    {PRIORIDADES.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setPrioridad(p.value)}
+                        className={cn(
+                          "flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors",
+                          prioridad === p.value
+                            ? p.color + " border-current"
+                            : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                        )}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Date and comments */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>

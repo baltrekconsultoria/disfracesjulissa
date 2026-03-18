@@ -189,6 +189,7 @@ export default function Taller() {
       comentarios: form.comentarios || null,
       costo: form.costo ? parseFloat(form.costo) : null,
       origen: form.origen,
+      prioridad: form.prioridad,
     });
     setOpenNew(false);
     setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion" });

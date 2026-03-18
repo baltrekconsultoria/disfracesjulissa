@@ -201,7 +201,7 @@ export function useCompletarTaller() {
         // Return to inventory
         await supabase
           .from("disfraces")
-          .update({ estado_general: "disponible" } as any)
+          .update({ estado_alquiler: "disponible" } as any)
           .eq("id", disfrazId);
 
         await supabase.from("movimientos").insert({

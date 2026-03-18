@@ -245,7 +245,7 @@ export function useBuscarDisfrazPorSku(sku: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("disfraces")
-        .select("id, sku, nombre, estado_general")
+        .select("id, sku, nombre, estado_alquiler")
         .ilike("sku", `%${sku}%`)
         .limit(10);
       if (error) throw error;

@@ -19,7 +19,7 @@ export interface Movimiento {
   motivo: string | null;
   user_id: string;
   created_at: string;
-  disfraces?: { sku: string; nombre: string; estado_general: string } | null;
+  disfraces?: { sku: string; nombre: string; estado_alquiler: string } | null;
   ubicacion_origen?: { nombre: string; path: string } | null;
   ubicacion_destino?: { nombre: string; path: string } | null;
   profiles?: { nombre_completo: string } | null;
@@ -37,9 +37,12 @@ export const MOVIMIENTO_TIPOS: { value: MovimientoTipo; label: string }[] = [
 
 export const ESTADO_LABELS: Record<string, string> = {
   disponible: "Disponible",
-  no_disponible: "No disponible",
-  incompleto: "Incompleto",
-  baja: "Baja",
+  alquilado: "Alquilado",
+  reservado: "Reservado",
+  devuelto: "Devuelto",
+  observado: "Observado",
+  perdido: "Perdido",
+  vencido: "Vencido",
 };
 
 export interface MovimientoFetchParams {
@@ -57,7 +60,7 @@ export function useMovimientos(params: MovimientoFetchParams) {
       let query = supabase
         .from("movimientos")
         .select(
-          "*, disfraces(sku, nombre, estado_general), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre, path), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre, path)",
+          "*, disfraces(sku, nombre, estado_alquiler), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre, path), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre, path)",
           { count: "exact" }
         );
 
@@ -122,7 +125,7 @@ export async function exportMovimientosCSV(params: Omit<MovimientoFetchParams, "
   let query = supabase
     .from("movimientos")
     .select(
-      "*, disfraces(sku, nombre, estado_general), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre)"
+      "*, disfraces(sku, nombre, estado_alquiler), ubicacion_origen:ubicaciones!movimientos_ubicacion_origen_id_fkey(nombre), ubicacion_destino:ubicaciones!movimientos_ubicacion_destino_id_fkey(nombre)"
     );
 
   if (params.tipo) query = query.eq("tipo", params.tipo);
@@ -172,7 +175,7 @@ export async function exportMovimientosCSV(params: Omit<MovimientoFetchParams, "
       `"${r.ubicacion_origen?.nombre || ""}"`,
       `"${r.ubicacion_destino?.nombre || ""}"`,
       `"${r.profiles?.nombre_completo || ""}"`,
-      ESTADO_LABELS[r.disfraces?.estado_general] || r.disfraces?.estado_general || "",
+      ESTADO_LABELS[r.disfraces?.estado_alquiler] || r.disfraces?.estado_alquiler || "",
     ].join(",")
   );
 

@@ -1,54 +1,34 @@
 
 
-## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
+## Plan: Scanner QR en Lavandería y Taller
 
-### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
+Agregar un campo de búsqueda/escaneo QR en ambos módulos (Lavandería y Taller) que filtre la tabla para mostrar solo las órdenes del disfraz escaneado.
 
-**Nuevo modelo de `TimelineEvent`** con campos adicionales:
-- `esAutomatico: boolean` — para identificar eventos generados por el sistema
-- `costo?: number` — cobro adicional asociado
-- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
+### Lógica
 
-**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
-- **Movimientos**: Mapear cada `tipo` a título legible:
-  - `entrada` → "Entrada por devolución"
-  - `envio_lavanderia` → "Envío a lavandería"
-  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
-  - `envio_taller` → "Envío a taller"
-  - `retorno_taller` → "Retorno de taller → Inventario"
-  - `transferencia` → "Transferencia de ubicación"
-- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
-- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
-- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
-- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
+1. Nuevo state `scanFilter` (disfraz_id o `""`) en cada módulo
+2. Input con placeholder "Escanear QR o buscar SKU..." al lado del filtro de estado, con botón "Limpiar" visible cuando hay filtro activo
+3. Al presionar Enter:
+   - Si es URL QR → extraer UUID con `extractDisfrazIdFromScan`
+   - Si es texto → buscar por SKU en `disfraces` para obtener el `id`
+   - Setear `scanFilter` con el `disfraz_id` encontrado
+4. Pasar `scanFilter` como parámetro `disfrazId` a los hooks `useLavanderia` y `useTaller`
 
-**Nueva query de resumen** dentro del mismo hook que retorne:
-- Estado actual del disfraz
-- Total de alquileres
-- Total de reparaciones (órdenes taller)
-- Última fecha de mantenimiento (última orden lavandería o taller completada)
+### Cambios en hooks
 
-Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
+**`src/hooks/useLavanderia.ts`** — Agregar `disfrazId?: string` a `LavanderiaFetchParams`. Si presente, añadir `.eq("disfraz_id", disfrazId)` a la query.
 
-### 2. Rediseñar `src/pages/Trazabilidad.tsx`
+**`src/hooks/useTaller.ts`** — Agregar `disfrazId?: string` a `TallerFetchParams`. Misma lógica.
 
-**Tarjeta de resumen** (encima de la línea de tiempo):
-- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
-- Disposición horizontal en cards compactas
+### Cambios en páginas
 
-**Línea de tiempo mejorada**:
-- Colores específicos por módulo con clases Tailwind directas:
-  - Alquiler: `border-l-orange-500`, icono naranja
-  - Movimiento: `border-l-blue-500`, icono azul  
-  - Lavandería: `border-l-green-500`, icono verde
-  - Taller: `border-l-red-500`, icono rojo
-  - Inventario: `border-l-gray-400`, icono gris
-- Badge de "Sistema" si `esAutomatico === true`
-- Mostrar usuario (nombre) cuando disponible
-- Mostrar costo adicional cuando aplique (formato moneda S/)
-- Línea vertical continua conectando todos los eventos
+**`src/pages/Lavanderia.tsx`** — Agregar Input de escaneo con la lógica de detección QR/SKU, state `scanFilter`, pasarlo al hook.
 
-### Archivos afectados
-- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
-- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
+**`src/pages/Taller.tsx`** — Mismo patrón.
+
+### Archivos a modificar
+- `src/hooks/useLavanderia.ts`
+- `src/hooks/useTaller.ts`
+- `src/pages/Lavanderia.tsx`
+- `src/pages/Taller.tsx`
 

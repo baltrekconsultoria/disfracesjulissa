@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export type OrdenLavanderiaEstado = "pendiente" | "en_proceso" | "completado";
-export type OrdenLavanderiaPrioridad = "normal" | "urgente";
+import { type OrdenPrioridad } from "@/lib/prioridad";
+export type OrdenLavanderiaPrioridad = OrdenPrioridad;
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
 

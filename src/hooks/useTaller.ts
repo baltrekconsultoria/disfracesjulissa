@@ -39,6 +39,7 @@ export interface OrdenTallerInsert {
   comentarios?: string | null;
   costo?: number | null;
   origen?: OrdenTallerOrigen;
+  prioridad?: OrdenPrioridad;
 }
 
 export const TALLER_ESTADOS: { value: OrdenTallerEstado; label: string }[] = [

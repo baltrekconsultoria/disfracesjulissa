@@ -294,11 +294,12 @@ export default function Lavanderia() {
                 </div>
                 <div>
                   <Label>Prioridad</Label>
-                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenLavanderiaPrioridad })}>
+                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="normal">Normal</SelectItem>
-                      <SelectItem value="urgente">Urgente ⚡</SelectItem>
+                      {PRIORIDADES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

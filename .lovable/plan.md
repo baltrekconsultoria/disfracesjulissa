@@ -1,54 +1,32 @@
 
 
-## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
+## Verificación: Scanner QR en todos los módulos
 
-### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
+He revisado el código de todos los módulos y confirmo que la lógica de escaneo QR ya está implementada de forma consistente en los **6 módulos** del aplicativo:
 
-**Nuevo modelo de `TimelineEvent`** con campos adicionales:
-- `esAutomatico: boolean` — para identificar eventos generados por el sistema
-- `costo?: number` — cobro adicional asociado
-- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
+### Estado actual por módulo
 
-**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
-- **Movimientos**: Mapear cada `tipo` a título legible:
-  - `entrada` → "Entrada por devolución"
-  - `envio_lavanderia` → "Envío a lavandería"
-  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
-  - `envio_taller` → "Envío a taller"
-  - `retorno_taller` → "Retorno de taller → Inventario"
-  - `transferencia` → "Transferencia de ubicación"
-- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
-- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
-- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
-- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
+| Módulo | Archivo | Comportamiento al escanear QR |
+|--------|---------|-------------------------------|
+| **Inventario** | `InventoryList.tsx` | Abre detalle del disfraz directamente |
+| **Recepción** | `Recepcion.tsx` | Busca alquiler activo del disfraz y lo selecciona automáticamente |
+| **Lavandería** | `Lavanderia.tsx` | Filtra la tabla por `disfraz_id` + muestra badge con SKU/nombre |
+| **Taller** | `Taller.tsx` | Filtra la tabla por `disfraz_id` + muestra badge con SKU/nombre |
+| **Movimientos** | `Movimientos.tsx` | Filtra por SKU del disfraz escaneado |
+| **Trazabilidad** | `Trazabilidad.tsx` | Selecciona el disfraz y muestra su historial completo |
 
-**Nueva query de resumen** dentro del mismo hook que retorne:
-- Estado actual del disfraz
-- Total de alquileres
-- Total de reparaciones (órdenes taller)
-- Última fecha de mantenimiento (última orden lavandería o taller completada)
+### Lógica compartida (`useScannerInput.ts`)
 
-Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
+Todos usan la misma función central:
+- `extractDisfrazIdFromScan(input)` — Regex que extrae UUID de URLs tipo `/disfraz/{uuid}`
+- `fetchDisfrazById(id)` — Consulta el disfraz por UUID
+- Si el input no es una URL QR, se trata como búsqueda manual por SKU
 
-### 2. Rediseñar `src/pages/Trazabilidad.tsx`
+### No se requieren cambios de código
 
-**Tarjeta de resumen** (encima de la línea de tiempo):
-- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
-- Disposición horizontal en cards compactas
+La funcionalidad está completa y consistente. Para verificar el funcionamiento real, necesito que pruebes en el preview escaneando un QR con la pistola láser en cada módulo. Yo no puedo simular el escáner físico desde aquí, pero puedo usar el navegador para probar ingresando manualmente una URL tipo QR en los campos de búsqueda.
 
-**Línea de tiempo mejorada**:
-- Colores específicos por módulo con clases Tailwind directas:
-  - Alquiler: `border-l-orange-500`, icono naranja
-  - Movimiento: `border-l-blue-500`, icono azul  
-  - Lavandería: `border-l-green-500`, icono verde
-  - Taller: `border-l-red-500`, icono rojo
-  - Inventario: `border-l-gray-400`, icono gris
-- Badge de "Sistema" si `esAutomatico === true`
-- Mostrar usuario (nombre) cuando disponible
-- Mostrar costo adicional cuando aplique (formato moneda S/)
-- Línea vertical continua conectando todos los eventos
+### Propuesta
 
-### Archivos afectados
-- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
-- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
+Si lo deseas, puedo probar con el navegador integrado ingresando una URL de ejemplo (como `https://disfracesjulissa.lovable.app/disfraz/{uuid-real}`) en el campo de búsqueda de cada módulo para confirmar que el filtrado funciona correctamente. Para esto necesitaría que me proporciones un UUID real de un disfraz existente, o puedo consultar uno de la base de datos.
 

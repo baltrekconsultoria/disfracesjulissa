@@ -381,6 +381,7 @@ export default function Taller() {
                 <TableHead>Disfraz</TableHead>
                 <TableHead>Pieza</TableHead>
                 <TableHead>Tipo</TableHead>
+                <TableHead>Prioridad</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Días</TableHead>
                 <TableHead>Comentarios</TableHead>

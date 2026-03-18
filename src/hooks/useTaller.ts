@@ -6,6 +6,8 @@ export type OrdenTallerEstado = "pendiente" | "en_reparacion" | "completado";
 export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
 export type OrdenTallerOrigen = "lavanderia" | "devolucion" | "inspeccion";
 
+import { type OrdenPrioridad } from "@/lib/prioridad";
+
 export interface OrdenTaller {
   id: string;
   disfraz_id: string;
@@ -20,6 +22,7 @@ export interface OrdenTaller {
   comentarios_lavanderia: string | null;
   costo: number | null;
   origen: OrdenTallerOrigen;
+  prioridad: OrdenPrioridad;
   user_id: string;
   created_at: string;
   updated_at: string;

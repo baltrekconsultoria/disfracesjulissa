@@ -77,6 +77,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
       piezasActualizadas,
       comentarios,
       tipoTrabajo: destino === "taller" ? tipoTrabajo : undefined,
+      comentariosRecepcion: orden.comentarios_recepcion,
     });
     onClose();
   };

@@ -25,9 +25,12 @@ const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; 
 
 const ESTADO_BADGE: Record<string, string> = {
   disponible: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  no_disponible: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  incompleto: "bg-warning/10 text-warning border-warning/20",
-  baja: "bg-destructive/10 text-destructive border-destructive/20",
+  alquilado: "bg-warning/10 text-warning border-warning/20",
+  reservado: "bg-info/10 text-info border-info/20",
+  devuelto: "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20",
+  observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
+  perdido: "bg-destructive/10 text-destructive border-destructive/20",
+  vencido: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
 // Generate month options for the last 12 months

@@ -108,7 +108,7 @@ export default function Trazabilidad() {
                   onClick={() => { setSelectedId(d.id); setSelectedLabel(`${d.sku} — ${d.nombre}`); setSearch(d.sku); }}
                 >
                   <span className="font-medium">{d.sku}</span> — {d.nombre}
-                  <Badge variant="outline" className="ml-2 text-xs">{d.estado_general}</Badge>
+                  <Badge variant="outline" className="ml-2 text-xs">{d.estado_alquiler}</Badge>
                 </button>
               ))}
             </div>

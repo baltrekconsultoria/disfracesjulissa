@@ -190,7 +190,6 @@ export default function InventoryList() {
             <p className="text-sm text-muted-foreground">
               {data?.count != null ? data.count.toLocaleString("es-PE") : "—"} {soloActivos ? "activos" : "totales"}
             </p>
-            <EstadoInfoTooltip />
             {isFetching && !isLoading && (
               <span className="text-xs text-muted-foreground animate-pulse">Actualizando...</span>
             )}

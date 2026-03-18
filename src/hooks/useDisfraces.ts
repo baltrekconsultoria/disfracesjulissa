@@ -104,9 +104,6 @@ export function useDisfraces(params: FetchParams) {
       if (params.condicion) {
         query = query.eq("condicion_general", params.condicion);
       }
-      if (params.estadoGeneral) {
-        query = query.eq("estado_general", params.estadoGeneral);
-      }
       if (params.estadoAlquiler) {
         query = query.eq("estado_alquiler", params.estadoAlquiler);
       }

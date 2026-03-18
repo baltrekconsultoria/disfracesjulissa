@@ -132,9 +132,6 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
             <Button variant="outline" size="sm" onClick={() => setShowQRLabel(true)}>
               <Printer className="mr-1.5 h-3.5 w-3.5" /> Imprimir QR
             </Button>
-            <div className="ml-auto">
-              <EstadoInfoTooltip />
-            </div>
           </div>
 
           <div className="px-6 py-4 space-y-5">

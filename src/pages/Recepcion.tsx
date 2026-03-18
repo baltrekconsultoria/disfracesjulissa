@@ -211,7 +211,7 @@ export default function Recepcion() {
                       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                         {disfrazSinAlquiler.disfraz.talla && <span>Talla: {disfrazSinAlquiler.disfraz.talla}</span>}
                         {disfrazSinAlquiler.disfraz.categoria && <span>· {disfrazSinAlquiler.disfraz.categoria}</span>}
-                        <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[disfrazSinAlquiler.disfraz.estado_general] || disfrazSinAlquiler.disfraz.estado_general}</span></span>
+                        <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[disfrazSinAlquiler.disfraz.estado_alquiler] || disfrazSinAlquiler.disfraz.estado_alquiler}</span></span>
                       </div>
                     </div>
                     {disfrazSinAlquiler.ultimoAlquiler && (

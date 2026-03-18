@@ -47,9 +47,12 @@ const MODULE_LABEL: Record<string, string> = {
 
 const ESTADO_BADGE_COLOR: Record<string, string> = {
   disponible: "bg-green-100 text-green-800 border-green-300",
-  no_disponible: "bg-red-100 text-red-800 border-red-300",
-  incompleto: "bg-yellow-100 text-yellow-800 border-yellow-300",
-  baja: "bg-gray-100 text-gray-800 border-gray-300",
+  alquilado: "bg-yellow-100 text-yellow-800 border-yellow-300",
+  reservado: "bg-blue-100 text-blue-800 border-blue-300",
+  devuelto: "bg-gray-100 text-gray-800 border-gray-300",
+  observado: "bg-orange-100 text-orange-800 border-orange-300",
+  perdido: "bg-red-100 text-red-800 border-red-300",
+  vencido: "bg-red-100 text-red-800 border-red-300",
 };
 
 export default function Trazabilidad() {

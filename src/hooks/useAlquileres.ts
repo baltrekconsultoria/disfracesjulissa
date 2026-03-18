@@ -143,6 +143,7 @@ export function useDevolucionAlquiler() {
       comentarios,
       piezasInspeccion,
       cobroAdicional,
+      prioridad,
     }: {
       id: string;
       disfrazId: string;

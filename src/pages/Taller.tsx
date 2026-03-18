@@ -44,6 +44,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       disfrazId: orden.disfraz_id,
       piezaId: orden.pieza_id,
       comentarios,
+      costo: costo ? parseFloat(costo) : null,
       destino,
     });
     onClose();

@@ -150,6 +150,7 @@ export interface CompletarLavanderiaParams {
   comentarios: string;
   tipoTrabajo?: OrdenTallerTipoTrabajo;
   comentariosRecepcion?: string | null;
+  prioridad?: OrdenPrioridad;
 }
 
 export function useCompletarLavanderia() {

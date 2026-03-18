@@ -93,7 +93,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
           <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
             {LAVANDERIA_ESTADOS.find(e => e.value === orden.estado)?.label}
           </Badge>
-          {orden.prioridad === "urgente" && <Badge variant="destructive">Urgente ⚡</Badge>}
+          <PrioridadBadge prioridad={orden.prioridad as OrdenPrioridad} />
         </div>
       </div>
 

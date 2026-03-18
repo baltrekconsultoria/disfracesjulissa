@@ -15,6 +15,7 @@ export interface OrdenLavanderia {
   fecha_salida_real: string | null;
   estado: OrdenLavanderiaEstado;
   comentarios: string | null;
+  comentarios_recepcion: string | null;
   prioridad: OrdenLavanderiaPrioridad;
   tipo_lavado: string | null;
   user_id: string;

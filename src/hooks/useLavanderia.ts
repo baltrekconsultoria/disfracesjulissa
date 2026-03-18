@@ -156,7 +156,7 @@ export interface CompletarLavanderiaParams {
 export function useCompletarLavanderia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo }: CompletarLavanderiaParams) => {
+    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo, comentariosRecepcion }: CompletarLavanderiaParams) => {
       for (const p of piezasActualizadas) {
         await supabase
           .from("piezas")

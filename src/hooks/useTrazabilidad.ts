@@ -229,7 +229,7 @@ export function useResumenDisfraz(disfrazId: string | null) {
         : null;
 
       return {
-        estadoActual: disfraz?.estado_general || "desconocido",
+        estadoActual: disfraz?.estado_alquiler || "desconocido",
         totalAlquileres: totalAlquileres || 0,
         totalReparaciones: totalReparaciones || 0,
         ultimoMantenimiento,

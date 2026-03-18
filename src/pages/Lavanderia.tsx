@@ -98,6 +98,14 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
         </div>
       </div>
 
+      {/* Reingreso desde taller indicator */}
+      {orden.origen === "taller" && (
+        <div className="rounded-lg border-l-4 border-l-destructive bg-destructive/5 p-3">
+          <p className="text-xs font-semibold text-destructive mb-1">🔧 Proviene de Taller</p>
+          <p className="text-sm whitespace-pre-wrap">{orden.comentarios}</p>
+        </div>
+      )}
+
       {/* Comentarios de Recepción (read-only) */}
       {orden.comentarios_recepcion && (
         <div className="rounded-lg border-l-4 border-l-orange-500 bg-muted/50 p-3">

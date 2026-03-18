@@ -415,7 +415,7 @@ export default function Lavanderia() {
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{LAVANDERIA_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>
                       <TableCell>
-                        {o.prioridad === "urgente" ? <Badge variant="destructive">Urgente ⚡</Badge> : <span className="text-sm text-muted-foreground">Normal</span>}
+                        <PrioridadBadge prioridad={o.prioridad as OrdenPrioridad} />
                       </TableCell>
                       <TableCell className="text-sm font-medium">{dias}d</TableCell>
                       <TableCell className="text-sm max-w-[200px] truncate">{o.comentarios || "—"}</TableCell>

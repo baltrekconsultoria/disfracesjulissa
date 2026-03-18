@@ -37,7 +37,7 @@ const ALQUILER_STYLES: Record<DisfrazEstadoAlquiler, string> = {
   alquilado: "bg-primary/15 text-primary border-primary/25",
   reservado: "bg-warning/15 text-warning border-warning/25",
   devuelto: "bg-muted-foreground/15 text-muted-foreground border-muted-foreground/25",
-  observado: "bg-accent/15 text-accent border-accent/25",
+  observado: "bg-[hsl(30,80%,50%)]/15 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/25",
   perdido: "bg-destructive/15 text-destructive border-destructive/25",
   vencido: "bg-destructive/15 text-destructive border-destructive/25",
 };

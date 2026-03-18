@@ -248,11 +248,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div key={s.key} className="flex items-center gap-1 flex-1">
                 <button
                   type="button"
-                  onClick={() => { if (i < step) setStep(i); }}
-                  className={`flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full transition-colors ${
+                  onClick={() => setStep(i)}
+                  className={`flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full transition-colors cursor-pointer ${
                     i === step ? "bg-primary text-primary-foreground"
-                      : i < step ? "bg-primary/15 text-primary cursor-pointer"
-                        : "bg-muted text-muted-foreground"
+                      : i < step ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
                 >
                   <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] font-bold border-current">{i + 1}</span>
@@ -421,31 +421,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             {step === 0 ? "Cancelar" : (<><ChevronLeft className="h-4 w-4 mr-1" /> Anterior</>)}
           </Button>
           <div className="flex items-center gap-2">
-            {isEditing && step === 0 && (
+            {isEditing && (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={isPending || !form.nombre.trim()}
-                onClick={async () => {
-                  if (!form.nombre.trim()) return;
-                  try {
-                    await updateMutation.mutateAsync({
-                      id: disfraz!.id,
-                      nombre: form.nombre,
-                      categoria: form.categoria as any,
-                      genero: form.genero as any,
-                      subcategoria: form.subcategoria || null,
-                      talla: form.talla || null,
-                      temporada: form.temporada || null,
-                      precio_alquiler: parseFloat(form.precio_alquiler) || null,
-                      estado_alquiler: form.estado_alquiler as any,
-                    });
-                    onClose();
-                    setForm(INITIAL);
-                    setStep(0);
-                  } catch {}
-                }}
+                onClick={handleSubmit}
               >
                 {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                 Guardar

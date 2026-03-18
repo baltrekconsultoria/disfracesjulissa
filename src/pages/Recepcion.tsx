@@ -94,7 +94,7 @@ export default function Recepcion() {
 
   const handleSelectAlquiler = (alquiler: any) => {
     setSelectedAlquiler(alquiler);
-    setDisfrazSinAlquiler(null);
+    setDisfrazEscaneado(null);
     setSearchSKU("");
     setPiezasInspeccion([]);
     setCobroAdicional(null);

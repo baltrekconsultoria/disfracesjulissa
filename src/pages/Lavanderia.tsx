@@ -3,9 +3,11 @@ import AppLayout from "@/components/layout/AppLayout";
 import {
   useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, useIniciarLavado,
   usePiezasByDisfraz, LAVANDERIA_ESTADOS,
-  type OrdenLavanderiaEstado, type OrdenLavanderiaPrioridad, type PiezaEstado,
+  type OrdenLavanderiaEstado, type PiezaEstado,
   type OrdenTallerTipoTrabajo, type OrdenLavanderia,
 } from "@/hooks/useLavanderia";
+import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
+import PrioridadBadge from "@/components/inventory/PrioridadBadge";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";

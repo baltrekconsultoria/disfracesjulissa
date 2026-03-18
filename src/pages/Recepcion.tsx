@@ -117,6 +117,7 @@ export default function Recepcion() {
       comentarios,
       piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
       cobroAdicional,
+      prioridad,
     });
     setSelectedAlquiler(null);
     setComentarios("");

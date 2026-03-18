@@ -157,11 +157,12 @@ export function useIniciarTaller() {
 export function useCompletarTaller() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, piezaId, comentarios, destino }: {
+    mutationFn: async ({ id, disfrazId, piezaId, comentarios, costo, destino }: {
       id: string;
       disfrazId: string;
       piezaId?: string | null;
       comentarios?: string;
+      costo?: number | null;
       destino: "lavanderia" | "inventario";
     }) => {
       const updates: any = {
@@ -169,6 +170,7 @@ export function useCompletarTaller() {
         fecha_salida_real: new Date().toISOString(),
       };
       if (comentarios !== undefined) updates.comentarios = comentarios;
+      if (costo !== undefined) updates.costo = costo;
 
       const { error } = await supabase
         .from("ordenes_taller")

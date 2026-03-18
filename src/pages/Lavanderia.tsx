@@ -3,9 +3,11 @@ import AppLayout from "@/components/layout/AppLayout";
 import {
   useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, useIniciarLavado,
   usePiezasByDisfraz, LAVANDERIA_ESTADOS,
-  type OrdenLavanderiaEstado, type OrdenLavanderiaPrioridad, type PiezaEstado,
+  type OrdenLavanderiaEstado, type PiezaEstado,
   type OrdenTallerTipoTrabajo, type OrdenLavanderia,
 } from "@/hooks/useLavanderia";
+import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
+import PrioridadBadge from "@/components/inventory/PrioridadBadge";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,6 +80,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
       comentarios,
       tipoTrabajo: destino === "taller" ? tipoTrabajo : undefined,
       comentariosRecepcion: orden.comentarios_recepcion,
+      prioridad: orden.prioridad as OrdenPrioridad,
     });
     onClose();
   };
@@ -91,7 +94,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
           <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
             {LAVANDERIA_ESTADOS.find(e => e.value === orden.estado)?.label}
           </Badge>
-          {orden.prioridad === "urgente" && <Badge variant="destructive">Urgente ⚡</Badge>}
+          <PrioridadBadge prioridad={orden.prioridad as OrdenPrioridad} />
         </div>
       </div>
 
@@ -216,7 +219,7 @@ export default function Lavanderia() {
   const { data, isLoading } = useLavanderia({ page, pageSize: 20, estado: estadoFilter, disfrazId: scanFilter || undefined });
   const createOrden = useCreateOrdenLavanderia();
 
-  const [form, setForm] = useState({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "normal" as OrdenLavanderiaPrioridad, tipo_lavado: "", comentarios: "" });
+  const [form, setForm] = useState({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "media" as OrdenPrioridad, tipo_lavado: "", comentarios: "" });
   const [disfrazSearch, setDisfrazSearch] = useState("");
   const { data: disfrazResults } = useDisfraces({ page: 0, pageSize: 10, search: disfrazSearch, soloActivos: true });
 
@@ -230,7 +233,7 @@ export default function Lavanderia() {
       comentarios: form.comentarios || null,
     });
     setOpenNew(false);
-    setForm({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "normal", tipo_lavado: "", comentarios: "" });
+    setForm({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "media", tipo_lavado: "", comentarios: "" });
     setDisfrazSearch("");
   };
 
@@ -292,11 +295,12 @@ export default function Lavanderia() {
                 </div>
                 <div>
                   <Label>Prioridad</Label>
-                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenLavanderiaPrioridad })}>
+                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="normal">Normal</SelectItem>
-                      <SelectItem value="urgente">Urgente ⚡</SelectItem>
+                      {PRIORIDADES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -412,7 +416,7 @@ export default function Lavanderia() {
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{LAVANDERIA_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>
                       <TableCell>
-                        {o.prioridad === "urgente" ? <Badge variant="destructive">Urgente ⚡</Badge> : <span className="text-sm text-muted-foreground">Normal</span>}
+                        <PrioridadBadge prioridad={o.prioridad as OrdenPrioridad} />
                       </TableCell>
                       <TableCell className="text-sm font-medium">{dias}d</TableCell>
                       <TableCell className="text-sm max-w-[200px] truncate">{o.comentarios || "—"}</TableCell>

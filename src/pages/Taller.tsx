@@ -5,6 +5,8 @@ import {
   TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES,
   type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen, type OrdenTaller,
 } from "@/hooks/useTaller";
+import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
+import PrioridadBadge from "@/components/inventory/PrioridadBadge";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,6 +61,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
           <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
             {TALLER_ESTADOS.find(e => e.value === orden.estado)?.label}
           </Badge>
+          <PrioridadBadge prioridad={orden.prioridad as OrdenPrioridad} />
           <Badge variant="secondary">
             {TALLER_TIPOS_TRABAJO.find(t => t.value === orden.tipo_trabajo)?.label}
           </Badge>
@@ -170,7 +173,7 @@ export default function Taller() {
 
   const [form, setForm] = useState({
     disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16),
-    tipo_trabajo: "otro" as OrdenTallerTipoTrabajo, comentarios: "", costo: "", origen: "inspeccion" as OrdenTallerOrigen,
+    tipo_trabajo: "otro" as OrdenTallerTipoTrabajo, comentarios: "", costo: "", origen: "inspeccion" as OrdenTallerOrigen, prioridad: "media" as OrdenPrioridad,
   });
   const [disfrazSearch, setDisfrazSearch] = useState("");
   const { data: disfrazResults } = useDisfraces({ page: 0, pageSize: 10, search: disfrazSearch, soloActivos: true });
@@ -186,9 +189,10 @@ export default function Taller() {
       comentarios: form.comentarios || null,
       costo: form.costo ? parseFloat(form.costo) : null,
       origen: form.origen,
+      prioridad: form.prioridad,
     });
     setOpenNew(false);
-    setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion" });
+    setForm({ disfraz_id: "", pieza_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), tipo_trabajo: "otro", comentarios: "", costo: "", origen: "inspeccion", prioridad: "media" });
     setDisfrazSearch("");
   };
 
@@ -281,6 +285,17 @@ export default function Taller() {
                   </div>
                 </div>
                 <div>
+                  <Label>Prioridad</Label>
+                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PRIORIDADES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
                   <Label>Costo (S/) — opcional</Label>
                   <Input type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
                 </div>
@@ -366,6 +381,7 @@ export default function Taller() {
                 <TableHead>Disfraz</TableHead>
                 <TableHead>Pieza</TableHead>
                 <TableHead>Tipo</TableHead>
+                <TableHead>Prioridad</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Días</TableHead>
                 <TableHead>Comentarios</TableHead>
@@ -373,9 +389,9 @@ export default function Taller() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
               ) : data?.data.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin órdenes de taller</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Sin órdenes de taller</TableCell></TableRow>
               ) : (
                 data?.data.map((o) => {
                   const dias = o.fecha_salida_real
@@ -391,6 +407,7 @@ export default function Taller() {
                       <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
                       <TableCell className="text-sm">{o.piezas?.nombre_pieza || "—"}</TableCell>
                       <TableCell className="text-sm">{TALLER_TIPOS_TRABAJO.find((t) => t.value === o.tipo_trabajo)?.label}</TableCell>
+                      <TableCell><PrioridadBadge prioridad={o.prioridad as OrdenPrioridad} /></TableCell>
                       <TableCell>
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{TALLER_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>

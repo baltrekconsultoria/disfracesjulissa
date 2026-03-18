@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { type OrdenPrioridad } from "@/lib/prioridad";
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
 
@@ -142,6 +143,7 @@ export function useDevolucionAlquiler() {
       comentarios,
       piezasInspeccion,
       cobroAdicional,
+      prioridad,
     }: {
       id: string;
       disfrazId: string;
@@ -149,6 +151,7 @@ export function useDevolucionAlquiler() {
       comentarios?: string;
       piezasInspeccion?: PiezaInspeccion[];
       cobroAdicional?: number | null;
+      prioridad?: OrdenPrioridad;
     }) => {
       // Determine if there are damages
       const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;
@@ -201,7 +204,7 @@ export function useDevolucionAlquiler() {
       await supabase.from("ordenes_lavanderia").insert({
         disfraz_id: disfrazId,
         estado: "pendiente",
-        prioridad: hayDanos ? "urgente" : "normal",
+        prioridad: prioridad || (hayDanos ? "alta" : "media"),
         comentarios_recepcion: notasFinales || null,
       } as any);
 

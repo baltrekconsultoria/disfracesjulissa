@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export type OrdenLavanderiaEstado = "pendiente" | "en_proceso" | "completado";
-export type OrdenLavanderiaPrioridad = "normal" | "urgente";
+import { type OrdenPrioridad } from "@/lib/prioridad";
+export type OrdenLavanderiaPrioridad = OrdenPrioridad;
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
 
@@ -149,12 +150,13 @@ export interface CompletarLavanderiaParams {
   comentarios: string;
   tipoTrabajo?: OrdenTallerTipoTrabajo;
   comentariosRecepcion?: string | null;
+  prioridad?: OrdenPrioridad;
 }
 
 export function useCompletarLavanderia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo, comentariosRecepcion }: CompletarLavanderiaParams) => {
+    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo, comentariosRecepcion, prioridad }: CompletarLavanderiaParams) => {
       for (const p of piezasActualizadas) {
         await supabase
           .from("piezas")
@@ -195,6 +197,7 @@ export function useCompletarLavanderia() {
           comentarios_recepcion: comentariosRecepcion || null,
           comentarios_lavanderia: comentarios || null,
           pieza_id: damagedPieza?.id || null,
+          prioridad: prioridad || "media",
         } as any);
 
         await supabase.from("movimientos").insert({

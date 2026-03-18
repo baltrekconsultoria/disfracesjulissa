@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
+import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { usePiezasByDisfraz } from "@/hooks/useLavanderia";
 import PiezasChecklist from "@/components/recepcion/PiezasChecklist";
@@ -84,6 +85,7 @@ export default function Recepcion() {
   const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
   const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
   const [disfrazEscaneado, setDisfrazEscaneado] = useState<{ disfraz: any; alquilerActivo: any | null; ultimoAlquiler: any | null } | null>(null);
+  const [prioridad, setPrioridad] = useState<OrdenPrioridad>("media");
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
@@ -98,6 +100,7 @@ export default function Recepcion() {
     setSearchSKU("");
     setPiezasInspeccion([]);
     setCobroAdicional(null);
+    setPrioridad("media");
   };
 
   const handleInspeccionChange = (inspeccion: PiezaInspeccion[], cobro: number | null) => {
@@ -114,12 +117,14 @@ export default function Recepcion() {
       comentarios,
       piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
       cobroAdicional,
+      prioridad,
     });
     setSelectedAlquiler(null);
     setComentarios("");
     setFechaDevolucion(new Date());
     setPiezasInspeccion([]);
     setCobroAdicional(null);
+    setPrioridad("media");
   };
 
   const totalPages = Math.ceil((historial?.count ?? 0) / 15);
@@ -332,6 +337,28 @@ export default function Recepcion() {
                   loading={loadingPiezas}
                   onInspeccionChange={handleInspeccionChange}
                 />
+
+                {/* Priority selector */}
+                <div>
+                  <Label className="text-sm font-semibold">Prioridad para Lavandería / Taller</Label>
+                  <div className="flex gap-2 mt-2">
+                    {PRIORIDADES.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setPrioridad(p.value)}
+                        className={cn(
+                          "flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors",
+                          prioridad === p.value
+                            ? p.color + " border-current"
+                            : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                        )}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 {/* Date and comments */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

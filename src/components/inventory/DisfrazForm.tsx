@@ -119,6 +119,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       const next = { ...prev, [key]: value };
       // Reset talla when genero changes
       if (key === "genero") next.talla = "";
+      // Auto-set estado_alquiler when condicion changes
+      if (key === "condicion_general" && (value === "dañado" || value === "desgastado")) {
+        next.estado_alquiler = "observado";
+      }
       return next;
     });
     setErrors((prev) => { const next = { ...prev }; delete next[key]; return next; });

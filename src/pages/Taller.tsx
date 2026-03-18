@@ -31,6 +31,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
   const iniciar = useIniciarTaller();
   const completar = useCompletarTaller();
   const [comentarios, setComentarios] = useState(orden.comentarios || "");
+  const [costo, setCosto] = useState(orden.costo?.toString() || "");
 
   const handleIniciar = async () => {
     await iniciar.mutateAsync(orden.id);
@@ -43,6 +44,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       disfrazId: orden.disfraz_id,
       piezaId: orden.pieza_id,
       comentarios,
+      costo: costo ? parseFloat(costo) : null,
       destino,
     });
     onClose();
@@ -108,6 +110,19 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
               value={comentarios}
               onChange={(e) => setComentarios(e.target.value)}
               placeholder="Describir el trabajo realizado..."
+              className="mt-1"
+            />
+          </div>
+
+          <div>
+            <Label>Costo de reparación (S/) — opcional</Label>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={costo}
+              onChange={(e) => setCosto(e.target.value)}
+              placeholder="0.00"
               className="mt-1"
             />
           </div>

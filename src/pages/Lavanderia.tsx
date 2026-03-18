@@ -202,8 +202,11 @@ export default function Lavanderia() {
   const [estadoFilter, setEstadoFilter] = useState<OrdenLavanderiaEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
   const [selectedOrden, setSelectedOrden] = useState<OrdenLavanderia | null>(null);
+  const [scanFilter, setScanFilter] = useState("");
+  const [scanInput, setScanInput] = useState("");
+  const [scanLabel, setScanLabel] = useState("");
 
-  const { data, isLoading } = useLavanderia({ page, pageSize: 20, estado: estadoFilter });
+  const { data, isLoading } = useLavanderia({ page, pageSize: 20, estado: estadoFilter, disfrazId: scanFilter || undefined });
   const createOrden = useCreateOrdenLavanderia();
 
   const [form, setForm] = useState({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "normal" as OrdenLavanderiaPrioridad, tipo_lavado: "", comentarios: "" });

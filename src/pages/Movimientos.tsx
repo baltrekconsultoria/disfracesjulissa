@@ -1,6 +1,7 @@
 import { useState, useCallback, KeyboardEvent } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
+import { ESTADOS_ALQUILER } from "@/hooks/useDisfraces";
 import { useDebounce } from "@/hooks/useDebounce";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -49,12 +50,13 @@ function getMonthOptions() {
 export default function Movimientos() {
   const [page, setPage] = useState(0);
   const [tipoFilter, setTipoFilter] = useState<MovimientoTipo | "">("");
+  const [estadoFilter, setEstadoFilter] = useState("");
   const [mesAnio, setMesAnio] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 300);
   const [exporting, setExporting] = useState(false);
 
-  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, search, mesAnio });
+  const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
   const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
@@ -126,6 +128,13 @@ export default function Movimientos() {
             <SelectContent>
               <SelectItem value="all">Todos los Tipos</SelectItem>
               {MOVIMIENTO_TIPOS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v); setPage(0); }}>
+            <SelectTrigger className="w-48"><SelectValue placeholder="Todos los Estados" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Estados</SelectItem>
+              {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={mesAnio || "all"} onValueChange={(v) => { setMesAnio(v === "all" ? "" : v); setPage(0); }}>

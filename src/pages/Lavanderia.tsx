@@ -232,7 +232,7 @@ export default function Lavanderia() {
       comentarios: form.comentarios || null,
     });
     setOpenNew(false);
-    setForm({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "normal", tipo_lavado: "", comentarios: "" });
+    setForm({ disfraz_id: "", fecha_ingreso: new Date().toISOString().slice(0, 16), prioridad: "media", tipo_lavado: "", comentarios: "" });
     setDisfrazSearch("");
   };
 

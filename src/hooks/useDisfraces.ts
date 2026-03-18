@@ -6,7 +6,7 @@ export type DisfrazCategoria = "infantil" | "adulto" | "unisex" | "accesorios" |
 export type DisfrazGenero = "masculino" | "femenino" | "unisex";
 export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
-export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja";
+export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja"; // deprecated — kept for backward compat
 export type DisfrazEstadoAlquiler = "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido";
 
 export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_general" | "estado_alquiler" | "created_at";

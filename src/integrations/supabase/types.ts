@@ -293,6 +293,7 @@ export type Database = {
       ordenes_lavanderia: {
         Row: {
           comentarios: string | null
+          comentarios_recepcion: string | null
           created_at: string
           disfraz_id: string
           estado: Database["public"]["Enums"]["orden_lavanderia_estado"]
@@ -307,6 +308,7 @@ export type Database = {
         }
         Insert: {
           comentarios?: string | null
+          comentarios_recepcion?: string | null
           created_at?: string
           disfraz_id: string
           estado?: Database["public"]["Enums"]["orden_lavanderia_estado"]
@@ -321,6 +323,7 @@ export type Database = {
         }
         Update: {
           comentarios?: string | null
+          comentarios_recepcion?: string | null
           created_at?: string
           disfraz_id?: string
           estado?: Database["public"]["Enums"]["orden_lavanderia_estado"]
@@ -346,6 +349,8 @@ export type Database = {
       ordenes_taller: {
         Row: {
           comentarios: string | null
+          comentarios_lavanderia: string | null
+          comentarios_recepcion: string | null
           costo: number | null
           created_at: string
           disfraz_id: string
@@ -362,6 +367,8 @@ export type Database = {
         }
         Insert: {
           comentarios?: string | null
+          comentarios_lavanderia?: string | null
+          comentarios_recepcion?: string | null
           costo?: number | null
           created_at?: string
           disfraz_id: string
@@ -378,6 +385,8 @@ export type Database = {
         }
         Update: {
           comentarios?: string | null
+          comentarios_lavanderia?: string | null
+          comentarios_recepcion?: string | null
           costo?: number | null
           created_at?: string
           disfraz_id?: string

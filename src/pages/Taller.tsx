@@ -407,6 +407,7 @@ export default function Taller() {
                       <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
                       <TableCell className="text-sm">{o.piezas?.nombre_pieza || "—"}</TableCell>
                       <TableCell className="text-sm">{TALLER_TIPOS_TRABAJO.find((t) => t.value === o.tipo_trabajo)?.label}</TableCell>
+                      <TableCell><PrioridadBadge prioridad={o.prioridad as OrdenPrioridad} /></TableCell>
                       <TableCell>
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{TALLER_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>

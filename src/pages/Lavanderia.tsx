@@ -431,7 +431,14 @@ export default function Lavanderia() {
                       onClick={() => { if (o.estado !== "completado") setSelectedOrden(o); }}
                     >
                       <TableCell className="text-sm">{format(new Date(o.fecha_ingreso), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
-                      <TableCell className="font-medium text-sm">{o.disfraces?.sku} — {o.disfraces?.nombre}</TableCell>
+                      <TableCell className="font-medium text-sm">
+                        {o.disfraces?.sku} — {o.disfraces?.nombre}
+                        {o.origen === "taller" && (
+                          <Badge variant="destructive" className="ml-2 text-[10px] px-1.5 py-0">
+                            🔧 Reingreso{(reingresoCounts[o.disfraz_id] || 0) > 1 ? ` x${reingresoCounts[o.disfraz_id]}` : ""}
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={ESTADO_COLORS[o.estado] || ""}>{LAVANDERIA_ESTADOS.find((e) => e.value === o.estado)?.label}</Badge>
                       </TableCell>

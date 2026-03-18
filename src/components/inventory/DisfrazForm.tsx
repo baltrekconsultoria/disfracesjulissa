@@ -421,31 +421,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             {step === 0 ? "Cancelar" : (<><ChevronLeft className="h-4 w-4 mr-1" /> Anterior</>)}
           </Button>
           <div className="flex items-center gap-2">
-            {isEditing && step === 0 && (
+            {isEditing && (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={isPending || !form.nombre.trim()}
-                onClick={async () => {
-                  if (!form.nombre.trim()) return;
-                  try {
-                    await updateMutation.mutateAsync({
-                      id: disfraz!.id,
-                      nombre: form.nombre,
-                      categoria: form.categoria as any,
-                      genero: form.genero as any,
-                      subcategoria: form.subcategoria || null,
-                      talla: form.talla || null,
-                      temporada: form.temporada || null,
-                      precio_alquiler: parseFloat(form.precio_alquiler) || null,
-                      estado_alquiler: form.estado_alquiler as any,
-                    });
-                    onClose();
-                    setForm(INITIAL);
-                    setStep(0);
-                  } catch {}
-                }}
+                onClick={handleSubmit}
               >
                 {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                 Guardar

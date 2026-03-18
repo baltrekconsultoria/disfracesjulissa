@@ -197,6 +197,7 @@ export function useCompletarLavanderia() {
           comentarios_recepcion: comentariosRecepcion || null,
           comentarios_lavanderia: comentarios || null,
           pieza_id: damagedPieza?.id || null,
+          prioridad: prioridad || "media",
         } as any);
 
         await supabase.from("movimientos").insert({

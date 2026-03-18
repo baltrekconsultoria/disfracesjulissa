@@ -33,9 +33,12 @@ const ESTADO_COLORS: Record<string, string> = {
 
 const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
   disponible: "Disponible",
-  incompleto: "Incompleto",
-  no_disponible: "No disponible",
-  baja: "Baja",
+  alquilado: "Alquilado",
+  reservado: "Reservado",
+  devuelto: "Devuelto",
+  observado: "Observado",
+  perdido: "Perdido",
+  vencido: "Vencido",
 };
 
 // Search active rentals by SKU

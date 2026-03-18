@@ -49,6 +49,7 @@ export interface MovimientoFetchParams {
   page: number;
   pageSize: number;
   tipo?: MovimientoTipo | "";
+  estadoAlquiler?: string;
   search?: string;
   mesAnio?: string; // "YYYY-MM"
 }

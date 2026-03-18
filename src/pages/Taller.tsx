@@ -5,6 +5,8 @@ import {
   TALLER_ESTADOS, TALLER_TIPOS_TRABAJO, TALLER_ORIGENES,
   type OrdenTallerEstado, type OrdenTallerTipoTrabajo, type OrdenTallerOrigen, type OrdenTaller,
 } from "@/hooks/useTaller";
+import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
+import PrioridadBadge from "@/components/inventory/PrioridadBadge";
 import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";

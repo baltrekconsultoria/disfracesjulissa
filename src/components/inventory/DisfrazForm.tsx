@@ -161,12 +161,17 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       subcategoria: form.subcategoria || null,
       talla: form.talla || null,
       temporada: form.temporada || null,
-      ubicacion_id: form.ubicacion_id || null,
       precio_alquiler: parseFloat(form.precio_alquiler) || null,
       descripcion: null,
       notas: null,
       ...(isEditing ? {} : { sku: "" }),
     };
+
+    // Only include ubicacion_id if it changed (avoids re-triggering leaf-node validation)
+    const ubicacionChanged = !isEditing || (form.ubicacion_id || null) !== (disfraz?.ubicacion_id || null);
+    if (ubicacionChanged) {
+      payload.ubicacion_id = form.ubicacion_id || null;
+    }
 
     try {
       // Add created_by for new disfraces

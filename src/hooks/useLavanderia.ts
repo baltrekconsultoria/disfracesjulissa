@@ -56,6 +56,9 @@ export function useLavanderia(params: LavanderiaFetchParams) {
       if (params.estado) {
         query = query.eq("estado", params.estado);
       }
+      if (params.disfrazId) {
+        query = query.eq("disfraz_id", params.disfrazId);
+      }
 
       const from = params.page * params.pageSize;
       const to = from + params.pageSize - 1;

@@ -150,7 +150,7 @@ export default function Recepcion() {
                   <Input
                     placeholder="Escanee QR o ingrese SKU..."
                     value={searchSKU}
-                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazSinAlquiler(null); }}
+                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazEscaneado(null); }}
                     onKeyDown={async (e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();

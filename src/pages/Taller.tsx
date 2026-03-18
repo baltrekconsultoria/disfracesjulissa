@@ -133,8 +133,11 @@ export default function Taller() {
   const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
   const [selectedOrden, setSelectedOrden] = useState<OrdenTaller | null>(null);
+  const [scanFilter, setScanFilter] = useState("");
+  const [scanInput, setScanInput] = useState("");
+  const [scanLabel, setScanLabel] = useState("");
 
-  const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter });
+  const { data, isLoading } = useTaller({ page, pageSize: 20, estado: estadoFilter, disfrazId: scanFilter || undefined });
   const createOrden = useCreateOrdenTaller();
 
   const [form, setForm] = useState({

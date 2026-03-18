@@ -158,13 +158,14 @@ export function useIniciarTaller() {
 export function useCompletarTaller() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, piezaId, comentarios, costo, destino }: {
+    mutationFn: async ({ id, disfrazId, piezaId, comentarios, costo, destino, prioridad }: {
       id: string;
       disfrazId: string;
       piezaId?: string | null;
       comentarios?: string;
       costo?: number | null;
       destino: "lavanderia" | "inventario";
+      prioridad?: OrdenPrioridad;
     }) => {
       const updates: any = {
         estado: "completado",
@@ -192,7 +193,7 @@ export function useCompletarTaller() {
         await supabase.from("ordenes_lavanderia").insert({
           disfraz_id: disfrazId,
           comentarios: `Desde taller #${id.slice(0, 8)}`,
-          prioridad: "normal",
+          prioridad: prioridad ?? "media",
         } as any);
 
         await supabase.from("movimientos").insert({

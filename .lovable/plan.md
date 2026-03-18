@@ -1,11 +1,18 @@
-## Plan: Unificación de estados + Mejora escaneo Recepción — COMPLETADO ✅
 
-### Cambios realizados
 
-1. **Migración DB**: Eliminados triggers (`trg_estado_general_disfraces`, `trg_recompute_estado_piezas`), funciones (`compute_estado_general`, `trg_recompute_estado_disfraces`, `trg_recompute_estado_piezas`), columna `estado_general` y enum `disfraz_estado_general`.
+## Plan: Botón Guardar en todas las fases + Navegación libre entre pasos
 
-2. **Hooks actualizados**: Todos los hooks usan solo `estado_alquiler` (7 estados). `useAlquileres` actualiza a `alquilado` al crear alquiler. `useLavanderia`/`useTaller` actualizan a `disponible` al completar → inventario.
+### Cambios en `src/components/inventory/DisfrazForm.tsx`
 
-3. **UI unificada**: `EstadoBadge` ahora muestra los 7 estados de alquiler. Se eliminó `EstadoInfoTooltip`. Movimientos y Trazabilidad usan los nuevos labels.
+#### 1. Navegación libre entre pasos (step indicator clickeable)
+- Línea 251: Cambiar `if (i < step) setStep(i)` → `setStep(i)` (permitir click en cualquier paso, no solo los anteriores)
+- Línea 254: Actualizar estilos para que los pasos futuros también tengan cursor pointer: `i > step ? "bg-muted text-muted-foreground cursor-pointer hover:bg-muted/80"` 
 
-4. **Recepción mejorada**: Al escanear QR siempre muestra tarjeta informativa primero. Si hay alquiler activo, muestra datos del cliente + botón "Registrar Devolución". Si no, muestra último alquiler como referencia.
+#### 2. Botón Guardar visible en las 4 fases (solo en modo edición)
+- Mover el botón "Guardar" (actualmente solo en step 0, líneas 421-453) fuera del condicional `step === 0`
+- Mostrar el botón en todas las fases cuando `isEditing` es true
+- El botón ejecutará `handleSubmit` (guardado completo incluyendo piezas, ubicación, etc.) en lugar de solo guardar campos básicos
+
+#### Archivos a modificar
+- `src/components/inventory/DisfrazForm.tsx`
+

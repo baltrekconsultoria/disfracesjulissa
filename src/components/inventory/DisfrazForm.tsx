@@ -119,6 +119,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       const next = { ...prev, [key]: value };
       // Reset talla when genero changes
       if (key === "genero") next.talla = "";
+      // Auto-set estado_alquiler when condicion changes
+      if (key === "condicion_general" && (value === "dañado" || value === "desgastado")) {
+        next.estado_alquiler = "observado";
+      }
       return next;
     });
     setErrors((prev) => { const next = { ...prev }; delete next[key]; return next; });
@@ -144,12 +148,16 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const handleSubmit = async () => {
     if (!validateStep()) return;
 
+    // Force observado if condition is damaged
+    const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")
+      ? "observado" : form.estado_alquiler;
+
     const payload: any = {
       nombre: form.nombre,
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
-      estado_alquiler: form.estado_alquiler,
+      estado_alquiler: finalEstado,
       subcategoria: form.subcategoria || null,
       talla: form.talla || null,
       temporada: form.temporada || null,

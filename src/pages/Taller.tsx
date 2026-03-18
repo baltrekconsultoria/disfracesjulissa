@@ -285,6 +285,17 @@ export default function Taller() {
                   </div>
                 </div>
                 <div>
+                  <Label>Prioridad</Label>
+                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PRIORIDADES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
                   <Label>Costo (S/) — opcional</Label>
                   <Input type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
                 </div>

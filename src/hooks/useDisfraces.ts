@@ -9,7 +9,7 @@ export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja"; // deprecated — kept for backward compat
 export type DisfrazEstadoAlquiler = "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido";
 
-export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_general" | "estado_alquiler" | "created_at";
+export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_alquiler" | "created_at";
 export type SortDirection = "asc" | "desc";
 
 export interface Disfraz {

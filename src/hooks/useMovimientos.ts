@@ -88,14 +88,19 @@ export function useMovimientos(params: MovimientoFetchParams) {
 
       const rows = data as any[];
 
-      // Client-side search filter on disfraz sku/nombre
+      // Client-side search and estado_alquiler filter
       let filtered = rows;
       if (params.search) {
         const s = params.search.toLowerCase();
-        filtered = rows.filter(
+        filtered = filtered.filter(
           (r) =>
             r.disfraces?.sku?.toLowerCase().includes(s) ||
             r.disfraces?.nombre?.toLowerCase().includes(s)
+        );
+      }
+      if (params.estadoAlquiler) {
+        filtered = filtered.filter(
+          (r) => r.disfraces?.estado_alquiler === params.estadoAlquiler
         );
       }
 

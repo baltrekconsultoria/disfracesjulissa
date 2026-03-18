@@ -150,6 +150,7 @@ export function useDevolucionAlquiler() {
       comentarios?: string;
       piezasInspeccion?: PiezaInspeccion[];
       cobroAdicional?: number | null;
+      prioridad?: OrdenPrioridad;
     }) => {
       // Determine if there are damages
       const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;

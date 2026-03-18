@@ -42,6 +42,7 @@ export interface LavanderiaFetchParams {
   page: number;
   pageSize: number;
   estado?: OrdenLavanderiaEstado | "";
+  disfrazId?: string;
 }
 
 export function useLavanderia(params: LavanderiaFetchParams) {

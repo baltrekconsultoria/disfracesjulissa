@@ -186,7 +186,7 @@ export function useResumenDisfraz(disfrazId: string | null) {
       // Get current state
       const { data: disfraz } = await supabase
         .from("disfraces")
-        .select("estado_general")
+        .select("estado_alquiler")
         .eq("id", disfrazId!)
         .single();
 

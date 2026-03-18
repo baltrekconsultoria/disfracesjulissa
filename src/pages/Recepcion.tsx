@@ -183,7 +183,6 @@ export default function Recepcion() {
                           // Always show info card first
                           setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
                           setSearchSKU("");
-                          }
                         } else {
                           toast.error("Disfraz no encontrado.");
                           setSearchSKU("");

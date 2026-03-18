@@ -33,9 +33,12 @@ const ESTADO_COLORS: Record<string, string> = {
 
 const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
   disponible: "Disponible",
-  incompleto: "Incompleto",
-  no_disponible: "No disponible",
-  baja: "Baja",
+  alquilado: "Alquilado",
+  reservado: "Reservado",
+  devuelto: "Devuelto",
+  observado: "Observado",
+  perdido: "Perdido",
+  vencido: "Vencido",
 };
 
 // Search active rentals by SKU
@@ -80,7 +83,7 @@ export default function Recepcion() {
   const [comentarios, setComentarios] = useState("");
   const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
   const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
-  const [disfrazSinAlquiler, setDisfrazSinAlquiler] = useState<{ disfraz: any; ultimoAlquiler: any | null } | null>(null);
+  const [disfrazEscaneado, setDisfrazEscaneado] = useState<{ disfraz: any; alquilerActivo: any | null; ultimoAlquiler: any | null } | null>(null);
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
@@ -91,7 +94,7 @@ export default function Recepcion() {
 
   const handleSelectAlquiler = (alquiler: any) => {
     setSelectedAlquiler(alquiler);
-    setDisfrazSinAlquiler(null);
+    setDisfrazEscaneado(null);
     setSearchSKU("");
     setPiezasInspeccion([]);
     setCobroAdicional(null);
@@ -147,7 +150,7 @@ export default function Recepcion() {
                   <Input
                     placeholder="Escanee QR o ingrese SKU..."
                     value={searchSKU}
-                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazSinAlquiler(null); }}
+                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazEscaneado(null); }}
                     onKeyDown={async (e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
@@ -155,28 +158,31 @@ export default function Recepcion() {
                       if (scannedId) {
                         const disfraz = await fetchDisfrazById(scannedId);
                         if (disfraz) {
+                          // Always fetch active rental + last rental for context
                           const { data: alquileres } = await supabase
                             .from("alquileres")
                             .select("*, clientes(nombre, dni, telefono)")
                             .eq("disfraz_id", scannedId)
                             .in("estado", ["activo", "reservado"])
                             .limit(1);
-                          if (alquileres && alquileres.length > 0) {
-                            handleSelectAlquiler({ ...alquileres[0], disfraz });
-                          } else {
-                            // No active rental — fetch last rental for context
-                            const { data: ultimoAlquiler } = await supabase
+                          
+                          const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                          
+                          // Also fetch last rental for context
+                          let ultimoAlquiler = null;
+                          if (!alquilerActivo) {
+                            const { data: ultimo } = await supabase
                               .from("alquileres")
                               .select("*, clientes(nombre, dni, telefono)")
                               .eq("disfraz_id", scannedId)
                               .order("updated_at", { ascending: false })
                               .limit(1);
-                            setDisfrazSinAlquiler({
-                              disfraz,
-                              ultimoAlquiler: ultimoAlquiler?.[0] || null,
-                            });
-                            setSearchSKU("");
+                            ultimoAlquiler = ultimo?.[0] || null;
                           }
+                          
+                          // Always show info card first
+                          setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                          setSearchSKU("");
                         } else {
                           toast.error("Disfraz no encontrado.");
                           setSearchSKU("");
@@ -189,46 +195,80 @@ export default function Recepcion() {
                   />
                 </div>
 
-                {/* Info card when scanned disfraz has no active rental */}
-                {disfrazSinAlquiler && (
-                  <div className="mt-3 border border-info/30 bg-info/5 rounded-lg p-4 space-y-3">
+                {/* Info card for scanned disfraz */}
+                {disfrazEscaneado && (
+                  <div className={`mt-3 border rounded-lg p-4 space-y-3 ${disfrazEscaneado.alquilerActivo ? "border-warning/30 bg-warning/5" : "border-info/30 bg-info/5"}`}>
                     <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-2 text-info">
+                      <div className={`flex items-center gap-2 ${disfrazEscaneado.alquilerActivo ? "text-warning" : "text-info"}`}>
                         <Info className="h-4 w-4" />
-                        <span className="font-medium text-sm">Disfraz sin alquiler activo</span>
+                        <span className="font-medium text-sm">
+                          {disfrazEscaneado.alquilerActivo ? "Disfraz con alquiler activo" : "Disfraz sin alquiler activo"}
+                        </span>
                       </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setDisfrazSinAlquiler(null)}>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setDisfrazEscaneado(null)}>
                         <X className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-sm">
-                        {disfrazSinAlquiler.disfraz.sku} — {disfrazSinAlquiler.disfraz.nombre}
+                        {disfrazEscaneado.disfraz.sku} — {disfrazEscaneado.disfraz.nombre}
                       </p>
                       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                        {disfrazSinAlquiler.disfraz.talla && <span>Talla: {disfrazSinAlquiler.disfraz.talla}</span>}
-                        {disfrazSinAlquiler.disfraz.categoria && <span>· {disfrazSinAlquiler.disfraz.categoria}</span>}
-                        <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[disfrazSinAlquiler.disfraz.estado_general] || disfrazSinAlquiler.disfraz.estado_general}</span></span>
+                        {disfrazEscaneado.disfraz.talla && <span>Talla: {disfrazEscaneado.disfraz.talla}</span>}
+                        {disfrazEscaneado.disfraz.categoria && <span>· {disfrazEscaneado.disfraz.categoria}</span>}
+                        <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[disfrazEscaneado.disfraz.estado_alquiler] || disfrazEscaneado.disfraz.estado_alquiler}</span></span>
                       </div>
                     </div>
-                    {disfrazSinAlquiler.ultimoAlquiler && (
+
+                    {/* Active rental info + action button */}
+                    {disfrazEscaneado.alquilerActivo && (
+                      <div className="border-t border-warning/20 pt-2 space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground">Alquiler activo:</p>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={ESTADO_COLORS[disfrazEscaneado.alquilerActivo.estado] || ""}>
+                            {ALQUILER_ESTADOS.find((e) => e.value === disfrazEscaneado.alquilerActivo.estado)?.label || disfrazEscaneado.alquilerActivo.estado}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            Cliente: {disfrazEscaneado.alquilerActivo.clientes?.nombre}
+                            {disfrazEscaneado.alquilerActivo.clientes?.telefono && ` · Tel: ${disfrazEscaneado.alquilerActivo.clientes.telefono}`}
+                          </span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Salida: {format(new Date(disfrazEscaneado.alquilerActivo.fecha_salida), "dd/MM/yyyy", { locale: es })}
+                          {disfrazEscaneado.alquilerActivo.fecha_devolucion_esperada && (
+                            <span> · Dev. esperada: {format(new Date(disfrazEscaneado.alquilerActivo.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
+                          )}
+                        </div>
+                        <Button
+                          className="w-full mt-1"
+                          size="sm"
+                          onClick={() => handleSelectAlquiler(disfrazEscaneado.alquilerActivo)}
+                        >
+                          <PackageCheck className="h-4 w-4 mr-2" />
+                          Registrar Devolución
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* No active rental — show last rental for context */}
+                    {!disfrazEscaneado.alquilerActivo && disfrazEscaneado.ultimoAlquiler && (
                       <div className="border-t border-info/20 pt-2 space-y-1">
                         <p className="text-xs font-medium text-muted-foreground">Último alquiler:</p>
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline" className={ESTADO_COLORS[disfrazSinAlquiler.ultimoAlquiler.estado] || ""}>
-                            {ALQUILER_ESTADOS.find((e) => e.value === disfrazSinAlquiler.ultimoAlquiler.estado)?.label || disfrazSinAlquiler.ultimoAlquiler.estado}
+                          <Badge variant="outline" className={ESTADO_COLORS[disfrazEscaneado.ultimoAlquiler.estado] || ""}>
+                            {ALQUILER_ESTADOS.find((e) => e.value === disfrazEscaneado.ultimoAlquiler.estado)?.label || disfrazEscaneado.ultimoAlquiler.estado}
                           </Badge>
                           <span className="text-xs text-muted-foreground">
-                            {disfrazSinAlquiler.ultimoAlquiler.clientes?.nombre}
-                            {disfrazSinAlquiler.ultimoAlquiler.fecha_devolucion_real
-                              ? ` · Devuelto: ${format(new Date(disfrazSinAlquiler.ultimoAlquiler.fecha_devolucion_real), "dd/MM/yyyy", { locale: es })}`
-                              : ` · Salida: ${format(new Date(disfrazSinAlquiler.ultimoAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}`
+                            {disfrazEscaneado.ultimoAlquiler.clientes?.nombre}
+                            {disfrazEscaneado.ultimoAlquiler.fecha_devolucion_real
+                              ? ` · Devuelto: ${format(new Date(disfrazEscaneado.ultimoAlquiler.fecha_devolucion_real), "dd/MM/yyyy", { locale: es })}`
+                              : ` · Salida: ${format(new Date(disfrazEscaneado.ultimoAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}`
                             }
                           </span>
                         </div>
                       </div>
                     )}
-                    {!disfrazSinAlquiler.ultimoAlquiler && (
+                    {!disfrazEscaneado.alquilerActivo && !disfrazEscaneado.ultimoAlquiler && (
                       <p className="text-xs text-muted-foreground">Este disfraz no tiene historial de alquileres.</p>
                     )}
                   </div>

@@ -18,7 +18,7 @@ export function extractDisfrazIdFromScan(input: string): string | null {
 export async function fetchDisfrazById(id: string) {
   const { data, error } = await supabase
     .from("disfraces")
-    .select("id, sku, nombre, estado_general, talla, categoria")
+    .select("id, sku, nombre, estado_alquiler, talla, categoria")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;

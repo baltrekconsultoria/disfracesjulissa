@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import EstadoBadge, { EstadoInfoTooltip, EstadoAlquilerBadge } from "./EstadoBadge";
+import EstadoBadge, { EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -190,7 +190,6 @@ export default function InventoryList() {
             <p className="text-sm text-muted-foreground">
               {data?.count != null ? data.count.toLocaleString("es-PE") : "—"} {soloActivos ? "activos" : "totales"}
             </p>
-            <EstadoInfoTooltip />
             {isFetching && !isLoading && (
               <span className="text-xs text-muted-foreground animate-pulse">Actualizando...</span>
             )}

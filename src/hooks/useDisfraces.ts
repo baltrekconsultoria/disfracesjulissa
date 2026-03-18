@@ -6,10 +6,10 @@ export type DisfrazCategoria = "infantil" | "adulto" | "unisex" | "accesorios" |
 export type DisfrazGenero = "masculino" | "femenino" | "unisex";
 export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
-export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja";
+export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja"; // deprecated — kept for backward compat
 export type DisfrazEstadoAlquiler = "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido";
 
-export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_general" | "estado_alquiler" | "created_at";
+export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_alquiler" | "created_at";
 export type SortDirection = "asc" | "desc";
 
 export interface Disfraz {
@@ -32,7 +32,6 @@ export interface Disfraz {
   deactivated_reason: string | null;
   created_at: string;
   updated_at: string;
-  estado_general: DisfrazEstadoGeneral;
   estado_alquiler: DisfrazEstadoAlquiler;
   precio_alquiler: number | null;
   created_by: string | null;
@@ -72,7 +71,6 @@ export interface FetchParams {
   search?: string;
   categoria?: DisfrazCategoria | "";
   condicion?: DisfrazCondicion | "";
-  estadoGeneral?: DisfrazEstadoGeneral | "";
   estadoAlquiler?: DisfrazEstadoAlquiler | "";
   talla?: string;
   ubicacionId?: string;
@@ -103,9 +101,6 @@ export function useDisfraces(params: FetchParams) {
       }
       if (params.condicion) {
         query = query.eq("condicion_general", params.condicion);
-      }
-      if (params.estadoGeneral) {
-        query = query.eq("estado_general", params.estadoGeneral);
       }
       if (params.estadoAlquiler) {
         query = query.eq("estado_alquiler", params.estadoAlquiler);
@@ -405,12 +400,6 @@ export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
   { value: "en_reparacion", label: "En Reparación" },
 ];
 
-export const ESTADOS_GENERALES: { value: DisfrazEstadoGeneral; label: string }[] = [
-  { value: "disponible", label: "Disponible" },
-  { value: "incompleto", label: "Incompleto" },
-  { value: "no_disponible", label: "No Disponible" },
-  { value: "baja", label: "Baja" },
-];
 
 export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[] = [
   { value: "disponible", label: "Disponible" },

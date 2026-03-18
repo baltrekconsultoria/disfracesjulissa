@@ -117,7 +117,7 @@ export function useCreateAlquiler() {
 
       await supabase
         .from("disfraces")
-        .update({ estado_general: "no_disponible" } as any)
+        .update({ estado_alquiler: "alquilado" } as any)
         .eq("id", alquiler.disfraz_id);
 
       return data;

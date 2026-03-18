@@ -186,7 +186,7 @@ export function useResumenDisfraz(disfrazId: string | null) {
       // Get current state
       const { data: disfraz } = await supabase
         .from("disfraces")
-        .select("estado_general")
+        .select("estado_alquiler")
         .eq("id", disfrazId!)
         .single();
 
@@ -229,7 +229,7 @@ export function useResumenDisfraz(disfrazId: string | null) {
         : null;
 
       return {
-        estadoActual: disfraz?.estado_general || "desconocido",
+        estadoActual: disfraz?.estado_alquiler || "desconocido",
         totalAlquileres: totalAlquileres || 0,
         totalReparaciones: totalReparaciones || 0,
         ultimoMantenimiento,
@@ -245,7 +245,7 @@ export function useBuscarDisfrazPorSku(sku: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("disfraces")
-        .select("id, sku, nombre, estado_general")
+        .select("id, sku, nombre, estado_alquiler")
         .ilike("sku", `%${sku}%`)
         .limit(10);
       if (error) throw error;

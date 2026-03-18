@@ -402,13 +402,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <span className="truncate">{form.ubicacion_path || "Sin asignar"}</span>
                   <span className="text-muted-foreground">Piezas:</span>
                   <span>{form.piezas.length} pieza{form.piezas.length !== 1 ? "s" : ""}</span>
-                  <span className="text-muted-foreground">Condición:</span>
-                  <Badge variant="secondary" className="w-fit">{CONDICIONES.find((c) => c.value === form.condicion_general)?.label}</Badge>
+                  <span className="text-muted-foreground">Estado:</span>
+                  <Badge variant="secondary" className="w-fit">{ESTADOS_ALQUILER.find((e) => e.value === form.estado_alquiler)?.label}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   {isEditing
                     ? "Cambios registrados en auditoría automáticamente."
-                    : "El SKU se generará automáticamente. El estado general se calculará según las piezas."}
+                    : "El SKU se generará automáticamente."}
                 </p>
               </div>
             </div>

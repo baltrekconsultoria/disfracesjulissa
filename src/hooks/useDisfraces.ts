@@ -32,7 +32,7 @@ export interface Disfraz {
   deactivated_reason: string | null;
   created_at: string;
   updated_at: string;
-  estado_general: DisfrazEstadoGeneral;
+  estado_alquiler: DisfrazEstadoAlquiler;
   estado_alquiler: DisfrazEstadoAlquiler;
   precio_alquiler: number | null;
   created_by: string | null;

@@ -124,6 +124,7 @@ export default function Recepcion() {
     setFechaDevolucion(new Date());
     setPiezasInspeccion([]);
     setCobroAdicional(null);
+    setPrioridad("media");
   };
 
   const totalPages = Math.ceil((historial?.count ?? 0) / 15);

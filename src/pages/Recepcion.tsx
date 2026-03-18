@@ -158,27 +158,31 @@ export default function Recepcion() {
                       if (scannedId) {
                         const disfraz = await fetchDisfrazById(scannedId);
                         if (disfraz) {
+                          // Always fetch active rental + last rental for context
                           const { data: alquileres } = await supabase
                             .from("alquileres")
                             .select("*, clientes(nombre, dni, telefono)")
                             .eq("disfraz_id", scannedId)
                             .in("estado", ["activo", "reservado"])
                             .limit(1);
-                          if (alquileres && alquileres.length > 0) {
-                            handleSelectAlquiler({ ...alquileres[0], disfraz });
-                          } else {
-                            // No active rental — fetch last rental for context
-                            const { data: ultimoAlquiler } = await supabase
+                          
+                          const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                          
+                          // Also fetch last rental for context
+                          let ultimoAlquiler = null;
+                          if (!alquilerActivo) {
+                            const { data: ultimo } = await supabase
                               .from("alquileres")
                               .select("*, clientes(nombre, dni, telefono)")
                               .eq("disfraz_id", scannedId)
                               .order("updated_at", { ascending: false })
                               .limit(1);
-                            setDisfrazSinAlquiler({
-                              disfraz,
-                              ultimoAlquiler: ultimoAlquiler?.[0] || null,
-                            });
-                            setSearchSKU("");
+                            ultimoAlquiler = ultimo?.[0] || null;
+                          }
+                          
+                          // Always show info card first
+                          setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                          setSearchSKU("");
                           }
                         } else {
                           toast.error("Disfraz no encontrado.");

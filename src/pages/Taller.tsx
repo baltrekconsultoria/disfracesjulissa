@@ -61,6 +61,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
           <Badge variant="outline" className={ESTADO_COLORS[orden.estado] || ""}>
             {TALLER_ESTADOS.find(e => e.value === orden.estado)?.label}
           </Badge>
+          <PrioridadBadge prioridad={orden.prioridad as OrdenPrioridad} />
           <Badge variant="secondary">
             {TALLER_TIPOS_TRABAJO.find(t => t.value === orden.tipo_trabajo)?.label}
           </Badge>

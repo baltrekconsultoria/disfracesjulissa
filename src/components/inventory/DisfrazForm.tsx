@@ -148,12 +148,16 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const handleSubmit = async () => {
     if (!validateStep()) return;
 
+    // Force observado if condition is damaged
+    const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")
+      ? "observado" : form.estado_alquiler;
+
     const payload: any = {
       nombre: form.nombre,
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
-      estado_alquiler: form.estado_alquiler,
+      estado_alquiler: finalEstado,
       subcategoria: form.subcategoria || null,
       talla: form.talla || null,
       temporada: form.temporada || null,

@@ -67,13 +67,26 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
         {orden.piezas?.nombre_pieza && (
           <p className="text-xs text-muted-foreground">🔧 Pieza: {orden.piezas.nombre_pieza}</p>
         )}
-        {orden.comentarios && (
-          <p className="text-xs text-muted-foreground">📝 {orden.comentarios}</p>
-        )}
         {orden.costo && (
           <p className="text-xs text-muted-foreground">💰 Costo: S/ {orden.costo}</p>
         )}
       </div>
+
+      {/* Comentarios de Recepción (read-only) */}
+      {orden.comentarios_recepcion && (
+        <div className="rounded-lg border-l-4 border-l-orange-500 bg-muted/50 p-3">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">📋 Comentarios de Recepción</p>
+          <p className="text-sm whitespace-pre-wrap">{orden.comentarios_recepcion}</p>
+        </div>
+      )}
+
+      {/* Comentarios de Lavandería (read-only) */}
+      {orden.comentarios_lavanderia && (
+        <div className="rounded-lg border-l-4 border-l-green-500 bg-muted/50 p-3">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">🧼 Comentarios de Lavandería</p>
+          <p className="text-sm whitespace-pre-wrap">{orden.comentarios_lavanderia}</p>
+        </div>
+      )}
 
       {/* PENDIENTE */}
       {orden.estado === "pendiente" && (

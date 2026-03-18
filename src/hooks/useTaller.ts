@@ -16,6 +16,8 @@ export interface OrdenTaller {
   estado: OrdenTallerEstado;
   tipo_trabajo: OrdenTallerTipoTrabajo;
   comentarios: string | null;
+  comentarios_recepcion: string | null;
+  comentarios_lavanderia: string | null;
   costo: number | null;
   origen: OrdenTallerOrigen;
   user_id: string;

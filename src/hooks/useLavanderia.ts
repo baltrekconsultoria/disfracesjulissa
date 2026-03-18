@@ -15,6 +15,7 @@ export interface OrdenLavanderia {
   fecha_salida_real: string | null;
   estado: OrdenLavanderiaEstado;
   comentarios: string | null;
+  comentarios_recepcion: string | null;
   prioridad: OrdenLavanderiaPrioridad;
   tipo_lavado: string | null;
   user_id: string;
@@ -150,12 +151,13 @@ export interface CompletarLavanderiaParams {
   piezasActualizadas: { id: string; estado_pieza: PiezaEstado }[];
   comentarios: string;
   tipoTrabajo?: OrdenTallerTipoTrabajo;
+  comentariosRecepcion?: string | null;
 }
 
 export function useCompletarLavanderia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo }: CompletarLavanderiaParams) => {
+    mutationFn: async ({ id, disfrazId, destino, piezasActualizadas, comentarios, tipoTrabajo, comentariosRecepcion }: CompletarLavanderiaParams) => {
       for (const p of piezasActualizadas) {
         await supabase
           .from("piezas")
@@ -192,7 +194,9 @@ export function useCompletarLavanderia() {
           disfraz_id: disfrazId,
           origen: "lavanderia",
           tipo_trabajo: tipoTrabajo || "otro",
-          comentarios: comentarios || null,
+          comentarios: null,
+          comentarios_recepcion: comentariosRecepcion || null,
+          comentarios_lavanderia: comentarios || null,
           pieza_id: damagedPieza?.id || null,
         } as any);
 

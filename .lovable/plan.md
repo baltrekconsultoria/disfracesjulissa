@@ -1,55 +1,54 @@
 
 
-## Plan: Comentarios separados por módulo (Recepción → Lavandería → Taller)
+## Plan: Mejorar módulo Trazabilidad QR con línea de tiempo estandarizada y resumen
 
-### Problema actual
-Todos los módulos comparten un solo campo `comentarios`. Cuando Recepción crea una orden de lavandería, sus comentarios se guardan ahí, pero Lavandería los sobreescribe al completar. Lo mismo ocurre con Taller.
+### 1. Reestructurar hook `src/hooks/useTrazabilidad.ts`
 
-### Solución
+**Nuevo modelo de `TimelineEvent`** con campos adicionales:
+- `esAutomatico: boolean` — para identificar eventos generados por el sistema
+- `costo?: number` — cobro adicional asociado
+- `usuario?: string` — nombre del usuario que generó el evento (resolver desde profiles)
 
-#### 1. Migración de base de datos
+**Mejorar mapeo de eventos** para generar descripciones claras y estandarizadas:
+- **Movimientos**: Mapear cada `tipo` a título legible:
+  - `entrada` → "Entrada por devolución"
+  - `envio_lavanderia` → "Envío a lavandería"
+  - `retorno_lavanderia` → "Retorno de lavandería → Inventario"
+  - `envio_taller` → "Envío a taller"
+  - `retorno_taller` → "Retorno de taller → Inventario"
+  - `transferencia` → "Transferencia de ubicación"
+- Detectar eventos automáticos por motivo (contiene "Auto desde" o "Desde taller")
+- **Alquileres**: Título según estado (`activo` → "Alquiler activo", `devuelto` → "Devolución completada", `observado` → "Devolución con daños detectados")
+- **Lavandería**: Título según estado (`pendiente` → "Pendiente de lavandería", `en_proceso` → "Lavado en proceso", `completado` → "Lavado completado")
+- **Taller**: Título según estado (`pendiente` → "Pendiente de reparación", `en_reparacion` → "Reparación en proceso", `completado` → "Reparación completada")
 
-Agregar columnas separadas para comentarios de cada módulo:
+**Nueva query de resumen** dentro del mismo hook que retorne:
+- Estado actual del disfraz
+- Total de alquileres
+- Total de reparaciones (órdenes taller)
+- Última fecha de mantenimiento (última orden lavandería o taller completada)
 
-**Tabla `ordenes_lavanderia`:**
-- Agregar `comentarios_recepcion TEXT` — lo que Recepción escribió al crear la orden
+Resolver nombres de usuario: consultar `profiles` para los `user_id` de movimientos, órdenes lavandería y órdenes taller.
 
-**Tabla `ordenes_taller`:**
-- Agregar `comentarios_recepcion TEXT` — comentarios originales de Recepción
-- Agregar `comentarios_lavanderia TEXT` — comentarios de Lavandería al enviar a Taller
+### 2. Rediseñar `src/pages/Trazabilidad.tsx`
 
-El campo `comentarios` existente en cada tabla se mantiene como el campo propio del módulo (Lavandería escribe en `comentarios` de lavandería, Taller escribe en `comentarios` de taller).
+**Tarjeta de resumen** (encima de la línea de tiempo):
+- 4 indicadores: Estado actual (badge con color), Total alquileres, Total reparaciones, Último mantenimiento
+- Disposición horizontal en cards compactas
 
-#### 2. Actualizar flujo de datos en hooks
+**Línea de tiempo mejorada**:
+- Colores específicos por módulo con clases Tailwind directas:
+  - Alquiler: `border-l-orange-500`, icono naranja
+  - Movimiento: `border-l-blue-500`, icono azul  
+  - Lavandería: `border-l-green-500`, icono verde
+  - Taller: `border-l-red-500`, icono rojo
+  - Inventario: `border-l-gray-400`, icono gris
+- Badge de "Sistema" si `esAutomatico === true`
+- Mostrar usuario (nombre) cuando disponible
+- Mostrar costo adicional cuando aplique (formato moneda S/)
+- Línea vertical continua conectando todos los eventos
 
-**`src/hooks/useAlquileres.ts`** — Al crear orden de lavandería automática desde Recepción:
-- Guardar comentarios en `comentarios_recepcion` en vez de `comentarios`
-
-**`src/hooks/useLavanderia.ts`** — Al completar lavandería y enviar a taller:
-- Pasar `comentarios_recepcion` de la orden de lavandería a la orden de taller
-- Guardar los comentarios post-lavado como `comentarios_lavanderia` en la orden de taller
-
-**`src/hooks/useTaller.ts`** — Al crear orden desde taller (si viene de lavandería):
-- Recibir y guardar `comentarios_recepcion` y `comentarios_lavanderia`
-
-#### 3. Actualizar UI
-
-**`src/pages/Lavanderia.tsx`** (DetalleOrdenDialog):
-- Mostrar `comentarios_recepcion` como campo de solo lectura con etiqueta "📋 Comentarios de Recepción" (fondo diferenciado)
-- El campo editable existente "Comentarios post-lavado" se mantiene para Lavandería
-
-**`src/pages/Taller.tsx`** (DetalleOrdenTallerDialog):
-- Mostrar `comentarios_recepcion` como campo de solo lectura: "📋 Comentarios de Recepción"
-- Mostrar `comentarios_lavanderia` como campo de solo lectura: "🧼 Comentarios de Lavandería"
-- El campo editable "Comentarios de reparación" se mantiene para Taller
-
-Los campos de solo lectura se mostrarán en bloques con fondo `bg-muted/50` y borde izquierdo de color para diferenciarlos visualmente.
-
-### Archivos a modificar
-- **Migración SQL** — agregar 3 columnas nuevas (2 tablas)
-- `src/hooks/useAlquileres.ts` — usar `comentarios_recepcion`
-- `src/hooks/useLavanderia.ts` — pasar comentarios al crear orden taller, leer `comentarios_recepcion`
-- `src/hooks/useTaller.ts` — tipos actualizados
-- `src/pages/Lavanderia.tsx` — mostrar comentarios de Recepción (solo lectura)
-- `src/pages/Taller.tsx` — mostrar comentarios de Recepción y Lavandería (solo lectura)
+### Archivos afectados
+- `src/hooks/useTrazabilidad.ts` — reestructurar eventos, agregar resumen, resolver usuarios
+- `src/pages/Trazabilidad.tsx` — tarjeta resumen + timeline rediseñada con colores y etiquetas
 

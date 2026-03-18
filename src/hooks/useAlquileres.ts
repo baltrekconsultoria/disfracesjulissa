@@ -202,7 +202,7 @@ export function useDevolucionAlquiler() {
         disfraz_id: disfrazId,
         estado: "pendiente",
         prioridad: hayDanos ? "urgente" : "normal",
-        comentarios: notasFinales || null,
+        comentarios_recepcion: notasFinales || null,
       } as any);
 
       // Generate lavanderia movement

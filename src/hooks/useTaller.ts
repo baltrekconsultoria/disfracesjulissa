@@ -118,10 +118,7 @@ export function useCreateOrdenTaller() {
           .eq("id", orden.pieza_id);
       }
 
-      await supabase
-        .from("disfraces")
-        .update({ estado_general: "no_disponible" } as any)
-        .eq("id", orden.disfraz_id);
+      // estado_alquiler managed by the workflow — no change needed here
 
       return data;
     },

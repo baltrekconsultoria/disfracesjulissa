@@ -147,6 +147,23 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   const handleSubmit = async () => {
     if (!validateStep()) return;
+    if (isPending) return;
+
+    // Pre-check for duplicates (only on create)
+    if (!isEditing) {
+      const { data: existing } = await supabase
+        .from("disfraces")
+        .select("sku, nombre")
+        .eq("activo", true)
+        .eq("categoria", form.categoria)
+        .ilike("nombre", form.nombre.trim())
+        .eq("talla", form.talla || "")
+        .limit(1);
+      if (existing && existing.length > 0) {
+        toast.error(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con la misma categoría y talla`);
+        return;
+      }
+    }
 
     // Force observado if condition is damaged
     const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")

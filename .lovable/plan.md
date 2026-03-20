@@ -1,28 +1,25 @@
 
 
-## Plan: Corregir error de duplicado al registrar disfraz
+## Plan: Corregir error de duplicado — mantener restricción, arreglar pre-validación
 
 ### Problema
-Al intentar registrar un nuevo disfraz, aparece el error "Ya existe un disfraz activo con el mismo nombre, categoría y talla", impidiendo el alta.
+El usuario quiere mantener la restricción de unicidad (no permitir dos disfraces idénticos activos con mismo nombre + categoría + talla), pero al registrar disfraces **diferentes** aparece el error de duplicado.
 
 ### Causa raíz
-1. **Valor inicial de categoría inválido**: El formulario inicia con `categoria: "disfraz"`, que no corresponde a ninguna categoría válida (`vestuario`, `muñeco`). Esto puede causar comportamientos inesperados si el usuario no cambia la selección.
-2. **Sin protección contra doble clic**: El botón "Registrar Disfraz" no se desactiva mientras la mutación está en curso, permitiendo inserciones duplicadas.
-3. **Mensaje de error genérico**: Cuando ocurre el error 23505, no se indica qué disfraz existente está causando el conflicto.
+La pre-validación en el formulario (líneas 152-170) usa `.ilike("nombre", form.nombre.trim())` **sin normalizar a mayúsculas**, mientras que el índice de la base de datos usa `UPPER(nombre)`. Además, hay un posible problema con la comparación de `talla`: cuando la talla está vacía (`""`), el formulario envía `talla: null` al payload pero la pre-validación busca `.is("talla", null)`, lo cual puede no coincidir si en la DB el valor es `""` en vez de `NULL`.
+
+El índice usa `COALESCE(talla, '')`, lo que significa que `NULL` y `''` son tratados como iguales en la DB, pero la pre-validación no refleja esa lógica.
 
 ### Solución
 
-**1. Corregir valor inicial de categoría (`src/components/inventory/DisfrazForm.tsx`)**
-- Cambiar `categoria: "disfraz"` → `categoria: "vestuario"` en INITIAL (línea 50)
+**1. Corregir pre-validación en `DisfrazForm.tsx` (líneas 152-170)**
+- Normalizar el nombre con `.trim()` (ya lo hace) — OK
+- Corregir la lógica de talla: buscar tanto `NULL` como `''` usando `.or('talla.is.null,talla.eq.')` cuando la talla está vacía
+- Excluir el disfraz actual cuando se está editando (agregar `.neq("id", disfraz.id)`)
 
-**2. Deshabilitar botón durante envío**
-- Verificar que el botón de submit ya tiene `disabled={isPending}` y que `isPending` cubre correctamente el estado de `createMutation`
-
-**3. Mejorar mensaje de error con pre-validación**
-- Antes de insertar, consultar si ya existe un disfraz activo con el mismo `UPPER(nombre)`, `categoria` y `talla`
-- Si existe, mostrar un toast con el SKU del disfraz conflictivo: "Ya existe DJ-000086 (Spiderman Muñeco) con la misma categoría y talla"
+**2. Mejorar el mensaje de error en `useCreateDisfraz` (`useDisfraces.ts`)**
+- Mantener el caso 23505 con mensaje descriptivo como respaldo
 
 ### Archivos a modificar
-- `src/components/inventory/DisfrazForm.tsx` — valor inicial + pre-check antes de insert
-- `src/hooks/useDisfraces.ts` — mejorar mensaje de error en `useCreateDisfraz`
+- `src/components/inventory/DisfrazForm.tsx` — corregir lógica de pre-check de talla y agregar exclusión en edición
 

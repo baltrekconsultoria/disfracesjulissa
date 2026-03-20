@@ -151,14 +151,18 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
     // Pre-check for duplicates (only on create)
     if (!isEditing) {
-      const { data: existing } = await supabase
+      let dupCheck = supabase
         .from("disfraces")
         .select("sku, nombre")
         .eq("activo", true)
-        .eq("categoria", form.categoria)
-        .ilike("nombre", form.nombre.trim())
-        .eq("talla", form.talla || "")
-        .limit(1);
+        .eq("categoria", form.categoria as any)
+        .ilike("nombre", form.nombre.trim());
+      if (form.talla) {
+        dupCheck = dupCheck.eq("talla", form.talla);
+      } else {
+        dupCheck = dupCheck.is("talla", null);
+      }
+      const { data: existing } = await dupCheck.limit(1);
       if (existing && existing.length > 0) {
         toast.error(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con la misma categoría y talla`);
         return;

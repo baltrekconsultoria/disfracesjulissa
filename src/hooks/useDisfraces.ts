@@ -198,7 +198,7 @@ export function useCreateDisfraz() {
     },
     onError: (e: any) => {
       if (e?.code === "23505" || e?.message?.includes("idx_disfraces_unique_active")) {
-        toast.error("Ya existe un disfraz activo con el mismo nombre, categoría y talla");
+        toast.error("No se pudo registrar: ya existe un disfraz activo con el mismo nombre, categoría y talla. Verifica los datos e intenta de nuevo.");
       } else {
         toast.error("Error al registrar: " + e.message);
       }

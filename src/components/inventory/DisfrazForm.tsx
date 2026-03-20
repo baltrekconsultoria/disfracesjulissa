@@ -47,7 +47,7 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "disfraz", subcategoria: "", genero: "adulto",
+  nombre: "", categoria: "vestuario", subcategoria: "", genero: "adulto",
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
   ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
@@ -147,6 +147,27 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   const handleSubmit = async () => {
     if (!validateStep()) return;
+    if (isPending) return;
+
+    // Pre-check for duplicates (only on create)
+    if (!isEditing) {
+      let dupCheck = supabase
+        .from("disfraces")
+        .select("sku, nombre")
+        .eq("activo", true)
+        .eq("categoria", form.categoria as any)
+        .ilike("nombre", form.nombre.trim());
+      if (form.talla) {
+        dupCheck = dupCheck.eq("talla", form.talla);
+      } else {
+        dupCheck = dupCheck.is("talla", null);
+      }
+      const { data: existing } = await dupCheck.limit(1);
+      if (existing && existing.length > 0) {
+        toast.error(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con la misma categoría y talla`);
+        return;
+      }
+    }
 
     // Force observado if condition is damaged
     const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")

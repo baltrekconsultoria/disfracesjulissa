@@ -1,17 +1,29 @@
 
 
-## Plan: Eliminar campo "Estado" duplicado en Paso 1
+## Plan: Agregar "De baja" y "Dañado" al estado de alquiler
 
-### Problema
-El campo "Estado" (estado de alquiler) aparece tanto en el Paso 1 (Identificación) como en el Paso 4 (Condición). Es redundante y confuso. Debe existir solo en el Paso 4.
+### Cambios necesarios
 
-### Cambios
+**1. Migración SQL — agregar dos valores al enum `disfraz_estado_alquiler`**
+```sql
+ALTER TYPE disfraz_estado_alquiler ADD VALUE IF NOT EXISTS 'de_baja';
+ALTER TYPE disfraz_estado_alquiler ADD VALUE IF NOT EXISTS 'dañado';
+```
 
-**`src/components/inventory/DisfrazForm.tsx`**
+**2. `src/hooks/useDisfraces.ts`**
+- Ampliar el tipo `DisfrazEstadoAlquiler` agregando `"de_baja" | "dañado"`
+- Agregar las dos entradas al array `ESTADOS_ALQUILER`
 
-1. **Eliminar el Select de "Estado" en el paso de Identificación** (líneas 367-373): Quitar el bloque `<div><Label>Estado</Label><Select ...></div>` del grid de la sección de identificación.
+**3. `src/components/inventory/EstadoBadge.tsx`**
+- Agregar estilos y etiquetas para `de_baja` y `dañado` en los records `ALQUILER_STYLES` y `ALQUILER_LABELS`
+- `de_baja`: estilo gris/tenue (consistente con la semántica de baja)
+- `dañado`: estilo rojo/destructive
 
-2. **Ajustar el grid**: El campo "Precio de Alquiler" quedará solo en su fila. Cambiar `grid-cols-2` a un solo campo de ancho completo, o dejarlo en `grid-cols-2` ocupando solo la primera columna (sin cambio visual necesario, simplemente queda el precio solo).
+**4. `src/components/inventory/InventoryList.tsx`**
+- No requiere cambios adicionales ya que itera dinámicamente sobre `ESTADOS_ALQUILER`
 
-No hay otros archivos afectados — el estado de alquiler sigue manejándose correctamente en el Paso 4 y en el payload de submit.
+### Archivos a modificar
+- 1 migración SQL (alter enum)
+- `src/hooks/useDisfraces.ts`
+- `src/components/inventory/EstadoBadge.tsx`
 

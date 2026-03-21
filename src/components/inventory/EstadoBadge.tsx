@@ -9,6 +9,8 @@ const ALQUILER_STYLES: Record<DisfrazEstadoAlquiler, string> = {
   observado: "bg-[hsl(30,80%,50%)]/15 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/25",
   perdido: "bg-destructive/15 text-destructive border-destructive/25",
   vencido: "bg-destructive/15 text-destructive border-destructive/25",
+  de_baja: "bg-muted/50 text-muted-foreground border-muted-foreground/20",
+  dañado: "bg-destructive/15 text-destructive border-destructive/25",
 };
 
 const ALQUILER_LABELS: Record<DisfrazEstadoAlquiler, string> = {

@@ -1,25 +1,17 @@
 
 
-## Plan: Corregir error de duplicado — mantener restricción, arreglar pre-validación
+## Plan: Eliminar campo "Estado" duplicado en Paso 1
 
 ### Problema
-El usuario quiere mantener la restricción de unicidad (no permitir dos disfraces idénticos activos con mismo nombre + categoría + talla), pero al registrar disfraces **diferentes** aparece el error de duplicado.
+El campo "Estado" (estado de alquiler) aparece tanto en el Paso 1 (Identificación) como en el Paso 4 (Condición). Es redundante y confuso. Debe existir solo en el Paso 4.
 
-### Causa raíz
-La pre-validación en el formulario (líneas 152-170) usa `.ilike("nombre", form.nombre.trim())` **sin normalizar a mayúsculas**, mientras que el índice de la base de datos usa `UPPER(nombre)`. Además, hay un posible problema con la comparación de `talla`: cuando la talla está vacía (`""`), el formulario envía `talla: null` al payload pero la pre-validación busca `.is("talla", null)`, lo cual puede no coincidir si en la DB el valor es `""` en vez de `NULL`.
+### Cambios
 
-El índice usa `COALESCE(talla, '')`, lo que significa que `NULL` y `''` son tratados como iguales en la DB, pero la pre-validación no refleja esa lógica.
+**`src/components/inventory/DisfrazForm.tsx`**
 
-### Solución
+1. **Eliminar el Select de "Estado" en el paso de Identificación** (líneas 367-373): Quitar el bloque `<div><Label>Estado</Label><Select ...></div>` del grid de la sección de identificación.
 
-**1. Corregir pre-validación en `DisfrazForm.tsx` (líneas 152-170)**
-- Normalizar el nombre con `.trim()` (ya lo hace) — OK
-- Corregir la lógica de talla: buscar tanto `NULL` como `''` usando `.or('talla.is.null,talla.eq.')` cuando la talla está vacía
-- Excluir el disfraz actual cuando se está editando (agregar `.neq("id", disfraz.id)`)
+2. **Ajustar el grid**: El campo "Precio de Alquiler" quedará solo en su fila. Cambiar `grid-cols-2` a un solo campo de ancho completo, o dejarlo en `grid-cols-2` ocupando solo la primera columna (sin cambio visual necesario, simplemente queda el precio solo).
 
-**2. Mejorar el mensaje de error en `useCreateDisfraz` (`useDisfraces.ts`)**
-- Mantener el caso 23505 con mensaje descriptivo como respaldo
-
-### Archivos a modificar
-- `src/components/inventory/DisfrazForm.tsx` — corregir lógica de pre-check de talla y agregar exclusión en edición
+No hay otros archivos afectados — el estado de alquiler sigue manejándose correctamente en el Paso 4 y en el payload de submit.
 

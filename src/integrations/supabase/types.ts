@@ -647,6 +647,18 @@ export type Database = {
         | "reemplazo"
         | "limpieza_profunda"
         | "otro"
+        | "ajuste_talla"
+        | "corte"
+        | "reforzado"
+        | "cambio_cierre"
+        | "cambio_botones"
+        | "reparacion"
+        | "reemplazo_piezas"
+        | "reparacion_espuma"
+        | "pegado"
+        | "cambio_relleno"
+        | "aplicacion_accesorios"
+        | "decoracion"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
       ubicacion_tipo:
         | "almacen"
@@ -834,6 +846,18 @@ export const Constants = {
         "reemplazo",
         "limpieza_profunda",
         "otro",
+        "ajuste_talla",
+        "corte",
+        "reforzado",
+        "cambio_cierre",
+        "cambio_botones",
+        "reparacion",
+        "reemplazo_piezas",
+        "reparacion_espuma",
+        "pegado",
+        "cambio_relleno",
+        "aplicacion_accesorios",
+        "decoracion",
       ],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
       ubicacion_tipo: [

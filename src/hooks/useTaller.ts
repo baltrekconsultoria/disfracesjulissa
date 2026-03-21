@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export type OrdenTallerEstado = "pendiente" | "en_reparacion" | "completado";
-export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
+export type OrdenTallerTipoTrabajo = "costura" | "ajuste_talla" | "corte" | "reforzado" | "parche" | "cambio_cierre" | "cambio_botones" | "reparacion" | "reemplazo" | "reemplazo_piezas" | "reparacion_espuma" | "pegado" | "cambio_relleno" | "aplicacion_accesorios" | "decoracion" | "limpieza_profunda" | "otro";
 export type OrdenTallerOrigen = "lavanderia" | "devolucion" | "inspeccion";
 
 import { type OrdenPrioridad } from "@/lib/prioridad";
@@ -50,10 +50,22 @@ export const TALLER_ESTADOS: { value: OrdenTallerEstado; label: string }[] = [
 
 export const TALLER_TIPOS_TRABAJO: { value: OrdenTallerTipoTrabajo; label: string }[] = [
   { value: "costura", label: "Costura" },
+  { value: "ajuste_talla", label: "Ajuste de talla" },
+  { value: "corte", label: "Corte" },
+  { value: "reforzado", label: "Reforzado" },
   { value: "parche", label: "Parche" },
+  { value: "cambio_cierre", label: "Cambio de cierre" },
+  { value: "cambio_botones", label: "Cambio de botones" },
+  { value: "reparacion", label: "Reparación" },
   { value: "reemplazo", label: "Reemplazo" },
-  { value: "limpieza_profunda", label: "Limpieza Profunda" },
-  { value: "otro", label: "Otro" },
+  { value: "reemplazo_piezas", label: "Reemplazo de piezas" },
+  { value: "reparacion_espuma", label: "Reparación de espuma" },
+  { value: "pegado", label: "Pegado" },
+  { value: "cambio_relleno", label: "Cambio de relleno" },
+  { value: "aplicacion_accesorios", label: "Aplicación de accesorios" },
+  { value: "decoracion", label: "Decoración" },
+  { value: "limpieza_profunda", label: "Limpieza profunda" },
+  { value: "otro", label: "Otros" },
 ];
 
 export const TALLER_ORIGENES: { value: OrdenTallerOrigen; label: string }[] = [

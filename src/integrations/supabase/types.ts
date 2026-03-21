@@ -626,6 +626,8 @@ export type Database = {
         | "observado"
         | "perdido"
         | "vencido"
+        | "de_baja"
+        | "dañado"
       disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
       movimiento_tipo:
         | "entrada"
@@ -809,6 +811,8 @@ export const Constants = {
         "observado",
         "perdido",
         "vencido",
+        "de_baja",
+        "dañado",
       ],
       disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
       movimiento_tipo: [

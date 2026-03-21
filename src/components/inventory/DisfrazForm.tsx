@@ -347,29 +347,20 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </Select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="precio_alquiler">Precio de Alquiler (S/)</Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">S/</span>
-                    <Input
-                      id="precio_alquiler"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                      className="pl-9"
-                      value={form.precio_alquiler}
-                      onChange={(e) => set("precio_alquiler", e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <Label>Estado</Label>
-                  <Select value={form.estado_alquiler} onValueChange={(v) => set("estado_alquiler", v as DisfrazEstadoAlquiler)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}</SelectContent>
-                  </Select>
+              <div>
+                <Label htmlFor="precio_alquiler">Precio de Alquiler (S/)</Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">S/</span>
+                  <Input
+                    id="precio_alquiler"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    className="pl-9 max-w-xs"
+                    value={form.precio_alquiler}
+                    onChange={(e) => set("precio_alquiler", e.target.value)}
+                  />
                 </div>
               </div>
             </div>

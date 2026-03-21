@@ -6,7 +6,7 @@ export type OrdenLavanderiaEstado = "pendiente" | "en_proceso" | "completado";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 export type OrdenLavanderiaPrioridad = OrdenPrioridad;
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
-export type OrdenTallerTipoTrabajo = "costura" | "parche" | "reemplazo" | "limpieza_profunda" | "otro";
+export type OrdenTallerTipoTrabajo = "costura" | "ajuste_talla" | "corte" | "reforzado" | "parche" | "cambio_cierre" | "cambio_botones" | "reparacion" | "reemplazo" | "reemplazo_piezas" | "reparacion_espuma" | "pegado" | "cambio_relleno" | "aplicacion_accesorios" | "decoracion" | "limpieza_profunda" | "otro";
 
 export interface OrdenLavanderia {
   id: string;

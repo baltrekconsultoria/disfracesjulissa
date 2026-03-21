@@ -1,0 +1,12 @@
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'ajuste_talla';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'corte';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'reforzado';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'cambio_cierre';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'cambio_botones';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'reparacion';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'reemplazo_piezas';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'reparacion_espuma';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'pegado';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'cambio_relleno';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'aplicacion_accesorios';
+ALTER TYPE orden_taller_tipo_trabajo ADD VALUE IF NOT EXISTS 'decoracion';

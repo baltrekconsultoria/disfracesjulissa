@@ -38,10 +38,22 @@ const PIEZA_ESTADO_OPTIONS: { value: PiezaEstado; label: string }[] = [
 
 const TIPO_TRABAJO_OPTIONS: { value: OrdenTallerTipoTrabajo; label: string }[] = [
   { value: "costura", label: "Costura" },
+  { value: "ajuste_talla", label: "Ajuste de talla" },
+  { value: "corte", label: "Corte" },
+  { value: "reforzado", label: "Reforzado" },
   { value: "parche", label: "Parche" },
+  { value: "cambio_cierre", label: "Cambio de cierre" },
+  { value: "cambio_botones", label: "Cambio de botones" },
+  { value: "reparacion", label: "Reparación" },
   { value: "reemplazo", label: "Reemplazo" },
+  { value: "reemplazo_piezas", label: "Reemplazo de piezas" },
+  { value: "reparacion_espuma", label: "Reparación de espuma" },
+  { value: "pegado", label: "Pegado" },
+  { value: "cambio_relleno", label: "Cambio de relleno" },
+  { value: "aplicacion_accesorios", label: "Aplicación de accesorios" },
+  { value: "decoracion", label: "Decoración" },
   { value: "limpieza_profunda", label: "Limpieza profunda" },
-  { value: "otro", label: "Otro" },
+  { value: "otro", label: "Otros" },
 ];
 
 function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose: () => void }) {

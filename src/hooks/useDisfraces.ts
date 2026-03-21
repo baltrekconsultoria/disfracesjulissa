@@ -409,4 +409,6 @@ export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[]
   { value: "observado", label: "Observado" },
   { value: "perdido", label: "Perdido" },
   { value: "vencido", label: "Vencido" },
+  { value: "de_baja", label: "De Baja" },
+  { value: "dañado", label: "Dañado" },
 ];

@@ -21,6 +21,8 @@ const ALQUILER_LABELS: Record<DisfrazEstadoAlquiler, string> = {
   observado: "Observado",
   perdido: "Perdido",
   vencido: "Vencido",
+  de_baja: "De Baja",
+  dañado: "Dañado",
 };
 
 export default function EstadoBadge({ estado }: { estado: DisfrazEstadoAlquiler }) {

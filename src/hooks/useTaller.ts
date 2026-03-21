@@ -49,22 +49,20 @@ export const TALLER_ESTADOS: { value: OrdenTallerEstado; label: string }[] = [
 ];
 
 export const TALLER_TIPOS_TRABAJO: { value: OrdenTallerTipoTrabajo; label: string }[] = [
-  { value: "costura", label: "Costura" },
   { value: "ajuste_talla", label: "Ajuste de talla" },
-  { value: "corte", label: "Corte" },
-  { value: "reforzado", label: "Reforzado" },
-  { value: "parche", label: "Parche" },
-  { value: "cambio_cierre", label: "Cambio de cierre" },
-  { value: "cambio_botones", label: "Cambio de botones" },
-  { value: "reparacion", label: "Reparación" },
-  { value: "reemplazo", label: "Reemplazo" },
-  { value: "reemplazo_piezas", label: "Reemplazo de piezas" },
-  { value: "reparacion_espuma", label: "Reparación de espuma" },
-  { value: "pegado", label: "Pegado" },
-  { value: "cambio_relleno", label: "Cambio de relleno" },
   { value: "aplicacion_accesorios", label: "Aplicación de accesorios" },
+  { value: "cambio_botones", label: "Cambio de botones" },
+  { value: "cambio_cierre", label: "Cambio de cierre" },
+  { value: "cambio_relleno", label: "Cambio de relleno" },
+  { value: "corte", label: "Corte" },
+  { value: "costura", label: "Costura" },
   { value: "decoracion", label: "Decoración" },
-  { value: "limpieza_profunda", label: "Limpieza profunda" },
+  { value: "parche", label: "Parche" },
+  { value: "pegado", label: "Pegado" },
+  { value: "reforzado", label: "Reforzado" },
+  { value: "reemplazo_piezas", label: "Reemplazo de piezas" },
+  { value: "reparacion", label: "Reparación" },
+  { value: "reparacion_espuma", label: "Reparación de espuma" },
   { value: "otro", label: "Otros" },
 ];
 

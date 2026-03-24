@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import type { DisfrazEstadoAlquiler } from "@/hooks/useDisfraces";
 
 const ALQUILER_STYLES: Record<DisfrazEstadoAlquiler, string> = {
+  nuevo: "bg-primary/15 text-primary border-primary/25",
   disponible: "bg-success/15 text-success border-success/25",
   alquilado: "bg-primary/15 text-primary border-primary/25",
   reservado: "bg-warning/15 text-warning border-warning/25",

@@ -46,6 +46,7 @@ interface FormData {
   ubicacion_path: string | null;
   piezas: PiezaDraft[];
   condicion_general: DisfrazCondicion;
+  cliente_id: string | null;
 }
 
 const INITIAL: FormData = {
@@ -53,6 +54,7 @@ const INITIAL: FormData = {
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
   ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
+  cliente_id: null,
 };
 
 interface Props {

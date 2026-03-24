@@ -33,14 +33,14 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-          <Route path="/ubicaciones" element={<ProtectedRoute><Ubicaciones /></ProtectedRoute>} />
-          <Route path="/usuarios" element={<ProtectedRoute requireAdmin><Usuarios /></ProtectedRoute>} />
-          <Route path="/disfraz/:id" element={<ProtectedRoute><DisfrazPage /></ProtectedRoute>} />
-          <Route path="/movimientos" element={<ProtectedRoute><Movimientos /></ProtectedRoute>} />
-          <Route path="/recepcion" element={<ProtectedRoute><Recepcion /></ProtectedRoute>} />
-          <Route path="/lavanderia" element={<ProtectedRoute><Lavanderia /></ProtectedRoute>} />
-          <Route path="/taller" element={<ProtectedRoute><Taller /></ProtectedRoute>} />
+          <Route path="/" element={<ProtectedRoute requiredModule="inventario"><Index /></ProtectedRoute>} />
+          <Route path="/ubicaciones" element={<ProtectedRoute requiredModule="ubicaciones"><Ubicaciones /></ProtectedRoute>} />
+          <Route path="/usuarios" element={<ProtectedRoute requiredModule="usuarios"><Usuarios /></ProtectedRoute>} />
+          <Route path="/disfraz/:id" element={<ProtectedRoute requiredModule="inventario"><DisfrazPage /></ProtectedRoute>} />
+          <Route path="/movimientos" element={<ProtectedRoute requiredModule="movimientos"><Movimientos /></ProtectedRoute>} />
+          <Route path="/recepcion" element={<ProtectedRoute requiredModule="recepcion"><Recepcion /></ProtectedRoute>} />
+          <Route path="/lavanderia" element={<ProtectedRoute requiredModule="lavanderia"><Lavanderia /></ProtectedRoute>} />
+          <Route path="/taller" element={<ProtectedRoute requiredModule="taller"><Taller /></ProtectedRoute>} />
           <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

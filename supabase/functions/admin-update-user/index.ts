@@ -28,17 +28,15 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: claims, error: claimsErr } = await callerClient.auth.getClaims(
-      authHeader.replace("Bearer ", "")
-    );
-    if (claimsErr || !claims?.claims?.sub) {
+    const { data: callerUser, error: userErr } = await callerClient.auth.getUser();
+    if (userErr || !callerUser?.user?.id) {
       return new Response(JSON.stringify({ error: "Token inválido" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const callerId = claims.claims.sub;
+    const callerId = callerUser.user.id;
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     const { data: roleCheck } = await adminClient
@@ -55,7 +53,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { user_id, nombre_completo, role, activo, password } = await req.json();
+    const { user_id, nombres, apellidos, celular, nombre_completo, role, role_id, activo, password, permission_ids } = await req.json();
 
     if (!user_id) {
       return new Response(JSON.stringify({ error: "user_id requerido" }), {
@@ -65,18 +63,48 @@ Deno.serve(async (req) => {
     }
 
     // Update profile
-    if (nombre_completo !== undefined || activo !== undefined) {
-      const updates: Record<string, unknown> = {};
-      if (nombre_completo !== undefined) updates.nombre_completo = nombre_completo;
-      if (activo !== undefined) updates.activo = activo;
+    const updates: Record<string, unknown> = {};
+    if (nombres !== undefined) {
+      updates.nombre_completo = apellidos ? `${nombres} ${apellidos}`.trim() : nombres;
+    }
+    if (nombre_completo !== undefined && nombres === undefined) {
+      updates.nombre_completo = nombre_completo;
+    }
+    if (apellidos !== undefined) updates.apellidos = apellidos;
+    if (celular !== undefined) updates.celular = celular;
+    if (activo !== undefined) updates.activo = activo;
+    if (role_id !== undefined) updates.role_id = role_id;
 
+    if (Object.keys(updates).length > 0) {
       await adminClient.from("profiles").update(updates).eq("id", user_id);
     }
 
-    // Update role
+    // Update legacy role in user_roles
     if (role) {
       await adminClient.from("user_roles").delete().eq("user_id", user_id);
       await adminClient.from("user_roles").insert({ user_id, role });
+    } else if (role_id) {
+      // Sync app_role based on role name
+      const { data: roleData } = await adminClient
+        .from("roles")
+        .select("nombre")
+        .eq("id", role_id)
+        .maybeSingle();
+      const appRole = roleData?.nombre === "Administración" ? "admin" : "usuario";
+      await adminClient.from("user_roles").delete().eq("user_id", user_id);
+      await adminClient.from("user_roles").insert({ user_id, role: appRole });
+    }
+
+    // Sync user_permissions if provided
+    if (permission_ids !== undefined && Array.isArray(permission_ids)) {
+      await adminClient.from("user_permissions").delete().eq("user_id", user_id);
+      if (permission_ids.length > 0) {
+        const permRows = permission_ids.map((pid: string) => ({
+          user_id,
+          permission_id: pid,
+        }));
+        await adminClient.from("user_permissions").insert(permRows);
+      }
     }
 
     // Update password
@@ -84,7 +112,7 @@ Deno.serve(async (req) => {
       await adminClient.auth.admin.updateUserById(user_id, { password });
     }
 
-    // If deactivating, also ban the user in auth
+    // Ban/unban
     if (activo === false) {
       await adminClient.auth.admin.updateUserById(user_id, { ban_duration: "876600h" });
     } else if (activo === true) {

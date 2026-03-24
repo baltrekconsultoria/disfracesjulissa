@@ -1,34 +1,51 @@
-import { Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles, Wrench, QrCode, Building2, Users, LogOut } from "lucide-react";
+import {
+  Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
+  Wrench, QrCode, Building2, Users, LogOut,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
+import type { ModuleKey } from "@/lib/constants";
 
-const NAV_ITEMS = [
+interface NavItem {
+  icon: typeof Package;
+  label: string;
+  href: string;
+  disabled: boolean;
+  module?: ModuleKey;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { icon: LayoutDashboard, label: "Dashboard", href: "#", disabled: true },
-  { icon: Package, label: "Inventario", href: "/", disabled: false },
-  { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false },
-  { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, adminOnly: true },
-  { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false },
-  { icon: ClipboardCheck, label: "Recepción", href: "/recepcion", disabled: false },
-  { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false },
-  { icon: Wrench, label: "Taller", href: "/taller", disabled: false },
+  { icon: Package, label: "Inventario", href: "/", disabled: false, module: "inventario" },
+  { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false, module: "ubicaciones" },
+  { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },
+  { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false, module: "movimientos" },
+  { icon: ClipboardCheck, label: "Recepción", href: "/recepcion", disabled: false, module: "recepcion" },
+  { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false, module: "lavanderia" },
+  { icon: Wrench, label: "Taller", href: "/taller", disabled: false, module: "taller" },
   { icon: QrCode, label: "Trazabilidad QR", href: "/trazabilidad", disabled: false },
 ];
 
 export default function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAdmin, profile, signOut } = useAuth();
+  const { profile, signOut } = useAuth();
+  const { canAccess, loading } = usePermissions();
 
   const handleSignOut = async () => {
     await signOut();
     navigate("/login");
   };
 
-  const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.adminOnly || isAdmin
-  );
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.disabled) return true; // show disabled items
+    if (!item.module) return true; // no module restriction
+    if (loading) return false;
+    return canAccess(item.module);
+  });
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">

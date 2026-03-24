@@ -223,7 +223,7 @@ export default function Usuarios() {
                           {u.activo ? (
                             <UserX className="h-3.5 w-3.5 text-destructive" />
                           ) : (
-                            <UserCheck className="h-3.5 w-3.5 text-green-600" />
+                            <UserCheck className="h-3.5 w-3.5 text-primary" />
                           )}
                         </Button>
                       </TableCell>

@@ -1,34 +1,24 @@
 
 
-## Análisis: Ciclo Taller ↔ Lavandería
+## Plan: Optimizar vista de lista "Agregar Pieza" para todos los dispositivos
 
-### Hallazgo
+### Problema
+La lista desplegable de piezas predefinidas se muestra en una sola columna estrecha (w-48 = 192px), lo que genera una lista larga con scroll innecesario, especialmente problemático en pantallas grandes donde hay espacio disponible.
 
-Revisé el código actual de `src/pages/Taller.tsx` (líneas 136-155) y **ambos botones ya están implementados** para todas las órdenes en estado "en_reparacion", sin importar el origen:
+### Cambios
 
-- "Enviar a Lavandería" (siempre visible)
-- "Finalizar → Inventario" (siempre visible)
+**`src/components/inventory/alta/PiezasBuilder.tsx`** (líneas 139-150)
+- Cambiar el `PopoverContent` de `w-48` a un ancho responsive más amplio (`w-[280px] sm:w-[360px]`)
+- Convertir la lista de una sola columna a un **grid de 2 columnas en móvil y 3 columnas en sm+**
+- Agregar `max-h-[60vh] overflow-y-auto` para que en móviles muy pequeños tenga scroll controlado
+- Cada botón de pieza tendrá padding más compacto y centrado para mejor aprovechamiento del espacio
 
-Los hooks `useCompletarTaller` y `useCompletarLavanderia` también soportan el ciclo bidireccional: Taller → Lavandería → Taller → Lavandería, sin límite de iteraciones.
+```
+grid grid-cols-2 sm:grid-cols-3 gap-0.5
+```
 
-### Verificación actual
+Resultado: en PC/laptop se ven 3 columnas, en tablet/móvil 2 columnas, todo visible sin scroll excesivo.
 
-Hay una orden activa ahora mismo:
-- **DJ-000002** (ALEX EL LEÓN AMARILLO) — estado: `en_reparacion`, origen: `lavanderia`
-
-Esta orden **debería mostrar ambos botones** en el diálogo de detalle.
-
-### Sobre la data existente
-
-Las 17 órdenes de taller completadas con origen "lavandería" todas fueron enviadas a **inventario** (estado_alquiler = disponible). Si alguna de estas debería haber ido a lavandería en su lugar, necesitaría saber cuáles para crear las órdenes de lavandería correspondientes.
-
-### Propuesta
-
-Dado que el código ya soporta el flujo bidireccional completo, sugiero:
-
-1. **Verificar en el preview** — Abrir el módulo Taller, hacer clic en la orden de DJ-000002 y confirmar que ambos botones ("Enviar a Lavandería" y "Finalizar → Inventario") aparecen
-2. **Si los botones NO aparecen** — Indicármelo para investigar un posible bug de renderizado
-3. **Si hay data existente que corregir** — Indicarme qué disfraces deben enviarse a lavandería para crear las órdenes manualmente
-
-No se requieren cambios de código ya que la funcionalidad está implementada.
+### Archivo a modificar
+- `src/components/inventory/alta/PiezasBuilder.tsx`
 

@@ -222,6 +222,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
       if (isEditing) {
         const disfrazId = disfraz!.id;
+        const previousEstado = (disfraz as any).estado_alquiler;
         await updateMutation.mutateAsync({ id: disfrazId, ...payload });
 
         const currentKeys = new Set(form.piezas.map((p) => p.key));
@@ -243,6 +244,22 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             await createPieza.mutateAsync({ disfraz_id: disfrazId, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
           }
         }
+
+        // Auto-create alquiler when changing to "alquilado"
+        if (finalEstado === "alquilado" && previousEstado !== "alquilado" && form.cliente_id) {
+          await supabase.from("alquileres").insert({
+            disfraz_id: disfrazId,
+            cliente_id: form.cliente_id,
+            estado: "activo",
+            monto: parseFloat(form.precio_alquiler) || null,
+            notas: "Alquiler creado desde inventario",
+          } as any);
+          await supabase.from("movimientos").insert({
+            disfraz_id: disfrazId,
+            tipo: "salida",
+            motivo: "Alquiler registrado desde inventario",
+          } as any);
+        }
       } else {
         const created = await createMutation.mutateAsync(payload);
         for (let i = 0; i < form.piezas.length; i++) {
@@ -250,6 +267,23 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           if (!p.nombre_pieza.trim()) continue;
           await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
         }
+
+        // Auto-create alquiler for new disfraz marked as "alquilado"
+        if (finalEstado === "alquilado" && form.cliente_id) {
+          await supabase.from("alquileres").insert({
+            disfraz_id: created.id,
+            cliente_id: form.cliente_id,
+            estado: "activo",
+            monto: parseFloat(form.precio_alquiler) || null,
+            notas: "Alquiler creado desde alta de inventario",
+          } as any);
+          await supabase.from("movimientos").insert({
+            disfraz_id: created.id,
+            tipo: "salida",
+            motivo: "Alquiler registrado desde alta de inventario",
+          } as any);
+        }
+
         // Show QR print dialog
         setCreatedDisfraz({ id: created.id, sku: created.sku, nombre: created.nombre });
         return;

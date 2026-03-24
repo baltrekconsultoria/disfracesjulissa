@@ -96,6 +96,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         ubicacion_path: disfraz.ubicaciones?.path ?? null,
         piezas: [],
         condicion_general: disfraz.condicion_general,
+        cliente_id: null,
       });
     } else {
       setForm(INITIAL);

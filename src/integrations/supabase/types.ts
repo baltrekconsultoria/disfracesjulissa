@@ -421,6 +421,24 @@ export type Database = {
           },
         ]
       }
+      permissions: {
+        Row: {
+          action: string
+          id: string
+          module: string
+        }
+        Insert: {
+          action: string
+          id?: string
+          module: string
+        }
+        Update: {
+          action?: string
+          id?: string
+          module?: string
+        }
+        Relationships: []
+      }
       piezas: {
         Row: {
           created_at: string
@@ -465,29 +483,46 @@ export type Database = {
       profiles: {
         Row: {
           activo: boolean
+          apellidos: string | null
+          celular: string | null
           created_at: string
           dni: string
           id: string
           nombre_completo: string
+          role_id: string | null
           updated_at: string
         }
         Insert: {
           activo?: boolean
+          apellidos?: string | null
+          celular?: string | null
           created_at?: string
           dni: string
           id: string
           nombre_completo: string
+          role_id?: string | null
           updated_at?: string
         }
         Update: {
           activo?: boolean
+          apellidos?: string | null
+          celular?: string | null
           created_at?: string
           dni?: string
           id?: string
           nombre_completo?: string
+          role_id?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       qrcodes: {
         Row: {
@@ -520,6 +555,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      role_permissions: {
+        Row: {
+          id: string
+          permission_id: string
+          role_id: string
+        }
+        Insert: {
+          id?: string
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          id?: string
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_permissions_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          created_at: string | null
+          descripcion: string | null
+          es_sistema: boolean | null
+          id: string
+          nombre: string
+        }
+        Insert: {
+          created_at?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean | null
+          id?: string
+          nombre: string
+        }
+        Update: {
+          created_at?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean | null
+          id?: string
+          nombre?: string
+        }
+        Relationships: []
       }
       ubicaciones: {
         Row: {
@@ -565,6 +657,32 @@ export type Database = {
           },
         ]
       }
+      user_permissions: {
+        Row: {
+          id: string
+          permission_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          permission_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          permission_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -588,6 +706,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_user_permissions: {
+        Args: { _user_id: string }
+        Returns: {
+          action: string
+          module: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

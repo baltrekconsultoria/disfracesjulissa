@@ -1,163 +1,87 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
+import { useUsers, useRoles, type UserRow } from "@/hooks/useUsers";
+import { useUpdateUser } from "@/hooks/useUsers";
 import AppLayout from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
-import { UserPlus, Pencil, UserX, UserCheck } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-
-interface UserRow {
-  id: string;
-  dni: string;
-  nombre_completo: string;
-  activo: boolean;
-  role: string;
-}
+import { UserPlus, Pencil, UserX, UserCheck, KeyRound, Search } from "lucide-react";
+import UserForm from "@/components/usuarios/UserForm";
+import ResetPasswordDialog from "@/components/usuarios/ResetPasswordDialog";
 
 export default function Usuarios() {
-  const { session } = useAuth();
-  const { toast } = useToast();
-  const [users, setUsers] = useState<UserRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { data: users = [], isLoading } = useUsers();
+  const { data: roles = [] } = useRoles();
+  const updateMutation = useUpdateUser();
+
+  const [search, setSearch] = useState("");
+  const [filterEstado, setFilterEstado] = useState<string>("todos");
+  const [filterRol, setFilterRol] = useState<string>("todos");
+
+  const [formOpen, setFormOpen] = useState(false);
   const [editUser, setEditUser] = useState<UserRow | null>(null);
 
-  // Form state
-  const [formDni, setFormDni] = useState("");
-  const [formNombre, setFormNombre] = useState("");
-  const [formPassword, setFormPassword] = useState("");
-  const [formRole, setFormRole] = useState<string>("usuario");
-  const [submitting, setSubmitting] = useState(false);
-
-  const fetchUsers = async () => {
-    setLoading(true);
-    const { data: profiles } = await supabase.from("profiles").select("*");
-    const { data: roles } = await supabase.from("user_roles").select("*");
-
-    if (profiles && roles) {
-      const mapped: UserRow[] = profiles.map((p: any) => {
-        const r = roles.find((r: any) => r.user_id === p.id);
-        return {
-          id: p.id,
-          dni: p.dni,
-          nombre_completo: p.nombre_completo,
-          activo: p.activo,
-          role: r?.role ?? "usuario",
-        };
-      });
-      setUsers(mapped);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetUser, setResetUser] = useState<{ id: string; name: string } | null>(null);
 
   const openCreate = () => {
     setEditUser(null);
-    setFormDni("");
-    setFormNombre("");
-    setFormPassword("");
-    setFormRole("usuario");
-    setDialogOpen(true);
+    setFormOpen(true);
   };
 
   const openEdit = (u: UserRow) => {
     setEditUser(u);
-    setFormDni(u.dni);
-    setFormNombre(u.nombre_completo);
-    setFormPassword("");
-    setFormRole(u.role);
-    setDialogOpen(true);
+    setFormOpen(true);
   };
 
-  const handleSubmit = async () => {
-    // Validaciones frontend
-    if (!editUser) {
-      if (!/^\d{7,8}$/.test(formDni)) {
-        toast({ title: "Error", description: "El DNI debe tener 7 u 8 dígitos numéricos", variant: "destructive" });
-        return;
-      }
-      if (!formNombre.trim()) {
-        toast({ title: "Error", description: "El nombre es obligatorio", variant: "destructive" });
-        return;
-      }
-      if (formPassword.length < 6) {
-        toast({ title: "Error", description: "La contraseña debe tener al menos 6 caracteres", variant: "destructive" });
-        return;
-      }
-    } else {
-      if (!formNombre.trim()) {
-        toast({ title: "Error", description: "El nombre es obligatorio", variant: "destructive" });
-        return;
-      }
-      if (formPassword && formPassword.length < 6) {
-        toast({ title: "Error", description: "La contraseña debe tener al menos 6 caracteres", variant: "destructive" });
-        return;
-      }
-    }
-
-    setSubmitting(true);
-    try {
-      if (editUser) {
-        // Update
-        const body: any = { user_id: editUser.id, nombre_completo: formNombre, role: formRole };
-        if (formPassword) body.password = formPassword;
-
-        const { data, error } = await supabase.functions.invoke("admin-update-user", {
-          body,
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-
-        toast({ title: "Usuario actualizado" });
-      } else {
-        // Create
-        const { data, error } = await supabase.functions.invoke("admin-create-user", {
-          body: { dni: formDni, nombre_completo: formNombre, password: formPassword, role: formRole },
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-
-        toast({ title: "Usuario creado correctamente" });
-      }
-
-      setDialogOpen(false);
-      await fetchUsers();
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
+  const openReset = (u: UserRow) => {
+    setResetUser({ id: u.id, name: u.nombre_completo });
+    setResetOpen(true);
   };
 
   const toggleActivo = async (u: UserRow) => {
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-update-user", {
-        body: { user_id: u.id, activo: !u.activo },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+    await updateMutation.mutateAsync({
+      user_id: u.id,
+      activo: !u.activo,
+    });
+  };
 
-      toast({ title: u.activo ? "Usuario desactivado" : "Usuario activado" });
-      await fetchUsers();
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    }
+  // Filtering
+  const filtered = users.filter((u) => {
+    const matchSearch =
+      !search ||
+      u.nombre_completo.toLowerCase().includes(search.toLowerCase()) ||
+      u.dni.includes(search);
+    const matchEstado =
+      filterEstado === "todos" ||
+      (filterEstado === "activo" && u.activo) ||
+      (filterEstado === "inactivo" && !u.activo);
+    const matchRol =
+      filterRol === "todos" || u.role_id === filterRol;
+    return matchSearch && matchEstado && matchRol;
+  });
+
+  // Find role name helper
+  const getRoleName = (roleId: string | null) => {
+    if (!roleId) return null;
+    const r = roles.find((r: any) => r.id === roleId);
+    return r?.nombre ?? null;
   };
 
   return (
@@ -165,8 +89,12 @@ export default function Usuarios() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Gestión de Usuarios</h1>
-            <p className="text-sm text-muted-foreground">Crear, editar y gestionar accesos al sistema</p>
+            <h1 className="text-2xl font-bold text-foreground">
+              Gestión de Usuarios
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Crear, editar y gestionar accesos al sistema
+            </p>
           </div>
           <Button onClick={openCreate}>
             <UserPlus className="h-4 w-4" />
@@ -174,6 +102,43 @@ export default function Usuarios() {
           </Button>
         </div>
 
+        {/* Filters */}
+        <div className="flex flex-wrap gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nombre o DNI..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select value={filterEstado} onValueChange={setFilterEstado}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos</SelectItem>
+              <SelectItem value="activo">Activos</SelectItem>
+              <SelectItem value="inactivo">Inactivos</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterRol} onValueChange={setFilterRol}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Perfil" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos los perfiles</SelectItem>
+              {roles.map((r: any) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Table */}
         <Card>
           <CardContent className="p-0">
             <Table>
@@ -181,52 +146,84 @@ export default function Usuarios() {
                 <TableRow>
                   <TableHead>DNI</TableHead>
                   <TableHead>Nombre</TableHead>
-                  <TableHead>Rol</TableHead>
+                  <TableHead className="hidden md:table-cell">Celular</TableHead>
+                  <TableHead>Perfil</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
+                {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    <TableCell
+                      colSpan={6}
+                      className="text-center py-8 text-muted-foreground"
+                    >
                       Cargando...
                     </TableCell>
                   </TableRow>
-                ) : users.length === 0 ? (
+                ) : filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    <TableCell
+                      colSpan={6}
+                      className="text-center py-8 text-muted-foreground"
+                    >
                       No hay usuarios
                     </TableCell>
                   </TableRow>
                 ) : (
-                  users.map((u) => (
-                    <TableRow key={u.id} className={!u.activo ? "opacity-50" : ""}>
+                  filtered.map((u) => (
+                    <TableRow
+                      key={u.id}
+                      className={!u.activo ? "opacity-50" : ""}
+                    >
                       <TableCell className="font-mono">{u.dni}</TableCell>
                       <TableCell>{u.nombre_completo}</TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        {u.celular || "—"}
+                      </TableCell>
                       <TableCell>
-                        <Badge variant={u.role === "admin" ? "default" : "secondary"}>
-                          {u.role === "admin" ? "Administrador" : "Usuario"}
+                        <Badge variant="secondary">
+                          {getRoleName(u.role_id) ||
+                            (u.role === "admin"
+                              ? "Administrador"
+                              : "Usuario")}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={u.activo ? "outline" : "destructive"}>
+                        <Badge
+                          variant={u.activo ? "outline" : "destructive"}
+                        >
                           {u.activo ? "Activo" : "Inactivo"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
-                        <Button size="sm" variant="ghost" onClick={() => openEdit(u)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(u)}
+                          title="Editar"
+                        >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
+                          onClick={() => openReset(u)}
+                          title="Resetear contraseña"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           onClick={() => toggleActivo(u)}
+                          title={u.activo ? "Desactivar" : "Reactivar"}
                         >
                           {u.activo ? (
                             <UserX className="h-3.5 w-3.5 text-destructive" />
                           ) : (
-                            <UserCheck className="h-3.5 w-3.5 text-success" />
+                            <UserCheck className="h-3.5 w-3.5 text-green-600" />
                           )}
                         </Button>
                       </TableCell>
@@ -239,66 +236,20 @@ export default function Usuarios() {
         </Card>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editUser ? "Editar Usuario" : "Nuevo Usuario"}</DialogTitle>
-            <DialogDescription>
-              {editUser ? "Modificá los datos del usuario" : "Completá los datos para crear un nuevo usuario"}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>DNI</Label>
-              <Input
-                value={formDni}
-                onChange={(e) => setFormDni(e.target.value.replace(/\D/g, ""))}
-                maxLength={8}
-                disabled={!!editUser}
-                placeholder="12345678"
-                inputMode="numeric"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Nombre completo</Label>
-              <Input
-                value={formNombre}
-                onChange={(e) => setFormNombre(e.target.value.toUpperCase())}
-                placeholder="Juan Pérez"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{editUser ? "Nueva contraseña (dejar vacío para no cambiar)" : "Contraseña"}</Label>
-              <Input
-                type="password"
-                value={formPassword}
-                onChange={(e) => setFormPassword(e.target.value)}
-                placeholder="••••••"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Rol</Label>
-              <Select value={formRole} onValueChange={setFormRole}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="usuario">Usuario</SelectItem>
-                  <SelectItem value="admin">Administrador</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Guardando..." : editUser ? "Guardar Cambios" : "Crear Usuario"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <UserForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        editUser={editUser}
+      />
+
+      {resetUser && (
+        <ResetPasswordDialog
+          open={resetOpen}
+          onOpenChange={setResetOpen}
+          userId={resetUser.id}
+          userName={resetUser.name}
+        />
+      )}
     </AppLayout>
   );
 }

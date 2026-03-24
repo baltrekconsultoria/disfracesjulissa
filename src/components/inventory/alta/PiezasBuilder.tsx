@@ -136,13 +136,13 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
               <Plus className="h-4 w-4 mr-1" /> Agregar Pieza
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-48 p-1" align="start">
-            <div className="flex flex-col">
+          <PopoverContent className="w-[280px] sm:w-[360px] p-2" align="start">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-0.5 max-h-[60vh] overflow-y-auto">
               {PIEZAS_PREDEFINIDAS.map((nombre) => (
                 <button
                   key={nombre}
                   type="button"
-                  className="text-left px-3 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+                  className="text-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors truncate"
                   onClick={() => addFromList(nombre)}
                 >
                   {nombre}

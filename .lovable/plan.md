@@ -1,45 +1,34 @@
 
 
-## Plan: Vincular estado "Alquilado" del inventario con el módulo de Recepción
+## Análisis: Ciclo Taller ↔ Lavandería
 
-### Problema
-Cuando se marca un disfraz como "alquilado" directamente desde el formulario de inventario, no se crea un registro en la tabla `alquileres`, por lo que el disfraz no aparece en el módulo de Recepción para procesar su devolución.
+### Hallazgo
 
-### Solución
-Modificar el flujo del formulario de inventario para que al cambiar el estado a "alquilado" se solicite un cliente y se cree automáticamente un registro de alquiler. Además, crear un cliente genérico y alquileres retroactivos para la data existente.
+Revisé el código actual de `src/pages/Taller.tsx` (líneas 136-155) y **ambos botones ya están implementados** para todas las órdenes en estado "en_reparacion", sin importar el origen:
 
-### Cambios
+- "Enviar a Lavandería" (siempre visible)
+- "Finalizar → Inventario" (siempre visible)
 
-**1. Migración SQL — cliente genérico + alquileres retroactivos**
-- Insertar un cliente "CLIENTE MOSTRADOR" (para alquileres registrados sin cliente específico)
-- Crear registros en `alquileres` para todos los disfraces con `estado_alquiler = 'alquilado'` que no tengan un alquiler activo, vinculándolos al cliente genérico
+Los hooks `useCompletarTaller` y `useCompletarLavanderia` también soportan el ciclo bidireccional: Taller → Lavandería → Taller → Lavandería, sin límite de iteraciones.
 
-**2. `src/components/inventory/DisfrazForm.tsx` — solicitar cliente al marcar "alquilado"**
-- Cuando el usuario selecciona estado "alquilado" en el paso de Condición, mostrar un campo adicional para seleccionar un cliente existente (con búsqueda) o usar "CLIENTE MOSTRADOR" por defecto
-- Al guardar, si el estado cambió a "alquilado", auto-crear un registro en `alquileres` con el cliente seleccionado y registrar el movimiento de salida
-- Si el estado cambia DE "alquilado" a otro valor, no crear alquiler (flujo normal)
+### Verificación actual
 
-**3. `src/hooks/useDisfraces.ts` — agregar lógica de auto-alquiler en `useUpdateDisfraz`**
-- Detectar cuando `estado_alquiler` cambia a "alquilado"
-- Crear el registro de alquiler y movimiento correspondiente
+Hay una orden activa ahora mismo:
+- **DJ-000002** (ALEX EL LEÓN AMARILLO) — estado: `en_reparacion`, origen: `lavanderia`
 
-**4. Hook auxiliar para buscar clientes**
-- Reutilizar `useClientes` existente para el selector de cliente en el formulario
+Esta orden **debería mostrar ambos botones** en el diálogo de detalle.
 
-### Archivos a modificar
-- 1 migración SQL (cliente genérico + data retroactiva)
-- `src/components/inventory/DisfrazForm.tsx` (selector de cliente al marcar alquilado)
-- `src/hooks/useDisfraces.ts` (lógica auto-alquiler en update)
+### Sobre la data existente
 
-### Flujo resultante
-```text
-Inventario: estado → "alquilado"
-  ├─ Mostrar selector de cliente
-  ├─ Guardar disfraz con estado_alquiler = "alquilado"
-  ├─ Crear registro en alquileres (estado: "activo")
-  └─ Crear movimiento de salida
+Las 17 órdenes de taller completadas con origen "lavandería" todas fueron enviadas a **inventario** (estado_alquiler = disponible). Si alguna de estas debería haber ido a lavandería en su lugar, necesitaría saber cuáles para crear las órdenes de lavandería correspondientes.
 
-Recepción: el disfraz ahora aparece en el historial
-  └─ Operador puede procesar la devolución normalmente
-```
+### Propuesta
+
+Dado que el código ya soporta el flujo bidireccional completo, sugiero:
+
+1. **Verificar en el preview** — Abrir el módulo Taller, hacer clic en la orden de DJ-000002 y confirmar que ambos botones ("Enviar a Lavandería" y "Finalizar → Inventario") aparecen
+2. **Si los botones NO aparecen** — Indicármelo para investigar un posible bug de renderizado
+3. **Si hay data existente que corregir** — Indicarme qué disfraces deben enviarse a lavandería para crear las órdenes manualmente
+
+No se requieren cambios de código ya que la funcionalidad está implementada.
 

@@ -414,6 +414,41 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 ))}
               </RadioGroup>
 
+              {/* Client selector when alquilado */}
+              {form.estado_alquiler === "alquilado" && (
+                <div className="mt-4 p-4 rounded-lg border-2 border-warning/30 bg-warning/5 space-y-3">
+                  <Label className="text-sm font-semibold">Cliente para el alquiler *</Label>
+                  <p className="text-xs text-muted-foreground">Selecciona el cliente al que se alquila este disfraz.</p>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Buscar cliente por nombre o DNI..."
+                      value={clienteSearch}
+                      onChange={(e) => setClienteSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                  {clientes && clientes.length > 0 && (
+                    <div className="border rounded-md max-h-36 overflow-y-auto divide-y">
+                      {clientes.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors ${form.cliente_id === c.id ? "bg-primary/10 font-medium" : ""}`}
+                          onClick={() => { set("cliente_id", c.id); setClienteSearch(c.nombre); }}
+                        >
+                          {c.nombre} {c.dni ? `(${c.dni})` : ""}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {form.cliente_id && (
+                    <p className="text-xs text-success font-medium">✓ Cliente seleccionado</p>
+                  )}
+                  {errors.cliente_id && <p className="text-xs text-destructive">{errors.cliente_id}</p>}
+                </div>
+              )}
+
               <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2">
                 <p className="text-sm font-medium">{isEditing ? "Resumen de cambios" : "Resumen del alta"}</p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">

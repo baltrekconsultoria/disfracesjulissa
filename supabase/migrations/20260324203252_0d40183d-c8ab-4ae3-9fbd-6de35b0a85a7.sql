@@ -1,0 +1,1 @@
+ALTER TYPE public.disfraz_estado_alquiler ADD VALUE IF NOT EXISTS 'nuevo';

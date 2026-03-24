@@ -7,7 +7,7 @@ export type DisfrazGenero = "masculino" | "femenino" | "unisex";
 export type DisfrazCondicion = "nuevo" | "bueno" | "desgastado" | "dañado";
 export type PiezaEstado = "ok" | "dañado" | "perdido" | "en_reparacion";
 export type DisfrazEstadoGeneral = "disponible" | "incompleto" | "no_disponible" | "baja"; // deprecated — kept for backward compat
-export type DisfrazEstadoAlquiler = "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido" | "de_baja" | "dañado";
+export type DisfrazEstadoAlquiler = "nuevo" | "disponible" | "alquilado" | "reservado" | "devuelto" | "observado" | "perdido" | "vencido" | "de_baja" | "dañado";
 
 export type SortColumn = "sku" | "nombre" | "categoria" | "talla" | "estado_alquiler" | "created_at";
 export type SortDirection = "asc" | "desc";
@@ -402,6 +402,7 @@ export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
 
 
 export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[] = [
+  { value: "nuevo", label: "Nuevo" },
   { value: "disponible", label: "Disponible" },
   { value: "alquilado", label: "Alquilado" },
   { value: "reservado", label: "Reservado" },

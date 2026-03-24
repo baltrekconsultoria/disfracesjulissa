@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { user_id, nombres, apellidos, celular, nombre_completo, role, role_id, activo, password, permission_ids } = await req.json();
+    const { user_id, nombres, apellidos, celular, nombre_completo, role, role_id, activo, password, permission_ids, dni } = await req.json();
 
     if (!user_id) {
       return new Response(JSON.stringify({ error: "user_id requerido" }), {
@@ -74,9 +74,16 @@ Deno.serve(async (req) => {
     if (celular !== undefined) updates.celular = celular;
     if (activo !== undefined) updates.activo = activo;
     if (role_id !== undefined) updates.role_id = role_id;
+    if (dni !== undefined) updates.dni = dni;
 
     if (Object.keys(updates).length > 0) {
       await adminClient.from("profiles").update(updates).eq("id", user_id);
+    }
+
+    // Update auth email if DNI changed
+    if (dni) {
+      const newEmail = `${dni}@disfracesjulissa.app`;
+      await adminClient.auth.admin.updateUserById(user_id, { email: newEmail });
     }
 
     // Update legacy role in user_roles

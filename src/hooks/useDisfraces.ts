@@ -402,6 +402,7 @@ export const PIEZA_ESTADOS: { value: PiezaEstado; label: string }[] = [
 
 
 export const ESTADOS_ALQUILER: { value: DisfrazEstadoAlquiler; label: string }[] = [
+  { value: "nuevo", label: "Nuevo" },
   { value: "disponible", label: "Disponible" },
   { value: "alquilado", label: "Alquilado" },
   { value: "reservado", label: "Reservado" },

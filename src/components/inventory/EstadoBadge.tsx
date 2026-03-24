@@ -15,6 +15,7 @@ const ALQUILER_STYLES: Record<DisfrazEstadoAlquiler, string> = {
 };
 
 const ALQUILER_LABELS: Record<DisfrazEstadoAlquiler, string> = {
+  nuevo: "Nuevo",
   disponible: "Disponible",
   alquilado: "Alquilado",
   reservado: "Reservado",

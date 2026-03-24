@@ -15,7 +15,7 @@ const PIEZAS_PREDEFINIDAS = [
   "CHAQUETA", "CORREA", "CUERPO", "ENTERIZO", "GORRO", "GUANTES",
   "OVEROL", "PANTALÓN", "POLO", "SHORT", "TÚNICA", "VESTIDO", "ZAPATOS",
 ];
-] as const;
+
 
 export interface PiezaDraft {
   key: string;

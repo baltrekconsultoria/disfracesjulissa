@@ -11,9 +11,11 @@ import {
 import { PIEZA_ESTADOS, type PiezaEstado } from "@/hooks/useDisfraces";
 
 const PIEZAS_PREDEFINIDAS = [
-  "CABEZA", "CUERPO", "ZAPATOS", "ENTERIZO", "POLO",
-  "CAMISA", "BLUSA", "SHORT", "PANTALÓN", "VESTIDO", "TÚNICA",
-] as const;
+  "BLUSA", "CABEZA", "CAMISA", "CAPUCHA", "CASACA", "CHALECO",
+  "CHAQUETA", "CORREA", "CUERPO", "ENTERIZO", "GORRO", "GUANTES",
+  "OVEROL", "PANTALÓN", "POLO", "SHORT", "TÚNICA", "VESTIDO", "ZAPATOS",
+];
+
 
 export interface PiezaDraft {
   key: string;

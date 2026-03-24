@@ -18,11 +18,13 @@ import {
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,
 } from "@/hooks/useDisfraces";
+import { useClientes } from "@/hooks/useClientes";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
-import { ChevronLeft, ChevronRight, Loader2, Save } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Save, Search } from "lucide-react";
 import QRLabelPrint from "./QRLabelPrint";
+import { useDebounce } from "@/hooks/useDebounce";
 
 const FORM_STEPS = [
   { key: "identificacion", label: "Identificación" },

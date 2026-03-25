@@ -44,10 +44,12 @@ function SectorGrid({
   sectors,
   onEdit,
   onDelete,
+  canWrite,
 }: {
   sectors: TreeNode[];
   onEdit: (u: Ubicacion) => void;
   onDelete: (u: Ubicacion) => void;
+  canWrite: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-1.5 ml-6 mt-1 mb-1">
@@ -59,14 +61,16 @@ function SectorGrid({
           >
             <MapPin className="h-3 w-3 mr-1 text-muted-foreground" />
             {s.nombre}
-            <span className="ml-1 opacity-0 group-hover/sector:opacity-100 inline-flex gap-0.5 transition-opacity">
-              <button onClick={() => onEdit(s)} className="hover:text-foreground text-muted-foreground">
-                <Pencil className="h-3 w-3" />
-              </button>
-              <button onClick={() => onDelete(s)} className="hover:text-destructive text-muted-foreground">
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </span>
+            {canWrite && (
+              <span className="ml-1 opacity-0 group-hover/sector:opacity-100 inline-flex gap-0.5 transition-opacity">
+                <button onClick={() => onEdit(s)} className="hover:text-foreground text-muted-foreground">
+                  <Pencil className="h-3 w-3" />
+                </button>
+                <button onClick={() => onDelete(s)} className="hover:text-destructive text-muted-foreground">
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </span>
+            )}
           </Badge>
         </div>
       ))}

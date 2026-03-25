@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import {
   useTaller, useCreateOrdenTaller, useCompletarTaller, useIniciarTaller,
@@ -29,7 +30,7 @@ const ESTADO_COLORS: Record<string, string> = {
   completado: "bg-success/10 text-success border-success/20",
 };
 
-function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onClose: () => void }) {
+function DetalleOrdenTallerDialog({ orden, onClose, canWrite }: { orden: OrdenTaller; onClose: () => void; canWrite: boolean }) {
   const iniciar = useIniciarTaller();
   const completar = useCompletarTaller();
   const [comentarios, setComentarios] = useState(orden.comentarios || "");
@@ -97,7 +98,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       )}
 
       {/* PENDIENTE */}
-      {orden.estado === "pendiente" && (
+      {orden.estado === "pendiente" && canWrite && (
         <div className="flex flex-col items-center gap-3 py-4">
           <p className="text-sm text-muted-foreground">Esta orden está pendiente de reparación.</p>
           <Button onClick={handleIniciar} disabled={iniciar.isPending} className="w-full">
@@ -108,7 +109,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       )}
 
       {/* EN_REPARACION */}
-      {orden.estado === "en_reparacion" && (
+      {orden.estado === "en_reparacion" && canWrite && (
         <>
           <div>
             <Label>Comentarios de reparación</Label>
@@ -163,6 +164,8 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
 }
 
 export default function Taller() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("taller", "write");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
@@ -209,8 +212,11 @@ export default function Taller() {
             <Wrench className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold">Taller</h1>
           </div>
+          {canWrite && (
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-2" />Enviar a Taller</Button>
+            </DialogTrigger>
               <Button><Plus className="h-4 w-4 mr-2" />Enviar a Taller</Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
@@ -75,6 +76,8 @@ function useAlquilerActivoPorSKU(sku: string) {
 }
 
 export default function Recepcion() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("recepcion", "write");
   const [categoriaFilter, setCategoriaFilter] = useState<"vestuario" | "muñeco">("vestuario");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");

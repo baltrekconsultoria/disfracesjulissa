@@ -1,15 +1,23 @@
 import { supabase } from "@/integrations/supabase/client";
 
-// Pattern: matches /disfraz/{uuid} in a URL
-const DISFRAZ_URL_PATTERN = /\/disfraz\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+// Matches disfraz/{uuid} or disfraz-{uuid} (with or without hyphens in UUID)
+const DISFRAZ_PATTERN = /disfraz[\/-]([0-9a-f\-]{32,36})/i;
+
+/** Converts a 32-char hex string to standard UUID format (8-4-4-4-12) */
+function toUUID(hex: string): string {
+  const clean = hex.replace(/-/g, "");
+  if (clean.length !== 32) return hex;
+  return `${clean.slice(0, 8)}-${clean.slice(8, 12)}-${clean.slice(12, 16)}-${clean.slice(16, 20)}-${clean.slice(20)}`;
+}
 
 /**
- * Extracts disfraz UUID from a scanned QR URL.
- * Returns null if input is a manual SKU (not a URL).
+ * Extracts disfraz UUID from a scanned QR input.
+ * Supports: full URL, path with dashes, path without dashes in UUID.
  */
 export function extractDisfrazIdFromScan(input: string): string | null {
-  const match = input.match(DISFRAZ_URL_PATTERN);
-  return match ? match[1] : null;
+  const match = input.match(DISFRAZ_PATTERN);
+  if (!match) return null;
+  return toUUID(match[1]);
 }
 
 /**

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import {
   useLavanderia, useCreateOrdenLavanderia, useCompletarLavanderia, useIniciarLavado,
@@ -54,7 +55,7 @@ const TIPO_TRABAJO_OPTIONS: { value: OrdenTallerTipoTrabajo; label: string }[] =
   { value: "otro", label: "Otros" },
 ];
 
-function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClose: () => void }) {
+function DetalleOrdenDialog({ orden, onClose, canWrite }: { orden: OrdenLavanderia; onClose: () => void; canWrite: boolean }) {
   const { data: piezas, isLoading: loadingPiezas } = usePiezasByDisfraz(orden.disfraz_id);
   const iniciarLavado = useIniciarLavado();
   const completar = useCompletarLavanderia();
@@ -125,7 +126,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
       )}
 
       {/* PENDIENTE: show "Iniciar Lavado" button */}
-      {orden.estado === "pendiente" && (
+      {orden.estado === "pendiente" && canWrite && (
         <div className="flex flex-col items-center gap-3 py-4">
           <p className="text-sm text-muted-foreground">Este disfraz está en cola de lavado.</p>
           <Button onClick={handleIniciar} disabled={iniciarLavado.isPending} className="w-full">
@@ -136,7 +137,7 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
       )}
 
       {/* EN_PROCESO: show inspection + finalize */}
-      {orden.estado === "en_proceso" && (
+      {orden.estado === "en_proceso" && canWrite && (
         <>
           {/* Piezas inspection */}
           <div>
@@ -226,6 +227,8 @@ function DetalleOrdenDialog({ orden, onClose }: { orden: OrdenLavanderia; onClos
 }
 
 export default function Lavanderia() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("lavanderia", "write");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<OrdenLavanderiaEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
@@ -277,10 +280,11 @@ export default function Lavanderia() {
             <Sparkles className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold">Lavandería</h1>
           </div>
-          <Dialog open={openNew} onOpenChange={setOpenNew}>
-            <DialogTrigger asChild>
-              <Button variant="outline"><Plus className="h-4 w-4 mr-2" />Enviar a Lavandería</Button>
-            </DialogTrigger>
+          {canWrite && (
+            <Dialog open={openNew} onOpenChange={setOpenNew}>
+              <DialogTrigger asChild>
+                <Button variant="outline"><Plus className="h-4 w-4 mr-2" />Enviar a Lavandería</Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Enviar a Lavandería (manual)</DialogTitle></DialogHeader>
               <div className="space-y-4">

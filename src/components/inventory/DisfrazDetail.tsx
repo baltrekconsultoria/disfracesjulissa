@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -78,6 +79,8 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
 }
 
 export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete, onReactivate }: Props) {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("inventario", "write");
   const { data: ubicaciones } = useUbicaciones();
   const { data: piezasData } = usePiezas(disfraz?.id ?? null);
   const { data: auditInfo } = useAuditInfo(disfraz?.id ?? null);
@@ -117,18 +120,22 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
           <div className="px-6 py-3 flex items-center gap-2 border-b bg-muted/30">
             {disfraz.activo ? (
               <>
-                <Button variant="outline" size="sm" onClick={() => onEdit(disfraz)}>
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
-                </Button>
-                <Button variant="destructive" size="sm" onClick={() => setShowBaja(true)}>
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Dar de Baja
-                </Button>
+                {canWrite && (
+                  <Button variant="outline" size="sm" onClick={() => onEdit(disfraz)}>
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
+                  </Button>
+                )}
+                {canWrite && (
+                  <Button variant="destructive" size="sm" onClick={() => setShowBaja(true)}>
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Dar de Baja
+                  </Button>
+                )}
               </>
-            ) : (
+            ) : canWrite ? (
               <Button variant="outline" size="sm" onClick={() => { onReactivate(disfraz.id); onClose(); }}>
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reactivar
               </Button>
-            )}
+            ) : null}
             <Button variant="outline" size="sm" onClick={() => setShowQRLabel(true)}>
               <Printer className="mr-1.5 h-3.5 w-3.5" /> Imprimir QR
             </Button>

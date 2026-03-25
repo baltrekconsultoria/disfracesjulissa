@@ -1,38 +1,64 @@
 
 
-## Plan: Actualizar usuario de pruebas a Administrador Roberto Archimbaud
+## Plan: Aplicar WriteGuard en todos los modulos y migrar usePermissions a React Query
 
 ### Problema
-El usuario existente (DNI 98765432, "USUARIO DE PRUEBAS") necesita ser actualizado con los datos reales del administrador: Roberto Archimbaud, DNI 46753956, Cel 975903258, con perfil Administración y rol admin.
+Los permisos de escritura no se aplican en ningun modulo. Un usuario con solo permiso de lectura puede crear, editar y cambiar estados en todos los modulos. Ademas, los cambios de permisos en el modulo de Usuarios no se reflejan inmediatamente.
 
-### Cambios necesarios
+### Cambios
 
-**1. Actualizar datos via edge function `admin-update-user`**
+**1. Migrar `usePermissions` a React Query** (`src/hooks/usePermissions.ts`)
+- Reemplazar `useState`/`useEffect` por `useQuery` con key `['user-permissions', userId]`
+- Permite invalidar el cache instantaneamente desde `useUsers` tras guardar permisos
 
-Dado que el DNI cambia de 98765432 a 46753956, también necesitamos actualizar el email en auth (de `98765432@disfracesjulissa.app` a `46753956@disfracesjulissa.app`). Esto requiere modificar la edge function para soportar cambio de email/DNI, y luego invocarla.
+**2. Invalidar permisos al guardar usuario** (`src/hooks/useUsers.ts`)
+- En las mutations `useCreateUser` y `useUpdateUser`, agregar `queryClient.invalidateQueries({ queryKey: ['user-permissions'] })` en `onSuccess`
 
-**2. Modificar `admin-update-user` edge function**
-- Agregar soporte para actualizar el campo `dni` en profiles
-- Agregar soporte para actualizar el email en auth via `adminClient.auth.admin.updateUserById(user_id, { email })`
-- Cuando se reciba un nuevo `dni`, generar el email ficticio y actualizar ambos
+**3. Proteger modulo Inventario** (`src/components/inventory/InventoryList.tsx`)
+- Ocultar boton "Nuevo Disfraz" sin write
+- Reemplazar `InlineStatusSelect` por badge estatico sin write
+- Ocultar botones Editar y Dar de baja sin write
 
-**3. Ejecutar la actualización con estos datos:**
-- user_id: `7a154cf0-3f80-40f1-b818-c20067a4a10d`
-- nombres: `ROBERTO`
-- apellidos: `ARCHIMBAUD`
-- dni: `46753956` (nuevo)
-- celular: `975903258`
-- role_id: `4a25e646-9a46-452a-9dc9-78d5afe4cc2a` (Administración)
-- role: `admin` (en user_roles)
+**4. Proteger detalle de disfraz** (`src/components/inventory/DisfrazDetail.tsx`)
+- Ocultar botones Editar, Dar de baja y Reactivar sin write en `inventario`
+
+**5. Proteger modulo Lavanderia** (`src/pages/Lavanderia.tsx`)
+- Ocultar boton "Enviar a Lavanderia" sin write en `lavanderia`
+- Ocultar botones de accion (Iniciar Lavado, Finalizar) dentro del dialog de detalle sin write
+
+**6. Proteger modulo Taller** (`src/pages/Taller.tsx`)
+- Ocultar boton "Enviar a Taller" sin write en `taller`
+- Ocultar botones de accion (Iniciar Reparacion, Completar) sin write
+
+**7. Proteger modulo Recepcion** (`src/pages/Recepcion.tsx`)
+- Ocultar formulario/boton "Registrar Ingreso" sin write en `recepcion`
+- Mostrar solo el historial de alquileres en modo lectura
+
+**8. Proteger modulo Movimientos** (`src/pages/Movimientos.tsx`)
+- Ocultar boton "Exportar CSV" sin write en `movimientos` (lectura puede ver la tabla pero no exportar)
+
+**9. Proteger modulo Ubicaciones** (`src/components/ubicaciones/UbicacionesTree.tsx`)
+- Ocultar botones Agregar, Editar y Eliminar ubicaciones sin write en `ubicaciones`
+
+**10. Proteger modulo Usuarios** (`src/pages/Usuarios.tsx`)
+- Ocultar boton "Nuevo Usuario", acciones de edicion/baja/reset sin write en `usuarios`
+
+### Patron consistente para todos los modulos
+
+Cada modulo importara `usePermissions` y usara `hasPermission(module, 'write')` para condicionar la visibilidad de elementos de escritura. Se usara el componente `WriteGuard` para envolver botones simples, y `hasPermission` directo para logica mas compleja (como el InlineStatusSelect).
 
 ### Archivos a modificar
-- `supabase/functions/admin-update-user/index.ts` -- agregar soporte para cambio de DNI/email
 
-### Secuencia de ejecucion
-1. Modificar edge function para soportar cambio de DNI
-2. Desplegar la edge function
-3. Invocar la edge function con los datos del administrador para aplicar los cambios
-
-### Nota importante
-Despues de este cambio, el login sera con DNI `46753956` en lugar de `98765432`.
+| Archivo | Cambio |
+|---------|--------|
+| `src/hooks/usePermissions.ts` | Migrar a React Query |
+| `src/hooks/useUsers.ts` | Invalidar permisos en mutations |
+| `src/components/inventory/InventoryList.tsx` | Proteger acciones con write |
+| `src/components/inventory/DisfrazDetail.tsx` | Proteger botones con write |
+| `src/pages/Lavanderia.tsx` | Proteger acciones con write |
+| `src/pages/Taller.tsx` | Proteger acciones con write |
+| `src/pages/Recepcion.tsx` | Proteger acciones con write |
+| `src/pages/Movimientos.tsx` | Proteger exportacion con write |
+| `src/components/ubicaciones/UbicacionesTree.tsx` | Proteger CRUD con write |
+| `src/pages/Usuarios.tsx` | Proteger acciones con write |
 

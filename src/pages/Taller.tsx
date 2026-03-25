@@ -442,7 +442,7 @@ export default function Taller() {
           <DialogContent className="max-w-lg">
             <DialogHeader><DialogTitle>Detalle de Orden de Taller</DialogTitle></DialogHeader>
             {selectedOrden && (
-              <DetalleOrdenTallerDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} />
+              <DetalleOrdenTallerDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} canWrite={canWrite} />
             )}
           </DialogContent>
         </Dialog>

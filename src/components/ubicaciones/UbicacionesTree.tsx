@@ -239,6 +239,8 @@ export default function UbicacionesTree() {
                     onEdit={openEdit}
                     onDelete={setDeleteTarget}
                     onAddChild={openCreate}
+                    canWrite={canWrite}
+                    onAddChild={openCreate}
                   />
                 ))}
               </div>

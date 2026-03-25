@@ -1,4 +1,5 @@
 import { useState, useCallback, KeyboardEvent } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
 import { ESTADOS_ALQUILER } from "@/hooks/useDisfraces";
@@ -48,6 +49,8 @@ function getMonthOptions() {
 }
 
 export default function Movimientos() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("movimientos", "write");
   const [page, setPage] = useState(0);
   const [tipoFilter, setTipoFilter] = useState<MovimientoTipo | "">("");
   const [estadoFilter, setEstadoFilter] = useState("");
@@ -105,10 +108,12 @@ export default function Movimientos() {
             <ClipboardList className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold">Registro de Movimientos</h1>
           </div>
-          <Button variant="outline" onClick={handleExport} disabled={exporting}>
-            <Download className="h-4 w-4 mr-2" />
-            {exporting ? "Exportando..." : "Exportar CSV"}
-          </Button>
+          {canWrite && (
+            <Button variant="outline" onClick={handleExport} disabled={exporting}>
+              <Download className="h-4 w-4 mr-2" />
+              {exporting ? "Exportando..." : "Exportar CSV"}
+            </Button>
+          )}
         </div>
 
         {/* Search + Filters */}

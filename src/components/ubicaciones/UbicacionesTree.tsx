@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Plus, Pencil, Trash2, ChevronRight, ChevronDown, Building2, Layers, LayoutGrid, Grid3X3, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,10 +44,12 @@ function SectorGrid({
   sectors,
   onEdit,
   onDelete,
+  canWrite,
 }: {
   sectors: TreeNode[];
   onEdit: (u: Ubicacion) => void;
   onDelete: (u: Ubicacion) => void;
+  canWrite: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-1.5 ml-6 mt-1 mb-1">
@@ -58,14 +61,16 @@ function SectorGrid({
           >
             <MapPin className="h-3 w-3 mr-1 text-muted-foreground" />
             {s.nombre}
-            <span className="ml-1 opacity-0 group-hover/sector:opacity-100 inline-flex gap-0.5 transition-opacity">
-              <button onClick={() => onEdit(s)} className="hover:text-foreground text-muted-foreground">
-                <Pencil className="h-3 w-3" />
-              </button>
-              <button onClick={() => onDelete(s)} className="hover:text-destructive text-muted-foreground">
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </span>
+            {canWrite && (
+              <span className="ml-1 opacity-0 group-hover/sector:opacity-100 inline-flex gap-0.5 transition-opacity">
+                <button onClick={() => onEdit(s)} className="hover:text-foreground text-muted-foreground">
+                  <Pencil className="h-3 w-3" />
+                </button>
+                <button onClick={() => onDelete(s)} className="hover:text-destructive text-muted-foreground">
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </span>
+            )}
           </Badge>
         </div>
       ))}
@@ -74,12 +79,13 @@ function SectorGrid({
 }
 
 function TreeItem({
-  node, onEdit, onDelete, onAddChild,
+  node, onEdit, onDelete, onAddChild, canWrite,
 }: {
   node: TreeNode;
   onEdit: (u: Ubicacion) => void;
   onDelete: (u: Ubicacion) => void;
   onAddChild: (parentId: string, tipo: UbicacionTipo) => void;
+  canWrite: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = TIPO_ICON[node.tipo];
@@ -111,27 +117,29 @@ function TreeItem({
         <span className="text-xs text-muted-foreground capitalize hidden sm:inline">
           {UBICACION_TIPOS.find(t => t.value === node.tipo)?.label}
         </span>
-        <div className="opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity">
-          {childTipo && (
-            <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onAddChild(node.id, childTipo)}>
-              <Plus className="h-3.5 w-3.5" />
+        {canWrite && (
+          <div className="opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity">
+            {childTipo && (
+              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onAddChild(node.id, childTipo)}>
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onEdit(node)}>
+              <Pencil className="h-3.5 w-3.5" />
             </Button>
-          )}
-          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => onEdit(node)}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive" onClick={() => onDelete(node)}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+            <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive" onClick={() => onDelete(node)}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
       {expanded && hasChildren && (
         isSectionWithSectors ? (
-          <SectorGrid sectors={node.children} onEdit={onEdit} onDelete={onDelete} />
+          <SectorGrid sectors={node.children} onEdit={onEdit} onDelete={onDelete} canWrite={canWrite} />
         ) : (
           <div className="ml-6 border-l border-border pl-2">
             {node.children.map((child) => (
-              <TreeItem key={child.id} node={child as TreeNode} onEdit={onEdit} onDelete={onDelete} onAddChild={onAddChild} />
+              <TreeItem key={child.id} node={child as TreeNode} onEdit={onEdit} onDelete={onDelete} onAddChild={onAddChild} canWrite={canWrite} />
             ))}
           </div>
         )
@@ -141,6 +149,8 @@ function TreeItem({
 }
 
 export default function UbicacionesTree() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("ubicaciones", "write");
   const { data: ubicaciones, isLoading } = useUbicaciones();
   const createMutation = useCreateUbicacion();
   const updateMutation = useUpdateUbicacion();
@@ -202,9 +212,11 @@ export default function UbicacionesTree() {
             Gestiona almacenes, pisos, bloques, secciones y sectores. Solo los sectores pueden asignarse a disfraces.
           </p>
         </div>
-        <Button onClick={() => openCreate(null, "almacen")}>
-          <Plus className="mr-2 h-4 w-4" /> Nuevo Almacén
-        </Button>
+        {canWrite && (
+          <Button onClick={() => openCreate(null, "almacen")}>
+            <Plus className="mr-2 h-4 w-4" /> Nuevo Almacén
+          </Button>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card">
@@ -231,6 +243,7 @@ export default function UbicacionesTree() {
                     onEdit={openEdit}
                     onDelete={setDeleteTarget}
                     onAddChild={openCreate}
+                    canWrite={canWrite}
                   />
                 ))}
               </div>

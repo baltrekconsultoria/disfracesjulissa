@@ -107,6 +107,7 @@ export function useCreateUser() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
       toast({ title: "Usuario creado correctamente" });
     },
     onError: (err: any) => {
@@ -128,6 +129,7 @@ export function useUpdateUser() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
       toast({ title: "Usuario actualizado" });
     },
     onError: (err: any) => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useUsers, useRoles, type UserRow } from "@/hooks/useUsers";
 import { useUpdateUser } from "@/hooks/useUsers";
 import AppLayout from "@/components/layout/AppLayout";
@@ -28,6 +29,8 @@ import ResetPasswordDialog from "@/components/usuarios/ResetPasswordDialog";
 export default function Usuarios() {
   const { data: users = [], isLoading } = useUsers();
   const { data: roles = [] } = useRoles();
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("usuarios", "write");
   const updateMutation = useUpdateUser();
 
   const [search, setSearch] = useState("");
@@ -96,10 +99,12 @@ export default function Usuarios() {
               Crear, editar y gestionar accesos al sistema
             </p>
           </div>
-          <Button onClick={openCreate}>
-            <UserPlus className="h-4 w-4" />
-            Nuevo Usuario
-          </Button>
+          {canWrite && (
+            <Button onClick={openCreate}>
+              <UserPlus className="h-4 w-4" />
+              Nuevo Usuario
+            </Button>
+          )}
         </div>
 
         {/* Filters */}
@@ -198,34 +203,38 @@ export default function Usuarios() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openEdit(u)}
-                          title="Editar"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openReset(u)}
-                          title="Resetear contraseña"
-                        >
-                          <KeyRound className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => toggleActivo(u)}
-                          title={u.activo ? "Desactivar" : "Reactivar"}
-                        >
-                          {u.activo ? (
-                            <UserX className="h-3.5 w-3.5 text-destructive" />
-                          ) : (
-                            <UserCheck className="h-3.5 w-3.5 text-primary" />
-                          )}
-                        </Button>
+                        {canWrite && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openEdit(u)}
+                              title="Editar"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openReset(u)}
+                              title="Resetear contraseña"
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => toggleActivo(u)}
+                              title={u.activo ? "Desactivar" : "Reactivar"}
+                            >
+                              {u.activo ? (
+                                <UserX className="h-3.5 w-3.5 text-destructive" />
+                              ) : (
+                                <UserCheck className="h-3.5 w-3.5 text-primary" />
+                              )}
+                            </Button>
+                          </>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

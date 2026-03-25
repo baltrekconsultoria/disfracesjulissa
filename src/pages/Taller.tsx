@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import {
   useTaller, useCreateOrdenTaller, useCompletarTaller, useIniciarTaller,
@@ -29,7 +30,7 @@ const ESTADO_COLORS: Record<string, string> = {
   completado: "bg-success/10 text-success border-success/20",
 };
 
-function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onClose: () => void }) {
+function DetalleOrdenTallerDialog({ orden, onClose, canWrite }: { orden: OrdenTaller; onClose: () => void; canWrite: boolean }) {
   const iniciar = useIniciarTaller();
   const completar = useCompletarTaller();
   const [comentarios, setComentarios] = useState(orden.comentarios || "");
@@ -97,7 +98,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       )}
 
       {/* PENDIENTE */}
-      {orden.estado === "pendiente" && (
+      {orden.estado === "pendiente" && canWrite && (
         <div className="flex flex-col items-center gap-3 py-4">
           <p className="text-sm text-muted-foreground">Esta orden está pendiente de reparación.</p>
           <Button onClick={handleIniciar} disabled={iniciar.isPending} className="w-full">
@@ -108,7 +109,7 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
       )}
 
       {/* EN_REPARACION */}
-      {orden.estado === "en_reparacion" && (
+      {orden.estado === "en_reparacion" && canWrite && (
         <>
           <div>
             <Label>Comentarios de reparación</Label>
@@ -163,6 +164,8 @@ function DetalleOrdenTallerDialog({ orden, onClose }: { orden: OrdenTaller; onCl
 }
 
 export default function Taller() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("taller", "write");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<OrdenTallerEstado | "">("");
   const [openNew, setOpenNew] = useState(false);
@@ -209,109 +212,111 @@ export default function Taller() {
             <Wrench className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold">Taller</h1>
           </div>
-          <Dialog open={openNew} onOpenChange={setOpenNew}>
-            <DialogTrigger asChild>
-              <Button><Plus className="h-4 w-4 mr-2" />Enviar a Taller</Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-lg">
-              <DialogHeader><DialogTitle>Enviar a Taller</DialogTitle></DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label>Disfraz</Label>
-                  <Input
-                    placeholder="Escanee QR o busque por SKU..."
-                    value={disfrazSearch}
-                    onChange={(e) => setDisfrazSearch(e.target.value)}
-                    onKeyDown={async (e) => {
-                      if (e.key !== "Enter") return;
-                      e.preventDefault();
-                      const scannedId = extractDisfrazIdFromScan(disfrazSearch);
-                      if (scannedId) {
-                        const disfraz = await fetchDisfrazById(scannedId);
-                        if (disfraz) {
-                          setForm({ ...form, disfraz_id: disfraz.id, pieza_id: "" });
-                          setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
-                        } else {
-                          toast.error("Disfraz no encontrado.");
+          {canWrite && (
+            <Dialog open={openNew} onOpenChange={setOpenNew}>
+              <DialogTrigger asChild>
+                <Button><Plus className="h-4 w-4 mr-2" />Enviar a Taller</Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <DialogHeader><DialogTitle>Enviar a Taller</DialogTitle></DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label>Disfraz</Label>
+                    <Input
+                      placeholder="Escanee QR o busque por SKU..."
+                      value={disfrazSearch}
+                      onChange={(e) => setDisfrazSearch(e.target.value)}
+                      onKeyDown={async (e) => {
+                        if (e.key !== "Enter") return;
+                        e.preventDefault();
+                        const scannedId = extractDisfrazIdFromScan(disfrazSearch);
+                        if (scannedId) {
+                          const disfraz = await fetchDisfrazById(scannedId);
+                          if (disfraz) {
+                            setForm({ ...form, disfraz_id: disfraz.id, pieza_id: "" });
+                            setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
+                          } else {
+                            toast.error("Disfraz no encontrado.");
+                          }
+                        } else if (disfrazResults?.data && disfrazResults.data.length === 1) {
+                          const d = disfrazResults.data[0];
+                          setForm({ ...form, disfraz_id: d.id, pieza_id: "" });
+                          setDisfrazSearch(`${d.sku} - ${d.nombre}`);
                         }
-                      } else if (disfrazResults?.data && disfrazResults.data.length === 1) {
-                        const d = disfrazResults.data[0];
-                        setForm({ ...form, disfraz_id: d.id, pieza_id: "" });
-                        setDisfrazSearch(`${d.sku} - ${d.nombre}`);
-                      }
-                    }}
-                  />
-                  {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
-                    <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
-                      {disfrazResults.data.map((d) => (
-                        <button key={d.id} className="w-full text-left px-3 py-2 hover:bg-muted text-sm" onClick={() => { setForm({ ...form, disfraz_id: d.id, pieza_id: "" }); setDisfrazSearch(`${d.sku} - ${d.nombre}`); }}>
-                          {d.sku} — {d.nombre}
-                        </button>
-                      ))}
+                      }}
+                    />
+                    {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
+                      <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
+                        {disfrazResults.data.map((d) => (
+                          <button key={d.id} className="w-full text-left px-3 py-2 hover:bg-muted text-sm" onClick={() => { setForm({ ...form, disfraz_id: d.id, pieza_id: "" }); setDisfrazSearch(`${d.sku} - ${d.nombre}`); }}>
+                            {d.sku} — {d.nombre}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {form.disfraz_id && piezas && piezas.length > 0 && (
+                    <div>
+                      <Label>Pieza (opcional)</Label>
+                      <Select value={form.pieza_id || "none"} onValueChange={(v) => setForm({ ...form, pieza_id: v === "none" ? "" : v })}>
+                        <SelectTrigger><SelectValue placeholder="Seleccionar pieza" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Sin pieza específica</SelectItem>
+                          {piezas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre_pieza} ({p.estado_pieza})</SelectItem>)}
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
-                </div>
-                {form.disfraz_id && piezas && piezas.length > 0 && (
                   <div>
-                    <Label>Pieza (opcional)</Label>
-                    <Select value={form.pieza_id || "none"} onValueChange={(v) => setForm({ ...form, pieza_id: v === "none" ? "" : v })}>
-                      <SelectTrigger><SelectValue placeholder="Seleccionar pieza" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Sin pieza específica</SelectItem>
-                        {piezas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre_pieza} ({p.estado_pieza})</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <Label>Fecha de Ingreso</Label>
+                    <Input type="datetime-local" value={form.fecha_ingreso} onChange={(e) => setForm({ ...form, fecha_ingreso: e.target.value })} />
                   </div>
-                )}
-                <div>
-                  <Label>Fecha de Ingreso</Label>
-                  <Input type="datetime-local" value={form.fecha_ingreso} onChange={(e) => setForm({ ...form, fecha_ingreso: e.target.value })} />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Tipo de Trabajo</Label>
+                      <Select value={form.tipo_trabajo} onValueChange={(v) => setForm({ ...form, tipo_trabajo: v as OrdenTallerTipoTrabajo })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {TALLER_TIPOS_TRABAJO.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Origen</Label>
+                      <Select value={form.origen} onValueChange={(v) => setForm({ ...form, origen: v as OrdenTallerOrigen })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {TALLER_ORIGENES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                   <div>
-                    <Label>Tipo de Trabajo</Label>
-                    <Select value={form.tipo_trabajo} onValueChange={(v) => setForm({ ...form, tipo_trabajo: v as OrdenTallerTipoTrabajo })}>
+                    <Label>Prioridad</Label>
+                    <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        {TALLER_TIPOS_TRABAJO.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                        {PRIORIDADES.map((p) => (
+                          <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <Label>Origen</Label>
-                    <Select value={form.origen} onValueChange={(v) => setForm({ ...form, origen: v as OrdenTallerOrigen })}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {TALLER_ORIGENES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <Label>Costo (S/) — opcional</Label>
+                    <Input type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
                   </div>
+                  <div>
+                    <Label>Comentarios / Descripción de Imperfección</Label>
+                    <Textarea value={form.comentarios} onChange={(e) => setForm({ ...form, comentarios: e.target.value })} placeholder="Describir la imperfección y el trabajo a realizar..." />
+                  </div>
+                  <Button className="w-full" onClick={handleSubmit} disabled={!form.disfraz_id || createOrden.isPending}>
+                    {createOrden.isPending ? "Enviando..." : "Enviar a Taller"}
+                  </Button>
                 </div>
-                <div>
-                  <Label>Prioridad</Label>
-                  <Select value={form.prioridad} onValueChange={(v) => setForm({ ...form, prioridad: v as OrdenPrioridad })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {PRIORIDADES.map((p) => (
-                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Costo (S/) — opcional</Label>
-                  <Input type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
-                </div>
-                <div>
-                  <Label>Comentarios / Descripción de Imperfección</Label>
-                  <Textarea value={form.comentarios} onChange={(e) => setForm({ ...form, comentarios: e.target.value })} placeholder="Describir la imperfección y el trabajo a realizar..." />
-                </div>
-                <Button className="w-full" onClick={handleSubmit} disabled={!form.disfraz_id || createOrden.isPending}>
-                  {createOrden.isPending ? "Enviando..." : "Enviar a Taller"}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
 
         <div className="flex gap-3 flex-wrap">
@@ -437,7 +442,7 @@ export default function Taller() {
           <DialogContent className="max-w-lg">
             <DialogHeader><DialogTitle>Detalle de Orden de Taller</DialogTitle></DialogHeader>
             {selectedOrden && (
-              <DetalleOrdenTallerDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} />
+              <DetalleOrdenTallerDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} canWrite={canWrite} />
             )}
           </DialogContent>
         </Dialog>

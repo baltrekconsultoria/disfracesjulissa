@@ -4,6 +4,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
   AlertTriangle, ImageIcon,
 } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -57,15 +58,21 @@ function SortableHeader({
   );
 }
 
-// Inline status selector with popover
+// Inline status selector with popover (or read-only badge)
 function InlineStatusSelect({
-  disfrazId, currentStatus, onChangeStatus,
+  disfrazId, currentStatus, onChangeStatus, readOnly,
 }: {
   disfrazId: string;
   currentStatus: DisfrazEstadoAlquiler;
   onChangeStatus: (id: string, estado: DisfrazEstadoAlquiler) => void;
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+
+  if (readOnly) {
+    return <EstadoAlquilerBadge estado={currentStatus} />;
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -92,6 +99,8 @@ function InlineStatusSelect({
 }
 
 export default function InventoryList() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("inventario", "write");
   // Filters
   const [page, setPage] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -195,9 +204,11 @@ export default function InventoryList() {
             )}
           </div>
         </div>
-        <Button onClick={handleCreate}>
-          <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
-        </Button>
+        {canWrite && (
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
+          </Button>
+        )}
       </div>
 
       {/* Filters row 1: search + quick filters */}
@@ -385,6 +396,7 @@ export default function InventoryList() {
                           disfrazId={d.id}
                           currentStatus={(d as any).estado_alquiler ?? "disponible"}
                           onChangeStatus={handleInlineStatusChange}
+                          readOnly={!canWrite}
                         />
                       </TableCell>
 
@@ -403,18 +415,20 @@ export default function InventoryList() {
                       {/* Actions */}
                       <TableCell>
                         <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost" size="sm"
-                                className="h-7 w-7 p-0"
-                                onClick={(e) => { e.stopPropagation(); handleEdit(d); }}
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Editar</TooltipContent>
-                          </Tooltip>
+                          {canWrite && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost" size="sm"
+                                  className="h-7 w-7 p-0"
+                                  onClick={(e) => { e.stopPropagation(); handleEdit(d); }}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Editar</TooltipContent>
+                            </Tooltip>
+                          )}
 
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -429,7 +443,7 @@ export default function InventoryList() {
                             <TooltipContent>Ver detalle</TooltipContent>
                           </Tooltip>
 
-                          {d.activo && (
+                          {canWrite && d.activo && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button

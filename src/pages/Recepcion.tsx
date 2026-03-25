@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
@@ -75,6 +76,8 @@ function useAlquilerActivoPorSKU(sku: string) {
 }
 
 export default function Recepcion() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission("recepcion", "write");
   const [categoriaFilter, setCategoriaFilter] = useState<"vestuario" | "muñeco">("vestuario");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");
@@ -139,6 +142,7 @@ export default function Recepcion() {
         </div>
 
         {/* Reception Form */}
+        {canWrite && (
         <Card className="border-primary/20">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
@@ -409,7 +413,7 @@ export default function Recepcion() {
             )}
           </CardContent>
         </Card>
-
+        )}
         {/* History */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

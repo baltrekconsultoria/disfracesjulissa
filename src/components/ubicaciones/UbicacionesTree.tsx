@@ -135,7 +135,7 @@ function TreeItem({
       </div>
       {expanded && hasChildren && (
         isSectionWithSectors ? (
-          <SectorGrid sectors={node.children} onEdit={onEdit} onDelete={onDelete} />
+          <SectorGrid sectors={node.children} onEdit={onEdit} onDelete={onDelete} canWrite={canWrite} />
         ) : (
           <div className="ml-6 border-l border-border pl-2">
             {node.children.map((child) => (

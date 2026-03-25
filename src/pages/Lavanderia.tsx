@@ -353,6 +353,7 @@ export default function Lavanderia() {
             </DialogContent>
           </Dialog>
           )}
+        </div>
 
         <div className="flex gap-3 flex-wrap">
           <Select value={estadoFilter || "all"} onValueChange={(v) => { setEstadoFilter(v === "all" ? "" : v as OrdenLavanderiaEstado); setPage(0); }}>

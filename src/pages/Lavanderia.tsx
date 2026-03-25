@@ -483,7 +483,7 @@ export default function Lavanderia() {
           <DialogContent className="max-w-lg">
             <DialogHeader><DialogTitle>Detalle de Orden de Lavandería</DialogTitle></DialogHeader>
             {selectedOrden && (
-              <DetalleOrdenDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} />
+              <DetalleOrdenDialog orden={selectedOrden} onClose={() => setSelectedOrden(null)} canWrite={canWrite} />
             )}
           </DialogContent>
         </Dialog>

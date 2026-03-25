@@ -1,9 +1,10 @@
 import { useState, useCallback, KeyboardEvent } from "react";
-import { usePermissions } from "@/hooks/usePermissions";
+import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
   AlertTriangle, ImageIcon,
 } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

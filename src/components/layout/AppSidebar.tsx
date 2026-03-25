@@ -29,7 +29,8 @@ const NAV_ITEMS: NavItem[] = [
   { icon: QrCode, label: "Trazabilidad QR", href: "/trazabilidad", disabled: false },
 ];
 
-export default function AppSidebar() {
+/** Reusable sidebar content – used both in desktop aside and mobile sheet */
+export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, signOut } = useAuth();
@@ -41,14 +42,14 @@ export default function AppSidebar() {
   };
 
   const visibleItems = NAV_ITEMS.filter((item) => {
-    if (item.disabled) return true; // show disabled items
-    if (!item.module) return true; // no module restriction
+    if (item.disabled) return true;
+    if (!item.module) return true;
     if (loading) return false;
     return canAccess(item.module);
   });
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
+    <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-3 px-6 border-b border-sidebar-border">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground font-display font-bold text-lg">
           J
@@ -65,7 +66,12 @@ export default function AppSidebar() {
             key={item.label}
             type="button"
             disabled={item.disabled}
-            onClick={() => !item.disabled && navigate(item.href)}
+            onClick={() => {
+              if (!item.disabled) {
+                navigate(item.href);
+                onNavigate?.();
+              }
+            }}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors text-left",
               item.disabled
@@ -98,6 +104,15 @@ export default function AppSidebar() {
         </Button>
         <p className="text-[10px] text-sidebar-foreground/30">v1.0 · Inventario</p>
       </div>
+    </div>
+  );
+}
+
+/** Desktop-only fixed sidebar */
+export default function AppSidebar() {
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 hidden md:flex w-64 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
+      <SidebarContent />
     </aside>
   );
 }

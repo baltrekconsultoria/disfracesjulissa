@@ -1,56 +1,36 @@
 
 
-## Plan: Corregir escaneo QR en modulo de Inventario
+## Plan: Corregir deteccion de QR scan para formatos sin URL y sin guiones
 
-### Diagnostico
+### Problema
+El scanner industrial esta leyendo el QR y el campo recibe `disfraz-f1d98d012787434f92d37153b251dcc0` — sin el prefijo URL (`https://disfracesjulissa.lovable.app/`) y con el UUID sin guiones. El regex actual solo detecta `/disfraz/{uuid-con-guiones}`, por lo que no hace match y el texto se usa como busqueda textual, devolviendo 0 resultados.
 
-El campo de busqueda solo detecta QR al presionar Enter (`onKeyDown`). Los escaneres industriales envian la URL como pulsaciones de teclado + Enter, pero hay dos problemas:
-
-1. **El campo no tiene autofocus** — si el operador no toca el campo antes de escanear, el input del scanner va a "ninguna parte"
-2. **Solo detecta en Enter** — si el scanner envia un salto de linea distinto o el input pierde foco entre caracteres, no se procesa
-3. **En movil con camara** — el QR abre la URL directamente en el navegador, navegando a `/disfraz/{uuid}` que ya funciona via `DisfrazPage`
+### Nota sobre DJ-000044
+El QR escaneado contiene el ID `f1d98d01-2787-434f-92d3-7153b251dcc0` que corresponde a **DJ-000046** (OSO CREMA CUTE MUJER), no a DJ-000044. La etiqueta fisica puede estar pegada en el disfraz equivocado.
 
 ### Solucion
 
-**Archivo: `src/components/inventory/InventoryList.tsx`**
+**Archivo: `src/hooks/useScannerInput.ts`**
 
-1. **Autofocus** en el campo de busqueda al montar el componente (`autoFocus` o `useRef` + `focus()`)
-2. **Deteccion en `onChange`** ademas de `onKeyDown` — cuando el valor del input contiene una URL de disfraz completa (regex match), procesarla automaticamente sin esperar Enter. Usar un pequeño timeout (~300ms) para esperar que el scanner termine de escribir la URL completa antes de actuar
-3. **Limpiar el campo** inmediatamente al detectar un QR scan para evitar que el debounce de busqueda filtre por la URL
+Ampliar la funcion `extractDisfrazIdFromScan` para detectar 3 formatos:
 
-### Cambio tecnico
+1. **URL completa**: `https://disfracesjulissa.lovable.app/disfraz/f1d98d01-2787-434f-92d3-7153b251dcc0` (actual)
+2. **Path con guiones**: `disfraz-f1d98d01-2787-434f-92d3-7153b251dcc0`
+3. **Path sin guiones en UUID**: `disfraz-f1d98d012787434f92d37153b251dcc0`
 
-```
-// En InventoryList.tsx:
-// 1. Agregar ref al input con autoFocus
-const searchRef = useRef<HTMLInputElement>(null);
+Agregar funcion auxiliar que inserta guiones en un hex de 32 chars para formar UUID estandar (`8-4-4-4-12`).
 
-// 2. En onChange, detectar URL de QR automaticamente
-const handleSearchChange = (value: string) => {
-  setSearchInput(value);
-  setPage(0);
-  // Detectar QR URL sin esperar Enter
-  const disfrazId = extractDisfrazIdFromScan(value);
-  if (disfrazId) {
-    // Procesar scan automaticamente
-    procesarScan(disfrazId);
-  }
-};
+```typescript
+// Nuevo regex mas flexible
+const DISFRAZ_PATTERN = /disfraz[\/-]([0-9a-f\-]{32,36})/i;
 
-// 3. Extraer logica de scan a funcion reutilizable
-async function procesarScan(disfrazId: string) {
-  setSearchInput("");
-  const { data, error } = await supabase...
-  if (data) setDetailDisfraz(data);
-  else toast.error("No se encontro el disfraz");
+function toUUID(hex: string): string {
+  const clean = hex.replace(/-/g, "");
+  if (clean.length !== 32) return hex;
+  return `${clean.slice(0,8)}-${clean.slice(8,12)}-${clean.slice(12,16)}-${clean.slice(16,20)}-${clean.slice(20)}`;
 }
 ```
 
 ### Archivo a modificar
-- `src/components/inventory/InventoryList.tsx` — autofocus + deteccion automatica de QR en onChange
-
-### Resultado
-- El scanner industrial funciona aunque el operador no presione el campo primero (autofocus)
-- La deteccion es automatica al pegar o escribir una URL de QR, sin depender exclusivamente del Enter
-- Funciona tanto con data existente como con registros futuros
+- `src/hooks/useScannerInput.ts`
 

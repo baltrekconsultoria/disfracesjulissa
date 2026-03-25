@@ -142,6 +142,7 @@ export default function Recepcion() {
         </div>
 
         {/* Reception Form */}
+        {canWrite && (
         <Card className="border-primary/20">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">

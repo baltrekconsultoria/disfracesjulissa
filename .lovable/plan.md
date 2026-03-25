@@ -1,36 +1,39 @@
 
 
-## Plan: Corregir deteccion de QR scan para formatos sin URL y sin guiones
+## Plan: Sincronizar estado "alquilado" entre Inventario y Recepcion
 
 ### Problema
-El scanner industrial esta leyendo el QR y el campo recibe `disfraz-f1d98d012787434f92d37153b251dcc0` — sin el prefijo URL (`https://disfracesjulissa.lovable.app/`) y con el UUID sin guiones. El regex actual solo detecta `/disfraz/{uuid-con-guiones}`, por lo que no hace match y el texto se usa como busqueda textual, devolviendo 0 resultados.
 
-### Nota sobre DJ-000044
-El QR escaneado contiene el ID `f1d98d01-2787-434f-92d3-7153b251dcc0` que corresponde a **DJ-000046** (OSO CREMA CUTE MUJER), no a DJ-000044. La etiqueta fisica puede estar pegada en el disfraz equivocado.
+Algunos disfraces tienen `estado_alquiler = 'alquilado'` en la tabla `disfraces` pero no tienen un registro correspondiente en la tabla `alquileres` con estado "activo". El modulo de Recepcion consulta la tabla `alquileres`, por lo que esos disfraces no aparecen.
 
-### Solucion
+### Solucion en 2 partes
 
-**Archivo: `src/hooks/useScannerInput.ts`**
+**1. Corregir data existente**
 
-Ampliar la funcion `extractDisfrazIdFromScan` para detectar 3 formatos:
+Consultar todos los disfraces con `estado_alquiler = 'alquilado'` que no tengan un alquiler activo en la tabla `alquileres`. Para cada uno, insertar un registro de alquiler con un "CLIENTE MOSTRADOR" generico (crearlo si no existe) y estado "activo".
 
-1. **URL completa**: `https://disfracesjulissa.lovable.app/disfraz/f1d98d01-2787-434f-92d3-7153b251dcc0` (actual)
-2. **Path con guiones**: `disfraz-f1d98d01-2787-434f-92d3-7153b251dcc0`
-3. **Path sin guiones en UUID**: `disfraz-f1d98d012787434f92d37153b251dcc0`
-
-Agregar funcion auxiliar que inserta guiones en un hex de 32 chars para formar UUID estandar (`8-4-4-4-12`).
-
-```typescript
-// Nuevo regex mas flexible
-const DISFRAZ_PATTERN = /disfraz[\/-]([0-9a-f\-]{32,36})/i;
-
-function toUUID(hex: string): string {
-  const clean = hex.replace(/-/g, "");
-  if (clean.length !== 32) return hex;
-  return `${clean.slice(0,8)}-${clean.slice(8,12)}-${clean.slice(12,16)}-${clean.slice(16,20)}-${clean.slice(20)}`;
-}
+```text
+disfraces (estado_alquiler = 'alquilado')
+    ↓ LEFT JOIN alquileres (estado = 'activo')
+    ↓ WHERE alquileres.id IS NULL
+    → INSERT alquileres (cliente = CLIENTE MOSTRADOR, estado = activo)
 ```
 
-### Archivo a modificar
-- `src/hooks/useScannerInput.ts`
+**2. Prevenir inconsistencias futuras**
+
+Modificar `src/components/inventory/DisfrazDetail.tsx` (o cualquier componente que permita cambiar el estado a "alquilado" fuera del formulario de alta) para que **siempre** requiera seleccionar un cliente y cree automaticamente el registro de alquiler, igual que ya hace `DisfrazForm.tsx`.
+
+Verificar que no exista ninguna ruta en el codigo que permita poner `estado_alquiler = 'alquilado'` sin crear el registro en `alquileres`.
+
+### Cambios
+
+| Accion | Detalle |
+|--------|---------|
+| Insertar datos | Crear "CLIENTE MOSTRADOR" si no existe, luego insertar alquileres faltantes |
+| `src/components/inventory/DisfrazDetail.tsx` | Verificar/proteger cambio de estado a "alquilado" para que siempre cree alquiler |
+
+### Resultado
+
+- Todos los disfraces con estado "alquilado" apareceran en Recepcion inmediatamente
+- Cualquier cambio futuro a "alquilado" creara automaticamente el registro de alquiler
 

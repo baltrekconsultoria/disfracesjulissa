@@ -1,39 +1,79 @@
 
 
-## Plan: Sincronizar estado "alquilado" entre Inventario y Recepcion
+## Plan: Trigger de base de datos para sincronizar alquileres automaticamente
 
-### Problema
+### Problema raiz
 
-Algunos disfraces tienen `estado_alquiler = 'alquilado'` en la tabla `disfraces` pero no tienen un registro correspondiente en la tabla `alquileres` con estado "activo". El modulo de Recepcion consulta la tabla `alquileres`, por lo que esos disfraces no aparecen.
+La creacion del registro en `alquileres` depende de codigo React del lado del cliente (lineas 249-262 de DisfrazForm.tsx). Si el `cliente_id` no esta seteado, si hay un error de red, o si el estado se cambia por otra ruta, el registro de alquiler **nunca se crea** y el disfraz no aparece en Recepcion. Esto es fragil y se rompe repetidamente.
 
-### Solucion en 2 partes
+### Solucion: Trigger en base de datos (a prueba de fallos)
 
-**1. Corregir data existente**
+Crear un trigger PostgreSQL en la tabla `disfraces` que, cada vez que `estado_alquiler` cambie a `'alquilado'`, verifique si ya existe un alquiler activo. Si no existe, lo crea automaticamente con un "CLIENTE MOSTRADOR" generico.
 
-Consultar todos los disfraces con `estado_alquiler = 'alquilado'` que no tengan un alquiler activo en la tabla `alquileres`. Para cada uno, insertar un registro de alquiler con un "CLIENTE MOSTRADOR" generico (crearlo si no existe) y estado "activo".
-
-```text
-disfraces (estado_alquiler = 'alquilado')
-    ↓ LEFT JOIN alquileres (estado = 'activo')
-    ↓ WHERE alquileres.id IS NULL
-    → INSERT alquileres (cliente = CLIENTE MOSTRADOR, estado = activo)
-```
-
-**2. Prevenir inconsistencias futuras**
-
-Modificar `src/components/inventory/DisfrazDetail.tsx` (o cualquier componente que permita cambiar el estado a "alquilado" fuera del formulario de alta) para que **siempre** requiera seleccionar un cliente y cree automaticamente el registro de alquiler, igual que ya hace `DisfrazForm.tsx`.
-
-Verificar que no exista ninguna ruta en el codigo que permita poner `estado_alquiler = 'alquilado'` sin crear el registro en `alquileres`.
+Esto garantiza que **sin importar como se cambie el estado** (formulario, edicion directa, otro modulo), el alquiler siempre existira.
 
 ### Cambios
 
-| Accion | Detalle |
-|--------|---------|
-| Insertar datos | Crear "CLIENTE MOSTRADOR" si no existe, luego insertar alquileres faltantes |
-| `src/components/inventory/DisfrazDetail.tsx` | Verificar/proteger cambio de estado a "alquilado" para que siempre cree alquiler |
+**1. Migracion SQL — Crear trigger `sync_disfraz_alquiler`**
+
+```sql
+-- Asegurar que CLIENTE MOSTRADOR existe
+INSERT INTO clientes (nombre, notas)
+SELECT 'CLIENTE MOSTRADOR', 'Cliente generico para alquileres sin cliente asignado'
+WHERE NOT EXISTS (SELECT 1 FROM clientes WHERE nombre = 'CLIENTE MOSTRADOR');
+
+-- Backfill: crear alquileres faltantes para TODA la data actual
+INSERT INTO alquileres (disfraz_id, cliente_id, estado, notas)
+SELECT d.id, c.id, 'activo', 'Auto-creado por sincronizacion'
+FROM disfraces d
+CROSS JOIN clientes c
+WHERE c.nombre = 'CLIENTE MOSTRADOR'
+  AND d.estado_alquiler = 'alquilado'
+  AND d.activo = true
+  AND NOT EXISTS (
+    SELECT 1 FROM alquileres a
+    WHERE a.disfraz_id = d.id AND a.estado IN ('activo', 'reservado')
+  );
+
+-- Funcion trigger
+CREATE OR REPLACE FUNCTION sync_disfraz_alquiler()
+RETURNS trigger LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = 'public' AS $$
+BEGIN
+  IF NEW.estado_alquiler = 'alquilado'
+     AND (OLD.estado_alquiler IS DISTINCT FROM 'alquilado')
+     AND NOT EXISTS (
+       SELECT 1 FROM alquileres
+       WHERE disfraz_id = NEW.id AND estado IN ('activo','reservado')
+     )
+  THEN
+    INSERT INTO alquileres (disfraz_id, cliente_id, estado, notas)
+    SELECT NEW.id, id, 'activo', 'Auto-creado por trigger'
+    FROM clientes WHERE nombre = 'CLIENTE MOSTRADOR' LIMIT 1;
+  END IF;
+  RETURN NEW;
+END $$;
+
+-- Trigger
+DROP TRIGGER IF EXISTS trg_sync_disfraz_alquiler ON disfraces;
+CREATE TRIGGER trg_sync_disfraz_alquiler
+  AFTER INSERT OR UPDATE OF estado_alquiler ON disfraces
+  FOR EACH ROW EXECUTE FUNCTION sync_disfraz_alquiler();
+```
+
+**2. Codigo React (sin cambios criticos)**
+
+El codigo existente en `DisfrazForm.tsx` (lineas 249-262) seguira funcionando normalmente cuando hay cliente seleccionado. El trigger actua como **red de seguridad**: si el codigo del cliente crea el alquiler primero, el trigger detecta que ya existe y no duplica. Si el codigo falla o no tiene cliente, el trigger lo crea con CLIENTE MOSTRADOR.
 
 ### Resultado
 
-- Todos los disfraces con estado "alquilado" apareceran en Recepcion inmediatamente
-- Cualquier cambio futuro a "alquilado" creara automaticamente el registro de alquiler
+- DJ-000295 y cualquier otro disfraz inconsistente se corrige inmediatamente con el backfill
+- Cualquier cambio futuro a "alquilado" (desde cualquier parte del sistema) siempre tendra su alquiler activo
+- El modulo de Recepcion mostrara todos los disfraces alquilados sin excepcion
+
+### Archivos
+| Tipo | Detalle |
+|------|---------|
+| Migracion SQL | Backfill + funcion + trigger |
+| Codigo React | Sin cambios necesarios |
 

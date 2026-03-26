@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
   const [roleId, setRoleId] = useState<string>("");
   const [permissionIds, setPermissionIds] = useState<string[]>([]);
   const [useCustomPerms, setUseCustomPerms] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Load role permissions when role changes
   const { data: rolePermIds = [] } = useRolePermissions(roleId || null);
@@ -177,12 +179,23 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
                     ? "Nueva contraseña (vacío = sin cambio)"
                     : "Contraseña *"}
                 </Label>
-                <Input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                />
+                <div className="relative">
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -62,13 +62,9 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
-  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    const value = (e.target as HTMLInputElement).value.trim();
+  const handleScanDetect = useCallback(async (value: string) => {
     const disfrazId = extractDisfrazIdFromScan(value);
     if (!disfrazId) return;
-
-    e.preventDefault();
     try {
       const disfraz = await fetchDisfrazById(disfrazId);
       if (disfraz) {
@@ -84,6 +80,22 @@ export default function Movimientos() {
       setSearchInput("");
     }
   }, []);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchInput(value);
+    setPage(0);
+    const disfrazId = extractDisfrazIdFromScan(value);
+    if (disfrazId) {
+      setTimeout(() => handleScanDetect(value), 200);
+    }
+  }, [handleScanDetect]);
+
+  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    const value = (e.target as HTMLInputElement).value.trim();
+    e.preventDefault();
+    await handleScanDetect(value);
+  }, [handleScanDetect]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -123,8 +135,9 @@ export default function Movimientos() {
             <Input
               placeholder="Buscar por disfraz, SKU o escanear QR..."
               value={searchInput}
-              onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+              onChange={(e) => handleSearchChange(e.target.value)}
               onKeyDown={handleSearchKeyDown}
+              autoFocus
               className="pl-10"
             />
           </div>

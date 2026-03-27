@@ -190,7 +190,7 @@ export default function InventoryList() {
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(qrScannerValue || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(qrScanner.value || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">

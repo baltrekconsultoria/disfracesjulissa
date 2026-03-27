@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
@@ -103,8 +103,8 @@ export default function InventoryList() {
   const canWrite = hasPermission("inventario", "write");
   // Filters
   const [page, setPage] = useState(0);
-  const [searchInput, setSearchInput] = useState("");
-  const search = useDebounce(searchInput, 350);
+  // qrScanner.value is the single source of truth for the search input
+  const search = useDebounce(qrScannerValue, 350);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
   
   const [estadoAlquilerFilter, setEstadoAlquilerFilter] = useState<DisfrazEstadoAlquiler | "">("");
@@ -156,20 +156,16 @@ export default function InventoryList() {
       }
       setDetailDisfraz(d as unknown as Disfraz);
     }, []),
-    onFallbackEnter: useCallback((val: string) => {
-      setSearchInput(val);
+    onFallbackEnter: useCallback(() => {
       setPage(0);
     }, []),
     autoFocus: true,
   });
 
-  // Sync scanner value to search
-  const handleSearchChange = useCallback((value: string) => {
-    setSearchInput(value);
+  // Reset pagination when search value changes
+  useEffect(() => {
     setPage(0);
-    // Also feed to QR scanner
-    qrScanner.setValue(value);
-  }, [qrScanner]);
+  }, [qrScannerValue]);
 
   const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
     updateDisfraz.mutate({ id, estado_alquiler: estado } as any);
@@ -189,11 +185,11 @@ export default function InventoryList() {
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
   const resetFilters = () => {
-    setSearchInput(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
+    qrScanner.setValue(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(searchInput || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(qrScannerValue || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -222,12 +218,8 @@ export default function InventoryList() {
         <div className="relative flex-1 min-w-[260px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            ref={qrScanner.ref}
+            {...qrScanner.inputProps}
             placeholder="Buscar SKU, nombre o escanear QR..."
-            value={searchInput}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            onKeyDown={qrScanner.inputProps.onKeyDown}
-            autoFocus
             className="pl-9"
           />
         </div>

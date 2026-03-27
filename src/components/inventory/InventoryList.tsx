@@ -120,6 +120,33 @@ export default function InventoryList() {
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
 
+  // QR Scanner — single source of truth for search input
+  const qrScanner = useQRScanner({
+    onDetected: useCallback(async (disfrazId: string) => {
+      const { data: d, error } = await supabase
+        .from("disfraces")
+        .select("*, ubicaciones(path, nombre)")
+        .eq("id", disfrazId)
+        .maybeSingle();
+      if (error || !d) {
+        toast.error("No se encontró el disfraz escaneado");
+        return;
+      }
+      setDetailDisfraz(d as unknown as Disfraz);
+    }, []),
+    onFallbackEnter: useCallback(() => {
+      setPage(0);
+    }, []),
+    autoFocus: true,
+  });
+
+  const search = useDebounce(qrScanner.value, 350);
+
+  // Reset pagination when search value changes
+  useEffect(() => {
+    setPage(0);
+  }, [qrScanner.value]);
+
   // Data
   const { data: ubicaciones } = useUbicaciones();
   const cuartos = ubicaciones?.filter((u) => u.tipo === "sector") ?? [];
@@ -140,33 +167,6 @@ export default function InventoryList() {
   const reactivate = useReactivateDisfraz();
   const updateDisfraz = useUpdateDisfraz();
   const totalPages = Math.ceil((data?.count ?? 0) / PAGE_SIZE);
-
-  const qrScanner = useQRScanner({
-    onDetected: useCallback(async (disfrazId: string) => {
-      const { data: d, error } = await supabase
-        .from("disfraces")
-        .select("*, ubicaciones(path, nombre)")
-        .eq("id", disfrazId)
-        .maybeSingle();
-      if (error || !d) {
-        toast.error("No se encontró el disfraz escaneado");
-        return;
-      }
-      setDetailDisfraz(d as unknown as Disfraz);
-    }, []),
-    onFallbackEnter: useCallback(() => {
-      setPage(0);
-    }, []),
-    autoFocus: true,
-  });
-
-  // Single source of truth: debounce qrScanner.value for text search
-  const search = useDebounce(qrScanner.value, 350);
-
-  // Reset pagination when search value changes
-  useEffect(() => {
-    setPage(0);
-  }, [qrScanner.value]);
 
   const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
     updateDisfraz.mutate({ id, estado_alquiler: estado } as any);

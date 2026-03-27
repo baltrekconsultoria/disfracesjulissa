@@ -225,7 +225,22 @@ export default function Taller() {
                     <Input
                       placeholder="Escanee QR o busque por SKU..."
                       value={disfrazSearch}
-                      onChange={(e) => setDisfrazSearch(e.target.value)}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setDisfrazSearch(v);
+                        const scannedId = extractDisfrazIdFromScan(v);
+                        if (scannedId) {
+                          setTimeout(async () => {
+                            const disfraz = await fetchDisfrazById(scannedId);
+                            if (disfraz) {
+                              setForm({ ...form, disfraz_id: disfraz.id, pieza_id: "" });
+                              setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
+                            } else {
+                              toast.error("Disfraz no encontrado.");
+                            }
+                          }, 200);
+                        }
+                      }}
                       onKeyDown={async (e) => {
                         if (e.key !== "Enter") return;
                         e.preventDefault();
@@ -333,7 +348,25 @@ export default function Taller() {
               className="pl-9 pr-9"
               placeholder="Escanear QR o buscar SKU..."
               value={scanInput}
-              onChange={(e) => setScanInput(e.target.value)}
+              autoFocus
+              onChange={(e) => {
+                const v = e.target.value;
+                setScanInput(v);
+                const scannedId = extractDisfrazIdFromScan(v);
+                if (scannedId) {
+                  setTimeout(async () => {
+                    const disfraz = await fetchDisfrazById(scannedId);
+                    if (disfraz) {
+                      setScanFilter(disfraz.id);
+                      setScanLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+                      setScanInput("");
+                      setPage(0);
+                    } else {
+                      toast.error("Disfraz no encontrado");
+                    }
+                  }, 200);
+                }
+              }}
               onKeyDown={async (e) => {
                 if (e.key !== "Enter" || !scanInput.trim()) return;
                 e.preventDefault();

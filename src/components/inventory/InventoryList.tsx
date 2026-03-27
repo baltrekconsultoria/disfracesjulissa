@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
@@ -28,7 +28,7 @@ import type {
   SortColumn, SortDirection,
 } from "@/hooks/useDisfraces";
 import { cn } from "@/lib/utils";
-import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { useQRScanner } from "@/hooks/useQRScanner";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -143,45 +143,33 @@ export default function InventoryList() {
   const updateDisfraz = useUpdateDisfraz();
   const totalPages = Math.ceil((data?.count ?? 0) / PAGE_SIZE);
 
-  const searchRef = useRef<HTMLInputElement>(null);
-  const scanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const qrScanner = useQRScanner({
+    onDetected: useCallback(async (disfrazId: string) => {
+      const { data: d, error } = await supabase
+        .from("disfraces")
+        .select("*, ubicaciones(path, nombre)")
+        .eq("id", disfrazId)
+        .maybeSingle();
+      if (error || !d) {
+        toast.error("No se encontró el disfraz escaneado");
+        return;
+      }
+      setDetailDisfraz(d as unknown as Disfraz);
+    }, []),
+    onFallbackEnter: useCallback((val: string) => {
+      setSearchInput(val);
+      setPage(0);
+    }, []),
+    autoFocus: true,
+  });
 
-  // Autofocus search field for scanner support
-  useEffect(() => {
-    searchRef.current?.focus();
-  }, []);
-
-  const procesarScan = useCallback(async (disfrazId: string) => {
-    setSearchInput("");
-    const { data: d, error } = await supabase
-      .from("disfraces")
-      .select("*, ubicaciones(path, nombre)")
-      .eq("id", disfrazId)
-      .maybeSingle();
-
-    if (error || !d) {
-      toast.error("No se encontró el disfraz escaneado");
-      return;
-    }
-    setDetailDisfraz(d as unknown as Disfraz);
-  }, []);
-
+  // Sync scanner value to search
   const handleSearchChange = useCallback((value: string) => {
     setSearchInput(value);
     setPage(0);
-
-    // Clear any pending scan detection
-    if (scanTimeoutRef.current) clearTimeout(scanTimeoutRef.current);
-
-    // Check for QR URL pattern
-    const disfrazId = extractDisfrazIdFromScan(value);
-    if (disfrazId) {
-      // Small delay to let scanner finish typing
-      scanTimeoutRef.current = setTimeout(() => {
-        procesarScan(disfrazId);
-      }, 200);
-    }
-  }, [procesarScan]);
+    // Also feed to QR scanner
+    qrScanner.setValue(value);
+  }, [qrScanner]);
 
   const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
     updateDisfraz.mutate({ id, estado_alquiler: estado } as any);
@@ -234,10 +222,11 @@ export default function InventoryList() {
         <div className="relative flex-1 min-w-[260px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            ref={searchRef}
+            ref={qrScanner.ref}
             placeholder="Buscar SKU, nombre o escanear QR..."
             value={searchInput}
             onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={qrScanner.inputProps.onKeyDown}
             autoFocus
             className="pl-9"
           />

@@ -159,7 +159,43 @@ export default function Recepcion() {
                   <Input
                     placeholder="Escanee QR o ingrese SKU..."
                     value={searchSKU}
-                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazEscaneado(null); }}
+                    autoFocus
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSearchSKU(v);
+                      setDisfrazEscaneado(null);
+                      // Auto-detect QR on change
+                      const scannedId = extractDisfrazIdFromScan(v);
+                      if (scannedId) {
+                        setTimeout(async () => {
+                          const disfraz = await fetchDisfrazById(scannedId);
+                          if (disfraz) {
+                            const { data: alquileres } = await supabase
+                              .from("alquileres")
+                              .select("*, clientes(nombre, dni, telefono)")
+                              .eq("disfraz_id", scannedId)
+                              .in("estado", ["activo", "reservado"])
+                              .limit(1);
+                            const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                            let ultimoAlquiler = null;
+                            if (!alquilerActivo) {
+                              const { data: ultimo } = await supabase
+                                .from("alquileres")
+                                .select("*, clientes(nombre, dni, telefono)")
+                                .eq("disfraz_id", scannedId)
+                                .order("updated_at", { ascending: false })
+                                .limit(1);
+                              ultimoAlquiler = ultimo?.[0] || null;
+                            }
+                            setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                            setSearchSKU("");
+                          } else {
+                            toast.error("Disfraz no encontrado.");
+                            setSearchSKU("");
+                          }
+                        }, 200);
+                      }
+                    }}
                     onKeyDown={async (e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
@@ -167,17 +203,13 @@ export default function Recepcion() {
                       if (scannedId) {
                         const disfraz = await fetchDisfrazById(scannedId);
                         if (disfraz) {
-                          // Always fetch active rental + last rental for context
                           const { data: alquileres } = await supabase
                             .from("alquileres")
                             .select("*, clientes(nombre, dni, telefono)")
                             .eq("disfraz_id", scannedId)
                             .in("estado", ["activo", "reservado"])
                             .limit(1);
-                          
                           const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
-                          
-                          // Also fetch last rental for context
                           let ultimoAlquiler = null;
                           if (!alquilerActivo) {
                             const { data: ultimo } = await supabase
@@ -188,8 +220,6 @@ export default function Recepcion() {
                               .limit(1);
                             ultimoAlquiler = ultimo?.[0] || null;
                           }
-                          
-                          // Always show info card first
                           setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
                           setSearchSKU("");
                         } else {
@@ -229,7 +259,6 @@ export default function Recepcion() {
                       </div>
                     </div>
 
-                    {/* Active rental info + action button */}
                     {disfrazEscaneado.alquilerActivo && (
                       <div className="border-t border-warning/20 pt-2 space-y-2">
                         <p className="text-xs font-medium text-muted-foreground">Alquiler activo:</p>
@@ -259,7 +288,6 @@ export default function Recepcion() {
                       </div>
                     )}
 
-                    {/* No active rental — show last rental for context */}
                     {!disfrazEscaneado.alquilerActivo && disfrazEscaneado.ultimoAlquiler && (
                       <div className="border-t border-info/20 pt-2 space-y-1">
                         <p className="text-xs font-medium text-muted-foreground">Último alquiler:</p>

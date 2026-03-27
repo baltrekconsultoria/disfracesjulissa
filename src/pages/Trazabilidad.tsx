@@ -77,7 +77,26 @@ export default function Trazabilidad() {
           <Input
             placeholder="Escanee QR o ingrese SKU (ej: DJ-000001)..."
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setSelectedId(null); }}
+            autoFocus
+            onChange={(e) => {
+              const v = e.target.value;
+              setSearch(v);
+              setSelectedId(null);
+              const scannedId = extractDisfrazIdFromScan(v);
+              if (scannedId) {
+                setTimeout(async () => {
+                  const disfraz = await fetchDisfrazById(scannedId);
+                  if (disfraz) {
+                    setSelectedId(disfraz.id);
+                    setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+                    setSearch(disfraz.sku);
+                  } else {
+                    toast.error("Disfraz no encontrado.");
+                    setSearch("");
+                  }
+                }, 200);
+              }
+            }}
             onKeyDown={async (e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();

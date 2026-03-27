@@ -153,16 +153,14 @@ export default function Recepcion() {
           </CardHeader>
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
-              <div>
-                <Label>Buscar por SKU o escanear QR</Label>
-                <RecepcionScanInput
-                  searchSKU={searchSKU}
-                  setSearchSKU={setSearchSKU}
-                  setDisfrazEscaneado={setDisfrazEscaneado}
-                  resultados={resultados}
-                  handleSelectAlquiler={handleSelectAlquiler}
-                />
-              </div>
+              <RecepcionScanSection
+                searchSKU={searchSKU}
+                setSearchSKU={setSearchSKU}
+                setDisfrazEscaneado={setDisfrazEscaneado}
+                disfrazEscaneado={disfrazEscaneado}
+                resultados={resultados}
+                handleSelectAlquiler={handleSelectAlquiler}
+              />
 
                 {/* Info card for scanned disfraz */}
                 {disfrazEscaneado && (

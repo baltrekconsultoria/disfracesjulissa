@@ -103,8 +103,6 @@ export default function InventoryList() {
   const canWrite = hasPermission("inventario", "write");
   // Filters
   const [page, setPage] = useState(0);
-  // qrScanner.value is the single source of truth for the search input
-  const search = useDebounce(qrScannerValue, 350);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
   
   const [estadoAlquilerFilter, setEstadoAlquilerFilter] = useState<DisfrazEstadoAlquiler | "">("");
@@ -162,10 +160,13 @@ export default function InventoryList() {
     autoFocus: true,
   });
 
+  // Single source of truth: debounce qrScanner.value for text search
+  const search = useDebounce(qrScanner.value, 350);
+
   // Reset pagination when search value changes
   useEffect(() => {
     setPage(0);
-  }, [qrScannerValue]);
+  }, [qrScanner.value]);
 
   const handleInlineStatusChange = useCallback((id: string, estado: DisfrazEstadoAlquiler) => {
     updateDisfraz.mutate({ id, estado_alquiler: estado } as any);

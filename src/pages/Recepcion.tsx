@@ -3,8 +3,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
-import { useQRScanner } from "@/hooks/useQRScanner";
-import { fetchDisfrazById } from "@/hooks/useScannerInput";
+import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
 import { usePiezasByDisfraz } from "@/hooks/useLavanderia";
 import PiezasChecklist from "@/components/recepcion/PiezasChecklist";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -153,14 +152,87 @@ export default function Recepcion() {
           </CardHeader>
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
-              <RecepcionScanSection
-                searchSKU={searchSKU}
-                setSearchSKU={setSearchSKU}
-                setDisfrazEscaneado={setDisfrazEscaneado}
-                disfrazEscaneado={disfrazEscaneado}
-                resultados={resultados}
-                handleSelectAlquiler={handleSelectAlquiler}
-              />
+              <div>
+                <Label>Buscar por SKU o escanear QR</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Escanee QR o ingrese SKU..."
+                    value={searchSKU}
+                    autoFocus
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSearchSKU(v);
+                      setDisfrazEscaneado(null);
+                      // Auto-detect QR on change
+                      const scannedId = extractDisfrazIdFromScan(v);
+                      if (scannedId) {
+                        setTimeout(async () => {
+                          const disfraz = await fetchDisfrazById(scannedId);
+                          if (disfraz) {
+                            const { data: alquileres } = await supabase
+                              .from("alquileres")
+                              .select("*, clientes(nombre, dni, telefono)")
+                              .eq("disfraz_id", scannedId)
+                              .in("estado", ["activo", "reservado"])
+                              .limit(1);
+                            const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                            let ultimoAlquiler = null;
+                            if (!alquilerActivo) {
+                              const { data: ultimo } = await supabase
+                                .from("alquileres")
+                                .select("*, clientes(nombre, dni, telefono)")
+                                .eq("disfraz_id", scannedId)
+                                .order("updated_at", { ascending: false })
+                                .limit(1);
+                              ultimoAlquiler = ultimo?.[0] || null;
+                            }
+                            setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                            setSearchSKU("");
+                          } else {
+                            toast.error("Disfraz no encontrado.");
+                            setSearchSKU("");
+                          }
+                        }, 200);
+                      }
+                    }}
+                    onKeyDown={async (e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      const scannedId = extractDisfrazIdFromScan(searchSKU);
+                      if (scannedId) {
+                        const disfraz = await fetchDisfrazById(scannedId);
+                        if (disfraz) {
+                          const { data: alquileres } = await supabase
+                            .from("alquileres")
+                            .select("*, clientes(nombre, dni, telefono)")
+                            .eq("disfraz_id", scannedId)
+                            .in("estado", ["activo", "reservado"])
+                            .limit(1);
+                          const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                          let ultimoAlquiler = null;
+                          if (!alquilerActivo) {
+                            const { data: ultimo } = await supabase
+                              .from("alquileres")
+                              .select("*, clientes(nombre, dni, telefono)")
+                              .eq("disfraz_id", scannedId)
+                              .order("updated_at", { ascending: false })
+                              .limit(1);
+                            ultimoAlquiler = ultimo?.[0] || null;
+                          }
+                          setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                          setSearchSKU("");
+                        } else {
+                          toast.error("Disfraz no encontrado.");
+                          setSearchSKU("");
+                        }
+                      } else if (resultados && resultados.length === 1) {
+                        handleSelectAlquiler(resultados[0]);
+                      }
+                    }}
+                    className="pl-10"
+                  />
+                </div>
 
                 {/* Info card for scanned disfraz */}
                 {disfrazEscaneado && (
@@ -187,7 +259,6 @@ export default function Recepcion() {
                       </div>
                     </div>
 
-                    {/* Active rental info + action button */}
                     {disfrazEscaneado.alquilerActivo && (
                       <div className="border-t border-warning/20 pt-2 space-y-2">
                         <p className="text-xs font-medium text-muted-foreground">Alquiler activo:</p>
@@ -217,7 +288,6 @@ export default function Recepcion() {
                       </div>
                     )}
 
-                    {/* No active rental — show last rental for context */}
                     {!disfrazEscaneado.alquilerActivo && disfrazEscaneado.ultimoAlquiler && (
                       <div className="border-t border-info/20 pt-2 space-y-1">
                         <p className="text-xs font-medium text-muted-foreground">Último alquiler:</p>

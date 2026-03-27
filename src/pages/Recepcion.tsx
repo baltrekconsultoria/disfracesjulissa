@@ -3,7 +3,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
-import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { useQRScanner } from "@/hooks/useQRScanner";
+import { fetchDisfrazById } from "@/hooks/useScannerInput";
 import { usePiezasByDisfraz } from "@/hooks/useLavanderia";
 import PiezasChecklist from "@/components/recepcion/PiezasChecklist";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -154,55 +155,14 @@ export default function Recepcion() {
             {!selectedAlquiler ? (
               <div>
                 <Label>Buscar por SKU o escanear QR</Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Escanee QR o ingrese SKU..."
-                    value={searchSKU}
-                    onChange={(e) => { setSearchSKU(e.target.value); setDisfrazEscaneado(null); }}
-                    onKeyDown={async (e) => {
-                      if (e.key !== "Enter") return;
-                      e.preventDefault();
-                      const scannedId = extractDisfrazIdFromScan(searchSKU);
-                      if (scannedId) {
-                        const disfraz = await fetchDisfrazById(scannedId);
-                        if (disfraz) {
-                          // Always fetch active rental + last rental for context
-                          const { data: alquileres } = await supabase
-                            .from("alquileres")
-                            .select("*, clientes(nombre, dni, telefono)")
-                            .eq("disfraz_id", scannedId)
-                            .in("estado", ["activo", "reservado"])
-                            .limit(1);
-                          
-                          const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
-                          
-                          // Also fetch last rental for context
-                          let ultimoAlquiler = null;
-                          if (!alquilerActivo) {
-                            const { data: ultimo } = await supabase
-                              .from("alquileres")
-                              .select("*, clientes(nombre, dni, telefono)")
-                              .eq("disfraz_id", scannedId)
-                              .order("updated_at", { ascending: false })
-                              .limit(1);
-                            ultimoAlquiler = ultimo?.[0] || null;
-                          }
-                          
-                          // Always show info card first
-                          setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
-                          setSearchSKU("");
-                        } else {
-                          toast.error("Disfraz no encontrado.");
-                          setSearchSKU("");
-                        }
-                      } else if (resultados && resultados.length === 1) {
-                        handleSelectAlquiler(resultados[0]);
-                      }
-                    }}
-                    className="pl-10"
-                  />
-                </div>
+                <RecepcionScanInput
+                  searchSKU={searchSKU}
+                  setSearchSKU={setSearchSKU}
+                  setDisfrazEscaneado={setDisfrazEscaneado}
+                  resultados={resultados}
+                  handleSelectAlquiler={handleSelectAlquiler}
+                />
+              </div>
 
                 {/* Info card for scanned disfraz */}
                 {disfrazEscaneado && (

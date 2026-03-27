@@ -1,87 +1,77 @@
 
 
-## Plan: Unificar logica de escaneo QR en todos los modulos
+## Plan: Refactorizar input de búsqueda en InventoryList.tsx — single source of truth con useQRScanner
 
 ### Problema
 
-Solo el modulo de Inventario tiene deteccion automatica de QR en `onChange`. Los demas modulos (Recepcion, Lavanderia, Taller, Trazabilidad, Movimientos) solo detectan QR cuando el usuario presiona Enter (`onKeyDown`). Si el scanner envia el texto pero el Enter no se captura correctamente (campo sin foco, timing), el QR no se procesa.
+En `InventoryList.tsx` existen **dos estados paralelos** para el mismo input:
+- `searchInput` (línea 106) — estado local del componente
+- `qrScanner.value` — estado interno del hook
 
-Ademas, en el Inventario hay una condicion de carrera: el timeout de 200ms puede ser cancelado por nuevos caracteres si el scanner es lento, y no hay un handler de Enter como respaldo.
+El `handleSearchChange` (línea 167) recibe un `string`, llama `qrScanner.setValue(value)` que solo actualiza el valor interno pero **nunca ejecuta** `qrScanner.inputProps.onChange(e)`, que es donde vive la detección automática (debounce + regex + processQR).
 
-### Solucion
+### Solución
 
-**1. Crear un hook reutilizable `useQRScanner`** que encapsule toda la logica de deteccion:
-- Detecta QR en `onChange` con debounce de 200ms (para scanners que envian caracter por caracter)
-- Tambien detecta en `onKeyDown Enter` como respaldo inmediato
-- Retorna `{ inputProps, ref }` listo para conectar al `<Input>`
-- Callback configurable: `onScanDetected(disfrazId, disfraz)`
+Eliminar `searchInput` como fuente de verdad del input y usar `qrScanner.value` como único estado. Mantener el debounce para la búsqueda de texto usando `qrScanner.value`.
 
-**2. Aplicar el hook en todos los modulos con campos de escaneo:**
+### Cambios en `src/components/inventory/InventoryList.tsx`
 
-| Modulo | Campo actual | Cambio |
-|--------|-------------|--------|
-| `InventoryList.tsx` | onChange + timeout manual | Reemplazar con `useQRScanner` |
-| `Recepcion.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
-| `Lavanderia.tsx` | Solo onKeyDown Enter (x2 campos) | Agregar onChange auto-detect |
-| `Taller.tsx` | Solo onKeyDown Enter (x2 campos) | Agregar onChange auto-detect |
-| `Trazabilidad.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
-| `Movimientos.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
-
-**3. Agregar `autoFocus` a los campos de escaneo principales** en cada modulo para que el scanner funcione sin que el usuario toque la pantalla.
-
-### Detalle tecnico del hook
+**1. Eliminar estado duplicado y conectar correctamente:**
 
 ```typescript
-// src/hooks/useQRScanner.ts
-function useQRScanner({ onDetected }) {
-  const [value, setValue] = useState("");
-  const timeoutRef = useRef(null);
-  const ref = useRef<HTMLInputElement>(null);
+// ELIMINAR línea 106:
+// const [searchInput, setSearchInput] = useState("");
 
-  const processIfQR = useCallback(async (text: string) => {
-    const id = extractDisfrazIdFromScan(text);
-    if (!id) return false;
-    const disfraz = await fetchDisfrazById(id);
-    if (disfraz) { onDetected(id, disfraz); setValue(""); }
-    else toast.error("Disfraz no encontrado");
-    return true;
-  }, [onDetected]);
-
-  const onChange = (e) => {
-    const v = e.target.value;
-    setValue(v);
-    clearTimeout(timeoutRef.current);
-    if (extractDisfrazIdFromScan(v)) {
-      timeoutRef.current = setTimeout(() => processIfQR(v), 200);
-    }
-  };
-
-  const onKeyDown = async (e) => {
-    if (e.key !== "Enter" || !value.trim()) return;
-    e.preventDefault();
-    clearTimeout(timeoutRef.current);
-    const handled = await processIfQR(value);
-    if (!handled) { /* fallback: busqueda por SKU */ }
-  };
-
-  return { value, setValue, ref, inputProps: { value, onChange, onKeyDown, ref } };
-}
+// CAMBIAR línea 107 — usar qrScanner.value como fuente:
+const search = useDebounce(qrScanner.value, 350);
 ```
 
-### Archivos a crear/modificar
+**2. Eliminar `handleSearchChange` (líneas 167-172) — ya no es necesario.**
 
-| Archivo | Accion |
-|---------|--------|
-| `src/hooks/useQRScanner.ts` | Crear hook reutilizable |
-| `src/components/inventory/InventoryList.tsx` | Usar hook, eliminar logica manual |
-| `src/pages/Recepcion.tsx` | Agregar onChange auto-detect + autoFocus |
-| `src/pages/Lavanderia.tsx` | Agregar onChange auto-detect en ambos campos |
-| `src/pages/Taller.tsx` | Agregar onChange auto-detect en ambos campos |
-| `src/pages/Trazabilidad.tsx` | Agregar onChange auto-detect + autoFocus |
-| `src/pages/Movimientos.tsx` | Agregar onChange auto-detect + autoFocus |
+**3. Agregar efecto para resetear paginación cuando cambia el valor del scanner:**
+
+```typescript
+useEffect(() => {
+  setPage(0);
+}, [qrScanner.value]);
+```
+
+**4. Actualizar el Input JSX (líneas 224-232) — usar inputProps directamente:**
+
+```tsx
+<Input
+  {...qrScanner.inputProps}
+  placeholder="Buscar SKU, nombre o escanear QR..."
+  className="pl-9"
+/>
+```
+
+Esto conecta `onChange`, `onKeyDown`, `ref` y `value` del hook directamente al input.
+
+**5. Actualizar `onFallbackEnter` (línea 159) — ya no necesita setSearchInput:**
+
+```typescript
+onFallbackEnter: useCallback((val: string) => {
+  // El valor ya está en qrScanner.value, solo resetear página
+  setPage(0);
+}, []),
+```
+
+**6. Actualizar referencias a `searchInput`:**
+- Línea 192 (`resetFilters`): cambiar `setSearchInput("")` por `qrScanner.setValue("")`
+- Línea 196 (`hasFilters`): cambiar `searchInput` por `qrScanner.value`
+
+**7. Agregar `useEffect` a los imports (línea 1).**
 
 ### Resultado
-- Escanear QR funciona en TODOS los modulos sin depender exclusivamente del Enter
-- AutoFocus garantiza que el scanner funcione sin tocar la pantalla
-- Logica centralizada: un solo lugar para corregir bugs de escaneo en el futuro
+
+- Una sola fuente de verdad para el input (`qrScanner.value`)
+- Detección QR automática funciona via `onChange` del hook (debounce 200ms)
+- Enter sigue funcionando como fallback
+- Búsqueda de texto sigue funcionando via `useDebounce(qrScanner.value)`
+- Cero renders innecesarios por estados duplicados
+- El regex `/disfraz[\/-]([0-9a-f\-]{32,36})/i` ya soporta UUIDs con y sin guiones
+
+### Archivo a modificar
+- `src/components/inventory/InventoryList.tsx`
 

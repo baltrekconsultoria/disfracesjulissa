@@ -1,73 +1,87 @@
 
 
-## Plan: Correccion definitiva de sincronizacion Inventario-Recepcion
+## Plan: Unificar logica de escaneo QR en todos los modulos
 
-### Diagnostico raiz
+### Problema
 
-El trigger `trg_sync_disfraz_alquiler` **no existe en la base de datos de produccion**. La seccion de triggers del sistema reporta "There are no triggers in the database". La funcion `sync_disfraz_alquiler()` existe, pero el binding del trigger no se aplico o se perdio al publicar.
+Solo el modulo de Inventario tiene deteccion automatica de QR en `onChange`. Los demas modulos (Recepcion, Lavanderia, Taller, Trazabilidad, Movimientos) solo detectan QR cuando el usuario presiona Enter (`onKeyDown`). Si el scanner envia el texto pero el Enter no se captura correctamente (campo sin foco, timing), el QR no se procesa.
 
-Ademas, el codigo cliente en `DisfrazForm.tsx` (linea 249) tiene la condicion `&& form.cliente_id`, lo que significa que si el usuario NO selecciona un cliente (campo opcional), el alquiler nunca se crea. Y el trigger que deberia ser la red de seguridad no esta activo.
+Ademas, en el Inventario hay una condicion de carrera: el timeout de 200ms puede ser cancelado por nuevos caracteres si el scanner es lento, y no hay un handler de Enter como respaldo.
 
-### Solucion en 3 partes
+### Solucion
 
-**1. Migracion SQL — Recrear trigger + backfill + indice unico**
+**1. Crear un hook reutilizable `useQRScanner`** que encapsule toda la logica de deteccion:
+- Detecta QR en `onChange` con debounce de 200ms (para scanners que envian caracter por caracter)
+- Tambien detecta en `onKeyDown Enter` como respaldo inmediato
+- Retorna `{ inputProps, ref }` listo para conectar al `<Input>`
+- Callback configurable: `onScanDetected(disfrazId, disfraz)`
 
-```sql
--- Indice unico parcial: impide duplicados de alquileres activos por disfraz
-CREATE UNIQUE INDEX IF NOT EXISTS ux_alquiler_activo_disfraz 
-  ON alquileres(disfraz_id) WHERE estado IN ('activo','reservado');
+**2. Aplicar el hook en todos los modulos con campos de escaneo:**
 
--- Backfill data actual
-INSERT INTO alquileres (disfraz_id, cliente_id, estado, notas, user_id)
-SELECT d.id, c.id, 'activo', 'Backfill sync', 
-  COALESCE(d.created_by, '7a154cf0-...')
-FROM disfraces d
-JOIN clientes c ON c.nombre = 'CLIENTE MOSTRADOR'
-WHERE d.estado_alquiler = 'alquilado' AND d.activo = true
-AND NOT EXISTS (
-  SELECT 1 FROM alquileres a 
-  WHERE a.disfraz_id = d.id AND a.estado IN ('activo','reservado')
-);
+| Modulo | Campo actual | Cambio |
+|--------|-------------|--------|
+| `InventoryList.tsx` | onChange + timeout manual | Reemplazar con `useQRScanner` |
+| `Recepcion.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
+| `Lavanderia.tsx` | Solo onKeyDown Enter (x2 campos) | Agregar onChange auto-detect |
+| `Taller.tsx` | Solo onKeyDown Enter (x2 campos) | Agregar onChange auto-detect |
+| `Trazabilidad.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
+| `Movimientos.tsx` | Solo onKeyDown Enter | Agregar onChange auto-detect |
 
--- Mejorar funcion: tambien manejar cuando se SALE de alquilado
-CREATE OR REPLACE FUNCTION sync_disfraz_alquiler() ...
-  -- Si cambia A alquilado: crear alquiler si no existe
-  -- Si cambia DESDE alquilado a otro estado: cerrar alquiler activo
+**3. Agregar `autoFocus` a los campos de escaneo principales** en cada modulo para que el scanner funcione sin que el usuario toque la pantalla.
 
--- Recrear trigger
-DROP TRIGGER IF EXISTS trg_sync_disfraz_alquiler ON disfraces;
-CREATE TRIGGER trg_sync_disfraz_alquiler
-  AFTER INSERT OR UPDATE OF estado_alquiler ON disfraces
-  FOR EACH ROW EXECUTE FUNCTION sync_disfraz_alquiler();
+### Detalle tecnico del hook
+
+```typescript
+// src/hooks/useQRScanner.ts
+function useQRScanner({ onDetected }) {
+  const [value, setValue] = useState("");
+  const timeoutRef = useRef(null);
+  const ref = useRef<HTMLInputElement>(null);
+
+  const processIfQR = useCallback(async (text: string) => {
+    const id = extractDisfrazIdFromScan(text);
+    if (!id) return false;
+    const disfraz = await fetchDisfrazById(id);
+    if (disfraz) { onDetected(id, disfraz); setValue(""); }
+    else toast.error("Disfraz no encontrado");
+    return true;
+  }, [onDetected]);
+
+  const onChange = (e) => {
+    const v = e.target.value;
+    setValue(v);
+    clearTimeout(timeoutRef.current);
+    if (extractDisfrazIdFromScan(v)) {
+      timeoutRef.current = setTimeout(() => processIfQR(v), 200);
+    }
+  };
+
+  const onKeyDown = async (e) => {
+    if (e.key !== "Enter" || !value.trim()) return;
+    e.preventDefault();
+    clearTimeout(timeoutRef.current);
+    const handled = await processIfQR(value);
+    if (!handled) { /* fallback: busqueda por SKU */ }
+  };
+
+  return { value, setValue, ref, inputProps: { value, onChange, onKeyDown, ref } };
+}
 ```
 
-El indice unico parcial `ux_alquiler_activo_disfraz` **impide fisicamente** que existan dos alquileres activos para el mismo disfraz, eliminando duplicados.
+### Archivos a crear/modificar
 
-La funcion mejorada tambien cierra alquileres activos cuando el estado cambia DESDE "alquilado" a cualquier otro estado (devuelto, disponible, etc.).
-
-**2. Codigo React — Eliminar dependencia de cliente_id**
-
-En `src/components/inventory/DisfrazForm.tsx` (linea 249), la condicion `&& form.cliente_id` hace que si no hay cliente seleccionado, no se cree el alquiler. Eliminar esa condicion ya que el trigger ahora es la garantia real:
-
-- Mantener la logica cliente-side como "mejor esfuerzo" (si hay cliente, lo usa)
-- Si no hay cliente, el trigger lo crea con CLIENTE MOSTRADOR
-- Agregar `ON CONFLICT DO NOTHING` al insert del cliente para evitar error por el indice unico
-
-**3. Verificacion de publicacion**
-
-La migracion debe publicarse a produccion para que el trigger exista alli.
-
-### Archivos a modificar
-
-| Tipo | Detalle |
-|------|---------|
-| Migracion SQL | Indice unico + backfill + funcion mejorada + trigger |
-| `src/components/inventory/DisfrazForm.tsx` | Eliminar condicion `&& form.cliente_id` en linea 249, agregar manejo de conflicto |
+| Archivo | Accion |
+|---------|--------|
+| `src/hooks/useQRScanner.ts` | Crear hook reutilizable |
+| `src/components/inventory/InventoryList.tsx` | Usar hook, eliminar logica manual |
+| `src/pages/Recepcion.tsx` | Agregar onChange auto-detect + autoFocus |
+| `src/pages/Lavanderia.tsx` | Agregar onChange auto-detect en ambos campos |
+| `src/pages/Taller.tsx` | Agregar onChange auto-detect en ambos campos |
+| `src/pages/Trazabilidad.tsx` | Agregar onChange auto-detect + autoFocus |
+| `src/pages/Movimientos.tsx` | Agregar onChange auto-detect + autoFocus |
 
 ### Resultado
-
-- DJ-000126 y cualquier otro disfraz con estado "alquilado" aparecera inmediatamente en Recepcion
-- El indice unico impide duplicados a nivel de base de datos
-- El trigger funciona independientemente de la UI, es la garantia definitiva
-- Cambiar desde "alquilado" a otro estado cierra automaticamente el alquiler activo
+- Escanear QR funciona en TODOS los modulos sin depender exclusivamente del Enter
+- AutoFocus garantiza que el scanner funcione sin tocar la pantalla
+- Logica centralizada: un solo lugar para corregir bugs de escaneo en el futuro
 

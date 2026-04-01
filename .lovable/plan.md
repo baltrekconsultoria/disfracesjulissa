@@ -1,40 +1,64 @@
 
 
-## Plan: Optimizar useQRScanner con useRef y eliminar doble query
+## Análisis: 4 ajustes finales de rendimiento QR
 
-### Análisis de la propuesta
+### 1. Eliminar `fetchDisfrazById` de `useScannerInput.ts`
+**Estado: NO implementado — código muerto pendiente de limpiar**
 
-| Punto | ¿Viable? | Detalle |
+La función existe en líneas 26-34 de `useScannerInput.ts`, pero ya no se usa en ningún lugar (el hook `useQRScanner.ts` ya no la importa desde la refactorización anterior). Es código muerto que debe eliminarse junto con el import de `supabase`.
+
+**Cambio**: Eliminar líneas 1 y 23-34. Dejar solo `extractDisfrazIdFromScan` y `toUUID`.
+
+---
+
+### 2. Caché local con `staleTime` de 5 minutos
+**Estado: NO implementado**
+
+La query en `InventoryList.tsx` línea 126 usa `supabase.from("disfraces").select(...)` directamente — es una llamada imperativa dentro de un callback, no usa React Query. No hay cache; cada escaneo del mismo UUID hace una petición de red nueva.
+
+**Cambio**: No es trivial agregar `staleTime` aquí porque no es una query declarativa de React Query — es un `await` dentro de `onDetected`. Para implementar cache real habría que:
+- Crear un mini-cache con `Map<string, {data, timestamp}>` dentro del componente
+- O migrar a `queryClient.fetchQuery()` con `staleTime`
+
+La opción más limpia es usar `queryClient.fetchQuery` con una queryKey `["disfraz-scan", id]` y `staleTime: 5 * 60 * 1000`.
+
+---
+
+### 3. Disparo inmediato sin esperar 50ms
+**Estado: NO implementado — actualmente usa `setTimeout(debounceMs)`**
+
+En `useQRScanner.ts` línea 86-88, cuando el regex detecta el patrón, aún espera 50ms antes de llamar `processQR`. El scanner CHZ 6007 envía ~80 caracteres en ~150ms. El debounce de 50ms existe para asegurar que la URL completa llegó, pero el regex ya valida que el UUID está completo (32-36 caracteres hex). Si el regex matchea, el UUID ya está completo — el debounce es innecesario.
+
+**Cambio**: Llamar `processQR(v)` de forma síncrona cuando `extractDisfrazIdFromScan(v)` retorna un ID válido, sin `setTimeout`.
+
+---
+
+### 4. Pre-render con skeleton al detectar ID
+**Estado: NO implementado**
+
+Actualmente `onDetected` espera a que la query termine (`await supabase...`) antes de llamar `setDetailDisfraz(d)`. El usuario no ve nada hasta que la respuesta llega (~130-200ms).
+
+**Cambio**: 
+- Crear un estado `detailLoading` que se active inmediatamente al detectar el ID
+- Abrir el modal/panel de detalle con skeleton mientras la query carga
+- Reemplazar el skeleton con datos reales cuando la query responda
+
+---
+
+### Resumen de implementación
+
+| Punto | ¿Existe? | Archivo |
 |-------|----------|---------|
-| **useRef en lugar de useState** | ✅ Sí, con matiz | Usar `useRef` para acumular texto del scanner elimina ~40 re-renders por escaneo. Pero el input necesita un valor controlado para que el usuario vea lo que escribe en búsquedas manuales. Solución: usar `useRef` como buffer interno y solo hacer `setValue` una vez al final (o en debounce para búsqueda textual). |
-| **Detección solo con regex match o Enter** | ✅ Ya implementado parcialmente | El regex solo se evalúa en `onChange`, lo cual es barato. El problema real son los re-renders por `setValue` en cada carácter. |
-| **Eliminar doble query** | ✅ Sí | Actualmente `processQR` llama `fetchDisfrazById` (query 1), y luego `InventoryList.onDetected` hace otra query con join de ubicaciones (query 2). Son secuenciales. Se debe eliminar la primera. |
-| **Query única con React Query** | ⚠️ Parcial | El `onDetected` de InventoryList ya hace la query correcta con join. Migrar a React Query agregaría cache pero complejidad innecesaria para una consulta puntual por ID. Mantener la query directa es suficiente. |
-| **Limpieza silenciosa** | ✅ Sí | Limpiar el ref y el input DOM directamente (`ref.current.value = ""`) sin `setValue` evita un render extra. |
+| Eliminar `fetchDisfrazById` | No limpiado | `useScannerInput.ts` |
+| Cache `staleTime` 5min | No existe | `InventoryList.tsx` |
+| Disparo inmediato sin debounce | No existe | `useQRScanner.ts` |
+| Pre-render skeleton | No existe | `InventoryList.tsx` + `DisfrazDetail.tsx` |
 
-### Cambios a implementar
+### Archivos a modificar
+1. **`src/hooks/useScannerInput.ts`** — eliminar `fetchDisfrazById` y su import
+2. **`src/hooks/useQRScanner.ts`** — disparo síncrono cuando regex valida
+3. **`src/components/inventory/InventoryList.tsx`** — agregar cache con `queryClient.fetchQuery`, estado `detailLoading`, abrir modal con skeleton inmediato
 
-**Archivo 1: `src/hooks/useQRScanner.ts`**
-- Cambiar la firma de `onDetected` para recibir solo `(disfrazId: string)` — sin el objeto disfraz
-- Reemplazar `useState("")` por `useRef("")` como buffer interno del scanner
-- Mantener un `useState` solo para exponer el valor al componente (para búsqueda textual), pero actualizarlo con debounce en lugar de en cada carácter
-- Eliminar `fetchDisfrazById` del hook — solo extraer UUID y llamar `onDetected(id)`
-- Limpiar input vía `ref.current.value = ""` + resetear el buffer ref
-- Re-focus automático del input después de procesar un QR
-- Eliminar import de `fetchDisfrazById`
-
-**Archivo 2: `src/hooks/useScannerInput.ts`**
-- Eliminar la función `fetchDisfrazById` (ya no se usa desde el hook)
-- Mantener solo `extractDisfrazIdFromScan` y `toUUID`
-
-**Archivo 3: `src/components/inventory/InventoryList.tsx`**
-- Actualizar el callback `onDetected` para recibir solo `(disfrazId: string)` — ya lo hace así actualmente, solo confirmar compatibilidad
-- Sin otros cambios necesarios, ya hace la query correcta
-
-### Resultado esperado
-- **~40 re-renders eliminados** por cada escaneo QR (de un disfraz con URL de ~80 caracteres)
-- **1 query en lugar de 2** — ahorro de ~150-300ms de latencia de red
-- **Latencia total estimada**: de ~380ms a ~180ms (debounce 50ms + 1 query ~130ms)
-- Sin impacto en búsqueda textual ni en otros módulos
-- Compatible con el escáner CHZ 6007 y cualquier scanner HID
+### Riesgo
+Bajo. Ningún cambio altera datos ni lógica de negocio. Solo optimización de rendimiento del flujo de escaneo.
 

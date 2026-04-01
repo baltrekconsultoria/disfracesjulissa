@@ -18,7 +18,7 @@ interface QRScannerOptions {
  * Detects QR patterns in onChange (debounced) and onKeyDown Enter (immediate).
  * Returns input props ready to spread onto an <Input> component.
  */
-export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, debounceMs = 200 }: QRScannerOptions) {
+export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, debounceMs = 50 }: QRScannerOptions) {
   const [value, setValue] = useState("");
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ref = useRef<HTMLInputElement>(null);

@@ -4,6 +4,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
   AlertTriangle, ImageIcon,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

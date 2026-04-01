@@ -80,7 +80,7 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
   );
 }
 
-export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete, onReactivate }: Props) {
+export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate }: Props) {
   const { hasPermission } = usePermissions();
   const canWrite = hasPermission("inventario", "write");
   const { data: ubicaciones } = useUbicaciones();
@@ -88,6 +88,42 @@ export default function DisfrazDetail({ open, onClose, disfraz, onEdit, onDelete
   const { data: auditInfo } = useAuditInfo(disfraz?.id ?? null);
   const [showBaja, setShowBaja] = useState(false);
   const [showQRLabel, setShowQRLabel] = useState(false);
+
+  // Show skeleton while loading from QR scan
+  if (loading && !disfraz) {
+    return (
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader className="px-6 pt-6 pb-0">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-6 w-48" />
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+              </div>
+              <Skeleton className="h-[88px] w-[88px] rounded-lg shrink-0" />
+            </div>
+          </DialogHeader>
+          <div className="px-6 py-4 space-y-5">
+            <Skeleton className="w-full h-32 rounded-lg" />
+            <div className="space-y-3">
+              <Skeleton className="h-4 w-32" />
+              <div className="grid grid-cols-3 gap-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="space-y-1">
+                    <Skeleton className="h-3 w-16" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   if (!disfraz) return null;
 

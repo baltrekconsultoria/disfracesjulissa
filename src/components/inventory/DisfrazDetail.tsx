@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { QRCodeSVG } from "qrcode.react";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";

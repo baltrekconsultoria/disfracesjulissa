@@ -26,6 +26,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   disfraz: Disfraz | null;
+  loading?: boolean;
   onEdit: (d: Disfraz) => void;
   onDelete: (id: string, reason?: string) => void;
   onReactivate: (id: string) => void;

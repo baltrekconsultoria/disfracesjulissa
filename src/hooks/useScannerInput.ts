@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 // Matches disfraz/{uuid} or disfraz-{uuid} (with or without hyphens in UUID)
 const DISFRAZ_PATTERN = /disfraz[\/-]([0-9a-f\-]{32,36})/i;
 
@@ -16,4 +18,18 @@ export function extractDisfrazIdFromScan(input: string): string | null {
   const match = input.match(DISFRAZ_PATTERN);
   if (!match) return null;
   return toUUID(match[1]);
+}
+
+/**
+ * Fetches a disfraz by its UUID (used by Lavandería, Taller, Recepción, etc.).
+ * NOTE: InventoryList uses queryClient.fetchQuery with cache instead.
+ */
+export async function fetchDisfrazById(id: string) {
+  const { data, error } = await supabase
+    .from("disfraces")
+    .select("id, sku, nombre, estado_alquiler, talla, categoria")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }

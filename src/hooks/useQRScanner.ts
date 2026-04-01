@@ -81,11 +81,9 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     if (displayTimeoutRef.current) clearTimeout(displayTimeoutRef.current);
 
-    // Check if QR pattern is present — process quickly
+    // Check if QR pattern is present — fire immediately (UUID already validated by regex)
     if (extractDisfrazIdFromScan(v)) {
-      timeoutRef.current = setTimeout(() => {
-        processQR(v);
-      }, debounceMs);
+      processQR(v);
     } else {
       // For manual text typing, update display state with a longer debounce
       displayTimeoutRef.current = setTimeout(() => {

@@ -4,6 +4,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
   AlertTriangle, ImageIcon,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +102,7 @@ function InlineStatusSelect({
 export default function InventoryList() {
   const { hasPermission } = usePermissions();
   const canWrite = hasPermission("inventario", "write");
+  const queryClient = useQueryClient();
   // Filters
   const [page, setPage] = useState(0);
   const [categoriaFilter, setCategoriaFilter] = useState<DisfrazCategoria | "">("");
@@ -119,21 +121,42 @@ export default function InventoryList() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   // QR Scanner — single source of truth for search input
   const qrScanner = useQRScanner({
     onDetected: useCallback(async (disfrazId: string) => {
-      const { data: d, error } = await supabase
-        .from("disfraces")
-        .select("*, ubicaciones(path, nombre)")
-        .eq("id", disfrazId)
-        .maybeSingle();
-      if (error || !d) {
-        toast.error("No se encontró el disfraz escaneado");
-        return;
+      // Open modal immediately with skeleton
+      setDetailLoading(true);
+      setDetailDisfraz(null);
+
+      try {
+        const d = await queryClient.fetchQuery({
+          queryKey: ["disfraz-scan", disfrazId],
+          queryFn: async () => {
+            const { data, error } = await supabase
+              .from("disfraces")
+              .select("*, ubicaciones(path, nombre)")
+              .eq("id", disfrazId)
+              .maybeSingle();
+            if (error) throw error;
+            return data;
+          },
+          staleTime: 5 * 60 * 1000, // 5 minutes cache
+        });
+
+        if (!d) {
+          toast.error("No se encontró el disfraz escaneado");
+          setDetailLoading(false);
+          return;
+        }
+        setDetailDisfraz(d as unknown as Disfraz);
+      } catch {
+        toast.error("Error al buscar el disfraz escaneado");
+      } finally {
+        setDetailLoading(false);
       }
-      setDetailDisfraz(d as unknown as Disfraz);
-    }, []),
+    }, [queryClient]),
     onFallbackEnter: useCallback(() => {
       setPage(0);
     }, []),
@@ -502,7 +525,8 @@ export default function InventoryList() {
 
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
-        open={!!detailDisfraz} onClose={() => setDetailDisfraz(null)} disfraz={detailDisfraz}
+        open={!!detailDisfraz || detailLoading} onClose={() => { setDetailDisfraz(null); setDetailLoading(false); }} disfraz={detailDisfraz}
+        loading={detailLoading}
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}
         onReactivate={(id) => reactivate.mutate(id)}

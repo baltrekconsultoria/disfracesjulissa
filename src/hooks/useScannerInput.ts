@@ -21,7 +21,8 @@ export function extractDisfrazIdFromScan(input: string): string | null {
 }
 
 /**
- * Fetches a disfraz by its UUID (used after QR scan detection).
+ * Fetches a disfraz by its UUID (used by Lavandería, Taller, Recepción, etc.).
+ * NOTE: InventoryList uses queryClient.fetchQuery with cache instead.
  */
 export async function fetchDisfrazById(id: string) {
   const { data, error } = await supabase

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
@@ -131,8 +131,8 @@ export default function InventoryList() {
     setTimeout(() => qrScannerRef.current?.focus(), 100);
   }, []);
 
-  // Ref alias for focus recovery
-  const qrScannerRef = { current: null as HTMLInputElement | null };
+  // Ref alias for focus recovery — useRef persists across renders
+  const qrScannerRef = useRef<HTMLInputElement | null>(null);
 
   // QR Scanner — single source of truth for search input
   const qrScanner = useQRScanner({

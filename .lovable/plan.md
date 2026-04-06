@@ -1,64 +1,115 @@
 
+## Plan robusto: corregir lectura de QR impreso en Inventario
 
-## Análisis: 4 ajustes finales de rendimiento QR
+### Diagnóstico actual del problema
+Con el código revisado, el fallo no parece estar en la consulta final del item, sino en la etapa previa de captura/interpretación del texto escaneado.
 
-### 1. Eliminar `fetchDisfrazById` de `useScannerInput.ts`
-**Estado: NO implementado — código muerto pendiente de limpiar**
+Hoy el flujo de Inventario es:
+1. El escáner escribe texto en el `Input` de `InventoryList.tsx`
+2. `useQRScanner` intenta detectar un UUID con `extractDisfrazIdFromScan`
+3. Si lo detecta, hace la consulta por `id` y abre el detalle
 
-La función existe en líneas 26-34 de `useScannerInput.ts`, pero ya no se usa en ningún lugar (el hook `useQRScanner.ts` ya no la importa desde la refactorización anterior). Es código muerto que debe eliminarse junto con el import de `supabase`.
+El problema es que ese parser sigue siendo demasiado estricto:
+- `src/hooks/useScannerInput.ts` solo reconoce `disfraz/{uuid}` o `disfraz-{uuid}`
+- no acepta bien variantes reales como:
+  - URL completa con parámetros
+  - UUID suelto
+  - texto con espacios/saltos de línea
+  - prefijos o sufijos agregados por la pistola
+  - posibles formatos alternos impresos o leídos parcialmente
 
-**Cambio**: Eliminar líneas 1 y 23-34. Dejar solo `extractDisfrazIdFromScan` y `toUUID`.
+Además, `InventoryList.tsx` no da diagnóstico visible cuando:
+- el lector sí escribió algo
+- pero el parser no lo reconoció
+- y entonces para el usuario “no pasa nada”
 
----
+### Qué se va a implementar
 
-### 2. Caché local con `staleTime` de 5 minutos
-**Estado: NO implementado**
+#### 1. Endurecer el parser QR
+Actualizar `extractDisfrazIdFromScan` para soportar de forma robusta:
+- URL completa del sistema
+- `/disfraz/{uuid}`
+- `disfraz-{uuid}`
+- UUID solo
+- UUID sin guiones
+- entrada con espacios, tabs o saltos de línea
+- texto con basura antes o después del UUID
 
-La query en `InventoryList.tsx` línea 126 usa `supabase.from("disfraces").select(...)` directamente — es una llamada imperativa dentro de un callback, no usa React Query. No hay cache; cada escaneo del mismo UUID hace una petición de red nueva.
+En vez de depender de un único regex rígido, la idea es usar una estrategia escalonada:
+1. normalizar `trim`
+2. buscar patrón `disfraz/...`
+3. si no existe, buscar UUID estándar
+4. si no existe, buscar hex32 y convertirlo con `toUUID`
 
-**Cambio**: No es trivial agregar `staleTime` aquí porque no es una query declarativa de React Query — es un `await` dentro de `onDetected`. Para implementar cache real habría que:
-- Crear un mini-cache con `Map<string, {data, timestamp}>` dentro del componente
-- O migrar a `queryClient.fetchQuery()` con `staleTime`
+Esto protege los QRs ya impresos y mejora compatibilidad con la salida real del lector físico.
 
-La opción más limpia es usar `queryClient.fetchQuery` con una queryKey `["disfraz-scan", id]` y `staleTime: 5 * 60 * 1000`.
+#### 2. Agregar diagnóstico explícito en Inventario
+Modificar el flujo de escaneo para diferenciar claramente estos casos:
+- QR leído pero formato no reconocido
+- QR válido pero item no encontrado
+- error de consulta
+- éxito de lectura
 
----
+Así dejamos de tener el escenario actual de “escaneó pero no hizo nada”, que es el principal dolor reportado.
 
-### 3. Disparo inmediato sin esperar 50ms
-**Estado: NO implementado — actualmente usa `setTimeout(debounceMs)`**
+#### 3. Blindar foco del input de escaneo
+Reforzar en `InventoryList.tsx` que el campo de escaneo:
+- entre con foco al abrir el módulo
+- recupere foco al cerrar el detalle
+- recupere foco después de error
+- recupere foco después de escaneo exitoso
 
-En `useQRScanner.ts` línea 86-88, cuando el regex detecta el patrón, aún espera 50ms antes de llamar `processQR`. El scanner CHZ 6007 envía ~80 caracteres en ~150ms. El debounce de 50ms existe para asegurar que la URL completa llegó, pero el regex ya valida que el UUID está completo (32-36 caracteres hex). Si el regex matchea, el UUID ya está completo — el debounce es innecesario.
+Esto es importante porque con lectores HID el sistema depende totalmente de que el cursor siga en el input correcto.
 
-**Cambio**: Llamar `processQR(v)` de forma síncrona cuando `extractDisfrazIdFromScan(v)` retorna un ID válido, sin `setTimeout`.
+#### 4. Instrumentación temporal para cerrar el incidente
+Agregar trazas temporales de diagnóstico en el flujo de escaneo:
+- valor crudo recibido
+- resultado del parser
+- si llegó a consulta o no
 
----
+No es para dejarlo como feature permanente, sino para validar en campo por qué algunas etiquetas impresas fallan y otras no.
 
-### 4. Pre-render con skeleton al detectar ID
-**Estado: NO implementado**
+#### 5. Mantener intacta la optimización ya lograda
+No tocar la parte buena del rendimiento ya implementada en Inventario:
+- `useRef` buffer en `useQRScanner`
+- disparo inmediato
+- caché con `staleTime`
+- modal con skeleton
 
-Actualmente `onDetected` espera a que la query termine (`await supabase...`) antes de llamar `setDetailDisfraz(d)`. El usuario no ve nada hasta que la respuesta llega (~130-200ms).
+La corrección debe ir enfocada en robustez de reconocimiento, no en reintroducir latencia.
 
-**Cambio**: 
-- Crear un estado `detailLoading` que se active inmediatamente al detectar el ID
-- Abrir el modal/panel de detalle con skeleton mientras la query carga
-- Reemplazar el skeleton con datos reales cuando la query responda
+### Archivos a intervenir
+- `src/hooks/useScannerInput.ts`
+- `src/hooks/useQRScanner.ts`
+- `src/components/inventory/InventoryList.tsx`
 
----
+### Hallazgo importante del análisis
+El QR impreso del sistema hoy se genera correctamente con:
+- `APP_BASE_URL/disfraz/{id}` en `QRLabelPrint.tsx`
+- misma base URL en `DisfrazDetail.tsx`
 
-### Resumen de implementación
+O sea: el problema más probable no es que la impresión esté mal construida, sino que el texto real que entrega la pistola no siempre coincide con lo que el parser espera actualmente.
 
-| Punto | ¿Existe? | Archivo |
-|-------|----------|---------|
-| Eliminar `fetchDisfrazById` | No limpiado | `useScannerInput.ts` |
-| Cache `staleTime` 5min | No existe | `InventoryList.tsx` |
-| Disparo inmediato sin debounce | No existe | `useQRScanner.ts` |
-| Pre-render skeleton | No existe | `InventoryList.tsx` + `DisfrazDetail.tsx` |
+### Resultado esperado
+- mayor tolerancia a variaciones reales del escáner físico
+- menos casos de “escaneo sin respuesta”
+- diagnóstico claro para soporte
+- compatibilidad con etiquetas ya impresas
+- sin afectar datos, consultas ni lógica funcional existente
 
-### Archivos a modificar
-1. **`src/hooks/useScannerInput.ts`** — eliminar `fetchDisfrazById` y su import
-2. **`src/hooks/useQRScanner.ts`** — disparo síncrono cuando regex valida
-3. **`src/components/inventory/InventoryList.tsx`** — agregar cache con `queryClient.fetchQuery`, estado `detailLoading`, abrir modal con skeleton inmediato
+### Detalle técnico
+```text
+Estado actual:
+Escáner HID -> Input -> parser rígido -> si no matchea, no pasa nada
+
+Estado propuesto:
+Escáner HID -> Input -> normalización -> parser robusto multi-formato
+                              -> feedback claro
+                              -> consulta por UUID
+                              -> detalle con skeleton
+```
 
 ### Riesgo
-Bajo. Ningún cambio altera datos ni lógica de negocio. Solo optimización de rendimiento del flujo de escaneo.
-
+Bajo.
+No cambia estructura de base de datos ni lógica de negocio.
+El cambio es de robustez de captura y experiencia operativa.

@@ -11,23 +11,32 @@ interface QRScannerOptions {
   autoFocus?: boolean;
   /** Debounce delay in ms for onChange detection (default: 50) */
   debounceMs?: number;
+  /** Cooldown in ms after successful detection to ignore scanner trailing chars (default: 400) */
+  cooldownMs?: number;
 }
 
 /**
- * Optimized QR scanner hook.
+ * Optimized QR scanner hook with post-detection cooldown.
  * Uses useRef as internal buffer to avoid re-renders per keystroke from physical scanners.
- * Only updates React state via debounce for text search display.
- * Detects QR patterns and extracts UUID without making any DB query.
+ * After detecting a QR, enters a cooldown period to absorb trailing characters
+ * and the final Enter key sent by HID scanners like CHZ 6007.
  */
-export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, debounceMs = 50 }: QRScannerOptions) {
-  // Visible state — updated via debounce, used for text search
+export function useQRScanner({
+  onDetected,
+  onFallbackEnter,
+  autoFocus = true,
+  debounceMs = 50,
+  cooldownMs = 400,
+}: QRScannerOptions) {
   const [value, setValue] = useState("");
-  // Internal buffer — accumulates characters without triggering renders
   const bufferRef = useRef("");
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const processingRef = useRef(false);
+  // Cooldown flag — when true, all input events are ignored (scanner still sending chars)
+  const cooldownRef = useRef(false);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (autoFocus) {
@@ -41,6 +50,7 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (displayTimeoutRef.current) clearTimeout(displayTimeoutRef.current);
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
     };
   }, []);
 
@@ -55,15 +65,25 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
   }, []);
 
   const processQR = useCallback((text: string): boolean => {
-    if (processingRef.current) return false;
+    if (processingRef.current || cooldownRef.current) return false;
     const id = extractDisfrazIdFromScan(text);
     if (!id) return false;
 
     processingRef.current = true;
     try {
-      // No DB query here — just pass the UUID to the consumer
       onDetected(id);
-      clearInput();
+
+      // Enter cooldown — ignore all further input while scanner finishes sending chars
+      cooldownRef.current = true;
+      console.debug("[QR-Scanner] Cooldown activado por", cooldownMs, "ms");
+
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = setTimeout(() => {
+        cooldownRef.current = false;
+        clearInput();
+        console.debug("[QR-Scanner] Cooldown terminado, input limpiado");
+      }, cooldownMs);
+
       return true;
     } catch {
       toast.error("Error al procesar el código QR");
@@ -71,9 +91,15 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     } finally {
       processingRef.current = false;
     }
-  }, [onDetected, clearInput]);
+  }, [onDetected, clearInput, cooldownMs]);
 
   const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    // During cooldown, absorb and discard all input from trailing scanner chars
+    if (cooldownRef.current) {
+      e.target.value = "";
+      return;
+    }
+
     const v = e.target.value;
     bufferRef.current = v;
 
@@ -81,7 +107,7 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     if (displayTimeoutRef.current) clearTimeout(displayTimeoutRef.current);
 
-    // Check if QR pattern is present — fire immediately (UUID already validated by regex)
+    // Check if QR pattern is present — fire immediately
     if (extractDisfrazIdFromScan(v)) {
       console.debug("[QR-Scanner] Patrón detectado en onChange, disparando inmediatamente:", v.substring(0, 60));
       processQR(v);
@@ -91,9 +117,15 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
         setValue(bufferRef.current);
       }, 150);
     }
-  }, [processQR, debounceMs]);
+  }, [processQR]);
 
   const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    // During cooldown, absorb Enter and all keys from trailing scanner output
+    if (cooldownRef.current) {
+      e.preventDefault();
+      return;
+    }
+
     if (e.key !== "Enter") return;
     const currentValue = bufferRef.current || (e.target as HTMLInputElement).value;
     if (!currentValue.trim()) return;
@@ -110,7 +142,6 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     if (!handled) {
       console.debug("[QR-Scanner] No se detectó patrón QR/UUID en:", JSON.stringify(currentValue));
       if (onFallbackEnter) {
-        // Update display state immediately for text search
         setValue(currentValue);
         onFallbackEnter(currentValue);
       }

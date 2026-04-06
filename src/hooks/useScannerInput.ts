@@ -45,3 +45,17 @@ export function extractDisfrazIdFromScan(input: string): string | null {
 
   return null;
 }
+
+/**
+ * Fetches a disfraz by its UUID (used by Lavandería, Taller, Recepción, etc.).
+ * NOTE: InventoryList uses queryClient.fetchQuery with cache instead.
+ */
+export async function fetchDisfrazById(id: string) {
+  const { data, error } = await supabase
+    .from("disfraces")
+    .select("id, sku, nombre, estado_alquiler, talla, categoria")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}

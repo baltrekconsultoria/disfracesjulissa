@@ -83,6 +83,7 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
 
     // Check if QR pattern is present — fire immediately (UUID already validated by regex)
     if (extractDisfrazIdFromScan(v)) {
+      console.debug("[QR-Scanner] Patrón detectado en onChange, disparando inmediatamente:", v.substring(0, 60));
       processQR(v);
     } else {
       // For manual text typing, update display state with a longer debounce
@@ -102,12 +103,17 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     if (displayTimeoutRef.current) clearTimeout(displayTimeoutRef.current);
 
+    console.debug("[QR-Scanner] Enter recibido, valor crudo:", JSON.stringify(currentValue));
+
     // Try QR first
     const handled = processQR(currentValue);
-    if (!handled && onFallbackEnter) {
-      // Update display state immediately for text search
-      setValue(currentValue);
-      onFallbackEnter(currentValue);
+    if (!handled) {
+      console.debug("[QR-Scanner] No se detectó patrón QR/UUID en:", JSON.stringify(currentValue));
+      if (onFallbackEnter) {
+        // Update display state immediately for text search
+        setValue(currentValue);
+        onFallbackEnter(currentValue);
+      }
     }
   }, [processQR, onFallbackEnter]);
 

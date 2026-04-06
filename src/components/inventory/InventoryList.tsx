@@ -123,9 +123,21 @@ export default function InventoryList() {
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // Re-focus scanner input when detail modal closes
+  const handleDetailClose = useCallback(() => {
+    setDetailDisfraz(null);
+    setDetailLoading(false);
+    // Re-focus scanner input for next scan
+    setTimeout(() => qrScannerRef.current?.focus(), 100);
+  }, []);
+
+  // Ref alias for focus recovery
+  const qrScannerRef = { current: null as HTMLInputElement | null };
+
   // QR Scanner — single source of truth for search input
   const qrScanner = useQRScanner({
     onDetected: useCallback(async (disfrazId: string) => {
+      console.debug("[QR-Inventario] UUID detectado:", disfrazId);
       // Open modal immediately with skeleton
       setDetailLoading(true);
       setDetailDisfraz(null);
@@ -146,22 +158,32 @@ export default function InventoryList() {
         });
 
         if (!d) {
-          toast.error("No se encontró el disfraz escaneado");
+          toast.error("Disfraz no encontrado en la base de datos", {
+            description: `UUID: ${disfrazId.substring(0, 8)}…`,
+          });
           setDetailLoading(false);
+          // Re-focus for next scan
+          setTimeout(() => qrScannerRef.current?.focus(), 100);
           return;
         }
         setDetailDisfraz(d as unknown as Disfraz);
-      } catch {
+      } catch (err) {
+        console.error("[QR-Inventario] Error en consulta:", err);
         toast.error("Error al buscar el disfraz escaneado");
       } finally {
         setDetailLoading(false);
       }
     }, [queryClient]),
-    onFallbackEnter: useCallback(() => {
+    onFallbackEnter: useCallback((value: string) => {
+      console.debug("[QR-Inventario] Fallback a búsqueda de texto:", value);
+      toast.info("Buscando por texto…", { description: value, duration: 2000 });
       setPage(0);
     }, []),
     autoFocus: true,
   });
+
+  // Wire up focus ref
+  qrScannerRef.current = qrScanner.ref.current;
 
   const search = useDebounce(qrScanner.value, 350);
 
@@ -525,7 +547,7 @@ export default function InventoryList() {
 
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
-        open={!!detailDisfraz || detailLoading} onClose={() => { setDetailDisfraz(null); setDetailLoading(false); }} disfraz={detailDisfraz}
+        open={!!detailDisfraz || detailLoading} onClose={handleDetailClose} disfraz={detailDisfraz}
         loading={detailLoading}
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}

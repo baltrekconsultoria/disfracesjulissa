@@ -547,7 +547,7 @@ export default function InventoryList() {
 
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
-        open={!!detailDisfraz || detailLoading} onClose={() => { setDetailDisfraz(null); setDetailLoading(false); }} disfraz={detailDisfraz}
+        open={!!detailDisfraz || detailLoading} onClose={handleDetailClose} disfraz={detailDisfraz}
         loading={detailLoading}
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}

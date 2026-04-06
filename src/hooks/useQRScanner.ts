@@ -83,6 +83,7 @@ export function useQRScanner({ onDetected, onFallbackEnter, autoFocus = true, de
 
     // Check if QR pattern is present — fire immediately (UUID already validated by regex)
     if (extractDisfrazIdFromScan(v)) {
+      console.debug("[QR-Scanner] Patrón detectado en onChange, disparando inmediatamente:", v.substring(0, 60));
       processQR(v);
     } else {
       // For manual text typing, update display state with a longer debounce

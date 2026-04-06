@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 // Regex patterns for extracting disfraz UUID from scanner input
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const HEX32_PATTERN = /[0-9a-f]{32}/i;

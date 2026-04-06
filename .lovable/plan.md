@@ -1,115 +1,46 @@
 
-## Plan robusto: corregir lectura de QR impreso en Inventario
 
-### Diagnóstico actual del problema
-Con el código revisado, el fallo no parece estar en la consulta final del item, sino en la etapa previa de captura/interpretación del texto escaneado.
+## Plan: Corregir detección QR del escáner físico — problema de race condition
 
-Hoy el flujo de Inventario es:
-1. El escáner escribe texto en el `Input` de `InventoryList.tsx`
-2. `useQRScanner` intenta detectar un UUID con `extractDisfrazIdFromScan`
-3. Si lo detecta, hace la consulta por `id` y abre el detalle
+### Causa raíz identificada
 
-El problema es que ese parser sigue siendo demasiado estricto:
-- `src/hooks/useScannerInput.ts` solo reconoce `disfraz/{uuid}` o `disfraz-{uuid}`
-- no acepta bien variantes reales como:
-  - URL completa con parámetros
-  - UUID suelto
-  - texto con espacios/saltos de línea
-  - prefijos o sufijos agregados por la pistola
-  - posibles formatos alternos impresos o leídos parcialmente
+El escáner CHZ 6007 escribe la URL del QR carácter por carácter a alta velocidad (~1-3ms entre teclas) y envía Enter al final. El problema es una **race condition**:
 
-Además, `InventoryList.tsx` no da diagnóstico visible cuando:
-- el lector sí escribió algo
-- pero el parser no lo reconoció
-- y entonces para el usuario “no pasa nada”
+1. El escáner empieza a escribir `https://disfracesjulissa.lovable.app/disfraz/uuid...`
+2. A mitad del tipeo, el regex detecta el UUID → `processQR` se dispara → `clearInput()` borra el campo
+3. El escáner **sigue enviando caracteres** (los que faltan + Enter)
+4. Esos caracteres restantes se acumulan en el input ahora vacío como "basura"
+5. Cuando llega el Enter, el sistema intenta procesar esa basura como texto de búsqueda (`onFallbackEnter`)
+6. Resultado: el detalle se abre brevemente pero la búsqueda basura lo interfiere, o el usuario solo ve "no pasa nada"
 
-### Qué se va a implementar
+Además, `qrScannerRef` en `InventoryList.tsx` está declarado como objeto plano (`{ current: null }`) en vez de `useRef`, así que se recrea en cada render y las referencias de foco se pierden.
 
-#### 1. Endurecer el parser QR
-Actualizar `extractDisfrazIdFromScan` para soportar de forma robusta:
-- URL completa del sistema
-- `/disfraz/{uuid}`
-- `disfraz-{uuid}`
-- UUID solo
-- UUID sin guiones
-- entrada con espacios, tabs o saltos de línea
-- texto con basura antes o después del UUID
+### Solución
 
-En vez de depender de un único regex rígido, la idea es usar una estrategia escalonada:
-1. normalizar `trim`
-2. buscar patrón `disfraz/...`
-3. si no existe, buscar UUID estándar
-4. si no existe, buscar hex32 y convertirlo con `toUUID`
+#### 1. Agregar cooldown post-detección en `useQRScanner.ts`
+Después de detectar un QR exitosamente, activar un periodo de **cooldown de 400ms** donde se ignoran todos los `onChange` y `onKeyDown`. Esto deja que el escáner termine de enviar todos los caracteres (incluyendo Enter) sin que interfieran.
 
-Esto protege los QRs ya impresos y mejora compatibilidad con la salida real del lector físico.
-
-#### 2. Agregar diagnóstico explícito en Inventario
-Modificar el flujo de escaneo para diferenciar claramente estos casos:
-- QR leído pero formato no reconocido
-- QR válido pero item no encontrado
-- error de consulta
-- éxito de lectura
-
-Así dejamos de tener el escenario actual de “escaneó pero no hizo nada”, que es el principal dolor reportado.
-
-#### 3. Blindar foco del input de escaneo
-Reforzar en `InventoryList.tsx` que el campo de escaneo:
-- entre con foco al abrir el módulo
-- recupere foco al cerrar el detalle
-- recupere foco después de error
-- recupere foco después de escaneo exitoso
-
-Esto es importante porque con lectores HID el sistema depende totalmente de que el cursor siga en el input correcto.
-
-#### 4. Instrumentación temporal para cerrar el incidente
-Agregar trazas temporales de diagnóstico en el flujo de escaneo:
-- valor crudo recibido
-- resultado del parser
-- si llegó a consulta o no
-
-No es para dejarlo como feature permanente, sino para validar en campo por qué algunas etiquetas impresas fallan y otras no.
-
-#### 5. Mantener intacta la optimización ya lograda
-No tocar la parte buena del rendimiento ya implementada en Inventario:
-- `useRef` buffer en `useQRScanner`
-- disparo inmediato
-- caché con `staleTime`
-- modal con skeleton
-
-La corrección debe ir enfocada en robustez de reconocimiento, no en reintroducir latencia.
-
-### Archivos a intervenir
-- `src/hooks/useScannerInput.ts`
-- `src/hooks/useQRScanner.ts`
-- `src/components/inventory/InventoryList.tsx`
-
-### Hallazgo importante del análisis
-El QR impreso del sistema hoy se genera correctamente con:
-- `APP_BASE_URL/disfraz/{id}` en `QRLabelPrint.tsx`
-- misma base URL en `DisfrazDetail.tsx`
-
-O sea: el problema más probable no es que la impresión esté mal construida, sino que el texto real que entrega la pistola no siempre coincide con lo que el parser espera actualmente.
-
-### Resultado esperado
-- mayor tolerancia a variaciones reales del escáner físico
-- menos casos de “escaneo sin respuesta”
-- diagnóstico claro para soporte
-- compatibilidad con etiquetas ya impresas
-- sin afectar datos, consultas ni lógica funcional existente
-
-### Detalle técnico
 ```text
-Estado actual:
-Escáner HID -> Input -> parser rígido -> si no matchea, no pasa nada
-
-Estado propuesto:
-Escáner HID -> Input -> normalización -> parser robusto multi-formato
-                              -> feedback claro
-                              -> consulta por UUID
-                              -> detalle con skeleton
+Flujo corregido:
+Escáner tipea URL → UUID detectado → processQR → cooldown ON (400ms)
+→ caracteres restantes del escáner: IGNORADOS
+→ Enter del escáner: IGNORADO
+→ cooldown expira → clearInput → listo para siguiente escaneo
 ```
 
+#### 2. Mover el clear DESPUÉS del cooldown
+En vez de limpiar el input inmediatamente (que causa la basura), limpiar cuando termine el cooldown y el escáner ya dejó de enviar caracteres.
+
+#### 3. Corregir `qrScannerRef` en `InventoryList.tsx`
+Cambiar de objeto plano a `useRef` para que la referencia persista entre renders y la recuperación de foco funcione correctamente.
+
+### Archivos a modificar
+
+| Archivo | Cambio |
+|---------|--------|
+| `src/hooks/useQRScanner.ts` | Agregar `cooldownRef` + ignorar eventos durante cooldown + limpiar después del cooldown |
+| `src/components/inventory/InventoryList.tsx` | Cambiar `qrScannerRef` de objeto plano a `useRef` |
+
 ### Riesgo
-Bajo.
-No cambia estructura de base de datos ni lógica de negocio.
-El cambio es de robustez de captura y experiencia operativa.
+Bajo. Solo cambia la temporización interna del hook. No afecta datos, queries ni lógica de negocio. Los módulos que usan `useQRScanner` (Lavandería, Taller, etc.) se benefician automáticamente.
+

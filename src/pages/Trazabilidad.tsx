@@ -1,7 +1,8 @@
 import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useTrazabilidad, useResumenDisfraz, useBuscarDisfrazPorSku } from "@/hooks/useTrazabilidad";
-import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -79,30 +80,20 @@ export default function Trazabilidad() {
             value={search}
             autoFocus
             onChange={(e) => {
-              const v = e.target.value;
-              setSearch(v);
+              setSearch(e.target.value);
               setSelectedId(null);
-              const scannedId = extractDisfrazIdFromScan(v);
-              if (scannedId) {
-                setTimeout(async () => {
-                  const disfraz = await fetchDisfrazById(scannedId);
-                  if (disfraz) {
-                    setSelectedId(disfraz.id);
-                    setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
-                    setSearch(disfraz.sku);
-                  } else {
-                    toast.error("Disfraz no encontrado.");
-                    setSearch("");
-                  }
-                }, 200);
-              }
             }}
             onKeyDown={async (e) => {
-              if (e.key !== "Enter") return;
+              if (e.key !== "Enter" && e.key !== "Tab") return;
               e.preventDefault();
-              const scannedId = extractDisfrazIdFromScan(search);
+              const raw = (e.target as HTMLInputElement).value;
+              const scannedId = extractDisfrazIdFromScan(raw);
               if (scannedId) {
-                const disfraz = await fetchDisfrazById(scannedId);
+                const { data: disfraz } = await supabase
+                  .from("disfraces")
+                  .select("id, sku, nombre")
+                  .eq("id", scannedId)
+                  .maybeSingle();
                 if (disfraz) {
                   setSelectedId(disfraz.id);
                   setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);

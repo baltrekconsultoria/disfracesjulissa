@@ -1,5 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
-
 // Regex patterns for extracting disfraz UUID from scanner input
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const HEX32_PATTERN = /[0-9a-f]{32}/i;
@@ -14,15 +12,19 @@ function toUUID(hex: string): string {
 
 /**
  * Extracts disfraz UUID from a scanned QR input.
- * Uses a tiered strategy for maximum compatibility with hardware scanners:
- * 1. Normalize input (trim whitespace, control chars)
+ * Strips ALL ASCII control characters (0x00-0x1F, 0x7F) for maximum
+ * compatibility with HID scanners that may inject non-printable chars.
+ *
+ * Strategy:
+ * 1. Normalize input (strip ALL control chars + trim)
  * 2. Try disfraz/{uuid} or disfraz-{uuid} pattern (URL or path)
  * 3. Try standalone UUID (8-4-4-4-12)
  * 4. Try raw hex32 and convert to UUID
  */
 export function extractDisfrazIdFromScan(input: string): string | null {
-  // Step 1: Normalize — trim whitespace, newlines, carriage returns, null bytes
-  const cleaned = input.replace(/[\r\n\t\0]/g, "").trim();
+  // Step 1: Strip ALL ASCII control characters and trim
+  // eslint-disable-next-line no-control-regex
+  const cleaned = input.replace(/[\x00-\x1F\x7F]/g, "").trim();
   if (!cleaned) return null;
 
   // Step 2: Try disfraz path pattern (covers full URLs and paths)
@@ -44,18 +46,4 @@ export function extractDisfrazIdFromScan(input: string): string | null {
   }
 
   return null;
-}
-
-/**
- * Fetches a disfraz by its UUID (used by Lavandería, Taller, Recepción, etc.).
- * NOTE: InventoryList uses queryClient.fetchQuery with cache instead.
- */
-export async function fetchDisfrazById(id: string) {
-  const { data, error } = await supabase
-    .from("disfraces")
-    .select("id, sku, nombre, estado_alquiler, talla, categoria")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
 }

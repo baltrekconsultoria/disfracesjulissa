@@ -1,4 +1,4 @@
-import { useState, useCallback, KeyboardEvent } from "react";
+import { useState, KeyboardEvent } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useMovimientos, exportMovimientosCSV, MOVIMIENTO_TIPOS, ESTADO_LABELS, type MovimientoTipo } from "@/hooks/useMovimientos";
@@ -13,7 +13,8 @@ import { Search, Download, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Wrench, 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
-import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { supabase } from "@/integrations/supabase/client";
 
 const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; label: string }> = {
   salida: { icon: ArrowUpRight, className: "bg-destructive/10 text-destructive border-destructive/20", label: "Salida" },
@@ -62,40 +63,33 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
-  const handleScanDetect = useCallback(async (value: string) => {
-    const disfrazId = extractDisfrazIdFromScan(value);
-    if (!disfrazId) return;
-    try {
-      const disfraz = await fetchDisfrazById(disfrazId);
-      if (disfraz) {
-        setSearchInput(disfraz.sku);
-        setPage(0);
-        toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
-      } else {
-        toast.error("No se encontró el disfraz escaneado");
+  const handleSearchKeyDown = async (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" && e.key !== "Tab") return;
+    const raw = (e.target as HTMLInputElement).value.trim();
+    if (!raw) return;
+    e.preventDefault();
+    const disfrazId = extractDisfrazIdFromScan(raw);
+    if (disfrazId) {
+      try {
+        const { data: disfraz } = await supabase
+          .from("disfraces")
+          .select("id, sku, nombre")
+          .eq("id", disfrazId)
+          .maybeSingle();
+        if (disfraz) {
+          setSearchInput(disfraz.sku);
+          setPage(0);
+          toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
+        } else {
+          toast.error("No se encontró el disfraz escaneado");
+          setSearchInput("");
+        }
+      } catch {
+        toast.error("Error al buscar el disfraz");
         setSearchInput("");
       }
-    } catch {
-      toast.error("Error al buscar el disfraz");
-      setSearchInput("");
     }
-  }, []);
-
-  const handleSearchChange = useCallback((value: string) => {
-    setSearchInput(value);
-    setPage(0);
-    const disfrazId = extractDisfrazIdFromScan(value);
-    if (disfrazId) {
-      setTimeout(() => handleScanDetect(value), 200);
-    }
-  }, [handleScanDetect]);
-
-  const handleSearchKeyDown = useCallback(async (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    const value = (e.target as HTMLInputElement).value.trim();
-    e.preventDefault();
-    await handleScanDetect(value);
-  }, [handleScanDetect]);
+  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -135,7 +129,7 @@ export default function Movimientos() {
             <Input
               placeholder="Buscar por disfraz, SKU o escanear QR..."
               value={searchInput}
-              onChange={(e) => handleSearchChange(e.target.value)}
+              onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
               onKeyDown={handleSearchKeyDown}
               autoFocus
               className="pl-10"

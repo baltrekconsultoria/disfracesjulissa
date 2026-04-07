@@ -107,16 +107,10 @@ export function useQRScanner({
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     if (displayTimeoutRef.current) clearTimeout(displayTimeoutRef.current);
 
-    // Check if QR pattern is present — fire immediately
-    if (extractDisfrazIdFromScan(v)) {
-      console.debug("[QR-Scanner] Patrón detectado en onChange, disparando inmediatamente:", v.substring(0, 60));
-      processQR(v);
-    } else {
-      // For manual text typing, update display state with a longer debounce
-      displayTimeoutRef.current = setTimeout(() => {
-        setValue(bufferRef.current);
-      }, 150);
-    }
+    // Solo actualizar display para búsqueda manual — la detección QR ocurre en onKeyDown (Enter/Tab)
+    displayTimeoutRef.current = setTimeout(() => {
+      setValue(bufferRef.current);
+    }, 150);
   }, [processQR]);
 
   const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {

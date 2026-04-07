@@ -126,7 +126,7 @@ export function useQRScanner({
       return;
     }
 
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" && e.key !== "Tab") return;
     const currentValue = bufferRef.current || (e.target as HTMLInputElement).value;
     if (!currentValue.trim()) return;
     e.preventDefault();

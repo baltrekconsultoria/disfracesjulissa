@@ -9,7 +9,7 @@ import {
 } from "@/hooks/useLavanderia";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import PrioridadBadge from "@/components/inventory/PrioridadBadge";
-import { extractDisfrazIdFromScan, fetchDisfrazById } from "@/hooks/useScannerInput";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDisfraces } from "@/hooks/useDisfraces";
@@ -293,28 +293,18 @@ export default function Lavanderia() {
                   <Input
                     placeholder="Escanee QR o busque por SKU..."
                     value={disfrazSearch}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setDisfrazSearch(v);
-                      const scannedId = extractDisfrazIdFromScan(v);
-                      if (scannedId) {
-                        setTimeout(async () => {
-                          const disfraz = await fetchDisfrazById(scannedId);
-                          if (disfraz) {
-                            setForm({ ...form, disfraz_id: disfraz.id });
-                            setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
-                          } else {
-                            toast.error("Disfraz no encontrado.");
-                          }
-                        }, 200);
-                      }
-                    }}
+                    onChange={(e) => setDisfrazSearch(e.target.value)}
                     onKeyDown={async (e) => {
-                      if (e.key !== "Enter") return;
+                      if (e.key !== "Enter" && e.key !== "Tab") return;
                       e.preventDefault();
-                      const scannedId = extractDisfrazIdFromScan(disfrazSearch);
+                      const raw = (e.target as HTMLInputElement).value;
+                      const scannedId = extractDisfrazIdFromScan(raw);
                       if (scannedId) {
-                        const disfraz = await fetchDisfrazById(scannedId);
+                        const { data: disfraz } = await supabase
+                          .from("disfraces")
+                          .select("id, sku, nombre")
+                          .eq("id", scannedId)
+                          .maybeSingle();
                         if (disfraz) {
                           setForm({ ...form, disfraz_id: disfraz.id });
                           setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
@@ -385,30 +375,19 @@ export default function Lavanderia() {
               placeholder="Escanear QR o buscar SKU..."
               value={scanInput}
               autoFocus
-              onChange={(e) => {
-                const v = e.target.value;
-                setScanInput(v);
-                const scannedId = extractDisfrazIdFromScan(v);
-                if (scannedId) {
-                  setTimeout(async () => {
-                    const disfraz = await fetchDisfrazById(scannedId);
-                    if (disfraz) {
-                      setScanFilter(disfraz.id);
-                      setScanLabel(`${disfraz.sku} — ${disfraz.nombre}`);
-                      setScanInput("");
-                      setPage(0);
-                    } else {
-                      toast.error("Disfraz no encontrado");
-                    }
-                  }, 200);
-                }
-              }}
+              onChange={(e) => setScanInput(e.target.value)}
               onKeyDown={async (e) => {
-                if (e.key !== "Enter" || !scanInput.trim()) return;
+                if (e.key !== "Enter" && e.key !== "Tab") return;
+                const raw = (e.target as HTMLInputElement).value.trim();
+                if (!raw) return;
                 e.preventDefault();
-                const scannedId = extractDisfrazIdFromScan(scanInput);
+                const scannedId = extractDisfrazIdFromScan(raw);
                 if (scannedId) {
-                  const disfraz = await fetchDisfrazById(scannedId);
+                  const { data: disfraz } = await supabase
+                    .from("disfraces")
+                    .select("id, sku, nombre")
+                    .eq("id", scannedId)
+                    .maybeSingle();
                   if (disfraz) {
                     setScanFilter(disfraz.id);
                     setScanLabel(`${disfraz.sku} — ${disfraz.nombre}`);
@@ -421,7 +400,7 @@ export default function Lavanderia() {
                   const { data: results } = await supabase
                     .from("disfraces")
                     .select("id, sku, nombre")
-                    .ilike("sku", `%${scanInput.trim()}%`)
+                    .ilike("sku", `%${raw}%`)
                     .limit(1);
                   if (results && results.length > 0) {
                     setScanFilter(results[0].id);

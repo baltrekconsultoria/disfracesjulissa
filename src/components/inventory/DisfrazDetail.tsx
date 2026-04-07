@@ -21,7 +21,7 @@ import {
   Pencil, Trash2, RotateCcw, Printer, Building2, Layers, DoorOpen,
   Calendar, ImageIcon, Clock, UserCircle,
 } from "lucide-react";
-import { APP_BASE_URL } from "@/lib/constants";
+
 
 interface Props {
   open: boolean;
@@ -149,7 +149,7 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
               </div>
               {/* QR mini */}
               <div className="shrink-0 p-2 bg-card border rounded-lg">
-                <QRCodeSVG value={`${APP_BASE_URL}/disfraz/${disfraz.id}`} size={72} level="M" />
+                <QRCodeSVG value={disfraz.id} size={72} level="M" />
               </div>
             </div>
           </DialogHeader>

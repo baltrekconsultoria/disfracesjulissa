@@ -161,71 +161,44 @@ export default function Recepcion() {
                     value={searchSKU}
                     autoFocus
                     onChange={(e) => {
-                      const v = e.target.value;
-                      setSearchSKU(v);
+                      setSearchSKU(e.target.value);
                       setDisfrazEscaneado(null);
-                      // Auto-detect QR on change
-                      const scannedId = extractDisfrazIdFromScan(v);
-                      if (scannedId) {
-                        setTimeout(async () => {
-                          const disfraz = await fetchDisfrazById(scannedId);
-                          if (disfraz) {
-                            const { data: alquileres } = await supabase
-                              .from("alquileres")
-                              .select("*, clientes(nombre, dni, telefono)")
-                              .eq("disfraz_id", scannedId)
-                              .in("estado", ["activo", "reservado"])
-                              .limit(1);
-                            const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
-                            let ultimoAlquiler = null;
-                            if (!alquilerActivo) {
-                              const { data: ultimo } = await supabase
-                                .from("alquileres")
-                                .select("*, clientes(nombre, dni, telefono)")
-                                .eq("disfraz_id", scannedId)
-                                .order("updated_at", { ascending: false })
-                                .limit(1);
-                              ultimoAlquiler = ultimo?.[0] || null;
-                            }
-                            setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
-                            setSearchSKU("");
-                          } else {
-                            toast.error("Disfraz no encontrado.");
-                            setSearchSKU("");
-                          }
-                        }, 200);
-                      }
                     }}
                     onKeyDown={async (e) => {
-                      if (e.key !== "Enter") return;
+                      if (e.key !== "Enter" && e.key !== "Tab") return;
                       e.preventDefault();
-                      const scannedId = extractDisfrazIdFromScan(searchSKU);
+                      const raw = (e.target as HTMLInputElement).value;
+                      const scannedId = extractDisfrazIdFromScan(raw);
                       if (scannedId) {
-                        const disfraz = await fetchDisfrazById(scannedId);
-                        if (disfraz) {
-                          const { data: alquileres } = await supabase
+                        const { data: disfraz } = await supabase
+                          .from("disfraces")
+                          .select("id, sku, nombre, estado_alquiler, talla, categoria")
+                          .eq("id", scannedId)
+                          .maybeSingle();
+                        if (!disfraz) {
+                          toast.error("Disfraz no encontrado.");
+                          setSearchSKU("");
+                          return;
+                        }
+                        const { data: alquileres } = await supabase
+                          .from("alquileres")
+                          .select("*, clientes(nombre, dni, telefono)")
+                          .eq("disfraz_id", scannedId)
+                          .in("estado", ["activo", "reservado"])
+                          .limit(1);
+                        const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+                        let ultimoAlquiler = null;
+                        if (!alquilerActivo) {
+                          const { data: ultimo } = await supabase
                             .from("alquileres")
                             .select("*, clientes(nombre, dni, telefono)")
                             .eq("disfraz_id", scannedId)
-                            .in("estado", ["activo", "reservado"])
+                            .order("updated_at", { ascending: false })
                             .limit(1);
-                          const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
-                          let ultimoAlquiler = null;
-                          if (!alquilerActivo) {
-                            const { data: ultimo } = await supabase
-                              .from("alquileres")
-                              .select("*, clientes(nombre, dni, telefono)")
-                              .eq("disfraz_id", scannedId)
-                              .order("updated_at", { ascending: false })
-                              .limit(1);
-                            ultimoAlquiler = ultimo?.[0] || null;
-                          }
-                          setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
-                          setSearchSKU("");
-                        } else {
-                          toast.error("Disfraz no encontrado.");
-                          setSearchSKU("");
+                          ultimoAlquiler = ultimo?.[0] || null;
                         }
+                        setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+                        setSearchSKU("");
                       } else if (resultados && resultados.length === 1) {
                         handleSelectAlquiler(resultados[0]);
                       }

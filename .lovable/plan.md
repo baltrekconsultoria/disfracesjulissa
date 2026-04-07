@@ -1,46 +1,134 @@
 
+Plan completo para cerrar el incidente del QR y dejarlo estable de verdad
 
-## Plan: Corregir detección QR del escáner físico — problema de race condition
+Diagnóstico real del código actual
+- Hoy el sistema no tiene un solo flujo de escaneo:
+  - `InventoryList.tsx` sí usa `useQRScanner`
+  - `Recepcion.tsx`, `Lavanderia.tsx`, `Taller.tsx`, `Trazabilidad.tsx` y `Movimientos.tsx` siguen con lógica antigua de `onChange + setTimeout(200) + fetchDisfrazById`
+- Eso explica por qué “a veces sí / a veces no”: cada módulo se comporta distinto frente a la misma pistola.
+- El parser actual en `useScannerInput.ts` mejoró, pero todavía limpia solo algunos caracteres de control (`\r \n \t \0`). Si el lector manda prefijos/sufijos HID no visibles, el QR puede no reconocerse.
+- El foco no está blindado: en casi todos los módulos depende solo de `autoFocus`, y eso no garantiza que el input siga activo después de modales, clics o cambios de pantalla.
+- Los QR impresos nuevos siguen siendo pesados para pistola: en `QRLabelPrint.tsx` se genera `URL completa + nivel H` en 35 mm. Eso aumenta densidad y puede provocar que la pistola ni siquiera decodifique el símbolo.
+- Hay además una advertencia de refs en runtime dentro de Inventario; no es necesariamente la causa principal, pero sí indica que aún hay inestabilidad en el árbol del módulo y debe corregirse como parte del cierre.
 
-### Causa raíz identificada
+Qué se va a implementar
+1. Unificar el motor de escaneo en toda la app
+- Convertir `useQRScanner.ts` en el único flujo válido para todos los campos de escaneo.
+- Soportar terminadores típicos del lector: `Enter`, `NumpadEnter` y `Tab`.
+- Mantener buffer con `useRef`, detección inmediata cuando el UUID quede completo, cooldown post-lectura y limpieza segura.
+- Eliminar código muerto/inconsistente del hook (`debounceMs` no usado, timers heredados que ya no aportan).
 
-El escáner CHZ 6007 escribe la URL del QR carácter por carácter a alta velocidad (~1-3ms entre teclas) y envía Enter al final. El problema es una **race condition**:
+2. Endurecer el parser para pistolas HID reales
+- En `useScannerInput.ts` ampliar la normalización para limpiar todos los caracteres ASCII de control no imprimibles, no solo 4 casos.
+- Mantener compatibilidad con:
+  - URL completa antigua
+  - `/disfraz/{uuid}`
+  - `disfraz-{uuid}`
+  - UUID solo
+  - UUID sin guiones
+  - basura antes o después del código
 
-1. El escáner empieza a escribir `https://disfracesjulissa.lovable.app/disfraz/uuid...`
-2. A mitad del tipeo, el regex detecta el UUID → `processQR` se dispara → `clearInput()` borra el campo
-3. El escáner **sigue enviando caracteres** (los que faltan + Enter)
-4. Esos caracteres restantes se acumulan en el input ahora vacío como "basura"
-5. Cuando llega el Enter, el sistema intenta procesar esa basura como texto de búsqueda (`onFallbackEnter`)
-6. Resultado: el detalle se abre brevemente pero la búsqueda basura lo interfiere, o el usuario solo ve "no pasa nada"
-
-Además, `qrScannerRef` en `InventoryList.tsx` está declarado como objeto plano (`{ current: null }`) en vez de `useRef`, así que se recrea en cada render y las referencias de foco se pierden.
-
-### Solución
-
-#### 1. Agregar cooldown post-detección en `useQRScanner.ts`
-Después de detectar un QR exitosamente, activar un periodo de **cooldown de 400ms** donde se ignoran todos los `onChange` y `onKeyDown`. Esto deja que el escáner termine de enviar todos los caracteres (incluyendo Enter) sin que interfieran.
-
+3. Reemplazar la lógica vieja en todos los módulos con scanner
+- Refactorizar:
+  - `src/pages/Recepcion.tsx`
+  - `src/pages/Lavanderia.tsx`
+  - `src/pages/Taller.tsx`
+  - `src/pages/Trazabilidad.tsx`
+  - `src/pages/Movimientos.tsx`
+  - revisar y ajustar `src/components/inventory/InventoryList.tsx`
+- Quitar de esos módulos:
+  - `setTimeout(..., 200)`
+  - detección por carácter con query inmediata
+  - dobles consultas innecesarias
+  - comportamiento distinto entre pantallas
+- Dejar un solo patrón:
 ```text
-Flujo corregido:
-Escáner tipea URL → UUID detectado → processQR → cooldown ON (400ms)
-→ caracteres restantes del escáner: IGNORADOS
-→ Enter del escáner: IGNORADO
-→ cooldown expira → clearInput → listo para siguiente escaneo
+scanner HID -> parser robusto -> detección única -> consulta única -> acción del módulo
 ```
 
-#### 2. Mover el clear DESPUÉS del cooldown
-En vez de limpiar el input inmediatamente (que causa la basura), limpiar cuando termine el cooldown y el escáner ya dejó de enviar caracteres.
+4. Blindar foco operativo
+- En cada campo de escaneo usar ref persistente real, no solo `autoFocus`.
+- Recuperar foco después de:
+  - escaneo exitoso
+  - escaneo inválido
+  - cierre de modal
+  - error
+  - completar una acción operativa
+- Mostrar un indicador visible tipo:
+  - “Scanner listo”
+  - “Haz clic para reactivar scanner”
+- Evitar fallas silenciosas cuando la pistola escribe fuera del input.
 
-#### 3. Corregir `qrScannerRef` en `InventoryList.tsx`
-Cambiar de objeto plano a `useRef` para que la referencia persista entre renders y la recuperación de foco funcione correctamente.
+5. Separar bien QR de búsqueda manual
+- Si entra un QR válido: procesar inmediatamente.
+- Si no entra QR válido: solo entonces permitir búsqueda manual por SKU/nombre.
+- Bloquear que residuos del lector terminen lanzando búsquedas falsas.
 
-### Archivos a modificar
+6. Corregir la estrategia de QR para que los nuevos sí lean mejor
+- Cambiar los QR nuevos en:
+  - `src/components/inventory/QRLabelPrint.tsx`
+  - `src/components/inventory/DisfrazDetail.tsx`
+- En vez de codificar la URL completa, codificar solo el `UUID` del disfraz.
+- Bajar la densidad del símbolo usando una corrección menos agresiva para impresión térmica interna.
+- Mantener el parser compatible con los QR antiguos para no romper lo ya emitido.
 
-| Archivo | Cambio |
-|---------|--------|
-| `src/hooks/useQRScanner.ts` | Agregar `cooldownRef` + ignorar eventos durante cooldown + limpiar después del cooldown |
-| `src/components/inventory/InventoryList.tsx` | Cambiar `qrScannerRef` de objeto plano a `useRef` |
+7. Resolver el problema de los QR ya impresos
+- Si una etiqueta antigua fue generada con símbolo demasiado denso, ningún cambio en la app podrá hacer que la pistola lea algo que no logra decodificar físicamente.
+- Por eso el cierre real debe incluir una ruta de migración:
+  - mantener lectura de QR antiguos cuando el lector sí entregue texto
+  - permitir reimpresión rápida de etiquetas existentes con formato nuevo liviano
+- Así garantizamos:
+  - QR antiguos: compatibilidad lógica
+  - QR nuevos y reimpresos: mejor legibilidad física
 
-### Riesgo
-Bajo. Solo cambia la temporización interna del hook. No afecta datos, queries ni lógica de negocio. Los módulos que usan `useQRScanner` (Lavandería, Taller, etc.) se benefician automáticamente.
+8. Instrumentación temporal para cerrar el incidente
+- Agregar trazas temporales del flujo:
+  - texto crudo recibido
+  - texto saneado
+  - UUID extraído
+  - terminador recibido
+  - si hubo consulta
+  - si hubo hallazgo o no
+- Esto se deja temporalmente para validar en campo el CHZ 6007 y luego se reduce o se deja solo en desarrollo.
 
+9. Corregir la advertencia de refs en Inventario
+- Revisar el árbol de `InventoryList.tsx` y sus hijos para eliminar el warning actual de refs.
+- Objetivo: no dejar componentes de Inventario con comportamiento de DOM/ref dudoso mientras estabilizamos foco y escaneo.
+
+Archivos principales a intervenir
+- `src/hooks/useScannerInput.ts`
+- `src/hooks/useQRScanner.ts`
+- `src/components/inventory/InventoryList.tsx`
+- `src/pages/Recepcion.tsx`
+- `src/pages/Lavanderia.tsx`
+- `src/pages/Taller.tsx`
+- `src/pages/Trazabilidad.tsx`
+- `src/pages/Movimientos.tsx`
+- `src/components/inventory/QRLabelPrint.tsx`
+- `src/components/inventory/DisfrazDetail.tsx`
+
+Resultado esperado
+- Un solo comportamiento de escaneo en toda la app
+- Menos “no pasa nada” por pérdida de foco
+- Compatibilidad con QR antiguos cuando sí son decodificados por la pistola
+- QR nuevos mucho más fáciles de leer
+- Sin cambios en datos ni estructura de base de datos
+
+Detalle técnico
+```text
+Problema actual:
+módulos distintos + parser incompleto + foco frágil + QR impreso denso
+
+Estado final buscado:
+un motor HID único
++ parser endurecido
++ foco persistente
++ consulta única por lectura
++ QR nuevo de baja densidad
++ reimpresión de etiquetas antiguas problemáticas
+```
+
+Riesgo
+- Bajo a medio.
+- No toca datos ni reglas de negocio.
+- El cambio es transversal, pero justamente eso es lo que falta para dejar de repetir el incidente.

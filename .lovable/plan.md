@@ -1,97 +1,116 @@
 
 Veredicto
 
-No: el plan anterior no es el definitivo.
+No sería honesto decirte “100% seguro” sin volver a validarlo con la pistola física en el entorno real. Pero sí te puedo decir esto con claridad: después de revisar el código actual, ya no estamos adivinando. Sí hay una causa técnica concreta todavía viva y sí hay un plan más sólido que los anteriores.
 
-No sería responsable decirte “sí, va a funcionar” porque, revisando el código actual, ese cambio principal ya está implementado y aun así el incidente sigue abierto. Eso significa que ese plan ya no alcanza por sí solo.
+¿Sé cuál es el problema? Sí.
 
-Por qué el plan actual no basta
+El problema más probable ya no es el parser del QR ni la base de datos.
+La diferencia real entre módulos está en cómo capturan el escaneo antes de resolverlo.
 
-- `src/hooks/useQRScanner.ts` ya no dispara detección en `onChange`; hoy detecta en `Enter/Tab`.
-- `src/components/inventory/InventoryList.tsx` ya tiene apertura inmediata del detalle con loading y caché de 5 minutos.
-- `src/components/inventory/QRLabelPrint.tsx` genera etiquetas con `disfrazId` (UUID), o sea que las etiquetas nuevas del aplicativo sí están en un formato correcto para lectura.
-- La diferencia real que sigue viva es otra: Inventario usa un flujo propio (`useQRScanner`) y Lavandería usa un `onKeyDown` directo. No están usando exactamente el mismo camino de lectura.
-- Además, en Inventario, si algo no entra por UUID, cae a búsqueda textual; en Lavandería sí existe una resolución operativa más directa.
+Lo que vi en el código actual
 
-Conclusión técnica real
+- `InventoryList.tsx` ya no usa `useQRScanner`; hoy usa un input controlado con `searchInput`.
+- Ese mismo `searchInput` sirve a la vez para:
+  1. capturar lo que manda la pistola
+  2. filtrar el inventario
+  3. resetear paginación
+  4. re-renderizar toda la vista grande de Inventario
 
-El problema ya no parece ser “solo” la race condition vieja.  
-El foco debe pasar a esto:
+- En cambio, en Lavandería el flujo está más separado:
+  - `scanInput` captura lo escaneado
+  - `scanFilter` aplica el filtro real después de resolver
+  - no mezcla tanto la ráfaga HID con la búsqueda pesada del módulo
 
-1. Inventario sigue teniendo una ruta de escaneo distinta a Lavandería.
-2. El hook especial de Inventario es hoy el principal sospechoso porque solo vive allí.
-3. Mientras Inventario no use el mismo patrón probado que sí funciona en Lavandería/Taller, el error puede seguir reapareciendo.
+Diagnóstico técnico más fuerte
+
+El módulo de Inventario sigue siendo frágil porque el escaneo entra en el mismo estado que mueve toda la tabla.
+Con un escáner HID rápido, eso puede provocar:
+- re-renders durante la ráfaga
+- pérdida/truncado del valor completo
+- parseo fallido
+- caída silenciosa a “búsqueda por texto”
+
+Además, en Inventario el fallback actual todavía no es suficientemente estricto:
+- usa `ilike("sku", %raw%)`
+- no normaliza el SKU antes del lookup
+- si no resuelve, degrada a búsqueda textual en vez de marcar claramente “escaneo no reconocido”
+
+Eso explica por qué el usuario siente “no leyó”, aunque técnicamente el input sí reciba algo.
 
 Plan definitivo propuesto
 
-1. Alinear Inventario con el patrón que sí funciona
-- Quitar la dependencia operativa de `useQRScanner` en `InventoryList.tsx`.
-- Hacer que Inventario lea exactamente igual que Lavandería:
-  - input controlado
-  - `onKeyDown`
-  - lectura del valor directo del DOM al presionar `Enter/Tab`
-  - resolución inmediata del código escaneado
+1. Separar captura de escáner y búsqueda manual en Inventario
+- En `src/components/inventory/InventoryList.tsx`, dejar de usar `searchInput` como canal directo de la pistola.
+- Mantener un buffer/ref o reutilizar `useQRScanner` solo como motor de captura HID.
+- La tabla de inventario no debe re-renderizarse por cada carácter del escáner.
 
-2. Mantener lo bueno que ya tiene Inventario
-- Conservar el modal inmediato con skeleton/loading.
-- Conservar la consulta con caché de 5 minutos.
-- Conservar el refocus automático después del escaneo.
+2. Resolver el escaneo solo al final de la lectura
+- Procesar únicamente en terminador:
+  - `Enter`
+  - `Tab`
+  - endurecer también para `NumpadEnter`
+- Nunca intentar que el escaneo “vaya filtrando” la tabla mientras entra.
 
-3. Endurecer la normalización del input
-- En `src/hooks/useScannerInput.ts`, separar una utilidad para limpiar el texto del escáner antes de cualquier lógica.
-- Usar esa misma normalización tanto para UUID como para fallback por SKU.
-- Soportar de forma explícita:
+3. Unificar la normalización del payload
+- En `src/hooks/useScannerInput.ts`, exponer utilidades separadas:
+  - normalizar texto escaneado
+  - extraer UUID/URL/hex32
+  - detectar SKU tipo `DJ-000197`
+- Usar esa misma normalización en todos los módulos.
+
+4. Corregir el resolver de Inventario
+- Orden de resolución:
+  1. UUID/URL/hex32
+  2. SKU exacto normalizado
+  3. solo si es búsqueda manual, usar filtro textual
+- Para escaneo, no usar `%${raw}%` como primer criterio.
+- Para escaneo, si no hay coincidencia exacta, mostrar error claro y limpiar input.
+- No degradar silenciosamente un escaneo fallido a búsqueda libre.
+
+5. Mantener lo bueno que ya existe
+- conservar apertura de `DisfrazDetail`
+- conservar skeleton/loading
+- conservar caché de consulta
+- conservar refocus automático al terminar
+
+6. Endurecer la compatibilidad de etiquetas
+- Seguir soportando:
   - UUID puro
-  - URL/path legado
+  - URL antigua `/disfraz/<uuid>`
   - hex32
   - SKU `DJ-000197`
-
-4. Corregir el fallback de Inventario
-- Si no viene UUID pero sí viene un SKU exacto o un único resultado, Inventario debe abrir el detalle del disfraz, no solo filtrar la tabla.
-- Dejar la búsqueda textual como comportamiento manual, no como única salida del escaneo.
-
-5. Cerrar el incidente con validación real
-- Probar con pistola CHZ 6007 y etiqueta impresa real en:
-  - Inventario
-  - Lavandería
-  - Taller
-  - Trazabilidad
-- Validar etiquetas nuevas y antiguas.
-
-Detalle técnico
-
-```text
-Estado actual:
-Lavandería -> onKeyDown directo -> resuelve -> funciona
-Inventario -> hook intermedio propio -> resuelve distinto -> falla intermitente
-
-Estado objetivo:
-Inventario -> mismo patrón que Lavandería
-           -> misma normalización
-           -> mismo criterio de resolución
-           -> mismo cierre de foco/limpieza
-```
+- Así cubrimos etiquetas antiguas y nuevas.
 
 Archivos a intervenir
 
 - `src/components/inventory/InventoryList.tsx`
 - `src/hooks/useScannerInput.ts`
-- `src/hooks/useQRScanner.ts` (retirarlo del flujo o dejarlo fuera del camino crítico)
-- opcionalmente extraer una utilidad compartida para Inventario y Lavandería
+- `src/hooks/useQRScanner.ts` o una utilidad compartida nueva para captura/resolución
+- opcional: alinear luego `Lavanderia.tsx`, `Recepcion.tsx`, `Trazabilidad.tsx`, `Movimientos.tsx` al mismo resolver
 
-Criterio para considerar esto “definitivo”
+Qué NO volvería a hacer
 
-Solo lo consideraría definitivo cuando se cumplan estas 6 condiciones:
+- No volvería a mezclar el input del escáner con el filtro pesado de la tabla en Inventario.
+- No volvería a dejar que un escaneo fallido termine como “solo búsqueda por texto”.
+- No volvería a depender de `%raw%` como estrategia principal para SKU escaneado.
 
-- En Inventario, un QR impreso del sistema abre el disfraz al primer escaneo.
-- El mismo código funciona igual en Lavandería.
-- Un SKU como `DJ-000197` también resuelve correctamente.
-- El input queda limpio después de cada lectura.
-- El foco vuelve automáticamente al campo.
-- Se valida con la pistola física real, no solo escribiendo o pegando texto.
+Criterio real para darlo por cerrado
 
-Respuesta directa a tu pregunta
+Solo lo consideraría resuelto cuando se cumplan estas validaciones:
 
-- No, el plan anterior no me parece el definitivo.
-- Sí hay un plan más serio y más sólido: dejar de tratar Inventario como caso especial y alinearlo con el flujo que ya funciona en Lavandería, manteniendo el modal/caché de Inventario y endureciendo la normalización/fallback.
-- No sería honesto prometerte 100% sin ejecutar y validar con la pistola física, pero con lo que muestra el código, este sí es el plan correcto para cerrar la causa restante y no seguir repitiendo el mismo parche.
+- En Inventario, un QR impreso abre el disfraz al primer escaneo.
+- En Inventario, un SKU como `DJ-000197` también resuelve correctamente.
+- En Lavandería, el mismo código sigue funcionando igual.
+- El input se limpia después de cada lectura.
+- El foco vuelve solo al campo.
+- Un escaneo no reconocido muestra error explícito, no búsqueda silenciosa.
+- Se valida con la pistola CHZ 6007 y etiquetas impresas reales.
+
+Conclusión directa
+
+No te diría “100% garantizado” solo por prometer.
+Sí te diría que este plan es más serio porque ataca la diferencia real que todavía queda en el código: Inventario sigue mezclando captura HID con estado de búsqueda pesada del módulo, y Lavandería no.
+
+Si quieres el plan realmente definitivo, este es:
+desacoplar captura del escáner del filtro de Inventario, resolver con normalización única y tratar el escaneo como operación transaccional, no como texto libre.

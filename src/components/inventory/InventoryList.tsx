@@ -272,10 +272,7 @@ export default function InventoryList() {
 
   const search = useDebounce(searchText, 350);
 
-  // Reset pagination when search value changes
-  useEffect(() => {
-    setPage(0);
-  }, [searchInput]);
+  // searchText is updated by debounced onChange, no need for extra effect
 
   // Data
   const { data: ubicaciones } = useUbicaciones();

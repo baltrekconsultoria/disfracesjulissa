@@ -269,11 +269,11 @@ export default function InventoryList() {
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
   const resetFilters = () => {
-    qrScanner.setValue(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
+    setSearchInput(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(qrScanner.value || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(searchInput || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">

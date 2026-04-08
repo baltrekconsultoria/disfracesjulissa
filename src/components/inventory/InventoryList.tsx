@@ -123,74 +123,112 @@ export default function InventoryList() {
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // Scanner input — controlled, same pattern as Lavandería
+  const [searchInput, setSearchInput] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   // Re-focus scanner input when detail modal closes
   const handleDetailClose = useCallback(() => {
     setDetailDisfraz(null);
     setDetailLoading(false);
-    // Re-focus scanner input for next scan
-    setTimeout(() => qrScannerRef.current?.focus(), 100);
+    setTimeout(() => searchInputRef.current?.focus(), 100);
   }, []);
 
-  // Ref alias for focus recovery — useRef persists across renders
-  const qrScannerRef = useRef<HTMLInputElement | null>(null);
+  // Auto-focus on mount
+  useEffect(() => {
+    const t = setTimeout(() => searchInputRef.current?.focus(), 100);
+    return () => clearTimeout(t);
+  }, []);
 
-  // QR Scanner — single source of truth for search input
-  const qrScanner = useQRScanner({
-    onDetected: useCallback(async (disfrazId: string) => {
-      console.debug("[QR-Inventario] UUID detectado:", disfrazId);
-      // Open modal immediately with skeleton
+  /**
+   * Core scan handler — identical pattern to Lavandería.
+   * Runs on Enter/Tab. Tries UUID/URL first, then SKU lookup.
+   */
+  const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" && e.key !== "Tab") return;
+    const raw = (e.target as HTMLInputElement).value.trim();
+    if (!raw) return;
+    e.preventDefault();
+
+    console.debug("[QR-Inventario] Enter recibido, valor crudo:", JSON.stringify(raw));
+
+    // Step 1: Try extracting UUID from QR content
+    const scannedId = extractDisfrazIdFromScan(raw);
+
+    if (scannedId) {
+      console.debug("[QR-Inventario] UUID extraído:", scannedId);
       setDetailLoading(true);
       setDetailDisfraz(null);
+      setSearchInput("");
 
       try {
         const d = await queryClient.fetchQuery({
-          queryKey: ["disfraz-scan", disfrazId],
+          queryKey: ["disfraz-scan", scannedId],
           queryFn: async () => {
             const { data, error } = await supabase
               .from("disfraces")
               .select("*, ubicaciones(path, nombre)")
-              .eq("id", disfrazId)
+              .eq("id", scannedId)
               .maybeSingle();
             if (error) throw error;
             return data;
           },
-          staleTime: 5 * 60 * 1000, // 5 minutes cache
+          staleTime: 5 * 60 * 1000,
         });
 
         if (!d) {
-          toast.error("Disfraz no encontrado en la base de datos", {
-            description: `UUID: ${disfrazId.substring(0, 8)}…`,
+          toast.error("Disfraz no encontrado", {
+            description: `UUID: ${scannedId.substring(0, 8)}…`,
           });
-          setDetailLoading(false);
-          // Re-focus for next scan
-          setTimeout(() => qrScannerRef.current?.focus(), 100);
-          return;
+        } else {
+          setDetailDisfraz(d as unknown as Disfraz);
         }
-        setDetailDisfraz(d as unknown as Disfraz);
       } catch (err) {
         console.error("[QR-Inventario] Error en consulta:", err);
         toast.error("Error al buscar el disfraz escaneado");
       } finally {
         setDetailLoading(false);
+        setTimeout(() => searchInputRef.current?.focus(), 100);
       }
-    }, [queryClient]),
-    onFallbackEnter: useCallback((value: string) => {
-      console.debug("[QR-Inventario] Fallback a búsqueda de texto:", value);
-      toast.info("Buscando por texto…", { description: value, duration: 2000 });
-      setPage(0);
-    }, []),
-    autoFocus: true,
-  });
+      return;
+    }
 
-  // Wire up focus ref
-  qrScannerRef.current = qrScanner.ref.current;
+    // Step 2: Fallback — try exact SKU lookup (same as Lavandería)
+    console.debug("[QR-Inventario] No UUID, intentando SKU:", raw);
+    setDetailLoading(true);
+    setDetailDisfraz(null);
 
-  const search = useDebounce(qrScanner.value, 350);
+    try {
+      const { data: results } = await supabase
+        .from("disfraces")
+        .select("*, ubicaciones(path, nombre)")
+        .ilike("sku", `%${raw}%`)
+        .limit(1);
+
+      if (results && results.length > 0) {
+        setDetailDisfraz(results[0] as unknown as Disfraz);
+        setSearchInput("");
+        toast.success(`Encontrado: ${results[0].sku}`);
+      } else {
+        // No UUID, no SKU match — just use as text search
+        toast.info("Buscando por texto…", { description: raw, duration: 2000 });
+        setPage(0);
+      }
+    } catch (err) {
+      console.error("[QR-Inventario] Error en búsqueda SKU:", err);
+      toast.error("Error al buscar por SKU");
+    } finally {
+      setDetailLoading(false);
+      setTimeout(() => searchInputRef.current?.focus(), 100);
+    }
+  }, [queryClient]);
+
+  const search = useDebounce(searchInput, 350);
 
   // Reset pagination when search value changes
   useEffect(() => {
     setPage(0);
-  }, [qrScanner.value]);
+  }, [searchInput]);
 
   // Data
   const { data: ubicaciones } = useUbicaciones();

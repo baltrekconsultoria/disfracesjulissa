@@ -123,16 +123,29 @@ export default function InventoryList() {
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // Scanner input — controlled, same pattern as Lavandería
-  const [searchInput, setSearchInput] = useState("");
+  // === SCANNER ARCHITECTURE ===
+  // The scanner input uses an UNCONTROLLED input + ref buffer.
+  // This prevents React re-renders during the HID scanner burst (CHZ 6007 sends
+  // ~30 chars in <50ms). The search state is only updated via debounced manual typing.
+  // Scan resolution happens ONLY on Enter/Tab from the DOM value directly.
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [searchText, setSearchText] = useState(""); // only for manual text search
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAndRefocus = useCallback(() => {
+    if (searchInputRef.current) {
+      searchInputRef.current.value = "";
+    }
+    setSearchText("");
+    setTimeout(() => searchInputRef.current?.focus(), 80);
+  }, []);
 
   // Re-focus scanner input when detail modal closes
   const handleDetailClose = useCallback(() => {
     setDetailDisfraz(null);
     setDetailLoading(false);
-    setTimeout(() => searchInputRef.current?.focus(), 100);
-  }, []);
+    clearAndRefocus();
+  }, [clearAndRefocus]);
 
   // Auto-focus on mount
   useEffect(() => {
@@ -141,14 +154,38 @@ export default function InventoryList() {
   }, []);
 
   /**
-   * Core scan handler — identical pattern to Lavandería.
-   * Runs on Enter/Tab. Tries UUID/URL first, then SKU lookup.
+   * onChange — only schedules debounced search text update for manual typing.
+   * Does NOT trigger scan detection. Does NOT cause heavy re-renders during HID burst.
+   */
+  const handleSearchChange = useCallback(() => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      const val = searchInputRef.current?.value?.trim() ?? "";
+      setSearchText(val);
+      setPage(0);
+    }, 400);
+  }, []);
+
+  // Cleanup debounce on unmount
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
+  }, []);
+
+  /**
+   * Core scan handler — triggers ONLY on Enter/Tab/NumpadEnter.
+   * Reads the raw DOM value (bypasses React state entirely).
+   * Resolution order: UUID/URL → exact SKU → error feedback.
    */
   const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" && e.key !== "Tab") return;
     const raw = (e.target as HTMLInputElement).value.trim();
     if (!raw) return;
     e.preventDefault();
+
+    // Cancel any pending search debounce — this is a scan, not a search
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
     console.debug("[QR-Inventario] Enter recibido, valor crudo:", JSON.stringify(raw));
 
@@ -159,7 +196,6 @@ export default function InventoryList() {
       console.debug("[QR-Inventario] UUID extraído:", scannedId);
       setDetailLoading(true);
       setDetailDisfraz(null);
-      setSearchInput("");
 
       try {
         const d = await queryClient.fetchQuery({
@@ -188,12 +224,12 @@ export default function InventoryList() {
         toast.error("Error al buscar el disfraz escaneado");
       } finally {
         setDetailLoading(false);
-        setTimeout(() => searchInputRef.current?.focus(), 100);
+        clearAndRefocus();
       }
       return;
     }
 
-    // Step 2: Fallback — try exact SKU lookup (same as Lavandería)
+    // Step 2: Fallback — try exact SKU lookup
     console.debug("[QR-Inventario] No UUID, intentando SKU:", raw);
     setDetailLoading(true);
     setDetailDisfraz(null);
@@ -202,33 +238,41 @@ export default function InventoryList() {
       const { data: results } = await supabase
         .from("disfraces")
         .select("*, ubicaciones(path, nombre)")
-        .ilike("sku", `%${raw}%`)
+        .eq("sku", raw.toUpperCase())
         .limit(1);
 
       if (results && results.length > 0) {
         setDetailDisfraz(results[0] as unknown as Disfraz);
-        setSearchInput("");
         toast.success(`Encontrado: ${results[0].sku}`);
       } else {
-        // No UUID, no SKU match — just use as text search
-        toast.info("Buscando por texto…", { description: raw, duration: 2000 });
-        setPage(0);
+        // Try partial match as last resort
+        const { data: partial } = await supabase
+          .from("disfraces")
+          .select("*, ubicaciones(path, nombre)")
+          .ilike("sku", `%${raw}%`)
+          .limit(1);
+
+        if (partial && partial.length > 0) {
+          setDetailDisfraz(partial[0] as unknown as Disfraz);
+          toast.success(`Encontrado: ${partial[0].sku}`);
+        } else {
+          toast.error("Código no reconocido", {
+            description: `"${raw}" no corresponde a ningún disfraz`,
+          });
+        }
       }
     } catch (err) {
       console.error("[QR-Inventario] Error en búsqueda SKU:", err);
       toast.error("Error al buscar por SKU");
     } finally {
       setDetailLoading(false);
-      setTimeout(() => searchInputRef.current?.focus(), 100);
+      clearAndRefocus();
     }
-  }, [queryClient]);
+  }, [queryClient, clearAndRefocus]);
 
-  const search = useDebounce(searchInput, 350);
+  const search = useDebounce(searchText, 350);
 
-  // Reset pagination when search value changes
-  useEffect(() => {
-    setPage(0);
-  }, [searchInput]);
+  // searchText is updated by debounced onChange, no need for extra effect
 
   // Data
   const { data: ubicaciones } = useUbicaciones();
@@ -269,11 +313,11 @@ export default function InventoryList() {
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
   const resetFilters = () => {
-    setSearchInput(""); setCategoriaFilter(""); setEstadoAlquilerFilter("");
+    clearAndRefocus(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setPage(0);
   };
 
-  const hasFilters = !!(searchInput || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(searchText || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -304,8 +348,7 @@ export default function InventoryList() {
           <Input
             placeholder="Buscar SKU, nombre o escanear QR..."
             className="pl-9"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={handleSearchChange}
             onKeyDown={handleScanKeyDown}
             ref={searchInputRef}
             autoFocus

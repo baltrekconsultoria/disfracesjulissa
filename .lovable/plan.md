@@ -1,51 +1,97 @@
 
+Veredicto
 
-## Plan: Corregir escaneo QR en Inventario
+No: el plan anterior no es el definitivo.
 
-### Problema
-El escáner CHZ 6007 funciona en Lavandería pero NO en Inventario. La causa es una **race condition** en el `onChange` del hook `useQRScanner.ts`.
+No sería responsable decirte “sí, va a funcionar” porque, revisando el código actual, ese cambio principal ya está implementado y aun así el incidente sigue abierto. Eso significa que ese plan ya no alcanza por sí solo.
 
-En la línea 111, el `onChange` intenta detectar el UUID **mientras el escáner aún está escribiendo caracteres**. Cuando detecta el patrón a medio camino:
-1. Dispara `onDetected` → causa un re-render de `InventoryList`
-2. El re-render interfiere con los caracteres que el escáner aún está enviando
-3. El cooldown se activa y absorbe el resto, dejando el flujo en estado inconsistente
+Por qué el plan actual no basta
 
-Lavandería no tiene este problema porque su flujo solo procesa en `Enter/Tab`, cuando el escáner ya terminó de escribir.
+- `src/hooks/useQRScanner.ts` ya no dispara detección en `onChange`; hoy detecta en `Enter/Tab`.
+- `src/components/inventory/InventoryList.tsx` ya tiene apertura inmediata del detalle con loading y caché de 5 minutos.
+- `src/components/inventory/QRLabelPrint.tsx` genera etiquetas con `disfrazId` (UUID), o sea que las etiquetas nuevas del aplicativo sí están en un formato correcto para lectura.
+- La diferencia real que sigue viva es otra: Inventario usa un flujo propio (`useQRScanner`) y Lavandería usa un `onKeyDown` directo. No están usando exactamente el mismo camino de lectura.
+- Además, en Inventario, si algo no entra por UUID, cae a búsqueda textual; en Lavandería sí existe una resolución operativa más directa.
 
-### Solución
-Eliminar la detección mid-stream del `onChange`. Solo detectar QR en `onKeyDown` (Enter/Tab), igual que Lavandería.
+Conclusión técnica real
 
-### Cambio único
+El problema ya no parece ser “solo” la race condition vieja.  
+El foco debe pasar a esto:
 
-**Archivo: `src/hooks/useQRScanner.ts`** — líneas 110-119
+1. Inventario sigue teniendo una ruta de escaneo distinta a Lavandería.
+2. El hook especial de Inventario es hoy el principal sospechoso porque solo vive allí.
+3. Mientras Inventario no use el mismo patrón probado que sí funciona en Lavandería/Taller, el error puede seguir reapareciendo.
 
-Reemplazar:
-```typescript
-// Check if QR pattern is present — fire immediately
-if (extractDisfrazIdFromScan(v)) {
-  console.debug("[QR-Scanner] Patrón detectado en onChange, disparando inmediatamente:", v.substring(0, 60));
-  processQR(v);
-} else {
-  displayTimeoutRef.current = setTimeout(() => {
-    setValue(bufferRef.current);
-  }, 150);
-}
+Plan definitivo propuesto
+
+1. Alinear Inventario con el patrón que sí funciona
+- Quitar la dependencia operativa de `useQRScanner` en `InventoryList.tsx`.
+- Hacer que Inventario lea exactamente igual que Lavandería:
+  - input controlado
+  - `onKeyDown`
+  - lectura del valor directo del DOM al presionar `Enter/Tab`
+  - resolución inmediata del código escaneado
+
+2. Mantener lo bueno que ya tiene Inventario
+- Conservar el modal inmediato con skeleton/loading.
+- Conservar la consulta con caché de 5 minutos.
+- Conservar el refocus automático después del escaneo.
+
+3. Endurecer la normalización del input
+- En `src/hooks/useScannerInput.ts`, separar una utilidad para limpiar el texto del escáner antes de cualquier lógica.
+- Usar esa misma normalización tanto para UUID como para fallback por SKU.
+- Soportar de forma explícita:
+  - UUID puro
+  - URL/path legado
+  - hex32
+  - SKU `DJ-000197`
+
+4. Corregir el fallback de Inventario
+- Si no viene UUID pero sí viene un SKU exacto o un único resultado, Inventario debe abrir el detalle del disfraz, no solo filtrar la tabla.
+- Dejar la búsqueda textual como comportamiento manual, no como única salida del escaneo.
+
+5. Cerrar el incidente con validación real
+- Probar con pistola CHZ 6007 y etiqueta impresa real en:
+  - Inventario
+  - Lavandería
+  - Taller
+  - Trazabilidad
+- Validar etiquetas nuevas y antiguas.
+
+Detalle técnico
+
+```text
+Estado actual:
+Lavandería -> onKeyDown directo -> resuelve -> funciona
+Inventario -> hook intermedio propio -> resuelve distinto -> falla intermitente
+
+Estado objetivo:
+Inventario -> mismo patrón que Lavandería
+           -> misma normalización
+           -> mismo criterio de resolución
+           -> mismo cierre de foco/limpieza
 ```
 
-Por:
-```typescript
-// Solo actualizar display para búsqueda manual — la detección QR ocurre en onKeyDown (Enter/Tab)
-displayTimeoutRef.current = setTimeout(() => {
-  setValue(bufferRef.current);
-}, 150);
-```
+Archivos a intervenir
 
-### Por qué funciona
-- El escáner CHZ 6007 siempre envía `Enter` al final de la lectura
-- `onKeyDown` (línea 122) ya maneja correctamente Enter/Tab con el buffer completo
-- Al no disparar detección mid-stream, se elimina la race condition con el re-render
-- La búsqueda manual por texto sigue funcionando igual (usa el debounce de 150ms)
+- `src/components/inventory/InventoryList.tsx`
+- `src/hooks/useScannerInput.ts`
+- `src/hooks/useQRScanner.ts` (retirarlo del flujo o dejarlo fuera del camino crítico)
+- opcionalmente extraer una utilidad compartida para Inventario y Lavandería
 
-### Riesgo
-Mínimo. Un solo cambio de 8 líneas por 3. No afecta datos ni lógica de negocio. Alinea Inventario con el patrón que ya funciona en Lavandería, Taller y Recepción.
+Criterio para considerar esto “definitivo”
 
+Solo lo consideraría definitivo cuando se cumplan estas 6 condiciones:
+
+- En Inventario, un QR impreso del sistema abre el disfraz al primer escaneo.
+- El mismo código funciona igual en Lavandería.
+- Un SKU como `DJ-000197` también resuelve correctamente.
+- El input queda limpio después de cada lectura.
+- El foco vuelve automáticamente al campo.
+- Se valida con la pistola física real, no solo escribiendo o pegando texto.
+
+Respuesta directa a tu pregunta
+
+- No, el plan anterior no me parece el definitivo.
+- Sí hay un plan más serio y más sólido: dejar de tratar Inventario como caso especial y alinearlo con el flujo que ya funciona en Lavandería, manteniendo el modal/caché de Inventario y endureciendo la normalización/fallback.
+- No sería honesto prometerte 100% sin ejecutar y validar con la pistola física, pero con lo que muestra el código, este sí es el plan correcto para cerrar la causa restante y no seguir repitiendo el mismo parche.

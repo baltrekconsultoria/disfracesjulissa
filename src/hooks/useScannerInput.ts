@@ -2,6 +2,18 @@
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const HEX32_PATTERN = /[0-9a-f]{32}/i;
 const DISFRAZ_PATH_PATTERN = /disfraz[\/-]([0-9a-f\-]{32,36})/i;
+const SKU_PATTERN = /^DJ-\d{4,6}$/i;
+
+/** Strips all ASCII control characters and trims whitespace */
+export function sanitizeScannerInput(input: string): string {
+  // eslint-disable-next-line no-control-regex
+  return input.replace(/[\x00-\x1F\x7F]/g, "").trim();
+}
+
+/** Checks if the input looks like a SKU (e.g. DJ-000197) */
+export function isSKU(input: string): boolean {
+  return SKU_PATTERN.test(sanitizeScannerInput(input));
+}
 
 /** Converts a 32-char hex string to standard UUID format (8-4-4-4-12) */
 function toUUID(hex: string): string {
@@ -22,9 +34,7 @@ function toUUID(hex: string): string {
  * 4. Try raw hex32 and convert to UUID
  */
 export function extractDisfrazIdFromScan(input: string): string | null {
-  // Step 1: Strip ALL ASCII control characters and trim
-  // eslint-disable-next-line no-control-regex
-  const cleaned = input.replace(/[\x00-\x1F\x7F]/g, "").trim();
+  const cleaned = sanitizeScannerInput(input);
   if (!cleaned) return null;
 
   // Step 2: Try disfraz path pattern (covers full URLs and paths)

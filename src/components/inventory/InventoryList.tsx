@@ -304,9 +304,11 @@ export default function InventoryList() {
           <Input
             placeholder="Buscar SKU, nombre o escanear QR..."
             className="pl-9"
-            onChange={qrScanner.inputProps.onChange}
-            onKeyDown={qrScanner.inputProps.onKeyDown}
-            ref={qrScanner.inputProps.ref}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={handleScanKeyDown}
+            ref={searchInputRef}
+            autoFocus
           />
         </div>
 

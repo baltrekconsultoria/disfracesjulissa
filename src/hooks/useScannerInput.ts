@@ -25,7 +25,7 @@ export function sanitizeScannerInput(input: string): string {
   
   // Apply known keyboard layout character mappings
   for (const [from, to] of Object.entries(LAYOUT_CHAR_MAP)) {
-    cleaned = cleaned.replaceAll(from, to);
+    cleaned = cleaned.split(from).join(to);
   }
   
   return cleaned.trim();

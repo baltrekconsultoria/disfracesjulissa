@@ -754,6 +754,7 @@ export type Database = {
         | "de_baja"
         | "dañado"
         | "nuevo"
+        | "canje"
       disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
       movimiento_tipo:
         | "entrada"
@@ -952,6 +953,7 @@ export const Constants = {
         "de_baja",
         "dañado",
         "nuevo",
+        "canje",
       ],
       disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
       movimiento_tipo: [

@@ -1,0 +1,1 @@
+ALTER TYPE disfraz_estado_alquiler ADD VALUE 'canje';

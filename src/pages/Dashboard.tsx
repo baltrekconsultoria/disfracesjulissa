@@ -1,0 +1,223 @@
+import { useMemo, useState } from "react";
+import AppLayout from "@/components/layout/AppLayout";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Users, UserCheck, Activity, Package, TrendingDown,
+  ArrowLeftRight, ShoppingCart, Sparkles, Wrench, RotateCcw,
+} from "lucide-react";
+import KpiCard from "@/components/dashboard/KpiCard";
+import LastLoginTable from "@/components/dashboard/LastLoginTable";
+import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
+import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
+import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
+
+type RangeKey = "today" | "week" | "month";
+
+function getRange(key: RangeKey): { from: Date; to: Date } {
+  const to = new Date();
+  const from = new Date();
+  if (key === "today") from.setHours(0, 0, 0, 0);
+  if (key === "week") from.setDate(from.getDate() - 7);
+  if (key === "month") from.setDate(from.getDate() - 30);
+  return { from, to };
+}
+
+const MODULE_LABELS: Record<string, string> = {
+  disfraces: "Inventario",
+  movimientos: "Movimientos",
+  alquileres: "Alquileres",
+  ordenes_lavanderia: "Lavandería",
+  ordenes_taller: "Taller",
+  ubicaciones: "Ubicaciones",
+  piezas: "Piezas",
+  clientes: "Clientes",
+};
+
+export default function Dashboard() {
+  const [rangeKey, setRangeKey] = useState<RangeKey>("month");
+  const { from, to } = useMemo(() => getRange(rangeKey), [rangeKey]);
+  const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
+
+  const moduloData = useMemo(
+    () =>
+      (data?.actividad_por_modulo ?? []).map((m) => ({
+        modulo: MODULE_LABELS[m.modulo] ?? m.modulo,
+        total: m.total,
+      })),
+    [data],
+  );
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-foreground">Dashboard</h1>
+            <p className="text-sm text-muted-foreground">
+              Indicadores de uso y volumen operativo del aplicativo
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Tabs value={rangeKey} onValueChange={(v) => setRangeKey(v as RangeKey)}>
+              <TabsList>
+                <TabsTrigger value="today">Hoy</TabsTrigger>
+                <TabsTrigger value="week">Semana</TabsTrigger>
+                <TabsTrigger value="month">Mes</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+              {isFetching ? "Actualizando…" : "Actualizar"}
+            </Button>
+          </div>
+        </div>
+
+        {error && (
+          <Card className="p-4 border-destructive/30 bg-destructive/10 text-destructive text-sm">
+            Error cargando métricas: {(error as Error).message}
+          </Card>
+        )}
+
+        {/* Sección 1 — Actividad de usuarios */}
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Actividad de usuarios
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {isLoading ? (
+              <>
+                <Skeleton className="h-24" />
+                <Skeleton className="h-24" />
+                <Skeleton className="h-24" />
+              </>
+            ) : (
+              <>
+                <KpiCard
+                  label="Activos hoy"
+                  value={data?.usuarios_activos.hoy ?? 0}
+                  icon={UserCheck}
+                  tone="primary"
+                />
+                <KpiCard
+                  label="Activos esta semana"
+                  value={data?.usuarios_activos.semana ?? 0}
+                  icon={Users}
+                  tone="accent"
+                />
+                <KpiCard
+                  label="Activos este mes"
+                  value={data?.usuarios_activos.mes ?? 0}
+                  icon={Activity}
+                />
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold mb-3">Último ingreso por usuario</h3>
+              {isLoading ? (
+                <Skeleton className="h-[360px] w-full" />
+              ) : (
+                <LastLoginTable rows={data?.ultimo_ingreso ?? []} />
+              )}
+            </Card>
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold mb-3">
+                Top 5 usuarios más activos (semana)
+              </h3>
+              {isLoading ? (
+                <Skeleton className="h-[320px] w-full" />
+              ) : (
+                <ActivityBarChart
+                  data={data?.top_usuarios ?? []}
+                  xKey="nombre"
+                  color="hsl(var(--primary))"
+                />
+              )}
+            </Card>
+          </div>
+
+          <Card className="p-4">
+            <h3 className="text-sm font-semibold mb-3">
+              Actividad total por día (rango seleccionado)
+            </h3>
+            {isLoading ? (
+              <Skeleton className="h-[260px] w-full" />
+            ) : (
+              <ActivityTrendChart data={data?.serie_actividad ?? []} />
+            )}
+          </Card>
+        </section>
+
+        {/* Sección 2 — Volumen operativo */}
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Volumen operativo
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            {isLoading ? (
+              Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)
+            ) : (
+              <>
+                <KpiCard label="Altas disfraces" value={data?.volumen.altas ?? 0} icon={Package} tone="primary" />
+                <KpiCard label="Bajas disfraces" value={data?.volumen.bajas ?? 0} icon={TrendingDown} tone="destructive" />
+                <KpiCard label="Movimientos" value={data?.volumen.movimientos ?? 0} icon={ArrowLeftRight} />
+                <KpiCard label="Alquileres" value={data?.volumen.alquileres ?? 0} icon={ShoppingCart} tone="accent" />
+                <KpiCard label="Devoluciones" value={data?.volumen.devoluciones ?? 0} icon={RotateCcw} />
+                <KpiCard
+                  label="Mantenimiento"
+                  value={(data?.volumen.ordenes_lavanderia ?? 0) + (data?.volumen.ordenes_taller ?? 0)}
+                  icon={Sparkles}
+                  hint={`${data?.volumen.ordenes_lavanderia ?? 0} lav · ${data?.volumen.ordenes_taller ?? 0} tal`}
+                />
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Sección 3 — Distribución del trabajo */}
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Distribución del trabajo
+          </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold mb-3">Actividades por módulo</h3>
+              {isLoading ? (
+                <Skeleton className="h-[320px] w-full" />
+              ) : (
+                <ActivityBarChart data={moduloData} xKey="modulo" color="hsl(var(--accent))" />
+              )}
+            </Card>
+            <Card className="p-4">
+              <h3 className="text-sm font-semibold mb-3">Actividades por usuario (rango)</h3>
+              {isLoading ? (
+                <Skeleton className="h-[320px] w-full" />
+              ) : (
+                <ActivityBarChart
+                  data={(data?.actividad_por_usuario ?? []).slice(0, 10)}
+                  xKey="nombre"
+                  color="hsl(var(--primary))"
+                />
+              )}
+            </Card>
+          </div>
+          <Card className="p-4 bg-secondary/40">
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <Wrench className="h-4 w-4" />
+              Órdenes de mantenimiento creadas en el rango:{" "}
+              <span className="font-semibold text-foreground">
+                {(data?.volumen.ordenes_lavanderia ?? 0) + (data?.volumen.ordenes_taller ?? 0)}
+              </span>{" "}
+              ({data?.volumen.ordenes_lavanderia ?? 0} lavandería · {data?.volumen.ordenes_taller ?? 0} taller)
+            </div>
+          </Card>
+        </section>
+      </div>
+    </AppLayout>
+  );
+}

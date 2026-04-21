@@ -18,7 +18,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "#", disabled: true },
+  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", disabled: false, module: "dashboard" },
   { icon: Package, label: "Inventario", href: "/", disabled: false, module: "inventario" },
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false, module: "ubicaciones" },
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },

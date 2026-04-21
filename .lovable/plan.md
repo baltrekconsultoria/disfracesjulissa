@@ -1,66 +1,82 @@
 
 
-## Manual funcional del aplicativo — Word descargable
+## Manual funcional con pantallazos reales incluidos
 
-Voy a generar un único archivo **Word (.docx)** profesional, listo para descargar y entregar al cliente, con el contenido completo de los 7 módulos del aplicativo Disfraces Julissa. Incluye marcadores explícitos de dónde insertar los pantallazos para que tú o el cliente los peguen después.
+Voy a regenerar el Word **incluyendo capturas de pantalla reales** del aplicativo en producción, en lugar de marcadores `[📸 SCREENSHOT]`. El cliente recibe un manual completamente listo para entregar, sin trabajo manual de captura posterior.
 
-### Qué entrego
+### Cómo se obtienen los pantallazos
 
-**Archivo:** `/mnt/documents/Manual_Funcional_Disfraces_Julissa.docx`
+Usaré la herramienta `browser--navigate_to_sandbox` + `browser--screenshot` contra la URL de preview autenticada del proyecto, recorriendo cada vista del aplicativo. Las capturas se guardan temporalmente en `/tmp/screenshots/` y luego se embeben en el `.docx` mediante `ImageRun` del paquete `docx`.
 
-### Estructura del documento
+### Pantallas a capturar (una por caso de uso)
 
-1. **Portada** — Título, logo placeholder, versión, fecha
-2. **Tabla de contenido** automática
-3. **Introducción** — Propósito del sistema, alcance, usuarios
-4. **Acceso al sistema** — Login con DNI, recuperación de contraseña, permisos
-5. **Módulo Inventario**
-   - Listado, búsqueda y filtros
-   - Alta de disfraz (wizard 4 pasos: Identificación, Ubicación, Piezas, Condición)
-   - Edición y cambio rápido de estado
-   - Detalle del disfraz e impresión QR
-   - Baja lógica
-   - Los 11 estados unificados (tabla de semántica visual)
-6. **Módulo Ubicaciones** — Árbol 5 niveles, CRUD de nodos, estructura Breña/Lince
-7. **Módulo Movimientos** — Registro automático, filtros, lectura de trazabilidad
-8. **Módulo Recepción** — Devolución por escaneo, inspección de piezas, comentarios, generación de orden de lavandería
-9. **Módulo Lavandería** — Cola, prioridades, inspección obligatoria, ruteo a Inventario o Taller
-10. **Módulo Taller** — 15 categorías de reparación, cierre, re-ingresos
-11. **Trazabilidad QR** — Línea de tiempo, métricas
-12. **Módulo Usuarios** — Alta, matriz de permisos, reset de contraseña
-13. **Anexos transversales** — Hardware HID, estrategia QR, mayúsculas, paleta de marca, prioridades, auditoría
+**Acceso**
+- Pantalla de Login (DNI + contraseña)
 
-### Formato de cada caso de uso
+**Inventario**
+- Listado con filtros y búsqueda
+- Wizard Paso 1 — Identificación
+- Wizard Paso 2 — Ubicación (árbol)
+- Wizard Paso 3 — Piezas (builder)
+- Wizard Paso 4 — Condición
+- Detalle del disfraz (pestañas)
+- Popover de cambio rápido de estado
+- Diálogo de impresión QR
+- Diálogo de Baja lógica
 
-Cada caso seguirá esta estructura uniforme para que sea fácil de leer y de armar diapositivas posteriores:
+**Ubicaciones**
+- Árbol completo de los 2 almacenes
+- Diálogo de creación de nodo
 
-- **Título del caso**
-- **Quién lo ejecuta** (rol/permiso)
-- **Precondiciones**
-- **Pasos numerados** con marcador `[📸 SCREENSHOT: descripción exacta de qué capturar]`
-- **Resultado esperado**
-- **Reglas de negocio aplicadas**
-- **Errores comunes / validaciones**
+**Movimientos**
+- Listado con filtros aplicados
 
-### Estilo visual
+**Recepción**
+- Listado de alquileres activos
+- Vista de inspección de piezas tras escaneo
+- Confirmación de devolución
 
-- Paleta de marca Disfraces Julissa (Terracotta `#B85042`, Crema `#E7E8D1`, Salvia `#A7BEAE`)
-- Tipografía limpia (Calibri/Arial)
-- Headings jerárquicos para TOC automática
-- Tablas con padding y bordes suaves para los 11 estados, permisos y categorías
-- Recuadros de "Nota" y "Importante" destacados
-- Marcadores de pantallazo visualmente diferenciados (fondo crema)
+**Lavandería**
+- Cola de pendientes con prioridades
+- Diálogo de inspección al cierre
 
-### Uso posterior por el cliente / ChatGPT
+**Taller**
+- Cola de pendientes
+- Diálogo con las 15+ categorías de reparación
 
-El cliente puede:
-- Entregar el Word tal cual como manual operativo
-- Insertar pantallazos en cada marcador `[📸 SCREENSHOT: ...]`
-- Pasar el Word a ChatGPT para convertirlo en diapositivas (PowerPoint) con los pantallazos ya integrados
+**Trazabilidad**
+- Línea de tiempo de un SKU
 
-### Archivos a producir
+**Usuarios**
+- Listado de usuarios
+- Formulario de alta
+- Matriz de permisos
 
-- `/mnt/documents/Manual_Funcional_Disfraces_Julissa.docx` (~30-50 páginas estimadas)
+**Total estimado:** ~22-25 capturas
 
-Sin cambios en el código del aplicativo — es solo generación del artefacto descargable.
+### Estructura del nuevo Word
+
+Mismo contenido aprobado anteriormente (portada, TOC, 7 módulos + anexos), pero cada caso de uso ahora tiene:
+
+- Título del caso
+- Quién lo ejecuta / precondiciones
+- Pasos numerados
+- **Imagen embebida del aplicativo** (centrada, ancho ~14 cm, con borde sutil y caption)
+- Resultado esperado
+- Reglas de negocio / validaciones
+
+### Consideraciones técnicas
+
+- Las capturas se toman a viewport 1366x768 (lectura cómoda en Word A4)
+- Si alguna vista requiere datos previos (ej. detalle de disfraz), navegaré primero a una unidad existente
+- Vistas modales/diálogos se capturan tras abrirlos vía `browser--act`
+- Si una captura falla (timeout, error), el manual mantiene un marcador legible y reporto al final qué quedó pendiente
+
+### Archivo a producir
+
+- `/mnt/documents/Manual_Funcional_Disfraces_Julissa_v2.docx` (versión nueva, conserva la v1 como respaldo)
+
+QA obligatoria: convertiré el `.docx` final a imágenes y revisaré página por página antes de entregar — confirmando que cada pantallazo se ve nítido, no se desborda y queda en la sección correcta.
+
+Sin cambios en el código del aplicativo.
 

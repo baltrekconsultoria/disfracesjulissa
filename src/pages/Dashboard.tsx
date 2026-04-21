@@ -4,6 +4,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CalendarIcon } from "lucide-react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
 import {
   Users, UserCheck, Activity, Package, TrendingDown,
   ArrowLeftRight, ShoppingCart, Sparkles, Wrench, RotateCcw,
@@ -14,9 +21,9 @@ import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
 import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
 
-type RangeKey = "today" | "week" | "month";
+type RangeKey = "today" | "week" | "month" | "custom";
 
-function getRange(key: RangeKey): { from: Date; to: Date } {
+function getPresetRange(key: Exclude<RangeKey, "custom">): { from: Date; to: Date } {
   const to = new Date();
   const from = new Date();
   if (key === "today") from.setHours(0, 0, 0, 0);
@@ -38,7 +45,20 @@ const MODULE_LABELS: Record<string, string> = {
 
 export default function Dashboard() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("month");
-  const { from, to } = useMemo(() => getRange(rangeKey), [rangeKey]);
+  const [customRange, setCustomRange] = useState<DateRange | undefined>();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const { from, to } = useMemo(() => {
+    if (rangeKey === "custom" && customRange?.from) {
+      const f = new Date(customRange.from);
+      f.setHours(0, 0, 0, 0);
+      const t = new Date(customRange.to ?? customRange.from);
+      t.setHours(23, 59, 59, 999);
+      return { from: f, to: t };
+    }
+    return getPresetRange(rangeKey === "custom" ? "month" : rangeKey);
+  }, [rangeKey, customRange]);
+
   const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
 
   const moduloData = useMemo(
@@ -67,8 +87,51 @@ export default function Dashboard() {
                 <TabsTrigger value="today">Hoy</TabsTrigger>
                 <TabsTrigger value="week">Semana</TabsTrigger>
                 <TabsTrigger value="month">Mes</TabsTrigger>
+                <TabsTrigger value="custom">Personalizado</TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {rangeKey === "custom" && (
+              <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn("justify-start text-left font-normal", !customRange?.from && "text-muted-foreground")}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {customRange?.from ? (
+                      customRange.to ? (
+                        <>
+                          {format(customRange.from, "dd MMM", { locale: es })} –{" "}
+                          {format(customRange.to, "dd MMM yyyy", { locale: es })}
+                        </>
+                      ) : (
+                        format(customRange.from, "dd MMM yyyy", { locale: es })
+                      )
+                    ) : (
+                      <span>Elegir fechas</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="range"
+                    selected={customRange}
+                    onSelect={(range) => {
+                      setCustomRange(range);
+                      if (range?.from && range?.to) setPickerOpen(false);
+                    }}
+                    numberOfMonths={2}
+                    locale={es}
+                    disabled={(d) => d > new Date()}
+                    initialFocus
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
+            )}
+
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               {isFetching ? "Actualizando…" : "Actualizar"}
             </Button>

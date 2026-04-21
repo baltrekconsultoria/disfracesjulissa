@@ -4,6 +4,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CalendarIcon } from "lucide-react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
 import {
   Users, UserCheck, Activity, Package, TrendingDown,
   ArrowLeftRight, ShoppingCart, Sparkles, Wrench, RotateCcw,
@@ -14,9 +21,9 @@ import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
 import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
 
-type RangeKey = "today" | "week" | "month";
+type RangeKey = "today" | "week" | "month" | "custom";
 
-function getRange(key: RangeKey): { from: Date; to: Date } {
+function getPresetRange(key: Exclude<RangeKey, "custom">): { from: Date; to: Date } {
   const to = new Date();
   const from = new Date();
   if (key === "today") from.setHours(0, 0, 0, 0);

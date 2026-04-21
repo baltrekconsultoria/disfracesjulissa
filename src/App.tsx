@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
+import Dashboard from "./pages/Dashboard";
 import Ubicaciones from "./pages/Ubicaciones";
 import Usuarios from "./pages/Usuarios";
 import Login from "./pages/Login";
@@ -34,6 +35,7 @@ const App = () => (
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<ProtectedRoute requiredModule="inventario"><Index /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute requiredModule="dashboard"><Dashboard /></ProtectedRoute>} />
           <Route path="/ubicaciones" element={<ProtectedRoute requiredModule="ubicaciones"><Ubicaciones /></ProtectedRoute>} />
           <Route path="/usuarios" element={<ProtectedRoute requiredModule="usuarios"><Usuarios /></ProtectedRoute>} />
           <Route path="/disfraz/:id" element={<ProtectedRoute requiredModule="inventario"><DisfrazPage /></ProtectedRoute>} />

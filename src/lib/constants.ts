@@ -1,6 +1,7 @@
 export const APP_BASE_URL = "https://disfracesjulissa.lovable.app";
 
 export const MODULES = [
+  { key: "dashboard", label: "Dashboard" },
   { key: "inventario", label: "Inventario" },
   { key: "ubicaciones", label: "Ubicaciones" },
   { key: "movimientos", label: "Movimientos" },

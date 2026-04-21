@@ -1,67 +1,66 @@
 
 
-## Detalle de qué pasó con DJ-000417
+## Manual funcional del aplicativo — Word descargable
 
-### Línea de tiempo real (reconstruida desde el audit_log)
+Voy a generar un único archivo **Word (.docx)** profesional, listo para descargar y entregar al cliente, con el contenido completo de los 7 módulos del aplicativo Disfraces Julissa. Incluye marcadores explícitos de dónde insertar los pantallazos para que tú o el cliente los peguen después.
 
-```text
-30/03  CREATE disfraz  → estado_alquiler: disponible
-01/04  UPDATE disfraz  → disponible → reservado
-08/04  UPDATE disfraz  → reservado  → alquilado
-08/04  CREATE alquiler → estado: activo  (creado por el trigger sync_disfraz_alquiler ✅)
-11/04  UPDATE alquiler → activo → devuelto   ❌ AQUÍ ESTÁ EL PROBLEMA
-       (el disfraz NO se actualizó: sigue en "alquilado")
-```
+### Qué entrego
 
-### Estado actual en BD
+**Archivo:** `/mnt/documents/Manual_Funcional_Disfraces_Julissa.docx`
 
-- `disfraces.estado_alquiler` = **alquilado** (desde 08/04, sin cambios)
-- `alquileres` (único registro) = **devuelto** desde el 11/04
-- Trigger `trg_sync_disfraz_alquiler` está habilitado y funcionando
+### Estructura del documento
 
-### Qué se está ejecutando mal
+1. **Portada** — Título, logo placeholder, versión, fecha
+2. **Tabla de contenido** automática
+3. **Introducción** — Propósito del sistema, alcance, usuarios
+4. **Acceso al sistema** — Login con DNI, recuperación de contraseña, permisos
+5. **Módulo Inventario**
+   - Listado, búsqueda y filtros
+   - Alta de disfraz (wizard 4 pasos: Identificación, Ubicación, Piezas, Condición)
+   - Edición y cambio rápido de estado
+   - Detalle del disfraz e impresión QR
+   - Baja lógica
+   - Los 11 estados unificados (tabla de semántica visual)
+6. **Módulo Ubicaciones** — Árbol 5 niveles, CRUD de nodos, estructura Breña/Lince
+7. **Módulo Movimientos** — Registro automático, filtros, lectura de trazabilidad
+8. **Módulo Recepción** — Devolución por escaneo, inspección de piezas, comentarios, generación de orden de lavandería
+9. **Módulo Lavandería** — Cola, prioridades, inspección obligatoria, ruteo a Inventario o Taller
+10. **Módulo Taller** — 15 categorías de reparación, cierre, re-ingresos
+11. **Trazabilidad QR** — Línea de tiempo, métricas
+12. **Módulo Usuarios** — Alta, matriz de permisos, reset de contraseña
+13. **Anexos transversales** — Hardware HID, estrategia QR, mayúsculas, paleta de marca, prioridades, auditoría
 
-El trigger `sync_disfraz_alquiler` es **unidireccional**: solo se dispara cuando cambia `disfraces.estado_alquiler`. **No reacciona** cuando se actualiza directamente la tabla `alquileres`.
+### Formato de cada caso de uso
 
-El 11/04 alguien (o algún flujo) marcó el alquiler como "devuelto" directamente en la tabla `alquileres` —**sin pasar por el módulo de Recepción**, porque Recepción usa `useDevolucionAlquiler` que además genera movimiento de entrada, orden de lavandería, etc., y nada de eso ocurrió (no hay registros relacionados en el audit). Probablemente fue:
-- una edición manual desde el detalle del alquiler, o
-- un flujo antiguo / script de corrección, o
-- una llamada que cerró el alquiler pero olvidó actualizar `disfraces.estado_alquiler`.
+Cada caso seguirá esta estructura uniforme para que sea fácil de leer y de armar diapositivas posteriores:
 
-Como el trigger no escucha cambios en `alquileres`, el disfraz quedó "huérfano": marcado como alquilado en Inventario pero sin alquiler activo que procesar en Recepción.
+- **Título del caso**
+- **Quién lo ejecuta** (rol/permiso)
+- **Precondiciones**
+- **Pasos numerados** con marcador `[📸 SCREENSHOT: descripción exacta de qué capturar]`
+- **Resultado esperado**
+- **Reglas de negocio aplicadas**
+- **Errores comunes / validaciones**
 
-### Por qué Recepción no lo muestra (correctamente)
+### Estilo visual
 
-`Recepcion.tsx` y `useAlquileres` filtran por `alquileres.estado IN ('activo','reservado')`. Como el único alquiler está en "devuelto", no hay nada que listar. La UI hace lo correcto; el problema es de datos.
+- Paleta de marca Disfraces Julissa (Terracotta `#B85042`, Crema `#E7E8D1`, Salvia `#A7BEAE`)
+- Tipografía limpia (Calibri/Arial)
+- Headings jerárquicos para TOC automática
+- Tablas con padding y bordes suaves para los 11 estados, permisos y categorías
+- Recuadros de "Nota" y "Importante" destacados
+- Marcadores de pantallazo visualmente diferenciados (fondo crema)
 
-### Plan de corrección
+### Uso posterior por el cliente / ChatGPT
 
-**1. Reforzar el trigger (raíz del problema)**
-Crear un nuevo trigger en la tabla `alquileres` que sincronice en sentido inverso:
-- Cuando un alquiler pasa a `devuelto / perdido / vencido` → si `disfraces.estado_alquiler = 'alquilado'`, ponerlo en `disponible` (o el estado que corresponda según el flujo).
-- Cuando se inserta un alquiler `activo / reservado` → asegurar que `disfraces.estado_alquiler = 'alquilado'`.
+El cliente puede:
+- Entregar el Word tal cual como manual operativo
+- Insertar pantallazos en cada marcador `[📸 SCREENSHOT: ...]`
+- Pasar el Word a ChatGPT para convertirlo en diapositivas (PowerPoint) con los pantallazos ya integrados
 
-Esto cierra el hueco bidireccional que hoy permite el desfase.
+### Archivos a producir
 
-**2. Auditoría y corrección masiva**
-Detectar todos los disfraces en estado inconsistente con un query:
-```sql
--- alquilado sin alquiler activo
-SELECT d.sku FROM disfraces d
-WHERE d.estado_alquiler = 'alquilado'
-  AND NOT EXISTS (SELECT 1 FROM alquileres a 
-                  WHERE a.disfraz_id = d.id AND a.estado IN ('activo','reservado'));
-```
-Y corregirlos en una migración (re-crear alquiler activo o ajustar estado del disfraz).
+- `/mnt/documents/Manual_Funcional_Disfraces_Julissa.docx` (~30-50 páginas estimadas)
 
-**3. Decisión puntual para DJ-000417** — necesito que confirmes:
-- **A)** El disfraz **sí está físicamente fuera** (cliente lo tiene) → la corrección es **crear un nuevo alquiler activo** vinculado a CLIENTE MOSTRADOR, así aparece en Recepción y se puede procesar la devolución correctamente.
-- **B)** El disfraz **ya volvió** y el estado en Inventario quedó mal → la corrección es ponerlo en `disponible` (el trigger reforzado del paso 1 lo hará automático en casos futuros).
-
-### Archivos / cambios a producir (al aprobar)
-
-- 1 migración SQL: nuevo trigger bidireccional en `alquileres` + función asociada.
-- 1 migración SQL: corrección puntual de DJ-000417 según opción A o B.
-- 1 migración SQL: barrido de otros disfraces inconsistentes (si los hay).
-- Sin cambios en UI — la lógica de Recepción es correcta.
+Sin cambios en el código del aplicativo — es solo generación del artefacto descargable.
 

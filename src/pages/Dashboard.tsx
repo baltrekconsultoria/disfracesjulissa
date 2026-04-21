@@ -87,8 +87,51 @@ export default function Dashboard() {
                 <TabsTrigger value="today">Hoy</TabsTrigger>
                 <TabsTrigger value="week">Semana</TabsTrigger>
                 <TabsTrigger value="month">Mes</TabsTrigger>
+                <TabsTrigger value="custom">Personalizado</TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {rangeKey === "custom" && (
+              <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn("justify-start text-left font-normal", !customRange?.from && "text-muted-foreground")}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {customRange?.from ? (
+                      customRange.to ? (
+                        <>
+                          {format(customRange.from, "dd MMM", { locale: es })} –{" "}
+                          {format(customRange.to, "dd MMM yyyy", { locale: es })}
+                        </>
+                      ) : (
+                        format(customRange.from, "dd MMM yyyy", { locale: es })
+                      )
+                    ) : (
+                      <span>Elegir fechas</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="range"
+                    selected={customRange}
+                    onSelect={(range) => {
+                      setCustomRange(range);
+                      if (range?.from && range?.to) setPickerOpen(false);
+                    }}
+                    numberOfMonths={2}
+                    locale={es}
+                    disabled={(d) => d > new Date()}
+                    initialFocus
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
+            )}
+
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               {isFetching ? "Actualizando…" : "Actualizar"}
             </Button>

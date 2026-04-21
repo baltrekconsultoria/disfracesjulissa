@@ -43,7 +43,7 @@ const MODULE_LABELS: Record<string, string> = {
   clientes: "Clientes",
 };
 
-export default function Dashboard() {
+export default function Usabilidad() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("month");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);

@@ -1,82 +1,80 @@
 
 
-## Manual funcional con pantallazos reales incluidos
+## Dashboard de Usabilidad — Indicadores generales (versión simplificada)
 
-Voy a regenerar el Word **incluyendo capturas de pantalla reales** del aplicativo en producción, en lugar de marcadores `[📸 SCREENSHOT]`. El cliente recibe un manual completamente listo para entregar, sin trabajo manual de captura posterior.
+Solo lo esencial para responder dos preguntas: **¿quién usa el app?** y **¿cuánto se está cargando?**
 
-### Cómo se obtienen los pantallazos
+---
 
-Usaré la herramienta `browser--navigate_to_sandbox` + `browser--screenshot` contra la URL de preview autenticada del proyecto, recorriendo cada vista del aplicativo. Las capturas se guardan temporalmente en `/tmp/screenshots/` y luego se embeben en el `.docx` mediante `ImageRun` del paquete `docx`.
+### Indicadores (10 en total, agrupados en 3 secciones)
 
-### Pantallas a capturar (una por caso de uso)
+**Sección 1 — Actividad de usuarios** (¿quién usa el app?)
 
-**Acceso**
-- Pantalla de Login (DNI + contraseña)
+1. **Usuarios activos hoy / esta semana / este mes** — 3 KPIs grandes
+2. **Último ingreso por usuario** — tabla con semáforo (verde <3d, ámbar 3-7d, rojo >7d)
+3. **Actividades por usuario** — gráfico de barras (selector día/semana/mes)
+4. **Top 5 usuarios más activos** — ranking de la semana
 
-**Inventario**
-- Listado con filtros y búsqueda
-- Wizard Paso 1 — Identificación
-- Wizard Paso 2 — Ubicación (árbol)
-- Wizard Paso 3 — Piezas (builder)
-- Wizard Paso 4 — Condición
-- Detalle del disfraz (pestañas)
-- Popover de cambio rápido de estado
-- Diálogo de impresión QR
-- Diálogo de Baja lógica
+**Sección 2 — Volumen operativo** (¿cuánto se hace?)
 
-**Ubicaciones**
-- Árbol completo de los 2 almacenes
-- Diálogo de creación de nodo
+5. **Disfraces dados de alta** — día / semana / mes
+6. **Disfraces dados de baja** — día / semana / mes
+7. **Movimientos registrados** — día / semana / mes
+8. **Alquileres y devoluciones procesadas** — día / semana / mes
 
-**Movimientos**
-- Listado con filtros aplicados
+**Sección 3 — Distribución del trabajo** (¿en qué módulos?)
 
-**Recepción**
-- Listado de alquileres activos
-- Vista de inspección de piezas tras escaneo
-- Confirmación de devolución
+9. **Actividades por módulo** — barras (Inventario, Recepción, Lavandería, Taller, Movimientos, Usuarios)
+10. **Órdenes de mantenimiento creadas** — lavandería + taller, día / semana / mes
 
-**Lavandería**
-- Cola de pendientes con prioridades
-- Diálogo de inspección al cierre
+---
 
-**Taller**
-- Cola de pendientes
-- Diálogo con las 15+ categorías de reparación
+### Filtros globales
 
-**Trazabilidad**
-- Línea de tiempo de un SKU
+- **Rango de fechas** — Hoy / Semana / Mes / Personalizado
+- Sin filtros adicionales (mantener simple)
 
-**Usuarios**
-- Listado de usuarios
-- Formulario de alta
-- Matriz de permisos
+---
 
-**Total estimado:** ~22-25 capturas
+### Fuente de datos
 
-### Estructura del nuevo Word
+Todo sale de tablas existentes — **no hace falta crear nada nuevo**:
+- `audit_log` → indicadores 1, 2, 3, 4, 5, 6, 9
+- `auth.users.last_sign_in_at` → indicador 2 (vía edge function admin)
+- `movimientos` → indicador 7
+- `alquileres` → indicador 8
+- `ordenes_lavanderia` + `ordenes_taller` → indicador 10
 
-Mismo contenido aprobado anteriormente (portada, TOC, 7 módulos + anexos), pero cada caso de uso ahora tiene:
+---
 
-- Título del caso
-- Quién lo ejecuta / precondiciones
-- Pasos numerados
-- **Imagen embebida del aplicativo** (centrada, ancho ~14 cm, con borde sutil y caption)
-- Resultado esperado
-- Reglas de negocio / validaciones
+### Arquitectura
 
-### Consideraciones técnicas
+```text
+/dashboard (ruta nueva, solo admin)
+  ├── Filtro de rango de fechas (arriba)
+  ├── Sección 1 — KPIs DAU/WAU/MAU + tabla último ingreso + gráfico actividad
+  ├── Sección 2 — 4 KPIs operativos con mini-tendencia
+  └── Sección 3 — Barras por módulo + órdenes de mantenimiento
+```
 
-- Las capturas se toman a viewport 1366x768 (lectura cómoda en Word A4)
-- Si alguna vista requiere datos previos (ej. detalle de disfraz), navegaré primero a una unidad existente
-- Vistas modales/diálogos se capturan tras abrirlos vía `browser--act`
-- Si una captura falla (timeout, error), el manual mantiene un marcador legible y reporto al final qué quedó pendiente
+- **Edge function `dashboard-metrics`** (admin-only, valida JWT + rol):
+  - Lee `auth.users.last_sign_in_at` con service role
+  - Agrega conteos de `audit_log`, `movimientos`, `alquileres`, `ordenes_*`
+  - Devuelve JSON consolidado parametrizable por rango de fechas
+- **Frontend:** `src/pages/Dashboard.tsx` con `recharts` (ya disponible) y paleta de marca
+- **Permisos:** módulo `dashboard` con acción `view`, asignado solo a admin
 
-### Archivo a producir
+---
 
-- `/mnt/documents/Manual_Funcional_Disfraces_Julissa_v2.docx` (versión nueva, conserva la v1 como respaldo)
+### Archivos a crear/modificar
 
-QA obligatoria: convertiré el `.docx` final a imágenes y revisaré página por página antes de entregar — confirmando que cada pantallazo se ve nítido, no se desborda y queda en la sección correcta.
+- `supabase/migrations/...` — registrar permiso `dashboard.view` y asignarlo al rol admin
+- `supabase/functions/dashboard-metrics/index.ts` — edge function nueva
+- `src/pages/Dashboard.tsx` — página nueva
+- `src/hooks/useDashboardMetrics.ts` — hook con React Query
+- `src/components/dashboard/` — `KpiCard.tsx`, `LastLoginTable.tsx`, `ActivityChart.tsx`, `ModuleBarChart.tsx`
+- `src/App.tsx` — registrar ruta `/dashboard`
+- `src/components/layout/AppSidebar.tsx` — ítem "Dashboard" condicional por permiso
 
-Sin cambios en el código del aplicativo.
+Una sola entrega, ~30 minutos de trabajo.
 

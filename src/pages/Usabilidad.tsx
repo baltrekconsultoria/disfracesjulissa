@@ -43,7 +43,7 @@ const MODULE_LABELS: Record<string, string> = {
   clientes: "Clientes",
 };
 
-export default function Dashboard() {
+export default function Usabilidad() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("month");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -76,7 +76,7 @@ export default function Dashboard() {
         {/* Header */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="font-display text-2xl font-bold text-foreground">Dashboard</h1>
+            <h1 className="font-display text-2xl font-bold text-foreground">USABILIDAD DEL APP</h1>
             <p className="text-sm text-muted-foreground">
               Indicadores de uso y volumen operativo del aplicativo
             </p>

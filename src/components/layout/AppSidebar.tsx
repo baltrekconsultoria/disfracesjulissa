@@ -1,6 +1,6 @@
 import {
   Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
-  Wrench, QrCode, Building2, Users, LogOut,
+  Wrench, QrCode, Building2, Users, LogOut, Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -18,7 +18,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", disabled: false, module: "dashboard" },
+  { icon: LayoutDashboard, label: "Dashboard", href: "#", disabled: true },
+  { icon: Activity, label: "Usabilidad del App", href: "/usabilidad", disabled: false, module: "dashboard" },
   { icon: Package, label: "Inventario", href: "/", disabled: false, module: "inventario" },
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false, module: "ubicaciones" },
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },

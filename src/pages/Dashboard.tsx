@@ -45,7 +45,20 @@ const MODULE_LABELS: Record<string, string> = {
 
 export default function Dashboard() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("month");
-  const { from, to } = useMemo(() => getRange(rangeKey), [rangeKey]);
+  const [customRange, setCustomRange] = useState<DateRange | undefined>();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const { from, to } = useMemo(() => {
+    if (rangeKey === "custom" && customRange?.from) {
+      const f = new Date(customRange.from);
+      f.setHours(0, 0, 0, 0);
+      const t = new Date(customRange.to ?? customRange.from);
+      t.setHours(23, 59, 59, 999);
+      return { from: f, to: t };
+    }
+    return getPresetRange(rangeKey === "custom" ? "month" : rangeKey);
+  }, [rangeKey, customRange]);
+
   const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
 
   const moduloData = useMemo(

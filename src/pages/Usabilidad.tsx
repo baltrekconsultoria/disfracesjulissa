@@ -21,6 +21,8 @@ import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
 import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
 import DailyOpsChart from "@/components/dashboard/DailyOpsChart";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
+import { useModuleUsageByUser } from "@/hooks/useModuleUsageByUser";
+import ModuleUsageMatrix from "@/components/dashboard/ModuleUsageMatrix";
 
 type RangeKey = "today" | "week" | "month" | "custom";
 
@@ -49,6 +51,11 @@ export default function Usabilidad() {
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // Selector independiente para la matriz de uso por módulo
+  const [moduleRangeKey, setModuleRangeKey] = useState<RangeKey>("month");
+  const [moduleCustomRange, setModuleCustomRange] = useState<DateRange | undefined>();
+  const [modulePickerOpen, setModulePickerOpen] = useState(false);
+
   const { from, to } = useMemo(() => {
     if (rangeKey === "custom" && customRange?.from) {
       const f = new Date(customRange.from);
@@ -59,6 +66,31 @@ export default function Usabilidad() {
     }
     return getPresetRange(rangeKey === "custom" ? "month" : rangeKey);
   }, [rangeKey, customRange]);
+
+  const { from: moduleFrom, to: moduleTo } = useMemo(() => {
+    if (moduleRangeKey === "custom" && moduleCustomRange?.from) {
+      const f = new Date(moduleCustomRange.from);
+      f.setHours(0, 0, 0, 0);
+      const t = new Date(moduleCustomRange.to ?? moduleCustomRange.from);
+      t.setHours(23, 59, 59, 999);
+      return { from: f, to: t };
+    }
+    return getPresetRange(moduleRangeKey === "custom" ? "month" : moduleRangeKey);
+  }, [moduleRangeKey, moduleCustomRange]);
+
+  const { data: moduleUsage, isLoading: moduleLoading } = useModuleUsageByUser(moduleFrom, moduleTo);
+
+  const moduleRangeLabel = useMemo(() => {
+    if (moduleRangeKey === "today") return "hoy";
+    if (moduleRangeKey === "week") return "última semana";
+    if (moduleRangeKey === "month") return "último mes";
+    if (moduleCustomRange?.from && moduleCustomRange?.to) {
+      return `${format(moduleCustomRange.from, "dd MMM", { locale: es })} – ${format(moduleCustomRange.to, "dd MMM", { locale: es })}`;
+    }
+    if (moduleCustomRange?.from) return format(moduleCustomRange.from, "dd MMM yyyy", { locale: es });
+    return "rango personalizado";
+  }, [moduleRangeKey, moduleCustomRange]);
+
 
   const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
 
@@ -302,6 +334,71 @@ export default function Usabilidad() {
                 movimientos={data?.serie_movimientos ?? []}
               />
             )}
+          </Card>
+
+          {/* Matriz de uso por usuario y módulo (selector independiente) */}
+          <Card className="p-4">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-semibold">
+                  Uso por usuario y módulo ({moduleRangeLabel})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Cantidad de veces que cada usuario usó cada módulo en el rango seleccionado
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Tabs value={moduleRangeKey} onValueChange={(v) => setModuleRangeKey(v as RangeKey)}>
+                  <TabsList>
+                    <TabsTrigger value="today">Hoy</TabsTrigger>
+                    <TabsTrigger value="week">Semana</TabsTrigger>
+                    <TabsTrigger value="month">Mes</TabsTrigger>
+                    <TabsTrigger value="custom">Personalizado</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                {moduleRangeKey === "custom" && (
+                  <Popover open={modulePickerOpen} onOpenChange={setModulePickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={cn("justify-start text-left font-normal", !moduleCustomRange?.from && "text-muted-foreground")}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {moduleCustomRange?.from ? (
+                          moduleCustomRange.to ? (
+                            <>
+                              {format(moduleCustomRange.from, "dd MMM", { locale: es })} –{" "}
+                              {format(moduleCustomRange.to, "dd MMM yyyy", { locale: es })}
+                            </>
+                          ) : (
+                            format(moduleCustomRange.from, "dd MMM yyyy", { locale: es })
+                          )
+                        ) : (
+                          <span>Elegir fechas</span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="end">
+                      <Calendar
+                        mode="range"
+                        selected={moduleCustomRange}
+                        onSelect={(range) => {
+                          setModuleCustomRange(range);
+                          if (range?.from && range?.to) setModulePickerOpen(false);
+                        }}
+                        numberOfMonths={2}
+                        locale={es}
+                        disabled={(d) => d > new Date()}
+                        initialFocus
+                        className={cn("p-3 pointer-events-auto")}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
+              </div>
+            </div>
+            <ModuleUsageMatrix rows={moduleUsage?.rows ?? []} isLoading={moduleLoading} />
           </Card>
         </section>
 

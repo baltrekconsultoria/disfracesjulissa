@@ -146,6 +146,7 @@ Deno.serve(async (req) => {
         };
       })
       .filter((u) => {
+        if (excludedUserId && u.user_id === excludedUserId) return false;
         if (!u.last_sign_in_at) return false;
         const ts = new Date(u.last_sign_in_at).getTime();
         return ts >= fromTs && ts <= toTs;

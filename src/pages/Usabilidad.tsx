@@ -21,6 +21,8 @@ import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
 import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
 import DailyOpsChart from "@/components/dashboard/DailyOpsChart";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
+import { useModuleUsageByUser } from "@/hooks/useModuleUsageByUser";
+import ModuleUsageMatrix from "@/components/dashboard/ModuleUsageMatrix";
 
 type RangeKey = "today" | "week" | "month" | "custom";
 

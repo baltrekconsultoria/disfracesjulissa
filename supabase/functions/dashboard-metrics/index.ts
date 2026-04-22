@@ -260,6 +260,7 @@ Deno.serve(async (req) => {
       .select("created_at")
       .gte("created_at", fromIso)
       .lte("created_at", toIso)
+      .neq("user_id", excl)
       .limit(50000);
     const movMap = new Map<string, number>();
     (movRows ?? []).forEach((m: any) => {

@@ -335,6 +335,71 @@ export default function Usabilidad() {
               />
             )}
           </Card>
+
+          {/* Matriz de uso por usuario y módulo (selector independiente) */}
+          <Card className="p-4">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-semibold">
+                  Uso por usuario y módulo ({moduleRangeLabel})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Cantidad de veces que cada usuario usó cada módulo en el rango seleccionado
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Tabs value={moduleRangeKey} onValueChange={(v) => setModuleRangeKey(v as RangeKey)}>
+                  <TabsList>
+                    <TabsTrigger value="today">Hoy</TabsTrigger>
+                    <TabsTrigger value="week">Semana</TabsTrigger>
+                    <TabsTrigger value="month">Mes</TabsTrigger>
+                    <TabsTrigger value="custom">Personalizado</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                {moduleRangeKey === "custom" && (
+                  <Popover open={modulePickerOpen} onOpenChange={setModulePickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={cn("justify-start text-left font-normal", !moduleCustomRange?.from && "text-muted-foreground")}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {moduleCustomRange?.from ? (
+                          moduleCustomRange.to ? (
+                            <>
+                              {format(moduleCustomRange.from, "dd MMM", { locale: es })} –{" "}
+                              {format(moduleCustomRange.to, "dd MMM yyyy", { locale: es })}
+                            </>
+                          ) : (
+                            format(moduleCustomRange.from, "dd MMM yyyy", { locale: es })
+                          )
+                        ) : (
+                          <span>Elegir fechas</span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="end">
+                      <Calendar
+                        mode="range"
+                        selected={moduleCustomRange}
+                        onSelect={(range) => {
+                          setModuleCustomRange(range);
+                          if (range?.from && range?.to) setModulePickerOpen(false);
+                        }}
+                        numberOfMonths={2}
+                        locale={es}
+                        disabled={(d) => d > new Date()}
+                        initialFocus
+                        className={cn("p-3 pointer-events-auto")}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
+              </div>
+            </div>
+            <ModuleUsageMatrix rows={moduleUsage?.rows ?? []} isLoading={moduleLoading} />
+          </Card>
         </section>
 
         {/* Sección 3 — Distribución del trabajo */}

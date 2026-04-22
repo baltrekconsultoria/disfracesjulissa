@@ -1,54 +1,76 @@
 
 
-## Hacer que TODOS los indicadores respondan al rango seleccionado
+## Indicador "Volumen operativo" desglosado por usuario y módulo
 
-Hoy varios bloques de "Usabilidad del App" muestran datos fijos (semana o todos los usuarios) y no cambian al elegir Hoy / Semana / Mes / Personalizado. Vamos a unificar todo para que respeten el rango.
+Agregar un nuevo bloque debajo del gráfico **"Tendencia diaria — Altas, Bajas y Movimientos"** que mide, **por usuario y por cada uno de los 6 KPIs operativos** (Altas, Bajas, Movimientos, Alquileres, Devoluciones, Mantenimiento — desglosado en Lavandería + Taller), cuántas veces cada usuario ejecutó la acción.
 
-### Qué cambia
+El bloque tiene **su propio selector de fechas independiente** (Hoy / Semana / Mes / Personalizado), separado del selector global de la página, para poder analizar uso por módulo sin cambiar el resto del dashboard. Excluye al usuario DNI **72696484** en todos los conteos.
 
-**1. Tabla "Último ingreso por usuario"**
-- Hoy lista todos los usuarios. Pasa a mostrar **solo usuarios cuyo `last_sign_in_at` cae dentro del rango seleccionado**.
-- Si el rango es "Hoy" y un usuario no entró hoy, no aparece.
-- Se mantiene el semáforo (verde/ámbar/rojo) pero calculado contra "ahora".
-- Si la lista queda vacía, mostrar mensaje "Sin ingresos en el rango seleccionado".
+### Cómo se ve
 
-**2. Gráfico "Top 5 usuarios más activos"**
-- Hoy es fijo en "semana". Pasa a usar **el rango seleccionado**.
-- Renombrar título dinámicamente: "Top 5 usuarios más activos (hoy / semana / mes / rango personalizado)".
-- Backend: eliminar el cálculo separado `top_usuarios` basado en `startWeek` y derivarlo del mismo `actividad_por_usuario` (que ya está filtrado por rango), tomando los primeros 5.
+Un único `Card` con:
+- Encabezado: título + selector propio (mismas 4 pestañas + popover de fechas).
+- **Tabla matriz** con columnas: Usuario · Altas · Bajas · Movimientos · Alquileres · Devoluciones · Lavandería · Taller · **Total**.
+- Filas ordenadas por Total descendente.
+- Última fila "TOTAL" sumando cada columna.
+- Estado vacío: "Sin actividad de usuarios en el rango".
+- Skeleton durante la carga.
 
-**3. Gráfico "Actividad total por día"**
-- Ya recibe `serie_actividad` filtrada por rango, pero **no rellena días sin actividad**, por lo que un rango "Hoy" puede verse vacío o con un solo punto desordenado.
-- Backend: rellenar la serie con todos los días del rango (igual que ya se hace para `serie_altas/bajas/movimientos` con `dayList`), poniendo 0 cuando no hay actividad.
-- Cuando el rango es "Hoy" (un solo día), cambiar la visualización a un único valor grande + barra simple, en lugar de una línea de un punto.
+Cada celda muestra el conteo de veces que ese usuario realizó esa acción específica en el rango del bloque. Las columnas se basan en filas de `audit_log` (Altas/Bajas) y en las tablas operativas con `user_id` (Movimientos, Alquileres, Devoluciones, Lavandería, Taller).
 
-**4. KPIs "Activos hoy / semana / mes"**
-- Se mantienen como están (son métricas absolutas de referencia, no dependen del filtro). Solo se ajusta el texto de ayuda para dejar claro que son fijos.
+### Backend — nueva edge function
 
-### Cambios técnicos
+Crear `supabase/functions/module-usage-by-user/index.ts` (separada para no recargar la principal y permitir un rango distinto):
 
-**`supabase/functions/dashboard-metrics/index.ts`**
-- Derivar `top_usuarios` desde `actividad_por_usuario.slice(0, 5)` (mismo rango).
-- Construir `serie_actividad` con `dayList` (rellenar ceros).
-- Filtrar `ultimo_ingreso` por `last_sign_in_at >= from && <= to` antes de devolverlo.
+- Auth + verificación admin (mismo patrón que `dashboard-metrics`).
+- Inputs: `from`, `to` por query string.
+- Excluye filas cuyo `user_id` corresponda al perfil con `dni = '72696484'` (resolver UUID al inicio).
+- Devuelve:
+  ```ts
+  {
+    range: { from, to },
+    rows: Array<{
+      user_id: string;
+      nombre: string;
+      altas: number;
+      bajas: number;
+      movimientos: number;
+      alquileres: number;
+      devoluciones: number;
+      lavanderia: number;
+      taller: number;
+      total: number;
+    }>;
+  }
+  ```
+- Fuentes:
+  - **Altas / Bajas**: `audit_log` con `entidad='disfraces'` y `accion IN ('CREATE','SOFT_DELETE')`, agrupado por `user_id`.
+  - **Movimientos**: `movimientos` agrupado por `user_id` y `created_at` en rango.
+  - **Alquileres** (creados): `alquileres` por `user_id` y `created_at` en rango.
+  - **Devoluciones**: `alquileres` por `user_id` y `fecha_devolucion_real` en rango (estado `devuelto`).
+  - **Lavandería**: `ordenes_lavanderia` por `user_id` y `created_at`.
+  - **Taller**: `ordenes_taller` por `user_id` y `created_at`.
+- Resolver nombres con `profiles.nombre_completo`.
 
-**`src/pages/Usabilidad.tsx`**
-- Pasar `rangeKey` a `ActivityBarChart` para que ajuste el título.
-- Cuando `rangeKey === "today"`, renderizar el bloque de "Actividad total por día" como una tarjeta resumen (total del día) en vez del LineChart.
-- Mensaje vacío en `LastLoginTable` cuando no haya filas.
+### Frontend
 
-**`src/components/dashboard/ActivityBarChart.tsx`**
-- Aceptar prop `title` para el subtítulo dinámico.
+**Nuevo hook** `src/hooks/useModuleUsageByUser.ts` — sigue el patrón de `useDashboardMetrics` (React Query, fetch a la nueva función, key por rango).
 
-**`src/components/dashboard/LastLoginTable.tsx`**
-- Mostrar fila "Sin ingresos en el rango seleccionado" cuando `data.length === 0`.
+**Nuevo componente** `src/components/dashboard/ModuleUsageMatrix.tsx`:
+- Recibe `rows`, `isLoading`.
+- Renderiza tabla shadcn con columnas listadas arriba, totales por columna, scroll horizontal en pantallas chicas.
 
-### Archivos a modificar
+**Modificar** `src/pages/Usabilidad.tsx`:
+- Insertar el bloque al final de la sección "Volumen operativo" (debajo del gráfico de tendencia diaria).
+- Estado local independiente: `moduleRangeKey`, `moduleCustomRange`, `modulePickerOpen` (mismo cálculo `from/to` que el global, pero aislado).
+- Selector visual idéntico al global (Tabs + Popover + Calendar), sólo más compacto.
 
-- `supabase/functions/dashboard-metrics/index.ts`
-- `src/pages/Usabilidad.tsx`
-- `src/components/dashboard/ActivityBarChart.tsx`
-- `src/components/dashboard/LastLoginTable.tsx`
+### Archivos a crear / modificar
 
-Sin migraciones nuevas, sin cambios de permisos. Una sola entrega.
+- **Crear**: `supabase/functions/module-usage-by-user/index.ts`
+- **Crear**: `src/hooks/useModuleUsageByUser.ts`
+- **Crear**: `src/components/dashboard/ModuleUsageMatrix.tsx`
+- **Modificar**: `src/pages/Usabilidad.tsx` (agregar selector y matriz)
+
+Sin migraciones de DB, sin cambios de permisos. La función se despliega automáticamente.
 

@@ -22,7 +22,15 @@ export interface DashboardMetrics {
     ordenes_lavanderia: number;
     ordenes_taller: number;
   };
+  hoy: {
+    altas: number;
+    bajas: number;
+    movimientos: number;
+  };
   serie_actividad: Array<{ fecha: string; total: number }>;
+  serie_altas: Array<{ fecha: string; total: number }>;
+  serie_bajas: Array<{ fecha: string; total: number }>;
+  serie_movimientos: Array<{ fecha: string; total: number }>;
 }
 
 export function useDashboardMetrics(from: Date, to: Date) {

@@ -27,7 +27,15 @@ interface MetricsResponse {
     ordenes_lavanderia: number;
     ordenes_taller: number;
   };
+  hoy: {
+    altas: number;
+    bajas: number;
+    movimientos: number;
+  };
   serie_actividad: Array<{ fecha: string; total: number }>;
+  serie_altas: Array<{ fecha: string; total: number }>;
+  serie_bajas: Array<{ fecha: string; total: number }>;
+  serie_movimientos: Array<{ fecha: string; total: number }>;
 }
 
 const MODULOS = [
@@ -218,6 +226,55 @@ Deno.serve(async (req) => {
         admin.from("ordenes_taller").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso),
       ]);
 
+    // ---- Series diarias: altas / bajas / movimientos ----
+    const dayKey = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+
+    // Construir lista de días del rango (para que el gráfico tenga continuidad)
+    const dayList: string[] = [];
+    {
+      const cursor = new Date(from);
+      cursor.setHours(0, 0, 0, 0);
+      const endDay = new Date(to);
+      endDay.setHours(0, 0, 0, 0);
+      while (cursor.getTime() <= endDay.getTime()) {
+        dayList.push(cursor.toISOString().slice(0, 10));
+        cursor.setDate(cursor.getDate() + 1);
+      }
+    }
+
+    const altasMap = new Map<string, number>();
+    const bajasMap = new Map<string, number>();
+    audit.forEach((a: any) => {
+      if (a.entidad !== "disfraces") return;
+      const k = dayKey(a.created_at);
+      if (a.accion === "CREATE") altasMap.set(k, (altasMap.get(k) ?? 0) + 1);
+      else if (a.accion === "SOFT_DELETE") bajasMap.set(k, (bajasMap.get(k) ?? 0) + 1);
+    });
+
+    // Movimientos por día (consulta directa a la tabla)
+    const { data: movRows } = await admin
+      .from("movimientos")
+      .select("created_at")
+      .gte("created_at", fromIso)
+      .lte("created_at", toIso)
+      .limit(50000);
+    const movMap = new Map<string, number>();
+    (movRows ?? []).forEach((m: any) => {
+      const k = dayKey(m.created_at);
+      movMap.set(k, (movMap.get(k) ?? 0) + 1);
+    });
+
+    const serie_altas = dayList.map((fecha) => ({ fecha, total: altasMap.get(fecha) ?? 0 }));
+    const serie_bajas = dayList.map((fecha) => ({ fecha, total: bajasMap.get(fecha) ?? 0 }));
+    const serie_movimientos = dayList.map((fecha) => ({ fecha, total: movMap.get(fecha) ?? 0 }));
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const hoy = {
+      altas: altasMap.get(todayKey) ?? 0,
+      bajas: bajasMap.get(todayKey) ?? 0,
+      movimientos: movMap.get(todayKey) ?? 0,
+    };
+
     const response: MetricsResponse = {
       range: { from: fromIso, to: toIso },
       usuarios_activos: {
@@ -238,7 +295,11 @@ Deno.serve(async (req) => {
         ordenes_lavanderia: ordLav ?? 0,
         ordenes_taller: ordTal ?? 0,
       },
+      hoy,
       serie_actividad,
+      serie_altas,
+      serie_bajas,
+      serie_movimientos,
     };
 
     return new Response(JSON.stringify(response), {

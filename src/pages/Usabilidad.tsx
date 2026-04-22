@@ -19,6 +19,7 @@ import KpiCard from "@/components/dashboard/KpiCard";
 import LastLoginTable from "@/components/dashboard/LastLoginTable";
 import ActivityBarChart from "@/components/dashboard/ActivityBarChart";
 import ActivityTrendChart from "@/components/dashboard/ActivityTrendChart";
+import DailyOpsChart from "@/components/dashboard/DailyOpsChart";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
 
 type RangeKey = "today" | "week" | "month" | "custom";
@@ -226,11 +227,34 @@ export default function Usabilidad() {
               Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)
             ) : (
               <>
-                <KpiCard label="Altas disfraces" value={data?.volumen.altas ?? 0} icon={Package} tone="primary" />
-                <KpiCard label="Bajas disfraces" value={data?.volumen.bajas ?? 0} icon={TrendingDown} tone="destructive" />
-                <KpiCard label="Movimientos" value={data?.volumen.movimientos ?? 0} icon={ArrowLeftRight} />
-                <KpiCard label="Alquileres" value={data?.volumen.alquileres ?? 0} icon={ShoppingCart} tone="accent" />
-                <KpiCard label="Devoluciones" value={data?.volumen.devoluciones ?? 0} icon={RotateCcw} />
+                <KpiCard
+                  label="Altas hoy"
+                  value={data?.hoy.altas ?? 0}
+                  icon={Package}
+                  tone="primary"
+                  subtitle={`Total rango: ${data?.volumen.altas ?? 0}`}
+                  sparklineData={data?.serie_altas}
+                  sparklineColor="hsl(var(--primary))"
+                />
+                <KpiCard
+                  label="Bajas hoy"
+                  value={data?.hoy.bajas ?? 0}
+                  icon={TrendingDown}
+                  tone="destructive"
+                  subtitle={`Total rango: ${data?.volumen.bajas ?? 0}`}
+                  sparklineData={data?.serie_bajas}
+                  sparklineColor="hsl(var(--destructive))"
+                />
+                <KpiCard
+                  label="Movimientos hoy"
+                  value={data?.hoy.movimientos ?? 0}
+                  icon={ArrowLeftRight}
+                  subtitle={`Total rango: ${data?.volumen.movimientos ?? 0}`}
+                  sparklineData={data?.serie_movimientos}
+                  sparklineColor="hsl(var(--accent))"
+                />
+                <KpiCard label="Alquileres" value={data?.volumen.alquileres ?? 0} icon={ShoppingCart} tone="accent" hint="Total del rango" />
+                <KpiCard label="Devoluciones" value={data?.volumen.devoluciones ?? 0} icon={RotateCcw} hint="Total del rango" />
                 <KpiCard
                   label="Mantenimiento"
                   value={(data?.volumen.ordenes_lavanderia ?? 0) + (data?.volumen.ordenes_taller ?? 0)}
@@ -240,6 +264,21 @@ export default function Usabilidad() {
               </>
             )}
           </div>
+
+          <Card className="p-4">
+            <h3 className="text-sm font-semibold mb-3">
+              Tendencia diaria — Altas, Bajas y Movimientos
+            </h3>
+            {isLoading ? (
+              <Skeleton className="h-[280px] w-full" />
+            ) : (
+              <DailyOpsChart
+                altas={data?.serie_altas ?? []}
+                bajas={data?.serie_bajas ?? []}
+                movimientos={data?.serie_movimientos ?? []}
+              />
+            )}
+          </Card>
         </section>
 
         {/* Sección 3 — Distribución del trabajo */}

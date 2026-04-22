@@ -116,9 +116,13 @@ Deno.serve(async (req) => {
     // ---- Perfiles para nombres ----
     const { data: profiles } = await admin
       .from("profiles")
-      .select("id, nombre_completo");
+      .select("id, nombre_completo, dni");
     const nameMap = new Map<string, string>();
-    profiles?.forEach((p: any) => nameMap.set(p.id, p.nombre_completo || "—"));
+    let excludedUserId: string | null = null;
+    profiles?.forEach((p: any) => {
+      nameMap.set(p.id, p.nombre_completo || "—");
+      if (p.dni === "72696484") excludedUserId = p.id;
+    });
 
     // ---- auth.users.last_sign_in_at ----
     const { data: usersList } = await admin.auth.admin.listUsers({

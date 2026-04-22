@@ -51,6 +51,11 @@ export default function Usabilidad() {
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // Selector independiente para la matriz de uso por módulo
+  const [moduleRangeKey, setModuleRangeKey] = useState<RangeKey>("month");
+  const [moduleCustomRange, setModuleCustomRange] = useState<DateRange | undefined>();
+  const [modulePickerOpen, setModulePickerOpen] = useState(false);
+
   const { from, to } = useMemo(() => {
     if (rangeKey === "custom" && customRange?.from) {
       const f = new Date(customRange.from);
@@ -61,6 +66,31 @@ export default function Usabilidad() {
     }
     return getPresetRange(rangeKey === "custom" ? "month" : rangeKey);
   }, [rangeKey, customRange]);
+
+  const { from: moduleFrom, to: moduleTo } = useMemo(() => {
+    if (moduleRangeKey === "custom" && moduleCustomRange?.from) {
+      const f = new Date(moduleCustomRange.from);
+      f.setHours(0, 0, 0, 0);
+      const t = new Date(moduleCustomRange.to ?? moduleCustomRange.from);
+      t.setHours(23, 59, 59, 999);
+      return { from: f, to: t };
+    }
+    return getPresetRange(moduleRangeKey === "custom" ? "month" : moduleRangeKey);
+  }, [moduleRangeKey, moduleCustomRange]);
+
+  const { data: moduleUsage, isLoading: moduleLoading } = useModuleUsageByUser(moduleFrom, moduleTo);
+
+  const moduleRangeLabel = useMemo(() => {
+    if (moduleRangeKey === "today") return "hoy";
+    if (moduleRangeKey === "week") return "última semana";
+    if (moduleRangeKey === "month") return "último mes";
+    if (moduleCustomRange?.from && moduleCustomRange?.to) {
+      return `${format(moduleCustomRange.from, "dd MMM", { locale: es })} – ${format(moduleCustomRange.to, "dd MMM", { locale: es })}`;
+    }
+    if (moduleCustomRange?.from) return format(moduleCustomRange.from, "dd MMM yyyy", { locale: es });
+    return "rango personalizado";
+  }, [moduleRangeKey, moduleCustomRange]);
+
 
   const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
 

@@ -62,6 +62,17 @@ export default function Usabilidad() {
 
   const { data, isLoading, error, refetch, isFetching } = useDashboardMetrics(from, to);
 
+  const rangeLabel = useMemo(() => {
+    if (rangeKey === "today") return "hoy";
+    if (rangeKey === "week") return "última semana";
+    if (rangeKey === "month") return "último mes";
+    if (customRange?.from && customRange?.to) {
+      return `${format(customRange.from, "dd MMM", { locale: es })} – ${format(customRange.to, "dd MMM", { locale: es })}`;
+    }
+    if (customRange?.from) return format(customRange.from, "dd MMM yyyy", { locale: es });
+    return "rango personalizado";
+  }, [rangeKey, customRange]);
+
   const moduloData = useMemo(
     () =>
       (data?.actividad_por_modulo ?? []).map((m) => ({
@@ -191,10 +202,14 @@ export default function Usabilidad() {
             </Card>
             <Card className="p-4">
               <h3 className="text-sm font-semibold mb-3">
-                Top 5 usuarios más activos (semana)
+                Top 5 usuarios más activos ({rangeLabel})
               </h3>
               {isLoading ? (
                 <Skeleton className="h-[320px] w-full" />
+              ) : (data?.top_usuarios ?? []).length === 0 ? (
+                <div className="h-[320px] flex items-center justify-center text-sm text-muted-foreground">
+                  Sin actividad en el rango seleccionado
+                </div>
               ) : (
                 <ActivityBarChart
                   data={data?.top_usuarios ?? []}
@@ -207,10 +222,19 @@ export default function Usabilidad() {
 
           <Card className="p-4">
             <h3 className="text-sm font-semibold mb-3">
-              Actividad total por día (rango seleccionado)
+              Actividad total por día ({rangeLabel})
             </h3>
             {isLoading ? (
               <Skeleton className="h-[260px] w-full" />
+            ) : rangeKey === "today" ? (
+              <div className="h-[160px] flex flex-col items-center justify-center">
+                <div className="text-5xl font-bold text-primary">
+                  {data?.serie_actividad?.[0]?.total ?? 0}
+                </div>
+                <div className="text-sm text-muted-foreground mt-2">
+                  acciones registradas hoy
+                </div>
+              </div>
             ) : (
               <ActivityTrendChart data={data?.serie_actividad ?? []} />
             )}

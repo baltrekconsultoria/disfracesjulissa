@@ -125,23 +125,30 @@ Deno.serve(async (req) => {
       page: 1,
       perPage: 200,
     });
-    const ultimo_ingreso = (usersList?.users ?? []).map((u: any) => {
-      const last = u.last_sign_in_at as string | null;
-      const dias =
-        last !== null
-          ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000)
-          : null;
-      return {
-        user_id: u.id,
-        nombre: nameMap.get(u.id) || u.email || "—",
-        last_sign_in_at: last,
-        dias_desde_ultimo: dias,
-      };
-    }).sort((a, b) => {
-      if (a.last_sign_in_at === null) return 1;
-      if (b.last_sign_in_at === null) return -1;
-      return new Date(b.last_sign_in_at).getTime() - new Date(a.last_sign_in_at).getTime();
-    });
+    const fromTs = from.getTime();
+    const toTs = to.getTime();
+    const ultimo_ingreso = (usersList?.users ?? [])
+      .map((u: any) => {
+        const last = u.last_sign_in_at as string | null;
+        const dias =
+          last !== null
+            ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000)
+            : null;
+        return {
+          user_id: u.id,
+          nombre: nameMap.get(u.id) || u.email || "—",
+          last_sign_in_at: last,
+          dias_desde_ultimo: dias,
+        };
+      })
+      .filter((u) => {
+        if (!u.last_sign_in_at) return false;
+        const ts = new Date(u.last_sign_in_at).getTime();
+        return ts >= fromTs && ts <= toTs;
+      })
+      .sort((a, b) => {
+        return new Date(b.last_sign_in_at!).getTime() - new Date(a.last_sign_in_at!).getTime();
+      });
 
     // ---- audit_log dentro del rango ----
     const { data: auditRows } = await admin
@@ -175,17 +182,8 @@ Deno.serve(async (req) => {
       .map(([uid, total]) => ({ nombre: nameMap.get(uid) || "—", total }))
       .sort((a, b) => b.total - a.total);
 
-    // Top 5 usuarios (semana)
-    const userCountWeek = new Map<string, number>();
-    audit.forEach((a: any) => {
-      if (!a.user_id) return;
-      if (new Date(a.created_at).getTime() < startWeek.getTime()) return;
-      userCountWeek.set(a.user_id, (userCountWeek.get(a.user_id) ?? 0) + 1);
-    });
-    const top_usuarios = Array.from(userCountWeek.entries())
-      .map(([uid, total]) => ({ nombre: nameMap.get(uid) || "—", total }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5);
+    // Top 5 usuarios derivado del rango seleccionado
+    const top_usuarios = actividad_por_usuario.slice(0, 5);
 
     // Actividad por módulo (entidad)
     const moduloCount = new Map<string, number>();
@@ -198,16 +196,13 @@ Deno.serve(async (req) => {
       total: moduloCount.get(m) ?? 0,
     }));
 
-    // Serie actividad por día
+    // Serie actividad por día (rellena con 0 los días sin actividad — se rellena después con dayList)
     const serieMap = new Map<string, number>();
     audit.forEach((a: any) => {
       const d = new Date(a.created_at);
       const key = d.toISOString().slice(0, 10);
       serieMap.set(key, (serieMap.get(key) ?? 0) + 1);
     });
-    const serie_actividad = Array.from(serieMap.entries())
-      .map(([fecha, total]) => ({ fecha, total }))
-      .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
     // ---- Volumen operativo ----
     const altas = audit.filter(
@@ -267,6 +262,7 @@ Deno.serve(async (req) => {
     const serie_altas = dayList.map((fecha) => ({ fecha, total: altasMap.get(fecha) ?? 0 }));
     const serie_bajas = dayList.map((fecha) => ({ fecha, total: bajasMap.get(fecha) ?? 0 }));
     const serie_movimientos = dayList.map((fecha) => ({ fecha, total: movMap.get(fecha) ?? 0 }));
+    const serie_actividad = dayList.map((fecha) => ({ fecha, total: serieMap.get(fecha) ?? 0 }));
 
     const todayKey = new Date().toISOString().slice(0, 10);
     const hoy = {

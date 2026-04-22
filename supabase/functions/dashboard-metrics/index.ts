@@ -163,7 +163,9 @@ Deno.serve(async (req) => {
       .lte("created_at", toIso)
       .limit(50000);
 
-    const audit = auditRows ?? [];
+    const audit = (auditRows ?? []).filter(
+      (a: any) => !excludedUserId || a.user_id !== excludedUserId,
+    );
 
     // DAU/WAU/MAU
     const usersHoy = new Set<string>();

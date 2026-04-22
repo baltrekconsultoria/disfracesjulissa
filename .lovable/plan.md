@@ -1,80 +1,59 @@
 
 
-## Dashboard de Usabilidad — Indicadores generales (versión simplificada)
+## Limpieza de datos de prueba + ajuste de indicadores diarios
 
-Solo lo esencial para responder dos preguntas: **¿quién usa el app?** y **¿cuánto se está cargando?**
+### Parte 1 — Limpieza de datos en la base
 
----
+Eliminar registros generados por el usuario con DNI **72696484** y disfraces de prueba para que los indicadores reflejen actividad real.
 
-### Indicadores (10 en total, agrupados en 3 secciones)
+**Paso previo (verificación):** Identificar el `user_id` (UUID) del perfil cuyo `dni = '72696484'` y listar cuántos registros existen en cada tabla antes de borrar, para mostrarte el conteo y confirmar.
 
-**Sección 1 — Actividad de usuarios** (¿quién usa el app?)
+**Alcance de la limpieza:**
 
-1. **Usuarios activos hoy / esta semana / este mes** — 3 KPIs grandes
-2. **Último ingreso por usuario** — tabla con semáforo (verde <3d, ámbar 3-7d, rojo >7d)
-3. **Actividades por usuario** — gráfico de barras (selector día/semana/mes)
-4. **Top 5 usuarios más activos** — ranking de la semana
+1. **Disfraces "PRUEBA":** todos los `disfraces` cuyo `nombre` contenga `PRUEBA` o `PRUEBAS` (case-insensitive). Como `disfraces` no permite DELETE físico, se hará **soft delete** (`activo=false`, `deactivated_at=now()`, `deactivated_reason='LIMPIEZA DATOS PRUEBA'`).
+2. **Datos del usuario 72696484:**
+   - `audit_log` → DELETE físico de filas con `user_id = <uuid>` (es la tabla que alimenta los indicadores).
+   - `movimientos` → DELETE físico de filas con `user_id = <uuid>`.
+   - `alquileres`, `ordenes_lavanderia`, `ordenes_taller` creadas por ese usuario → DELETE físico.
+   - `disfraces` con `created_by = <uuid>` → soft delete.
+   - `piezas` asociadas a esos disfraces → DELETE físico (la tabla sí permite DELETE).
+3. **NO se elimina:** el perfil del usuario, su rol, ni sus permisos. Solo su rastro de actividad y datos creados.
 
-**Sección 2 — Volumen operativo** (¿cuánto se hace?)
+**Cómo se ejecuta:**
+- Las tablas con DELETE bloqueado (`audit_log`, `movimientos`, `alquileres`, `ordenes_*`) requieren una **migración** que ejecute los DELETE con privilegios elevados (las políticas RLS actuales no permiten DELETE desde el cliente).
+- Las tablas con UPDATE permitido (`disfraces`) se actualizan vía la herramienta de inserción de datos.
 
-5. **Disfraces dados de alta** — día / semana / mes
-6. **Disfraces dados de baja** — día / semana / mes
-7. **Movimientos registrados** — día / semana / mes
-8. **Alquileres y devoluciones procesadas** — día / semana / mes
+### Parte 2 — Indicadores diarios en "Usabilidad del App"
 
-**Sección 3 — Distribución del trabajo** (¿en qué módulos?)
+Actualmente los KPIs **Altas**, **Bajas** y **Movimientos** muestran el total acumulado del rango seleccionado. Se cambia a vista **diaria** clara:
 
-9. **Actividades por módulo** — barras (Inventario, Recepción, Lavandería, Taller, Movimientos, Usuarios)
-10. **Órdenes de mantenimiento creadas** — lavandería + taller, día / semana / mes
+**Cambios en la edge function `dashboard-metrics`:**
+- Agregar al payload tres nuevas series temporales por día dentro del rango:
+  - `serie_altas: [{ fecha, total }]`
+  - `serie_bajas: [{ fecha, total }]`
+  - `serie_movimientos: [{ fecha, total }]`
+- Mantener los totales agregados existentes (para los KPIs grandes).
 
----
+**Cambios en la página `Usabilidad.tsx`:**
+- Cada KPI card de Altas / Bajas / Movimientos muestra:
+  - Valor grande = **total del día de hoy** (no del rango completo)
+  - Subtítulo = "Total del rango: N"
+  - Mini-gráfico de tendencia (sparkline / mini línea) con la serie diaria
+- Agregar debajo de los KPIs un gráfico de líneas combinado con las 3 series (Altas / Bajas / Movimientos por día) usando los colores de marca: Terracotta, Salvia, Crema-oscuro.
 
-### Filtros globales
+### Archivos a modificar
 
-- **Rango de fechas** — Hoy / Semana / Mes / Personalizado
-- Sin filtros adicionales (mantener simple)
+- `supabase/migrations/...` (nueva) — DELETE de `audit_log`, `movimientos`, `alquileres`, `ordenes_lavanderia`, `ordenes_taller` + soft delete de `disfraces` para el usuario 72696484 y disfraces "PRUEBA".
+- `supabase/functions/dashboard-metrics/index.ts` — agregar `serie_altas`, `serie_bajas`, `serie_movimientos` y conteo "hoy" para cada uno.
+- `src/hooks/useDashboardMetrics.ts` — extender la interfaz TypeScript con los nuevos campos.
+- `src/pages/Usabilidad.tsx` — mostrar valor diario + sparkline en KPIs y nuevo gráfico de tendencia diaria triple.
+- `src/components/dashboard/KpiCard.tsx` — soportar prop opcional `sparklineData` y `subtitle`.
 
----
+### Confirmación requerida
 
-### Fuente de datos
+Antes de ejecutar, te confirmo el **conteo exacto** de registros que se borrarán por tabla. Si quieres puedo:
+- (A) Ejecutar la verificación primero y mostrarte los números, luego pedir tu OK para borrar.
+- (B) Aplicar todo de una vez (verificación + limpieza + cambios de UI) en una sola pasada.
 
-Todo sale de tablas existentes — **no hace falta crear nada nuevo**:
-- `audit_log` → indicadores 1, 2, 3, 4, 5, 6, 9
-- `auth.users.last_sign_in_at` → indicador 2 (vía edge function admin)
-- `movimientos` → indicador 7
-- `alquileres` → indicador 8
-- `ordenes_lavanderia` + `ordenes_taller` → indicador 10
-
----
-
-### Arquitectura
-
-```text
-/dashboard (ruta nueva, solo admin)
-  ├── Filtro de rango de fechas (arriba)
-  ├── Sección 1 — KPIs DAU/WAU/MAU + tabla último ingreso + gráfico actividad
-  ├── Sección 2 — 4 KPIs operativos con mini-tendencia
-  └── Sección 3 — Barras por módulo + órdenes de mantenimiento
-```
-
-- **Edge function `dashboard-metrics`** (admin-only, valida JWT + rol):
-  - Lee `auth.users.last_sign_in_at` con service role
-  - Agrega conteos de `audit_log`, `movimientos`, `alquileres`, `ordenes_*`
-  - Devuelve JSON consolidado parametrizable por rango de fechas
-- **Frontend:** `src/pages/Dashboard.tsx` con `recharts` (ya disponible) y paleta de marca
-- **Permisos:** módulo `dashboard` con acción `view`, asignado solo a admin
-
----
-
-### Archivos a crear/modificar
-
-- `supabase/migrations/...` — registrar permiso `dashboard.view` y asignarlo al rol admin
-- `supabase/functions/dashboard-metrics/index.ts` — edge function nueva
-- `src/pages/Dashboard.tsx` — página nueva
-- `src/hooks/useDashboardMetrics.ts` — hook con React Query
-- `src/components/dashboard/` — `KpiCard.tsx`, `LastLoginTable.tsx`, `ActivityChart.tsx`, `ModuleBarChart.tsx`
-- `src/App.tsx` — registrar ruta `/dashboard`
-- `src/components/layout/AppSidebar.tsx` — ítem "Dashboard" condicional por permiso
-
-Una sola entrega, ~30 minutos de trabajo.
+Indícame A o B al aprobar el plan.
 

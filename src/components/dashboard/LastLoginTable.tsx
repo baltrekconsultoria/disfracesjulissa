@@ -49,7 +49,7 @@ export default function LastLoginTable({ rows }: { rows: Row[] }) {
           {rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                Sin datos
+                Sin ingresos en el rango seleccionado
               </TableCell>
             </TableRow>
           )}

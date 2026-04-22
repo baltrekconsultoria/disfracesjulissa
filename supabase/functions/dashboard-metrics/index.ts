@@ -175,17 +175,8 @@ Deno.serve(async (req) => {
       .map(([uid, total]) => ({ nombre: nameMap.get(uid) || "—", total }))
       .sort((a, b) => b.total - a.total);
 
-    // Top 5 usuarios (semana)
-    const userCountWeek = new Map<string, number>();
-    audit.forEach((a: any) => {
-      if (!a.user_id) return;
-      if (new Date(a.created_at).getTime() < startWeek.getTime()) return;
-      userCountWeek.set(a.user_id, (userCountWeek.get(a.user_id) ?? 0) + 1);
-    });
-    const top_usuarios = Array.from(userCountWeek.entries())
-      .map(([uid, total]) => ({ nombre: nameMap.get(uid) || "—", total }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5);
+    // Top 5 usuarios derivado del rango seleccionado
+    const top_usuarios = actividad_por_usuario.slice(0, 5);
 
     // Actividad por módulo (entidad)
     const moduloCount = new Map<string, number>();

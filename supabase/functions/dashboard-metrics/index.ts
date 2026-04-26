@@ -124,36 +124,48 @@ Deno.serve(async (req) => {
       if (p.dni === "72696484") excludedUserId = p.id;
     });
 
-    // ---- auth.users.last_sign_in_at ----
-    const { data: usersList } = await admin.auth.admin.listUsers({
-      page: 1,
-      perPage: 200,
-    });
+    // ---- Última actividad por usuario (acción real, no login) ----
+    // Combina MAX(created_at/timestamps) en audit_log + tablas operativas dentro del rango.
     const fromTs = from.getTime();
     const toTs = to.getTime();
-    const ultimo_ingreso = (usersList?.users ?? [])
-      .map((u: any) => {
-        const last = u.last_sign_in_at as string | null;
-        const dias =
-          last !== null
-            ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000)
-            : null;
+    const lastActivityMap = new Map<string, number>();
+    const pushTs = (uid: string | null | undefined, iso: string | null | undefined) => {
+      if (!uid || !iso) return;
+      if (excludedUserId && uid === excludedUserId) return;
+      const ts = new Date(iso).getTime();
+      if (isNaN(ts)) return;
+      if (ts < fromTs || ts > toTs) return;
+      const prev = lastActivityMap.get(uid) ?? 0;
+      if (ts > prev) lastActivityMap.set(uid, ts);
+    };
+
+    const [auditAct, movAct, alqCreatedAct, alqDevAct, lavAct, talAct] = await Promise.all([
+      admin.from("audit_log").select("user_id, created_at").gte("created_at", fromIso).lte("created_at", toIso).limit(50000),
+      admin.from("movimientos").select("user_id, created_at").gte("created_at", fromIso).lte("created_at", toIso).limit(50000),
+      admin.from("alquileres").select("user_id, created_at").gte("created_at", fromIso).lte("created_at", toIso).limit(50000),
+      admin.from("alquileres").select("user_id, fecha_devolucion_real").gte("fecha_devolucion_real", fromIso).lte("fecha_devolucion_real", toIso).limit(50000),
+      admin.from("ordenes_lavanderia").select("user_id, created_at").gte("created_at", fromIso).lte("created_at", toIso).limit(50000),
+      admin.from("ordenes_taller").select("user_id, created_at").gte("created_at", fromIso).lte("created_at", toIso).limit(50000),
+    ]);
+    (auditAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.created_at));
+    (movAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.created_at));
+    (alqCreatedAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.created_at));
+    (alqDevAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.fecha_devolucion_real));
+    (lavAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.created_at));
+    (talAct.data ?? []).forEach((r: any) => pushTs(r.user_id, r.created_at));
+
+    const ultimo_ingreso = Array.from(lastActivityMap.entries())
+      .map(([uid, ts]) => {
+        const iso = new Date(ts).toISOString();
+        const dias = Math.floor((Date.now() - ts) / 86400000);
         return {
-          user_id: u.id,
-          nombre: nameMap.get(u.id) || u.email || "—",
-          last_sign_in_at: last,
+          user_id: uid,
+          nombre: nameMap.get(uid) || "—",
+          last_sign_in_at: iso,
           dias_desde_ultimo: dias,
         };
       })
-      .filter((u) => {
-        if (excludedUserId && u.user_id === excludedUserId) return false;
-        if (!u.last_sign_in_at) return false;
-        const ts = new Date(u.last_sign_in_at).getTime();
-        return ts >= fromTs && ts <= toTs;
-      })
-      .sort((a, b) => {
-        return new Date(b.last_sign_in_at!).getTime() - new Date(a.last_sign_in_at!).getTime();
-      });
+      .sort((a, b) => new Date(b.last_sign_in_at).getTime() - new Date(a.last_sign_in_at).getTime());
 
     // ---- audit_log dentro del rango ----
     const { data: auditRows } = await admin

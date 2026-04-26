@@ -225,7 +225,8 @@ export default function Usabilidad() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card className="p-4">
-              <h3 className="text-sm font-semibold mb-3">Último ingreso por usuario</h3>
+              <h3 className="text-sm font-semibold">Última actividad por usuario</h3>
+              <p className="text-xs text-muted-foreground mb-3">Última acción operativa real (movimientos, alquileres, lavandería, taller, altas/bajas) en el rango seleccionado.</p>
               {isLoading ? (
                 <Skeleton className="h-[360px] w-full" />
               ) : (

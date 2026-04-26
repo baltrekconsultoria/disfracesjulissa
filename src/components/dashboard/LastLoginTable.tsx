@@ -38,7 +38,7 @@ export default function LastLoginTable({ rows }: { rows: Row[] }) {
                 <TableCell className="text-sm text-muted-foreground">
                   {r.last_sign_in_at
                     ? formatDistanceToNow(new Date(r.last_sign_in_at), { addSuffix: true, locale: es })
-                    : "Nunca ingresó"}
+                    : "Sin actividad"}
                 </TableCell>
                 <TableCell className="text-right">
                   <Badge className={s.className}>{s.label}</Badge>

@@ -25,7 +25,7 @@ export default function LastLoginTable({ rows }: { rows: Row[] }) {
         <TableHeader className="sticky top-0 bg-muted">
           <TableRow>
             <TableHead>Usuario</TableHead>
-            <TableHead>Último ingreso</TableHead>
+            <TableHead>Última actividad</TableHead>
             <TableHead className="text-right">Hace</TableHead>
           </TableRow>
         </TableHeader>

@@ -1,76 +1,60 @@
+## Cambiar "Último ingreso" a "Última actividad" (uso real del sistema)
 
+Reemplazar la métrica basada en `auth.users.last_sign_in_at` (que sólo se actualiza al hacer login con DNI+password) por una métrica basada en **la última acción operativa real** de cada usuario. Así, si JUANA registró 10 movimientos hoy, aparecerá como "activa hoy" aunque no haya vuelto a loguearse.
 
-## Indicador "Volumen operativo" desglosado por usuario y módulo
+### Cómo se calcula la "Última actividad"
 
-Agregar un nuevo bloque debajo del gráfico **"Tendencia diaria — Altas, Bajas y Movimientos"** que mide, **por usuario y por cada uno de los 6 KPIs operativos** (Altas, Bajas, Movimientos, Alquileres, Devoluciones, Mantenimiento — desglosado en Lavandería + Taller), cuántas veces cada usuario ejecutó la acción.
+Para cada usuario (excluyendo DNI `72696484`), tomamos el **MAX(timestamp)** entre estas fuentes:
 
-El bloque tiene **su propio selector de fechas independiente** (Hoy / Semana / Mes / Personalizado), separado del selector global de la página, para poder analizar uso por módulo sin cambiar el resto del dashboard. Excluye al usuario DNI **72696484** en todos los conteos.
+- `audit_log.created_at` donde `user_id = X` (cubre Altas/Bajas/Updates de disfraces, alquileres, lavandería, taller, etc. — los triggers ya registran todo)
+- `movimientos.created_at`
+- `alquileres.created_at` y `alquileres.fecha_devolucion_real`
+- `ordenes_lavanderia.created_at`
+- `ordenes_taller.created_at`
 
-### Cómo se ve
+Como fallback, si un usuario no tiene ninguna acción registrada nunca, se usa `auth.users.last_sign_in_at` (para no perder usuarios que sí entran pero no operan).
 
-Un único `Card` con:
-- Encabezado: título + selector propio (mismas 4 pestañas + popover de fechas).
-- **Tabla matriz** con columnas: Usuario · Altas · Bajas · Movimientos · Alquileres · Devoluciones · Lavandería · Taller · **Total**.
-- Filas ordenadas por Total descendente.
-- Última fila "TOTAL" sumando cada columna.
-- Estado vacío: "Sin actividad de usuarios en el rango".
-- Skeleton durante la carga.
+### Cambios concretos
 
-Cada celda muestra el conteo de veces que ese usuario realizó esa acción específica en el rango del bloque. Las columnas se basan en filas de `audit_log` (Altas/Bajas) y en las tablas operativas con `user_id` (Movimientos, Alquileres, Devoluciones, Lavandería, Taller).
-
-### Backend — nueva edge function
-
-Crear `supabase/functions/module-usage-by-user/index.ts` (separada para no recargar la principal y permitir un rango distinto):
-
-- Auth + verificación admin (mismo patrón que `dashboard-metrics`).
-- Inputs: `from`, `to` por query string.
-- Excluye filas cuyo `user_id` corresponda al perfil con `dni = '72696484'` (resolver UUID al inicio).
-- Devuelve:
+**`supabase/functions/dashboard-metrics/index.ts`**
+- Reemplazar el bloque actual de `ultimo_ingreso` (líneas 127–156).
+- Para cada `profile` activo (≠ excluido):
+  1. Consultar `MAX(created_at)` por `user_id` en cada tabla operativa dentro del rango de la query (`fromIso`–`toIso`).
+  2. Tomar el máximo entre todos los timestamps obtenidos.
+  3. Si no hay ninguno en el rango, intentar con `auth.users.last_sign_in_at` (sólo si cae en el rango).
+- Calcular `dias_desde_ultimo = floor((now - maxTs)/86400000)`.
+- Devolver el mismo shape que ya espera el frontend:
   ```ts
-  {
-    range: { from, to },
-    rows: Array<{
-      user_id: string;
-      nombre: string;
-      altas: number;
-      bajas: number;
-      movimientos: number;
-      alquileres: number;
-      devoluciones: number;
-      lavanderia: number;
-      taller: number;
-      total: number;
-    }>;
-  }
+  { user_id, nombre, last_sign_in_at, dias_desde_ultimo }
   ```
-- Fuentes:
-  - **Altas / Bajas**: `audit_log` con `entidad='disfraces'` y `accion IN ('CREATE','SOFT_DELETE')`, agrupado por `user_id`.
-  - **Movimientos**: `movimientos` agrupado por `user_id` y `created_at` en rango.
-  - **Alquileres** (creados): `alquileres` por `user_id` y `created_at` en rango.
-  - **Devoluciones**: `alquileres` por `user_id` y `fecha_devolucion_real` en rango (estado `devuelto`).
-  - **Lavandería**: `ordenes_lavanderia` por `user_id` y `created_at`.
-  - **Taller**: `ordenes_taller` por `user_id` y `created_at`.
-- Resolver nombres con `profiles.nombre_completo`.
+  (mantenemos el nombre del campo `last_sign_in_at` para no tocar el hook ni la tabla; ahora representa "última actividad").
+- Filtrar fuera al usuario excluido y a los que no tengan actividad alguna en el rango.
+- Ordenar descendente por timestamp.
 
-### Frontend
+**`src/components/dashboard/LastLoginTable.tsx`**
+- Cambiar título de columna **"Último ingreso"** → **"Última actividad"**.
+- Cambiar tooltip/texto vacío: "Sin actividad en el rango seleccionado" (ya está así).
+- Cambiar texto "Nunca ingresó" → "Sin actividad".
 
-**Nuevo hook** `src/hooks/useModuleUsageByUser.ts` — sigue el patrón de `useDashboardMetrics` (React Query, fetch a la nueva función, key por rango).
+**`src/pages/Usabilidad.tsx`**
+- Cambiar título del Card **"Último ingreso por usuario"** → **"Última actividad por usuario"**.
+- Actualizar subtítulo/descripción si existe para reflejar que mide uso real (acciones), no logins.
 
-**Nuevo componente** `src/components/dashboard/ModuleUsageMatrix.tsx`:
-- Recibe `rows`, `isLoading`.
-- Renderiza tabla shadcn con columnas listadas arriba, totales por columna, scroll horizontal en pantallas chicas.
+### Qué NO cambia
 
-**Modificar** `src/pages/Usabilidad.tsx`:
-- Insertar el bloque al final de la sección "Volumen operativo" (debajo del gráfico de tendencia diaria).
-- Estado local independiente: `moduleRangeKey`, `moduleCustomRange`, `modulePickerOpen` (mismo cálculo `from/to` que el global, pero aislado).
-- Selector visual idéntico al global (Tabs + Popover + Calendar), sólo más compacto.
+- El shape de datos del endpoint (`last_sign_in_at`, `dias_desde_ultimo`) → frontend sigue funcionando sin tocar el hook.
+- El semáforo (verde <3d, amarillo 3–7d, rojo >7d / sin actividad) sigue igual.
+- Las otras métricas (Activos hoy/semana/mes, Top 5, Volumen, Matriz por módulo) no se tocan.
+- No hay migraciones de DB ni cambios de permisos.
 
-### Archivos a crear / modificar
+### Resultado esperado
 
-- **Crear**: `supabase/functions/module-usage-by-user/index.ts`
-- **Crear**: `src/hooks/useModuleUsageByUser.ts`
-- **Crear**: `src/components/dashboard/ModuleUsageMatrix.tsx`
-- **Modificar**: `src/pages/Usabilidad.tsx` (agregar selector y matriz)
+Con tu ejemplo: JUANA aparecerá hoy con "0d" (verde) porque su última acción operativa (uno de los 10 movimientos) fue hoy, aunque su último login con password haya sido hace 5 días. La data se actualiza automáticamente al recargar el dashboard, sin necesidad de re-procesar nada en la base.
 
-Sin migraciones de DB, sin cambios de permisos. La función se despliega automáticamente.
+### Archivos a modificar
 
+- `supabase/functions/dashboard-metrics/index.ts`
+- `src/components/dashboard/LastLoginTable.tsx`
+- `src/pages/Usabilidad.tsx`
+
+Sin migraciones. Sin nuevos permisos. Una sola entrega.

@@ -1,60 +1,56 @@
-## Cambiar "Último ingreso" a "Última actividad" (uso real del sistema)
+# Regenerar Manuales con Capturas Reales
 
-Reemplazar la métrica basada en `auth.users.last_sign_in_at` (que sólo se actualiza al hacer login con DNI+password) por una métrica basada en **la última acción operativa real** de cada usuario. Así, si JUANA registró 10 movimientos hoy, aparecerá como "activa hoy" aunque no haya vuelto a loguearse.
+## Objetivo
+Reemplazar los mockups dibujados por capturas reales de pantalla de la aplicación en ambos PDFs, y corregir la definición de "Canje" en la página 9 del Manual de Operación.
 
-### Cómo se calcula la "Última actividad"
+## Cambios
 
-Para cada usuario (excluyendo DNI `72696484`), tomamos el **MAX(timestamp)** entre estas fuentes:
+### 1. Corrección de texto (Manual de Operación, pág. 9)
+Actualizar la descripción del estado **Canje** a:
+> "Se entrega a influencer o instituciones públicas/privadas con finalidad comercial."
 
-- `audit_log.created_at` donde `user_id = X` (cubre Altas/Bajas/Updates de disfraces, alquileres, lavandería, taller, etc. — los triggers ya registran todo)
-- `movimientos.created_at`
-- `alquileres.created_at` y `alquileres.fecha_devolucion_real`
-- `ordenes_lavanderia.created_at`
-- `ordenes_taller.created_at`
+### 2. Capturas reales de la aplicación
+Usar `browser--navigate_to_sandbox` + `browser--screenshot` para capturar las pantallas reales en viewport 1366×768 (estándar de oficina). Las capturas se guardan en `/tmp/shots/` y se insertan en el PDF con `reportlab` (`Image` flowable, ancho ~16cm, con marco sutil y leyenda).
 
-Como fallback, si un usuario no tiene ninguna acción registrada nunca, se usa `auth.users.last_sign_in_at` (para no perder usuarios que sí entran pero no operan).
+#### Manual de Operación (capturas requeridas)
+- `/login` — pantalla de inicio de sesión con DNI
+- `/` — Dashboard / inicio
+- `/inventario` (lista) — tabla con filtros, badges de estado reales
+- `/inventario` → "Registrar disfraz" — wizard paso 1, 2, 3, 4
+- `/inventario/[sku]` — ficha de detalle de un disfraz real
+- `/ubicaciones` — árbol de ubicaciones (Breña + Lince)
+- `/movimientos` — tabla de movimientos
+- `/recepcion` — pantalla de recepción + escaneo
+- `/lavanderia` — listado y flujo de inspección
+- `/taller` — listado y categorías de reparación
+- `/trazabilidad` — timeline QR de un SKU real
+- `/clientes` — listado de clientes (si existe)
 
-### Cambios concretos
+#### Manual del Administrador (capturas requeridas)
+- `/usuarios` — listado de usuarios
+- `/usuarios` → form de creación/edición + matriz de permisos
+- `/usuarios` → diálogo de reseteo de contraseña
+- `/usabilidad` — KPIs, gráficos de actividad, último ingreso, matriz módulo×usuario
 
-**`supabase/functions/dashboard-metrics/index.ts`**
-- Reemplazar el bloque actual de `ultimo_ingreso` (líneas 127–156).
-- Para cada `profile` activo (≠ excluido):
-  1. Consultar `MAX(created_at)` por `user_id` en cada tabla operativa dentro del rango de la query (`fromIso`–`toIso`).
-  2. Tomar el máximo entre todos los timestamps obtenidos.
-  3. Si no hay ninguno en el rango, intentar con `auth.users.last_sign_in_at` (sólo si cae en el rango).
-- Calcular `dias_desde_ultimo = floor((now - maxTs)/86400000)`.
-- Devolver el mismo shape que ya espera el frontend:
-  ```ts
-  { user_id, nombre, last_sign_in_at, dias_desde_ultimo }
-  ```
-  (mantenemos el nombre del campo `last_sign_in_at` para no tocar el hook ni la tabla; ahora representa "última actividad").
-- Filtrar fuera al usuario excluido y a los que no tengan actividad alguna en el rango.
-- Ordenar descendente por timestamp.
+### 3. Captura: protocolo
+1. Login automático con cuenta admin (Roberto Archimbaud) — solicitar al usuario si la sesión del navegador no está activa.
+2. Para cada ruta: navegar, esperar render (loaders fuera), screenshot, guardar PNG.
+3. QA: revisar cada PNG antes de insertar; si una pantalla muestra estado vacío, hacer scroll/filtrar para mostrar contenido real.
 
-**`src/components/dashboard/LastLoginTable.tsx`**
-- Cambiar título de columna **"Último ingreso"** → **"Última actividad"**.
-- Cambiar tooltip/texto vacío: "Sin actividad en el rango seleccionado" (ya está así).
-- Cambiar texto "Nunca ingresó" → "Sin actividad".
+### 4. Regeneración del PDF
+- Reescribir `/tmp/manual.py`:
+  - Eliminar funciones `draw_layout`, `draw_sidebar`, `header_bar`, `table_rows` (mockups).
+  - Reemplazar cada bloque visual por `Image('/tmp/shots/xxx.png', width=16*cm, height=auto)` con borde fino terracota y caption "Figura N. Descripción".
+  - Mantener portada, índice, tipografía y paleta corporativa (#B85042 / #E7E8D1 / #A7BEAE).
+- Versionar como `manual-operativo-disfraces-julissa_v2.pdf` y `manual-administrador-disfraces-julissa_v2.pdf` en `/mnt/documents/`.
 
-**`src/pages/Usabilidad.tsx`**
-- Cambiar título del Card **"Último ingreso por usuario"** → **"Última actividad por usuario"**.
-- Actualizar subtítulo/descripción si existe para reflejar que mide uso real (acciones), no logins.
+### 5. QA visual obligatorio
+Convertir cada PDF a imágenes (`pdftoppm -r 120`) y revisar página por página: capturas nítidas, no recortadas, sin solapamientos, leyendas correctas, paginación continua. Iterar hasta dejarlo limpio.
 
-### Qué NO cambia
+## Detalles técnicos
+- Lib: `reportlab` (Platypus) + `Pillow` para redimensionar.
+- Si una captura excede el alto disponible, escalar manteniendo proporción y, si hace falta, partir en dos páginas con la misma figura.
+- Si el navegador requiere login y no hay sesión, pediré al usuario que inicie sesión en el preview antes de continuar (no automatizo credenciales sin permiso).
 
-- El shape de datos del endpoint (`last_sign_in_at`, `dias_desde_ultimo`) → frontend sigue funcionando sin tocar el hook.
-- El semáforo (verde <3d, amarillo 3–7d, rojo >7d / sin actividad) sigue igual.
-- Las otras métricas (Activos hoy/semana/mes, Top 5, Volumen, Matriz por módulo) no se tocan.
-- No hay migraciones de DB ni cambios de permisos.
-
-### Resultado esperado
-
-Con tu ejemplo: JUANA aparecerá hoy con "0d" (verde) porque su última acción operativa (uno de los 10 movimientos) fue hoy, aunque su último login con password haya sido hace 5 días. La data se actualiza automáticamente al recargar el dashboard, sin necesidad de re-procesar nada en la base.
-
-### Archivos a modificar
-
-- `supabase/functions/dashboard-metrics/index.ts`
-- `src/components/dashboard/LastLoginTable.tsx`
-- `src/pages/Usabilidad.tsx`
-
-Sin migraciones. Sin nuevos permisos. Una sola entrega.
+## Riesgos
+- Algunas pantallas pueden mostrar datos sensibles; el manual del admin ya autoriza nombres reales, el operativo intentará evitar primer plano de DNIs/celulares cuando sea posible (recortando o usando filtros que no expongan PII innecesaria).

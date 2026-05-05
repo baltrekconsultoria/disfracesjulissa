@@ -57,9 +57,9 @@ export default function DailyOpsChart({ altas, bajas, movimientos }: DailyOpsCha
             }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Line type="monotone" dataKey="altas" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} name="Altas" />
-          <Line type="monotone" dataKey="bajas" stroke="hsl(var(--destructive))" strokeWidth={2} dot={false} name="Bajas" />
-          <Line type="monotone" dataKey="movimientos" stroke="hsl(var(--accent))" strokeWidth={2} dot={false} name="Movimientos" />
+          <Line type="monotone" dataKey="altas" stroke="hsl(160 84% 39%)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} name="Altas" />
+          <Line type="monotone" dataKey="bajas" stroke="hsl(0 84% 60%)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} name="Bajas" />
+          <Line type="monotone" dataKey="movimientos" stroke="hsl(239 84% 67%)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} name="Movimientos" />
         </LineChart>
       </ResponsiveContainer>
     </div>

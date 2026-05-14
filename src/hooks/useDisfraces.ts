@@ -337,6 +337,78 @@ export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
   { value: "muñeco" as DisfrazCategoria, label: "Muñeco" },
 ];
 
+// Solo para tipo Vestuario: clasificación temática
+export const CATEGORIAS_VESTUARIO: string[] = [
+  "ANIME",
+  "DIBUJOS ANIMADOS",
+  "DISNEY",
+  "PELICULA",
+  "SUPERHEROES Y VILLANOS",
+  "VIDEOJUEGOS",
+];
+
+// Solo para tipo Vestuario: subcategorías (multi-selección)
+export const SUBCATEGORIAS_VESTUARIO: string[] = [
+  "ACCION",
+  "AQUAMAN",
+  "AVATAR",
+  "BATMAN",
+  "CAPITÁN AMÉRICA",
+  "CELDA",
+  "DC",
+  "DEADPOOL",
+  "DEMON SLAYER",
+  "DISNEY",
+  "DRAGON BALL",
+  "FLASH",
+  "HEMAN",
+  "HEROES EN PIJAMAS",
+  "HOMBRE ARAÑA",
+  "JOVENES TITANES",
+  "LA FABRICA DE CHOCOLATE",
+  "LINTERNA VERDE",
+  "LOS 4 FANTÁSTICOS",
+  "LOS INCREIBLES",
+  "LOS PADRINOS MAGICOS",
+  "MARVEL",
+  "MAX STEEL",
+  "METEORO",
+  "MIRACULOUS",
+  "MORTAL KOMBAT",
+  "MUJER MARAVILLA",
+  "NARUTO",
+  "ONE PIECE",
+  "POKEMON",
+  "POWER RANGER",
+  "RANMA 1/2",
+  "SHAZAM",
+  "STAR WARS",
+  "SUPER CHICA",
+  "SUPERMAN",
+  "THOR",
+  "THUNDERCATS",
+  "TORTUGAS NINJAS",
+  "UP",
+  "VENGADORES",
+  "WAKANDA",
+  "X-MEN",
+];
+
+// Solo para tipo Vestuario: lista de piezas predefinidas (orden alfabético)
+export const PIEZAS_VESTUARIO: string[] = [
+  "ANTIFAZ", "BATA", "BLUSA", "BODY", "BONBACHA", "BOTAS", "BRAZALETE",
+  "CABEZA", "CALZON / TRUZA", "CAMISA", "CAPA", "CAPUCHA", "CASACA", "CASCO",
+  "CHALECO", "CHAQUETA", "CODERA", "COLA", "COLET / LAZO", "COLLAR", "COLLARIN",
+  "CORBATA", "CORREA", "CORREAJE", "CORSET", "CUERPO", "DRAPEADO", "ENTERIZO",
+  "ESCARPINES", "FAJA", "FALDA", "GARGANTILLA", "GORRO", "GUANTES", "HOMBRERAS",
+  "MASCARA", "MAYA / PANTALONETA", "MITONES", "MUSLERA", "OVEROL", "PALCA",
+  "PANTALON", "PAÑOLETA", "PECHERA", "POLO", "PUÑERA", "PUÑERA DE BOBOS",
+  "SACO", "SHORT", "SOBRE FALDA", "SOMBRERO", "SPANDEX", "TIRANTE", "TOCADO",
+  "TOP", "TRENZAS", "TUNICA", "TUTU", "VESTIDO", "VINCHA", "ZAPATOS",
+];
+
+
+
 export const SUBCATEGORIAS: string[] = [
   "ANIMADOS",
   "ANIMALES",

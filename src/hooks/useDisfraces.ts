@@ -54,7 +54,7 @@ export interface Pieza {
 }
 
 export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "condicion_general"> & {
-  id?: string; // pre-assigned UUID from scanned QR
+  id?: string;
   sku: string;
   subcategoria?: string | null;
   talla?: string | null;
@@ -65,6 +65,8 @@ export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "c
   notas?: string | null;
   precio_alquiler?: number | null;
   estado_alquiler?: DisfrazEstadoAlquiler;
+  categoria_vestuario?: string | null;
+  subcategorias?: string[];
 };
 
 export interface FetchParams {
@@ -79,6 +81,8 @@ export interface FetchParams {
   soloActivos?: boolean;
   sortBy?: SortColumn;
   sortDir?: SortDirection;
+  subcategoriasIn?: string[];
+  categoriaVestuario?: string;
 }
 
 export function useDisfraces(params: FetchParams) {

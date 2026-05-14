@@ -370,54 +370,50 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value.toUpperCase())} className={errors.nombre ? "border-destructive" : ""} />
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
-              {form.categoria === "vestuario" ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <Label>Disfraz *</Label>
-                    <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-                    </Select>
+              {(() => {
+                const isVest = form.categoria === "vestuario";
+                const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;
+                const subOptions = isVest ? SUBCATEGORIAS_VESTUARIO : SUBCATEGORIAS_MUNECO;
+                const sortedCats = [...catOptions].sort((a, b) => a.localeCompare(b, "es"));
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <Label>Disfraz *</Label>
+                      <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Categoría</Label>
+                      <Select
+                        value={form.categoria_vestuario || undefined}
+                        onValueChange={(v) => set("categoria_vestuario", v)}
+                        disabled={sortedCats.length === 0}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={sortedCats.length === 0 ? "Sin opciones disponibles" : "Seleccionar..."} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {sortedCats.map((c) => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Subcategorías</Label>
+                      <MultiSelect
+                        options={subOptions}
+                        value={form.subcategorias}
+                        onChange={(v) => set("subcategorias", v)}
+                        placeholder={subOptions.length === 0 ? "Sin opciones disponibles" : "Seleccionar una o varias..."}
+                        emptyText="Sin opciones disponibles"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <Label>Categoría</Label>
-                    <Select value={form.categoria_vestuario || undefined} onValueChange={(v) => set("categoria_vestuario", v)}>
-                      <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                      <SelectContent>
-                        {[...CATEGORIAS_VESTUARIO].sort((a, b) => a.localeCompare(b, "es")).map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Subcategorías</Label>
-                    <MultiSelect
-                      options={SUBCATEGORIAS_VESTUARIO}
-                      value={form.subcategorias}
-                      onChange={(v) => set("subcategorias", v)}
-                      placeholder="Seleccionar una o varias..."
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Disfraz *</Label>
-                    <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Subcategoría</Label>
-                    <Select value={form.subcategoria || undefined} onValueChange={(v) => set("subcategoria", v)}>
-                      <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                      <SelectContent>{SUBCATEGORIAS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label>Género *</Label>

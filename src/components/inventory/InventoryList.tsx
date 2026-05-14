@@ -22,8 +22,9 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz, useUpdateDisfraz,
-  CATEGORIAS, ESTADOS_ALQUILER,
+  CATEGORIAS, ESTADOS_ALQUILER, SUBCATEGORIAS_VESTUARIO,
 } from "@/hooks/useDisfraces";
+import { MultiSelect } from "@/components/ui/multi-select";
 import type {
   Disfraz, DisfrazCategoria, DisfrazEstadoAlquiler,
   SortColumn, SortDirection,
@@ -111,6 +112,7 @@ export default function InventoryList() {
   const [tallaInput, setTallaInput] = useState("");
   const talla = useDebounce(tallaInput, 350);
   const [ubicacionFilter, setUbicacionFilter] = useState("");
+  const [subcategoriasFilter, setSubcategoriasFilter] = useState<string[]>([]);
   const [soloActivos, setSoloActivos] = useState(true);
 
   // Sorting
@@ -285,6 +287,7 @@ export default function InventoryList() {
     estadoAlquiler: estadoAlquilerFilter,
     talla: talla || undefined,
     ubicacionId: ubicacionFilter || undefined,
+    subcategoriasIn: subcategoriasFilter.length > 0 ? subcategoriasFilter : undefined,
     soloActivos,
     sortBy,
     sortDir,
@@ -314,10 +317,10 @@ export default function InventoryList() {
 
   const resetFilters = () => {
     clearAndRefocus(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
-    setTallaInput(""); setUbicacionFilter(""); setPage(0);
+    setTallaInput(""); setUbicacionFilter(""); setSubcategoriasFilter([]); setPage(0);
   };
 
-  const hasFilters = !!(searchText || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter);
+  const hasFilters = !!(searchText || categoriaFilter || estadoAlquilerFilter || tallaInput || ubicacionFilter || subcategoriasFilter.length > 0);
 
   return (
     <div className="space-y-5 animate-fade-in">

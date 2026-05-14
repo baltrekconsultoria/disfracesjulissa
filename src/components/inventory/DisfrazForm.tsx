@@ -543,8 +543,26 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">Nombre:</span>
                   <span className="font-medium truncate">{form.nombre || "—"}</span>
-                  <span className="text-muted-foreground">Categoría:</span>
+                  <span className="text-muted-foreground">Disfraz:</span>
                   <span>{CATEGORIAS.find((c) => c.value === form.categoria)?.label}</span>
+                  {form.categoria === "vestuario" && form.categoria_vestuario && (
+                    <>
+                      <span className="text-muted-foreground">Categoría:</span>
+                      <span>{form.categoria_vestuario}</span>
+                    </>
+                  )}
+                  {form.categoria === "vestuario" && form.subcategorias.length > 0 && (
+                    <>
+                      <span className="text-muted-foreground">Subcategorías:</span>
+                      <span className="truncate" title={form.subcategorias.join(", ")}>{form.subcategorias.join(", ")}</span>
+                    </>
+                  )}
+                  {form.categoria !== "vestuario" && form.subcategoria && (
+                    <>
+                      <span className="text-muted-foreground">Subcategoría:</span>
+                      <span>{form.subcategoria}</span>
+                    </>
+                  )}
                   <span className="text-muted-foreground">Género:</span>
                   <span>{GENEROS.find((g) => g.value === form.genero)?.label}</span>
                   {form.talla && (<><span className="text-muted-foreground">Talla:</span><span>{form.talla}</span></>)}

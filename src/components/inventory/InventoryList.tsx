@@ -358,10 +358,10 @@ export default function InventoryList() {
         <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
           <SelectTrigger className="w-[140px]">
             <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-            <SelectValue placeholder="Categoría" />
+            <SelectValue placeholder="Disfraz" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">Todas</SelectItem>
+            <SelectItem value="__all__">Todos</SelectItem>
             {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
           </SelectContent>
         </Select>

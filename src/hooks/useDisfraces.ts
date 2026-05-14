@@ -35,6 +35,8 @@ export interface Disfraz {
   estado_alquiler: DisfrazEstadoAlquiler;
   precio_alquiler: number | null;
   created_by: string | null;
+  categoria_vestuario: string | null;
+  subcategorias: string[];
   // Joined
   ubicaciones?: { path: string; nombre: string } | null;
   created_by_profile?: { nombre_completo: string } | null;

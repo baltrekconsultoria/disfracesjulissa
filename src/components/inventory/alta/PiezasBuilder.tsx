@@ -1,13 +1,13 @@
-import { Plus, Trash2, ArrowUp, ArrowDown, GripVertical, PenLine } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2, ArrowUp, ArrowDown, GripVertical, PenLine, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Popover, PopoverContent, PopoverTrigger,
-} from "@/components/ui/popover";
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
 import { PIEZA_ESTADOS, PIEZAS_VESTUARIO, type PiezaEstado } from "@/hooks/useDisfraces";
 
 const PIEZAS_MUNECO = [
@@ -36,8 +36,16 @@ export function createEmptyPieza(nombre = ""): PiezaDraft {
 }
 
 export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario" }: Props) {
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const piezasList = categoria === "vestuario" ? PIEZAS_VESTUARIO : PIEZAS_MUNECO;
+
+  const filtered = useMemo(() => {
+    const sorted = [...piezasList].sort((a, b) => a.localeCompare(b, "es"));
+    if (!query.trim()) return sorted;
+    const q = query.toLowerCase();
+    return sorted.filter((p) => p.toLowerCase().includes(q));
+  }, [piezasList, query]);
 
   const update = (index: number, field: keyof PiezaDraft, value: string) => {
     const next = [...piezas];
@@ -59,7 +67,8 @@ export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario
 
   const addFromList = (nombre: string) => {
     onChange([...piezas, createEmptyPieza(nombre)]);
-    setPopoverOpen(false);
+    setQuery("");
+    setDialogOpen(false);
   };
 
   return (
@@ -132,27 +141,15 @@ export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario
       ))}
 
       <div className="flex gap-2">
-        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="flex-1">
-              <Plus className="h-4 w-4 mr-1" /> Agregar Pieza
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[280px] sm:w-[360px] p-2" align="start">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-0.5 max-h-[60vh] overflow-y-auto">
-              {piezasList.map((nombre) => (
-                <button
-                  key={nombre}
-                  type="button"
-                  className="text-center px-2 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors truncate"
-                  onClick={() => addFromList(nombre)}
-                >
-                  {nombre}
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={() => { setQuery(""); setDialogOpen(true); }}
+        >
+          <Plus className="h-4 w-4 mr-1" /> Agregar Pieza
+        </Button>
 
         <Button
           type="button"
@@ -164,6 +161,61 @@ export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario
           <PenLine className="h-4 w-4 mr-1" /> Agregar Artículo
         </Button>
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) setQuery(""); }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b">
+            <DialogTitle>Seleccionar pieza</DialogTitle>
+            <DialogDescription>
+              {filtered.length} de {piezasList.length} piezas disponibles
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-5 py-3 border-b">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                autoFocus
+                placeholder="Buscar pieza..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pl-9 pr-9"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-muted"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <X className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-3 py-3">
+            {filtered.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">
+                No se encontró ninguna pieza con "{query}"
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">
+                {filtered.map((nombre) => (
+                  <button
+                    key={nombre}
+                    type="button"
+                    className="flex items-center justify-center text-center px-2 py-2.5 text-xs sm:text-sm leading-tight rounded-md border bg-background hover:bg-accent hover:text-accent-foreground hover:border-accent transition-colors min-h-[44px] break-words"
+                    onClick={() => addFromList(nombre)}
+                  >
+                    {nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

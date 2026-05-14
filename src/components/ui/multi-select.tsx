@@ -80,7 +80,10 @@ export function MultiSelect({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[260px] max-w-[calc(100vw-2rem)] p-0"
+        align="start"
+      >
         <div className="p-2 border-b">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -93,7 +96,7 @@ export function MultiSelect({
             />
           </div>
         </div>
-        <div className="max-h-64 overflow-y-auto py-1">
+        <div className="max-h-[60vh] overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-3">{emptyText}</p>
           ) : (

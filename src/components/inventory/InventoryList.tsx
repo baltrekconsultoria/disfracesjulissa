@@ -513,9 +513,13 @@ export default function InventoryList() {
 
                       <TableCell>
                         <p className="font-medium text-sm truncate max-w-[250px]">{d.nombre}</p>
-                        {d.subcategoria && (
+                        {(d.subcategorias?.length ?? 0) > 0 ? (
+                          <p className="text-xs text-muted-foreground truncate max-w-[250px]" title={d.subcategorias.join(", ")}>
+                            {d.subcategorias.join(" · ")}
+                          </p>
+                        ) : d.subcategoria ? (
                           <p className="text-xs text-muted-foreground truncate">{d.subcategoria}</p>
-                        )}
+                        ) : null}
                       </TableCell>
 
                       <TableCell className="text-sm capitalize">{d.categoria}</TableCell>

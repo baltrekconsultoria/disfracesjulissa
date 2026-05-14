@@ -153,6 +153,7 @@ export type Database = {
         Row: {
           activo: boolean
           categoria: Database["public"]["Enums"]["disfraz_categoria"]
+          categoria_vestuario: string | null
           condicion_general: Database["public"]["Enums"]["disfraz_condicion"]
           created_at: string
           created_by: string | null
@@ -169,6 +170,7 @@ export type Database = {
           precio_alquiler: number | null
           sku: string
           subcategoria: string | null
+          subcategorias: string[]
           talla: string | null
           temporada: string | null
           ubicacion_id: string | null
@@ -177,6 +179,7 @@ export type Database = {
         Insert: {
           activo?: boolean
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
+          categoria_vestuario?: string | null
           condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
           created_by?: string | null
@@ -193,6 +196,7 @@ export type Database = {
           precio_alquiler?: number | null
           sku: string
           subcategoria?: string | null
+          subcategorias?: string[]
           talla?: string | null
           temporada?: string | null
           ubicacion_id?: string | null
@@ -201,6 +205,7 @@ export type Database = {
         Update: {
           activo?: boolean
           categoria?: Database["public"]["Enums"]["disfraz_categoria"]
+          categoria_vestuario?: string | null
           condicion_general?: Database["public"]["Enums"]["disfraz_condicion"]
           created_at?: string
           created_by?: string | null
@@ -217,6 +222,7 @@ export type Database = {
           precio_alquiler?: number | null
           sku?: string
           subcategoria?: string | null
+          subcategorias?: string[]
           talla?: string | null
           temporada?: string | null
           ubicacion_id?: string | null

@@ -394,8 +394,49 @@ export const SUBCATEGORIAS_VESTUARIO: string[] = [
   "X-MEN",
 ];
 
-// Para tipo Muñeco: listas (vacías por ahora, se poblarán más adelante)
-export const CATEGORIAS_MUNECO: string[] = [];
+// Para tipo Muñeco: categorías (lista legacy que se usaba antes como "subcategoría" de muñeco)
+export const CATEGORIAS_MUNECO: string[] = [
+  "ANIMADOS",
+  "ANIMALES",
+  "ANIME",
+  "BAILE",
+  "BIBLICOS",
+  "BRASILEROS",
+  "BRUJAS",
+  "CANTANTES",
+  "CHAVO DEL 8",
+  "CIRCO",
+  "CONEJOS",
+  "CORAZONES",
+  "CUENTOS",
+  "DEPORTES",
+  "EGIPCIOS",
+  "FRUTAS Y VERDURAS",
+  "GITANOS",
+  "GRIEGOS",
+  "HADAS",
+  "HAWAIANOS",
+  "HEROES DE LA PATRIA",
+  "MEDIVAL",
+  "MUÑECOS PERUANOS",
+  "NAVIDAD",
+  "PAISES",
+  "PAYASOS",
+  "PELICULA",
+  "PIRATAS",
+  "PRINCESAS",
+  "PROFESIONES",
+  "SEXY",
+  "SIRENAS",
+  "SUPERHEROES",
+  "TERROR",
+  "TIPICOS",
+  "VENECIANOS",
+  "VILLANOS",
+  "VIRREYNAL",
+];
+
+// Subcategorías de Muñeco: por definir
 export const SUBCATEGORIAS_MUNECO: string[] = [];
 
 // Solo para tipo Vestuario: lista de piezas predefinidas (orden alfabético)

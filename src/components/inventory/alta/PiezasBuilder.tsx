@@ -27,6 +27,7 @@ export interface PiezaDraft {
 interface Props {
   piezas: PiezaDraft[];
   onChange: (piezas: PiezaDraft[]) => void;
+  categoria?: string;
 }
 
 let counter = 0;
@@ -34,8 +35,9 @@ export function createEmptyPieza(nombre = ""): PiezaDraft {
   return { key: `p-${++counter}`, nombre_pieza: nombre, estado_pieza: "ok", observaciones: "" };
 }
 
-export default function PiezasBuilder({ piezas, onChange }: Props) {
+export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario" }: Props) {
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const piezasList = categoria === "vestuario" ? PIEZAS_VESTUARIO : PIEZAS_MUNECO;
 
   const update = (index: number, field: keyof PiezaDraft, value: string) => {
     const next = [...piezas];

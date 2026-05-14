@@ -38,6 +38,8 @@ interface FormData {
   nombre: string;
   categoria: string;
   subcategoria: string;
+  categoria_vestuario: string;
+  subcategorias: string[];
   genero: string;
   talla: string;
   temporada: string;
@@ -51,7 +53,9 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "vestuario", subcategoria: "", genero: "adulto",
+  nombre: "", categoria: "vestuario", subcategoria: "",
+  categoria_vestuario: "", subcategorias: [],
+  genero: "adulto",
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
   ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",

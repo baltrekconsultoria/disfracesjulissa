@@ -358,10 +358,10 @@ export default function InventoryList() {
         <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
           <SelectTrigger className="w-[140px]">
             <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-            <SelectValue placeholder="Categoría" />
+            <SelectValue placeholder="Disfraz" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">Todas</SelectItem>
+            <SelectItem value="__all__">Todos</SelectItem>
             {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -439,7 +439,7 @@ export default function InventoryList() {
                     <SortableHeader label="Nombre" column="nombre" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[100px]">
-                    <SortableHeader label="Categoría" column="categoria" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
+                    <SortableHeader label="Disfraz" column="categoria" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
                   </TableHead>
                   <TableHead className="w-[80px]">
                     <SortableHeader label="Talla" column="talla" currentSort={sortBy} currentDir={sortDir} onSort={handleSort} />
@@ -513,9 +513,13 @@ export default function InventoryList() {
 
                       <TableCell>
                         <p className="font-medium text-sm truncate max-w-[250px]">{d.nombre}</p>
-                        {d.subcategoria && (
+                        {(d.subcategorias?.length ?? 0) > 0 ? (
+                          <p className="text-xs text-muted-foreground truncate max-w-[250px]" title={d.subcategorias.join(", ")}>
+                            {d.subcategorias.join(" · ")}
+                          </p>
+                        ) : d.subcategoria ? (
                           <p className="text-xs text-muted-foreground truncate">{d.subcategoria}</p>
-                        )}
+                        ) : null}
                       </TableCell>
 
                       <TableCell className="text-sm capitalize">{d.categoria}</TableCell>

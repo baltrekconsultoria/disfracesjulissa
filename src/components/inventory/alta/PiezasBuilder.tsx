@@ -8,9 +8,9 @@ import {
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
-import { PIEZA_ESTADOS, type PiezaEstado } from "@/hooks/useDisfraces";
+import { PIEZA_ESTADOS, PIEZAS_VESTUARIO, type PiezaEstado } from "@/hooks/useDisfraces";
 
-const PIEZAS_PREDEFINIDAS = [
+const PIEZAS_MUNECO = [
   "BLUSA", "CABEZA", "CAMISA", "CAPUCHA", "CASACA", "CHALECO",
   "CHAQUETA", "CORREA", "CUERPO", "ENTERIZO", "GORRO", "GUANTES",
   "OVEROL", "PANTALÓN", "POLO", "SHORT", "TÚNICA", "VESTIDO", "ZAPATOS",
@@ -27,6 +27,7 @@ export interface PiezaDraft {
 interface Props {
   piezas: PiezaDraft[];
   onChange: (piezas: PiezaDraft[]) => void;
+  categoria?: string;
 }
 
 let counter = 0;
@@ -34,8 +35,9 @@ export function createEmptyPieza(nombre = ""): PiezaDraft {
   return { key: `p-${++counter}`, nombre_pieza: nombre, estado_pieza: "ok", observaciones: "" };
 }
 
-export default function PiezasBuilder({ piezas, onChange }: Props) {
+export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario" }: Props) {
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const piezasList = categoria === "vestuario" ? PIEZAS_VESTUARIO : PIEZAS_MUNECO;
 
   const update = (index: number, field: keyof PiezaDraft, value: string) => {
     const next = [...piezas];
@@ -138,7 +140,7 @@ export default function PiezasBuilder({ piezas, onChange }: Props) {
           </PopoverTrigger>
           <PopoverContent className="w-[280px] sm:w-[360px] p-2" align="start">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-0.5 max-h-[60vh] overflow-y-auto">
-              {PIEZAS_PREDEFINIDAS.map((nombre) => (
+              {piezasList.map((nombre) => (
                 <button
                   key={nombre}
                   type="button"

@@ -200,8 +200,22 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-3">Información General</h3>
               <dl className="grid grid-cols-3 gap-4">
-                <Field label="Categoría" value={categoriaLabel} />
-                <Field label="Subcategoría" value={disfraz.subcategoria} />
+                <Field label="Disfraz" value={categoriaLabel} />
+                {(disfraz.categoria as string) === "vestuario" ? (
+                  <>
+                    <Field label="Categoría" value={(disfraz as any).categoria_vestuario ?? "—"} />
+                    <Field
+                      label="Subcategorías"
+                      value={
+                        (disfraz as any).subcategorias?.length
+                          ? (disfraz as any).subcategorias.join(", ")
+                          : disfraz.subcategoria ?? "—"
+                      }
+                    />
+                  </>
+                ) : (
+                  <Field label="Subcategoría" value={disfraz.subcategoria} />
+                )}
                 <Field label="Género" value={generoLabel} />
                 <Field label="Talla" value={disfraz.talla} />
                 <Field label="Temporada" value={disfraz.temporada} />

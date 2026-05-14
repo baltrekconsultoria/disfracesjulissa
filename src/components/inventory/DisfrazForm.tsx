@@ -13,11 +13,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
   CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
-  ESTADOS_ALQUILER,
+  ESTADOS_ALQUILER, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,
 } from "@/hooks/useDisfraces";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";
@@ -37,6 +38,8 @@ interface FormData {
   nombre: string;
   categoria: string;
   subcategoria: string;
+  categoria_vestuario: string;
+  subcategorias: string[];
   genero: string;
   talla: string;
   temporada: string;
@@ -50,7 +53,9 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "vestuario", subcategoria: "", genero: "adulto",
+  nombre: "", categoria: "vestuario", subcategoria: "",
+  categoria_vestuario: "", subcategorias: [],
+  genero: "adulto",
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
   ubicacion_id: null, ubicacion_path: null,
   piezas: [], condicion_general: "nuevo",
@@ -90,6 +95,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         nombre: disfraz.nombre,
         categoria: disfraz.categoria,
         subcategoria: disfraz.subcategoria ?? "",
+        categoria_vestuario: (disfraz as any).categoria_vestuario ?? "",
+        subcategorias: (disfraz as any).subcategorias ?? [],
         genero: disfraz.genero,
         talla: disfraz.talla ?? "",
         temporada: disfraz.temporada ?? "",
@@ -127,6 +134,12 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       const next = { ...prev, [key]: value };
       // Reset talla when genero changes
       if (key === "genero") next.talla = "";
+      // Reset clasificación al cambiar Disfraz (vestuario/muñeco)
+      if (key === "categoria") {
+        next.subcategoria = "";
+        next.categoria_vestuario = "";
+        next.subcategorias = [];
+      }
       // Auto-set estado_alquiler when condicion changes
       if (key === "condicion_general" && (value === "dañado" || value === "desgastado")) {
         next.estado_alquiler = "observado";
@@ -192,13 +205,16 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")
       ? "observado" : form.estado_alquiler;
 
+    const isVestuario = form.categoria === "vestuario";
     const payload: any = {
       nombre: form.nombre,
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
       estado_alquiler: finalEstado,
-      subcategoria: form.subcategoria || null,
+      subcategoria: isVestuario ? null : (form.subcategoria || null),
+      categoria_vestuario: isVestuario ? (form.categoria_vestuario || null) : null,
+      subcategorias: isVestuario ? form.subcategorias : [],
       talla: form.talla || null,
       temporada: form.temporada || null,
       precio_alquiler: parseFloat(form.precio_alquiler) || null,
@@ -353,22 +369,54 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value.toUpperCase())} className={errors.nombre ? "border-destructive" : ""} />
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Categoría *</Label>
-                  <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-                  </Select>
+              {form.categoria === "vestuario" ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <Label>Disfraz *</Label>
+                    <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Categoría</Label>
+                    <Select value={form.categoria_vestuario || undefined} onValueChange={(v) => set("categoria_vestuario", v)}>
+                      <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                      <SelectContent>
+                        {[...CATEGORIAS_VESTUARIO].sort((a, b) => a.localeCompare(b, "es")).map((c) => (
+                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Subcategorías</Label>
+                    <MultiSelect
+                      options={SUBCATEGORIAS_VESTUARIO}
+                      value={form.subcategorias}
+                      onChange={(v) => set("subcategorias", v)}
+                      placeholder="Seleccionar una o varias..."
+                    />
+                  </div>
                 </div>
-                <div>
-                  <Label>Subcategoría</Label>
-                  <Select value={form.subcategoria} onValueChange={(v) => set("subcategoria", v)}>
-                    <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                    <SelectContent>{SUBCATEGORIAS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                  </Select>
+              ) : (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Disfraz *</Label>
+                    <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Subcategoría</Label>
+                    <Select value={form.subcategoria || undefined} onValueChange={(v) => set("subcategoria", v)}>
+                      <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                      <SelectContent>{SUBCATEGORIAS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label>Género *</Label>
@@ -433,7 +481,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   {isEditing ? "Modifica, agrega o elimina piezas." : "Define las piezas que componen este disfraz."}
                 </p>
               </div>
-              <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} />
+              <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} categoria={form.categoria} />
               {Object.entries(errors).filter(([k]) => k.startsWith("pieza_")).map(([k, v]) => (
                 <p key={k} className="text-xs text-destructive">{v}</p>
               ))}
@@ -495,8 +543,26 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">Nombre:</span>
                   <span className="font-medium truncate">{form.nombre || "—"}</span>
-                  <span className="text-muted-foreground">Categoría:</span>
+                  <span className="text-muted-foreground">Disfraz:</span>
                   <span>{CATEGORIAS.find((c) => c.value === form.categoria)?.label}</span>
+                  {form.categoria === "vestuario" && form.categoria_vestuario && (
+                    <>
+                      <span className="text-muted-foreground">Categoría:</span>
+                      <span>{form.categoria_vestuario}</span>
+                    </>
+                  )}
+                  {form.categoria === "vestuario" && form.subcategorias.length > 0 && (
+                    <>
+                      <span className="text-muted-foreground">Subcategorías:</span>
+                      <span className="truncate" title={form.subcategorias.join(", ")}>{form.subcategorias.join(", ")}</span>
+                    </>
+                  )}
+                  {form.categoria !== "vestuario" && form.subcategoria && (
+                    <>
+                      <span className="text-muted-foreground">Subcategoría:</span>
+                      <span>{form.subcategoria}</span>
+                    </>
+                  )}
                   <span className="text-muted-foreground">Género:</span>
                   <span>{GENEROS.find((g) => g.value === form.genero)?.label}</span>
                   {form.talla && (<><span className="text-muted-foreground">Talla:</span><span>{form.talla}</span></>)}

@@ -35,6 +35,8 @@ export interface Disfraz {
   estado_alquiler: DisfrazEstadoAlquiler;
   precio_alquiler: number | null;
   created_by: string | null;
+  categoria_vestuario: string | null;
+  subcategorias: string[];
   // Joined
   ubicaciones?: { path: string; nombre: string } | null;
   created_by_profile?: { nombre_completo: string } | null;
@@ -52,7 +54,7 @@ export interface Pieza {
 }
 
 export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "condicion_general"> & {
-  id?: string; // pre-assigned UUID from scanned QR
+  id?: string;
   sku: string;
   subcategoria?: string | null;
   talla?: string | null;
@@ -63,6 +65,8 @@ export type DisfrazInsert = Pick<Disfraz, "nombre" | "categoria" | "genero" | "c
   notas?: string | null;
   precio_alquiler?: number | null;
   estado_alquiler?: DisfrazEstadoAlquiler;
+  categoria_vestuario?: string | null;
+  subcategorias?: string[];
 };
 
 export interface FetchParams {
@@ -77,6 +81,8 @@ export interface FetchParams {
   soloActivos?: boolean;
   sortBy?: SortColumn;
   sortDir?: SortDirection;
+  subcategoriasIn?: string[];
+  categoriaVestuario?: string;
 }
 
 export function useDisfraces(params: FetchParams) {
@@ -110,6 +116,12 @@ export function useDisfraces(params: FetchParams) {
       }
       if (params.ubicacionId) {
         query = query.eq("ubicacion_id", params.ubicacionId);
+      }
+      if (params.subcategoriasIn && params.subcategoriasIn.length > 0) {
+        query = query.overlaps("subcategorias", params.subcategoriasIn);
+      }
+      if (params.categoriaVestuario) {
+        query = query.eq("categoria_vestuario", params.categoriaVestuario);
       }
 
       const sortBy = params.sortBy ?? "created_at";
@@ -324,6 +336,78 @@ export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
   { value: "vestuario" as DisfrazCategoria, label: "Vestuario" },
   { value: "muñeco" as DisfrazCategoria, label: "Muñeco" },
 ];
+
+// Solo para tipo Vestuario: clasificación temática
+export const CATEGORIAS_VESTUARIO: string[] = [
+  "ANIME",
+  "DIBUJOS ANIMADOS",
+  "DISNEY",
+  "PELICULA",
+  "SUPERHEROES Y VILLANOS",
+  "VIDEOJUEGOS",
+];
+
+// Solo para tipo Vestuario: subcategorías (multi-selección)
+export const SUBCATEGORIAS_VESTUARIO: string[] = [
+  "ACCION",
+  "AQUAMAN",
+  "AVATAR",
+  "BATMAN",
+  "CAPITÁN AMÉRICA",
+  "CELDA",
+  "DC",
+  "DEADPOOL",
+  "DEMON SLAYER",
+  "DISNEY",
+  "DRAGON BALL",
+  "FLASH",
+  "HEMAN",
+  "HEROES EN PIJAMAS",
+  "HOMBRE ARAÑA",
+  "JOVENES TITANES",
+  "LA FABRICA DE CHOCOLATE",
+  "LINTERNA VERDE",
+  "LOS 4 FANTÁSTICOS",
+  "LOS INCREIBLES",
+  "LOS PADRINOS MAGICOS",
+  "MARVEL",
+  "MAX STEEL",
+  "METEORO",
+  "MIRACULOUS",
+  "MORTAL KOMBAT",
+  "MUJER MARAVILLA",
+  "NARUTO",
+  "ONE PIECE",
+  "POKEMON",
+  "POWER RANGER",
+  "RANMA 1/2",
+  "SHAZAM",
+  "STAR WARS",
+  "SUPER CHICA",
+  "SUPERMAN",
+  "THOR",
+  "THUNDERCATS",
+  "TORTUGAS NINJAS",
+  "UP",
+  "VENGADORES",
+  "WAKANDA",
+  "X-MEN",
+];
+
+// Solo para tipo Vestuario: lista de piezas predefinidas (orden alfabético)
+export const PIEZAS_VESTUARIO: string[] = [
+  "ANTIFAZ", "BATA", "BLUSA", "BODY", "BONBACHA", "BOTAS", "BRAZALETE",
+  "CABEZA", "CALZON / TRUZA", "CAMISA", "CAPA", "CAPUCHA", "CASACA", "CASCO",
+  "CHALECO", "CHAQUETA", "CODERA", "COLA", "COLET / LAZO", "COLLAR", "COLLARIN",
+  "CORBATA", "CORREA", "CORREAJE", "CORSET", "CUERPO", "DRAPEADO", "ENTERIZO",
+  "ESCARPINES", "FAJA", "FALDA", "GARGANTILLA", "GORRO", "GUANTES", "HOMBRERAS",
+  "MASCARA", "MAYA / PANTALONETA", "MITONES", "MUSLERA", "OVEROL", "PALCA",
+  "PANTALON", "PAÑOLETA", "PECHERA", "POLO", "PUÑERA", "PUÑERA DE BOBOS",
+  "SACO", "SHORT", "SOBRE FALDA", "SOMBRERO", "SPANDEX", "TIRANTE", "TOCADO",
+  "TOP", "TRENZAS", "TUNICA", "TUTU", "VESTIDO", "VINCHA", "ZAPATOS",
+];
+
+
 
 export const SUBCATEGORIAS: string[] = [
   "ANIMADOS",

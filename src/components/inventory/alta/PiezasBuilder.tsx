@@ -140,7 +140,7 @@ export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario
           </PopoverTrigger>
           <PopoverContent className="w-[280px] sm:w-[360px] p-2" align="start">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-0.5 max-h-[60vh] overflow-y-auto">
-              {PIEZAS_PREDEFINIDAS.map((nombre) => (
+              {piezasList.map((nombre) => (
                 <button
                   key={nombre}
                   type="button"

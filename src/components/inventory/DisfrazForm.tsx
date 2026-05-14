@@ -206,16 +206,15 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     const finalEstado = (form.condicion_general === "dañado" || form.condicion_general === "desgastado")
       ? "observado" : form.estado_alquiler;
 
-    const isVestuario = form.categoria === "vestuario";
     const payload: any = {
       nombre: form.nombre,
       categoria: form.categoria,
       genero: form.genero,
       condicion_general: form.condicion_general,
       estado_alquiler: finalEstado,
-      subcategoria: isVestuario ? null : (form.subcategoria || null),
-      categoria_vestuario: isVestuario ? (form.categoria_vestuario || null) : null,
-      subcategorias: isVestuario ? form.subcategorias : [],
+      subcategoria: null,
+      categoria_vestuario: form.categoria_vestuario || null,
+      subcategorias: form.subcategorias,
       talla: form.talla || null,
       temporada: form.temporada || null,
       precio_alquiler: parseFloat(form.precio_alquiler) || null,

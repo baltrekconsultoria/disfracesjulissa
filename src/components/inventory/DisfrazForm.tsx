@@ -481,7 +481,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   {isEditing ? "Modifica, agrega o elimina piezas." : "Define las piezas que componen este disfraz."}
                 </p>
               </div>
-              <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} />
+              <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} categoria={form.categoria} />
               {Object.entries(errors).filter(([k]) => k.startsWith("pieza_")).map(([k, v]) => (
                 <p key={k} className="text-xs text-destructive">{v}</p>
               ))}

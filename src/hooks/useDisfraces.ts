@@ -117,6 +117,12 @@ export function useDisfraces(params: FetchParams) {
       if (params.ubicacionId) {
         query = query.eq("ubicacion_id", params.ubicacionId);
       }
+      if (params.subcategoriasIn && params.subcategoriasIn.length > 0) {
+        query = query.overlaps("subcategorias", params.subcategoriasIn);
+      }
+      if (params.categoriaVestuario) {
+        query = query.eq("categoria_vestuario", params.categoriaVestuario);
+      }
 
       const sortBy = params.sortBy ?? "created_at";
       const ascending = (params.sortDir ?? "desc") === "asc";

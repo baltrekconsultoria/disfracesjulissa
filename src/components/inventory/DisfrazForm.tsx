@@ -13,11 +13,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import {
   CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
-  ESTADOS_ALQUILER,
+  ESTADOS_ALQUILER, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,
 } from "@/hooks/useDisfraces";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";

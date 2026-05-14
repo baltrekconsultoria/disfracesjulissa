@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   CATEGORIAS, GENEROS, CONDICIONES, SUBCATEGORIAS, TEMPORADAS, TALLAS_POR_GENERO,
   ESTADOS_ALQUILER, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO,
+  CATEGORIAS_MUNECO, SUBCATEGORIAS_MUNECO,
   useCreateDisfraz, useCreatePieza, useUpdateDisfraz,
   useUpdatePieza, useDeletePieza, usePiezas,
   type Disfraz, type DisfrazCondicion, type DisfrazEstadoAlquiler,

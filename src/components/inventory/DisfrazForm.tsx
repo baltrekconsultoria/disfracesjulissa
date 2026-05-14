@@ -134,6 +134,12 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       const next = { ...prev, [key]: value };
       // Reset talla when genero changes
       if (key === "genero") next.talla = "";
+      // Reset clasificación al cambiar Disfraz (vestuario/muñeco)
+      if (key === "categoria") {
+        next.subcategoria = "";
+        next.categoria_vestuario = "";
+        next.subcategorias = [];
+      }
       // Auto-set estado_alquiler when condicion changes
       if (key === "condicion_general" && (value === "dañado" || value === "desgastado")) {
         next.estado_alquiler = "observado";

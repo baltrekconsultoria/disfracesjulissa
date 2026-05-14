@@ -394,6 +394,10 @@ export const SUBCATEGORIAS_VESTUARIO: string[] = [
   "X-MEN",
 ];
 
+// Para tipo Muñeco: listas (vacías por ahora, se poblarán más adelante)
+export const CATEGORIAS_MUNECO: string[] = [];
+export const SUBCATEGORIAS_MUNECO: string[] = [];
+
 // Solo para tipo Vestuario: lista de piezas predefinidas (orden alfabético)
 export const PIEZAS_VESTUARIO: string[] = [
   "ANTIFAZ", "BATA", "BLUSA", "BODY", "BONBACHA", "BOTAS", "BRAZALETE",

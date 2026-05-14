@@ -417,15 +417,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-4 hidden">
-                <div>
-                  <Label>Categoría *</Label>
-                  <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-              </div>
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label>Género *</Label>

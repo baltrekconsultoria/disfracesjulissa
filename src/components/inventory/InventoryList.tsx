@@ -399,6 +399,15 @@ export default function InventoryList() {
           </SelectContent>
         </Select>
 
+        <div className="w-[240px]">
+          <MultiSelect
+            options={SUBCATEGORIAS_VESTUARIO}
+            value={subcategoriasFilter}
+            onChange={(v) => { setSubcategoriasFilter(v); setPage(0); }}
+            placeholder="Subcategorías..."
+          />
+        </div>
+
         <div className="flex items-center gap-2 ml-auto">
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs text-muted-foreground">

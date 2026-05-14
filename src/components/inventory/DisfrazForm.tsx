@@ -95,6 +95,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         nombre: disfraz.nombre,
         categoria: disfraz.categoria,
         subcategoria: disfraz.subcategoria ?? "",
+        categoria_vestuario: (disfraz as any).categoria_vestuario ?? "",
+        subcategorias: (disfraz as any).subcategorias ?? [],
         genero: disfraz.genero,
         talla: disfraz.talla ?? "",
         temporada: disfraz.temporada ?? "",

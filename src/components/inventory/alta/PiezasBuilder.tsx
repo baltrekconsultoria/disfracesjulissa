@@ -8,9 +8,13 @@ import {
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
-import { PIEZA_ESTADOS, type PiezaEstado } from "@/hooks/useDisfraces";
+import { PIEZA_ESTADOS, PIEZAS_VESTUARIO, type PiezaEstado } from "@/hooks/useDisfraces";
 
-const PIEZAS_PREDEFINIDAS = [
+const PIEZAS_MUNECO = [
+  "BLUSA", "CABEZA", "CAMISA", "CAPUCHA", "CASACA", "CHALECO",
+  "CHAQUETA", "CORREA", "CUERPO", "ENTERIZO", "GORRO", "GUANTES",
+  "OVEROL", "PANTALÓN", "POLO", "SHORT", "TÚNICA", "VESTIDO", "ZAPATOS",
+];
   "BLUSA", "CABEZA", "CAMISA", "CAPUCHA", "CASACA", "CHALECO",
   "CHAQUETA", "CORREA", "CUERPO", "ENTERIZO", "GORRO", "GUANTES",
   "OVEROL", "PANTALÓN", "POLO", "SHORT", "TÚNICA", "VESTIDO", "ZAPATOS",

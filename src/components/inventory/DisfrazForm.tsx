@@ -403,12 +403,30 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                     <div>
                       <Label>Subcategorías</Label>
                       <MultiSelect
+                        summaryMode="count"
                         options={subOptions}
                         value={form.subcategorias}
                         onChange={(v) => set("subcategorias", v)}
-                        placeholder={subOptions.length === 0 ? "Sin opciones disponibles" : "Seleccionar una o varias..."}
+                        placeholder={subOptions.length === 0 ? "Sin opciones disponibles" : "Seleccionar..."}
                         emptyText="Sin opciones disponibles"
                       />
+                      {form.subcategorias.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {form.subcategorias.map((s) => (
+                            <Badge key={s} variant="secondary" className="gap-1 pr-1 text-xs">
+                              {s}
+                              <button
+                                type="button"
+                                onClick={() => set("subcategorias", form.subcategorias.filter((v) => v !== s))}
+                                className="ml-0.5 rounded-sm hover:bg-muted-foreground/20 p-0.5"
+                                aria-label={`Quitar ${s}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

@@ -13,6 +13,7 @@ interface MultiSelectProps {
   placeholder?: string;
   className?: string;
   emptyText?: string;
+  summaryMode?: "chips" | "count";
 }
 
 export function MultiSelect({
@@ -22,6 +23,7 @@ export function MultiSelect({
   placeholder = "Seleccionar...",
   className,
   emptyText = "Sin resultados",
+  summaryMode = "chips",
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -53,36 +55,49 @@ export function MultiSelect({
           variant="outline"
           role="combobox"
           className={cn(
-            "w-full justify-between h-auto min-h-10 py-1.5 px-3 font-normal",
+            "w-full justify-between font-normal",
+            summaryMode === "count"
+              ? "h-10"
+              : "h-auto min-h-10 py-1.5 px-3",
             !value.length && "text-muted-foreground",
             className,
           )}
         >
-          <div className="flex flex-wrap gap-1 items-center flex-1">
-            {value.length === 0 ? (
-              <span className="text-sm">{placeholder}</span>
-            ) : (
-              value.map((v) => (
-                <Badge key={v} variant="secondary" className="gap-1 pr-1">
-                  {v}
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => remove(v, e)}
-                    className="ml-0.5 rounded-sm hover:bg-muted-foreground/20 p-0.5 cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                  </span>
-                </Badge>
-              ))
-            )}
-          </div>
+          {summaryMode === "count" ? (
+            <span className="text-sm truncate">
+              {value.length === 0
+                ? placeholder
+                : `${value.length} seleccionada${value.length !== 1 ? "s" : ""}`}
+            </span>
+          ) : (
+            <div className="flex flex-wrap gap-1 items-center flex-1">
+              {value.length === 0 ? (
+                <span className="text-sm">{placeholder}</span>
+              ) : (
+                value.map((v) => (
+                  <Badge key={v} variant="secondary" className="gap-1 pr-1">
+                    {v}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => remove(v, e)}
+                      className="ml-0.5 rounded-sm hover:bg-muted-foreground/20 p-0.5 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </span>
+                  </Badge>
+                ))
+              )}
+            </div>
+          )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         className="w-[var(--radix-popover-trigger-width)] min-w-[260px] max-w-[calc(100vw-2rem)] p-0"
         align="start"
+        sideOffset={4}
+        collisionPadding={12}
       >
         <div className="p-2 border-b">
           <div className="relative">
@@ -96,7 +111,7 @@ export function MultiSelect({
             />
           </div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto py-1">
+        <div className="max-h-[240px] overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-3">{emptyText}</p>
           ) : (

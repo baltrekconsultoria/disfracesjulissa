@@ -111,7 +111,7 @@ export function MultiSelect({
             />
           </div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto py-1">
+        <div className="max-h-[240px] overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-3">{emptyText}</p>
           ) : (

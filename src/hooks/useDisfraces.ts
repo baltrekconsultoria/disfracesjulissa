@@ -339,10 +339,18 @@ export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
 
 // Solo para tipo Vestuario: clasificación temática
 export const CATEGORIAS_VESTUARIO: string[] = [
+  "ANIMALES",
   "ANIME",
+  "ARTICULOS",
+  "COMIDAS",
+  "DEPORTE",
   "DIBUJOS ANIMADOS",
   "DISNEY",
+  "INFANTIL",
+  "NATURALEZA",
   "PELICULA",
+  "PROFESIONES",
+  "SEXY",
   "SUPERHEROES Y VILLANOS",
   "VIDEOJUEGOS",
 ];

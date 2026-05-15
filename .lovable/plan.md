@@ -1,41 +1,34 @@
 ## Objetivo
-Unificar la ventana "Alta de Disfraz" para que **Vestuario** y **Muñeco** muestren exactamente la misma estructura de campos (Disfraz / Categoría / Subcategorías), dejando las listas de Muñeco vacías por ahora — se poblarán más adelante sin tocar la UI.
+Reemplazar la lista actual de `CATEGORIAS_VESTUARIO` en `src/hooks/useDisfraces.ts` por la lista completa que aparece en la imagen del usuario, para que al dar de alta un disfraz tipo **Vestuario** el desplegable de Categoría muestre exactamente esas opciones.
 
-## Cambios
+## Cambio único
 
-### 1. `src/hooks/useDisfraces.ts`
-Agregar dos constantes nuevas (vacías por ahora, listas para llenarse después):
+### `src/hooks/useDisfraces.ts`
+Reemplazar el array `CATEGORIAS_VESTUARIO` actual (6 ítems) por la siguiente lista de 14 categorías, en MAYÚSCULAS (estándar del proyecto) y ordenadas alfabéticamente para consistencia con el resto de selects:
+
 ```ts
-export const CATEGORIAS_MUNECO: string[] = [];
-export const SUBCATEGORIAS_MUNECO: string[] = [];
+export const CATEGORIAS_VESTUARIO: string[] = [
+  "ANIMALES",
+  "ANIME",
+  "ARTICULOS",
+  "COMIDAS",
+  "DEPORTE",
+  "DIBUJOS ANIMADOS",
+  "DISNEY",
+  "INFANTIL",
+  "NATURALEZA",
+  "PELICULA",
+  "PROFESIONES",
+  "SEXY",
+  "SUPERHEROES Y VILLANOS",
+  "VIDEOJUEGOS",
+];
 ```
-No se elimina `SUBCATEGORIAS` (legacy) para no romper datos existentes ni filtros antiguos.
-
-### 2. `src/components/inventory/DisfrazForm.tsx` — paso "Identificación"
-Reemplazar el bloque condicional `vestuario ? grid-3 : grid-2` por **un solo layout grid de 3 columnas** que se muestra siempre, con la misma estructura visual:
-
-| Disfraz * | Categoría | Subcategorías |
-|---|---|---|
-| Select (Vestuario / Muñeco) | Select dinámico según tipo | MultiSelect dinámico según tipo |
-
-- Si `categoria === "vestuario"` → Categoría usa `CATEGORIAS_VESTUARIO`, Subcategorías usa `SUBCATEGORIAS_VESTUARIO`.
-- Si `categoria === "muñeco"` → Categoría usa `CATEGORIAS_MUNECO` (vacía), Subcategorías usa `SUBCATEGORIAS_MUNECO` (vacía). Los selects mostrarán "Seleccionar..." y un mensaje "Sin opciones disponibles" hasta que se actualicen las listas.
-- Ambos tipos guardan en los **mismos campos** del payload: `categoria_vestuario` y `subcategorias[]`. Renombramos solo conceptualmente — la columna sigue llamándose igual en BD para no migrar datos.
-
-### 3. Persistencia (sin migración)
-- Para Muñeco usaremos las mismas columnas `categoria_vestuario` y `subcategorias[]`. Esto evita migración de BD y mantiene un único modelo de datos.
-- Se elimina la rama legacy que escribía `subcategoria` (singular) para Muñeco. El campo queda siempre `null` en altas nuevas; los registros antiguos no se tocan (siguen funcionando en lectura).
-
-### 4. Filtros de Inventario (`InventoryList.tsx`)
-El filtro multi-subcategoría ya existente seguirá funcionando para ambos tipos automáticamente, ya que ambos usan `subcategorias[]`.
 
 ## Lo que NO cambia
-- Backend, RLS, triggers, índices únicos.
-- Lógica de SKU, ciclo de vida, alquileres, recepción, mantenimiento.
-- Paso de Piezas, Ubicación, Condición.
-- Datos existentes (registros previos de Muñeco con `subcategoria` singular siguen visibles).
+- `CATEGORIAS_MUNECO`, `SUBCATEGORIAS_VESTUARIO`, `SUBCATEGORIAS_MUNECO` y demás listas.
+- Componentes UI (`DisfrazForm.tsx`), filtros, BD ni datos existentes.
+- Registros previos con valores antiguos (ej. "DC", "MARVEL") siguen visibles en lectura — solo cambia lo que se ofrece al crear/editar.
 
-## Garantías
-- Cambio puramente de UI en un solo paso del wizard.
-- No se ejecuta migración SQL.
-- Cuando se entreguen las listas reales de Muñeco, solo hay que llenar los dos arrays en `useDisfraces.ts` — cero cambios en componentes.
+## Nota
+Si algún registro existente usa una categoría que ya no está en la lista, se mostrará igual el valor guardado pero al editar deberá elegirse uno de los nuevos valores.

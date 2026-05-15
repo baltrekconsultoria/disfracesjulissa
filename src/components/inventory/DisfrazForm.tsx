@@ -24,7 +24,7 @@ import { useClientes } from "@/hooks/useClientes";
 import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
-import { ChevronLeft, ChevronRight, Loader2, Save, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
 import QRLabelPrint from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
 

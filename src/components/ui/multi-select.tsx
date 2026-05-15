@@ -13,6 +13,7 @@ interface MultiSelectProps {
   placeholder?: string;
   className?: string;
   emptyText?: string;
+  summaryMode?: "chips" | "count";
 }
 
 export function MultiSelect({
@@ -22,6 +23,7 @@ export function MultiSelect({
   placeholder = "Seleccionar...",
   className,
   emptyText = "Sin resultados",
+  summaryMode = "chips",
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");

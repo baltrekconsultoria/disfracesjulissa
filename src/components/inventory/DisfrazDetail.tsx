@@ -82,12 +82,13 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
   );
 }
 
-export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate }: Props) {
+export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate, onNavigateSibling }: Props) {
   const { hasPermission } = usePermissions();
   const canWrite = hasPermission("inventario", "write");
   const { data: ubicaciones } = useUbicaciones();
   const { data: piezasData } = usePiezas(disfraz?.id ?? null);
   const { data: auditInfo } = useAuditInfo(disfraz?.id ?? null);
+  const { data: hermanas } = useHermanas(disfraz);
   const [showBaja, setShowBaja] = useState(false);
   const [showQRLabel, setShowQRLabel] = useState(false);
 

@@ -651,6 +651,16 @@ export default function InventoryList() {
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}
         onReactivate={(id) => reactivate.mutate(id)}
+        onNavigateSibling={async (h) => {
+          setDetailLoading(true);
+          const { data } = await supabase
+            .from("disfraces")
+            .select("*, ubicaciones(path, nombre)")
+            .eq("id", h.id)
+            .maybeSingle();
+          if (data) setDetailDisfraz(data as unknown as Disfraz);
+          setDetailLoading(false);
+        }}
       />
     </div>
   );

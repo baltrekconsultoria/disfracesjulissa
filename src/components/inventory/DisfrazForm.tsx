@@ -177,8 +177,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (!validateStep()) return;
     if (isPending) return;
 
-    // Pre-check for duplicates
-    {
+    // Pre-check for duplicates (solo en edición o cantidad=1; con cantidad>1 es esperado tener varias unidades idénticas)
+    if (isEditing || (form.cantidad || 1) === 1) {
       let dupCheck = supabase
         .from("disfraces")
         .select("sku, nombre")
@@ -199,9 +199,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       }
 
       const { data: existing } = await dupCheck.limit(1);
-      if (existing && existing.length > 0) {
-        toast.error(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con la misma categoría y talla`);
-        return;
+      if (existing && existing.length > 0 && !isEditing) {
+        // Solo informativo en alta unitaria; permitimos continuar si el usuario insiste vía cantidad
+        toast.message(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con mismos datos. Se registrará una unidad adicional.`);
       }
     }
 

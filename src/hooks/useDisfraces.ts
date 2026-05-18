@@ -192,6 +192,53 @@ export function usePiezas(disfrazId: string | null) {
   });
 }
 
+export interface HermanaUnidad {
+  id: string;
+  sku: string;
+  estado_alquiler: DisfrazEstadoAlquiler;
+  condicion_general: DisfrazCondicion;
+  ubicacion_id: string | null;
+  ubicaciones?: { path: string; nombre: string } | null;
+}
+
+/**
+ * Hermanas = unidades físicas idénticas (mismo nombre + categoría + categoría_vestuario + talla + género)
+ * que están activas. Incluye el propio disfraz en el resultado.
+ */
+export function useHermanas(disfraz: Disfraz | null) {
+  return useQuery({
+    queryKey: [
+      "hermanas",
+      disfraz?.nombre,
+      disfraz?.categoria,
+      disfraz?.categoria_vestuario ?? null,
+      disfraz?.talla ?? null,
+      disfraz?.genero,
+    ],
+    enabled: !!disfraz,
+    staleTime: 30_000,
+    queryFn: async () => {
+      let q = supabase
+        .from("disfraces")
+        .select("id, sku, estado_alquiler, condicion_general, ubicacion_id, ubicaciones(path, nombre)")
+        .eq("activo", true)
+        .eq("nombre", disfraz!.nombre)
+        .eq("categoria", disfraz!.categoria)
+        .eq("genero", disfraz!.genero);
+
+      if (disfraz!.categoria_vestuario) q = q.eq("categoria_vestuario", disfraz!.categoria_vestuario);
+      else q = q.is("categoria_vestuario", null);
+
+      if (disfraz!.talla) q = q.eq("talla", disfraz!.talla);
+      else q = q.is("talla", null);
+
+      const { data, error } = await q.order("sku");
+      if (error) throw error;
+      return data as unknown as HermanaUnidad[];
+    },
+  });
+}
+
 export function useCreateDisfraz() {
   const qc = useQueryClient();
   return useMutation({

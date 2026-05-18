@@ -13,13 +13,13 @@ import EstadoBadge from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";
-import type { Disfraz } from "@/hooks/useDisfraces";
-import { CATEGORIAS, GENEROS, usePiezas } from "@/hooks/useDisfraces";
+import type { Disfraz, HermanaUnidad } from "@/hooks/useDisfraces";
+import { CATEGORIAS, GENEROS, usePiezas, useHermanas } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useAuditInfo } from "@/hooks/useAuditInfo";
 import {
   Pencil, Trash2, RotateCcw, Printer, Building2, Layers, DoorOpen,
-  Calendar, ImageIcon, Clock, UserCircle,
+  Calendar, ImageIcon, Clock, UserCircle, Eye, Layers3,
 } from "lucide-react";
 
 
@@ -31,7 +31,9 @@ interface Props {
   onEdit: (d: Disfraz) => void;
   onDelete: (id: string, reason?: string) => void;
   onReactivate: (id: string) => void;
+  onNavigateSibling?: (d: Disfraz) => void;
 }
+
 
 function Field({ label, value, icon: Icon }: { label: string; value: string | null | undefined; icon?: React.ElementType }) {
   return (
@@ -80,12 +82,97 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
   );
 }
 
-export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate }: Props) {
+function HermanasBlock({
+  hermanas, currentId, ubicaciones, onNavigate,
+}: {
+  hermanas: HermanaUnidad[];
+  currentId: string;
+  ubicaciones: any[] | undefined;
+  onNavigate?: (d: any) => void;
+}) {
+  const byEstado = hermanas.reduce<Record<string, number>>((acc, h) => {
+    acc[h.estado_alquiler] = (acc[h.estado_alquiler] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  const shortLoc = (id: string | null) => {
+    if (!id || !ubicaciones) return "—";
+    const node = ubicaciones.find((u) => u.id === id);
+    if (!node) return "—";
+    const parts = (node.path as string).split(" > ");
+    return parts.length > 2 ? `…${parts.slice(-2).join(" › ")}` : parts.join(" › ");
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <Layers3 className="h-4 w-4 text-primary" />
+          Unidades de este disfraz
+        </h3>
+        <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+          {hermanas.length} unidades
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        {Object.entries(byEstado).map(([estado, count]) => (
+          <div key={estado} className="flex items-center gap-1.5 text-xs">
+            <EstadoBadge estado={estado as any} />
+            <span className="text-muted-foreground">×{count}</span>
+          </div>
+        ))}
+      </div>
+
+      <Card className="bg-muted/20">
+        <CardContent className="p-2">
+          <div className="max-h-56 overflow-y-auto divide-y divide-border/50">
+            {hermanas.map((h) => {
+              const isCurrent = h.id === currentId;
+              return (
+                <div
+                  key={h.id}
+                  className={`flex items-center gap-3 py-1.5 px-2 rounded ${isCurrent ? "bg-primary/5" : "hover:bg-muted/50"}`}
+                >
+                  <span className="font-mono text-xs text-muted-foreground w-[88px] shrink-0 flex items-center gap-1">
+                    {isCurrent && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="actual" />}
+                    {h.sku}
+                  </span>
+                  <div className="shrink-0">
+                    <EstadoBadge estado={h.estado_alquiler} />
+                  </div>
+                  <span className="text-xs text-muted-foreground truncate flex-1" title={ubicaciones?.find((u) => u.id === h.ubicacion_id)?.path}>
+                    {shortLoc(h.ubicacion_id)}
+                  </span>
+                  {!isCurrent && onNavigate && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 shrink-0"
+                      onClick={() => onNavigate(h)}
+                      title="Ver esta unidad"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+
+export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate, onNavigateSibling }: Props) {
   const { hasPermission } = usePermissions();
   const canWrite = hasPermission("inventario", "write");
   const { data: ubicaciones } = useUbicaciones();
   const { data: piezasData } = usePiezas(disfraz?.id ?? null);
   const { data: auditInfo } = useAuditInfo(disfraz?.id ?? null);
+  const { data: hermanas } = useHermanas(disfraz);
   const [showBaja, setShowBaja] = useState(false);
   const [showQRLabel, setShowQRLabel] = useState(false);
 
@@ -225,6 +312,19 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
 
             <Separator />
 
+            {/* Unidades hermanas (mismo nombre + categoría + talla + género) */}
+            {hermanas && hermanas.length > 1 && (
+              <>
+                <HermanasBlock
+                  hermanas={hermanas}
+                  currentId={disfraz.id}
+                  ubicaciones={ubicaciones}
+                  onNavigate={onNavigateSibling}
+                />
+                <Separator />
+              </>
+            )}
+
             {/* Ubicación */}
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-2">Ubicación</h3>
@@ -234,6 +334,7 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
                 </CardContent>
               </Card>
             </div>
+
 
             <Separator />
 

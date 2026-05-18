@@ -284,31 +284,41 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           } as any);
         }
       } else {
-        const created = await createMutation.mutateAsync(payload);
-        for (let i = 0; i < form.piezas.length; i++) {
-          const p = form.piezas[i];
-          if (!p.nombre_pieza.trim()) continue;
-          await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+        const cantidad = Math.max(1, Math.min(50, form.cantidad || 1));
+        const createdItems: Array<{ id: string; sku: string }> = [];
+        for (let u = 0; u < cantidad; u++) {
+          const created = await createMutation.mutateAsync(payload);
+          createdItems.push({ id: created.id, sku: created.sku });
+          for (let i = 0; i < form.piezas.length; i++) {
+            const p = form.piezas[i];
+            if (!p.nombre_pieza.trim()) continue;
+            await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+          }
+
+          // Auto-create alquiler solo si la unidad arranca como "alquilado" (típicamente solo cantidad=1)
+          if (finalEstado === "alquilado" && form.cliente_id) {
+            await supabase.from("alquileres").insert({
+              disfraz_id: created.id,
+              cliente_id: form.cliente_id,
+              estado: "activo",
+              monto: parseFloat(form.precio_alquiler) || null,
+              notas: "Alquiler creado desde alta de inventario",
+            } as any);
+            await supabase.from("movimientos").insert({
+              disfraz_id: created.id,
+              tipo: "salida",
+              motivo: "Alquiler registrado desde alta de inventario",
+            } as any);
+          }
         }
 
-        // Auto-create alquiler for new disfraz marked as "alquilado"
-        if (finalEstado === "alquilado" && form.cliente_id) {
-          await supabase.from("alquileres").insert({
-            disfraz_id: created.id,
-            cliente_id: form.cliente_id,
-            estado: "activo",
-            monto: parseFloat(form.precio_alquiler) || null,
-            notas: "Alquiler creado desde alta de inventario",
-          } as any);
-          await supabase.from("movimientos").insert({
-            disfraz_id: created.id,
-            tipo: "salida",
-            motivo: "Alquiler registrado desde alta de inventario",
-          } as any);
+        // Show QR print dialog (single o lote)
+        if (cantidad > 1) {
+          setCreatedBatch(createdItems);
+        } else {
+          const first = createdItems[0];
+          setCreatedDisfraz({ id: first.id, sku: first.sku, nombre: form.nombre });
         }
-
-        // Show QR print dialog
-        setCreatedDisfraz({ id: created.id, sku: created.sku, nombre: created.nombre });
         return;
       }
       onClose();

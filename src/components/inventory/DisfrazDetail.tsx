@@ -13,8 +13,8 @@ import EstadoBadge from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";
-import type { Disfraz } from "@/hooks/useDisfraces";
-import { CATEGORIAS, GENEROS, usePiezas } from "@/hooks/useDisfraces";
+import type { Disfraz, HermanaUnidad } from "@/hooks/useDisfraces";
+import { CATEGORIAS, GENEROS, usePiezas, useHermanas } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useAuditInfo } from "@/hooks/useAuditInfo";
 import {

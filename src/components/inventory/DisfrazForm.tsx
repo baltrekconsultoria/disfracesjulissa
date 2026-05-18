@@ -37,6 +37,7 @@ const FORM_STEPS = [
 
 interface FormData {
   nombre: string;
+  cantidad: number;
   categoria: string;
   subcategoria: string;
   categoria_vestuario: string;
@@ -54,7 +55,7 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "vestuario", subcategoria: "",
+  nombre: "", cantidad: 1, categoria: "vestuario", subcategoria: "",
   categoria_vestuario: "", subcategorias: [],
   genero: "adulto",
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",

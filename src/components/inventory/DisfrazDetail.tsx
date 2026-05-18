@@ -64,6 +64,24 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
     current = current.parent_id ? ubicaciones.find((u) => u.id === current!.parent_id) : null;
   }
 
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {chain.map((node, i) => {
+        const Icon = UBICACION_ICONS[node.tipo] ?? Building2;
+        return (
+          <span key={i} className="flex items-center gap-1">
+            {i > 0 && <span className="text-muted-foreground/50">›</span>}
+            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className={`text-sm ${i === chain.length - 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+              {node.nombre}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function HermanasBlock({
   hermanas, currentId, ubicaciones, onNavigate,
 }: {
@@ -72,17 +90,10 @@ function HermanasBlock({
   ubicaciones: any[] | undefined;
   onNavigate?: (d: any) => void;
 }) {
-  // Group by status
   const byEstado = hermanas.reduce<Record<string, number>>((acc, h) => {
     acc[h.estado_alquiler] = (acc[h.estado_alquiler] ?? 0) + 1;
     return acc;
   }, {});
-  const estadoLabels: Record<string, string> = {
-    nuevo: "Nuevo", disponible: "Disponible", alquilado: "Alquilado",
-    reservado: "Reservado", devuelto: "Devuelto", observado: "Observado",
-    perdido: "Perdido", vencido: "Vencido", de_baja: "De Baja",
-    dañado: "Dañado", canje: "Canje",
-  };
 
   const shortLoc = (id: string | null) => {
     if (!id || !ubicaciones) return "—";
@@ -104,7 +115,6 @@ function HermanasBlock({
         </span>
       </div>
 
-      {/* Resumen por estado */}
       <div className="flex flex-wrap gap-2 mb-3">
         {Object.entries(byEstado).map(([estado, count]) => (
           <div key={estado} className="flex items-center gap-1.5 text-xs">
@@ -114,7 +124,6 @@ function HermanasBlock({
         ))}
       </div>
 
-      {/* Lista compacta */}
       <Card className="bg-muted/20">
         <CardContent className="p-2">
           <div className="max-h-56 overflow-y-auto divide-y divide-border/50">
@@ -156,24 +165,6 @@ function HermanasBlock({
   );
 }
 
-
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      {chain.map((node, i) => {
-        const Icon = UBICACION_ICONS[node.tipo] ?? Building2;
-        return (
-          <span key={i} className="flex items-center gap-1">
-            {i > 0 && <span className="text-muted-foreground/50">›</span>}
-            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className={`text-sm ${i === chain.length - 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}>
-              {node.nombre}
-            </span>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
 
 export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate, onNavigateSibling }: Props) {
   const { hasPermission } = usePermissions();

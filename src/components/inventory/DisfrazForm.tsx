@@ -25,7 +25,7 @@ import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
-import QRLabelPrint from "./QRLabelPrint";
+import QRLabelPrint, { type BatchItem } from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
 
 const FORM_STEPS = [
@@ -37,6 +37,7 @@ const FORM_STEPS = [
 
 interface FormData {
   nombre: string;
+  cantidad: number;
   categoria: string;
   subcategoria: string;
   categoria_vestuario: string;
@@ -54,7 +55,7 @@ interface FormData {
 }
 
 const INITIAL: FormData = {
-  nombre: "", categoria: "vestuario", subcategoria: "",
+  nombre: "", cantidad: 1, categoria: "vestuario", subcategoria: "",
   categoria_vestuario: "", subcategorias: [],
   genero: "adulto",
   talla: "", temporada: "", precio_alquiler: "", estado_alquiler: "disponible",
@@ -75,6 +76,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const [form, setForm] = useState<FormData>(INITIAL);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [createdDisfraz, setCreatedDisfraz] = useState<{ id: string; sku: string; nombre: string } | null>(null);
+  const [createdBatch, setCreatedBatch] = useState<Array<{ id: string; sku: string }> | null>(null);
   const [originalPiezaIds, setOriginalPiezaIds] = useState<Set<string>>(new Set());
   const [clienteSearch, setClienteSearch] = useState("");
   const debouncedClienteSearch = useDebounce(clienteSearch, 300);
@@ -94,6 +96,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (isEditing && disfraz) {
       setForm({
         nombre: disfraz.nombre,
+        cantidad: 1,
         categoria: disfraz.categoria,
         subcategoria: disfraz.subcategoria ?? "",
         categoria_vestuario: (disfraz as any).categoria_vestuario ?? "",
@@ -174,8 +177,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (!validateStep()) return;
     if (isPending) return;
 
-    // Pre-check for duplicates
-    {
+    // Pre-check for duplicates (solo en edición o cantidad=1; con cantidad>1 es esperado tener varias unidades idénticas)
+    if (isEditing || (form.cantidad || 1) === 1) {
       let dupCheck = supabase
         .from("disfraces")
         .select("sku, nombre")
@@ -196,9 +199,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
       }
 
       const { data: existing } = await dupCheck.limit(1);
-      if (existing && existing.length > 0) {
-        toast.error(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con la misma categoría y talla`);
-        return;
+      if (existing && existing.length > 0 && !isEditing) {
+        // Solo informativo en alta unitaria; permitimos continuar si el usuario insiste vía cantidad
+        toast.message(`Ya existe ${existing[0].sku} (${existing[0].nombre}) con mismos datos. Se registrará una unidad adicional.`);
       }
     }
 
@@ -281,31 +284,41 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           } as any);
         }
       } else {
-        const created = await createMutation.mutateAsync(payload);
-        for (let i = 0; i < form.piezas.length; i++) {
-          const p = form.piezas[i];
-          if (!p.nombre_pieza.trim()) continue;
-          await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+        const cantidad = Math.max(1, Math.min(50, form.cantidad || 1));
+        const createdItems: Array<{ id: string; sku: string }> = [];
+        for (let u = 0; u < cantidad; u++) {
+          const created = await createMutation.mutateAsync(payload);
+          createdItems.push({ id: created.id, sku: created.sku });
+          for (let i = 0; i < form.piezas.length; i++) {
+            const p = form.piezas[i];
+            if (!p.nombre_pieza.trim()) continue;
+            await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+          }
+
+          // Auto-create alquiler solo si la unidad arranca como "alquilado" (típicamente solo cantidad=1)
+          if (finalEstado === "alquilado" && form.cliente_id) {
+            await supabase.from("alquileres").insert({
+              disfraz_id: created.id,
+              cliente_id: form.cliente_id,
+              estado: "activo",
+              monto: parseFloat(form.precio_alquiler) || null,
+              notas: "Alquiler creado desde alta de inventario",
+            } as any);
+            await supabase.from("movimientos").insert({
+              disfraz_id: created.id,
+              tipo: "salida",
+              motivo: "Alquiler registrado desde alta de inventario",
+            } as any);
+          }
         }
 
-        // Auto-create alquiler for new disfraz marked as "alquilado"
-        if (finalEstado === "alquilado" && form.cliente_id) {
-          await supabase.from("alquileres").insert({
-            disfraz_id: created.id,
-            cliente_id: form.cliente_id,
-            estado: "activo",
-            monto: parseFloat(form.precio_alquiler) || null,
-            notas: "Alquiler creado desde alta de inventario",
-          } as any);
-          await supabase.from("movimientos").insert({
-            disfraz_id: created.id,
-            tipo: "salida",
-            motivo: "Alquiler registrado desde alta de inventario",
-          } as any);
+        // Show QR print dialog (single o lote)
+        if (cantidad > 1) {
+          setCreatedBatch(createdItems);
+        } else {
+          const first = createdItems[0];
+          setCreatedDisfraz({ id: first.id, sku: first.sku, nombre: form.nombre });
         }
-
-        // Show QR print dialog
-        setCreatedDisfraz({ id: created.id, sku: created.sku, nombre: created.nombre });
         return;
       }
       onClose();
@@ -320,7 +333,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   return (
     <>
-    <Dialog open={open && !createdDisfraz} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open && !createdDisfraz && !createdBatch} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
         <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="font-display text-xl">
@@ -369,6 +382,35 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value.toUpperCase())} className={errors.nombre ? "border-destructive" : ""} />
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
+
+              {!isEditing && (
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <Label htmlFor="cantidad" className="text-sm">Cantidad de unidades a registrar</Label>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => set("cantidad", Math.max(1, (form.cantidad || 1) - 1))}
+                      disabled={(form.cantidad || 1) <= 1}>−</Button>
+                    <Input
+                      id="cantidad"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={form.cantidad}
+                      onChange={(e) => {
+                        const n = parseInt(e.target.value || "1", 10);
+                        set("cantidad", Math.max(1, Math.min(50, isNaN(n) ? 1 : n)));
+                      }}
+                      className="h-9 w-20 text-center"
+                    />
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => set("cantidad", Math.min(50, (form.cantidad || 1) + 1))}
+                      disabled={(form.cantidad || 1) >= 50}>+</Button>
+                    <p className="text-xs text-muted-foreground ml-2">
+                      Se generará un <span className="font-medium">SKU y QR independiente</span> por cada unidad. Cada una podrá alquilarse, lavarse y darse de baja por separado.
+                    </p>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const isVest = form.categoria === "vestuario";
                 const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;
@@ -482,6 +524,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div>
                 <Label className="text-base font-medium">Ubicación {isEditing ? "actual" : "inicial"}</Label>
                 <p className="text-sm text-muted-foreground mb-3">Selecciona el cuarto donde se guardará el disfraz.</p>
+                {!isEditing && form.cantidad > 1 && (
+                  <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded p-2 mb-3">
+                    Las {form.cantidad} unidades se asignarán inicialmente a esta misma ubicación.
+                  </p>
+                )}
               </div>
               <UbicacionTreeSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
             </div>
@@ -494,6 +541,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <p className="text-sm text-muted-foreground mb-3">
                   {isEditing ? "Modifica, agrega o elimina piezas." : "Define las piezas que componen este disfraz."}
                 </p>
+                {!isEditing && form.cantidad > 1 && (
+                  <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded p-2 mb-3">
+                    Esta lista de piezas se duplicará para cada una de las {form.cantidad} unidades.
+                  </p>
+                )}
               </div>
               <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} categoria={form.categoria} />
               {Object.entries(errors).filter(([k]) => k.startsWith("pieza_")).map(([k, v]) => (
@@ -645,6 +697,25 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         genero={GENEROS.find((g) => g.value === form.genero)?.label}
         talla={form.talla || undefined}
         cantidadPiezas={form.piezas.length}
+      />
+    )}
+
+    {createdBatch && (
+      <QRLabelPrint
+        open={!!createdBatch}
+        onClose={() => {
+          setCreatedBatch(null);
+          onClose();
+          setForm(INITIAL);
+          setStep(0);
+        }}
+        disfrazId={createdBatch[0].id}
+        sku={createdBatch[0].sku}
+        nombre={form.nombre}
+        genero={GENEROS.find((g) => g.value === form.genero)?.label}
+        talla={form.talla || undefined}
+        cantidadPiezas={form.piezas.length}
+        batch={createdBatch.map<BatchItem>((b) => ({ disfrazId: b.id, sku: b.sku }))}
       />
     )}
     </>

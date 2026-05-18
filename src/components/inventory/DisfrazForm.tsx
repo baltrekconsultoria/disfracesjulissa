@@ -385,7 +385,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
               {!isEditing && (
                 <div className="rounded-lg border bg-muted/30 p-3">
-                  <Label htmlFor="cantidad" className="text-sm">Cantidad de unidades a registrar</Label>
+                  <Label htmlFor="cantidad" className="text-sm">Cantidad de Disfraz a registrar</Label>
                   <div className="flex items-center gap-2 mt-1.5">
                     <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
                       onClick={() => set("cantidad", Math.max(1, (form.cantidad || 1) - 1))}

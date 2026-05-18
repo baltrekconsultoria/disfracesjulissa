@@ -699,6 +699,25 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         cantidadPiezas={form.piezas.length}
       />
     )}
+
+    {createdBatch && (
+      <QRLabelPrint
+        open={!!createdBatch}
+        onClose={() => {
+          setCreatedBatch(null);
+          onClose();
+          setForm(INITIAL);
+          setStep(0);
+        }}
+        disfrazId={createdBatch[0].id}
+        sku={createdBatch[0].sku}
+        nombre={form.nombre}
+        genero={GENEROS.find((g) => g.value === form.genero)?.label}
+        talla={form.talla || undefined}
+        cantidadPiezas={form.piezas.length}
+        batch={createdBatch.map<BatchItem>((b) => ({ disfrazId: b.id, sku: b.sku }))}
+      />
+    )}
     </>
   );
 }

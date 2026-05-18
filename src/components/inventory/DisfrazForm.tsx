@@ -333,7 +333,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
 
   return (
     <>
-    <Dialog open={open && !createdDisfraz} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open && !createdDisfraz && !createdBatch} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
         <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="font-display text-xl">

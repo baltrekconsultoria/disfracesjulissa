@@ -567,7 +567,7 @@ export const GENEROS: { value: DisfrazGenero; label: string }[] = [
 
 export const TALLAS_POR_GENERO: Record<string, string[]> = {
   adulto: ["XS", "S", "M", "L", "XL", "XXL"],
-  niño: ["2", "4", "6", "8", "10", "12", "14", "16"],
+  niño: ["1", "2", "4", "6", "8", "10", "12", "14", "16"],
 };
 
 export const CONDICIONES: { value: DisfrazCondicion; label: string }[] = [

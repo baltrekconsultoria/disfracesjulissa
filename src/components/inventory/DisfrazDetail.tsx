@@ -64,6 +64,99 @@ function UbicacionBreadcrumb({ ubicacionId, ubicaciones }: { ubicacionId: string
     current = current.parent_id ? ubicaciones.find((u) => u.id === current!.parent_id) : null;
   }
 
+function HermanasBlock({
+  hermanas, currentId, ubicaciones, onNavigate,
+}: {
+  hermanas: HermanaUnidad[];
+  currentId: string;
+  ubicaciones: any[] | undefined;
+  onNavigate?: (d: any) => void;
+}) {
+  // Group by status
+  const byEstado = hermanas.reduce<Record<string, number>>((acc, h) => {
+    acc[h.estado_alquiler] = (acc[h.estado_alquiler] ?? 0) + 1;
+    return acc;
+  }, {});
+  const estadoLabels: Record<string, string> = {
+    nuevo: "Nuevo", disponible: "Disponible", alquilado: "Alquilado",
+    reservado: "Reservado", devuelto: "Devuelto", observado: "Observado",
+    perdido: "Perdido", vencido: "Vencido", de_baja: "De Baja",
+    dañado: "Dañado", canje: "Canje",
+  };
+
+  const shortLoc = (id: string | null) => {
+    if (!id || !ubicaciones) return "—";
+    const node = ubicaciones.find((u) => u.id === id);
+    if (!node) return "—";
+    const parts = (node.path as string).split(" > ");
+    return parts.length > 2 ? `…${parts.slice(-2).join(" › ")}` : parts.join(" › ");
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <Layers3 className="h-4 w-4 text-primary" />
+          Unidades de este disfraz
+        </h3>
+        <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+          {hermanas.length} unidades
+        </span>
+      </div>
+
+      {/* Resumen por estado */}
+      <div className="flex flex-wrap gap-2 mb-3">
+        {Object.entries(byEstado).map(([estado, count]) => (
+          <div key={estado} className="flex items-center gap-1.5 text-xs">
+            <EstadoBadge estado={estado as any} />
+            <span className="text-muted-foreground">×{count}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Lista compacta */}
+      <Card className="bg-muted/20">
+        <CardContent className="p-2">
+          <div className="max-h-56 overflow-y-auto divide-y divide-border/50">
+            {hermanas.map((h) => {
+              const isCurrent = h.id === currentId;
+              return (
+                <div
+                  key={h.id}
+                  className={`flex items-center gap-3 py-1.5 px-2 rounded ${isCurrent ? "bg-primary/5" : "hover:bg-muted/50"}`}
+                >
+                  <span className="font-mono text-xs text-muted-foreground w-[88px] shrink-0 flex items-center gap-1">
+                    {isCurrent && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="actual" />}
+                    {h.sku}
+                  </span>
+                  <div className="shrink-0">
+                    <EstadoBadge estado={h.estado_alquiler} />
+                  </div>
+                  <span className="text-xs text-muted-foreground truncate flex-1" title={ubicaciones?.find((u) => u.id === h.ubicacion_id)?.path}>
+                    {shortLoc(h.ubicacion_id)}
+                  </span>
+                  {!isCurrent && onNavigate && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 shrink-0"
+                      onClick={() => onNavigate(h)}
+                      title="Ver esta unidad"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {chain.map((node, i) => {

@@ -228,6 +228,19 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
 
             <Separator />
 
+            {/* Unidades hermanas (mismo nombre + categoría + talla + género) */}
+            {hermanas && hermanas.length > 1 && (
+              <>
+                <HermanasBlock
+                  hermanas={hermanas}
+                  currentId={disfraz.id}
+                  ubicaciones={ubicaciones}
+                  onNavigate={onNavigateSibling}
+                />
+                <Separator />
+              </>
+            )}
+
             {/* Ubicación */}
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-2">Ubicación</h3>
@@ -237,6 +250,7 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
                 </CardContent>
               </Card>
             </div>
+
 
             <Separator />
 

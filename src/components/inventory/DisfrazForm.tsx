@@ -25,7 +25,7 @@ import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
-import QRLabelPrint from "./QRLabelPrint";
+import QRLabelPrint, { type BatchItem } from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
 
 const FORM_STEPS = [

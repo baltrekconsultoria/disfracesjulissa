@@ -35,16 +35,6 @@ interface Props {
 }
 
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
-  disfraz: Disfraz | null;
-  loading?: boolean;
-  onEdit: (d: Disfraz) => void;
-  onDelete: (id: string, reason?: string) => void;
-  onReactivate: (id: string) => void;
-}
-
 function Field({ label, value, icon: Icon }: { label: string; value: string | null | undefined; icon?: React.ElementType }) {
   return (
     <div className="min-w-0">

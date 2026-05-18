@@ -524,6 +524,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               <div>
                 <Label className="text-base font-medium">Ubicación {isEditing ? "actual" : "inicial"}</Label>
                 <p className="text-sm text-muted-foreground mb-3">Selecciona el cuarto donde se guardará el disfraz.</p>
+                {!isEditing && form.cantidad > 1 && (
+                  <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded p-2 mb-3">
+                    Las {form.cantidad} unidades se asignarán inicialmente a esta misma ubicación.
+                  </p>
+                )}
               </div>
               <UbicacionTreeSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
             </div>
@@ -536,6 +541,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <p className="text-sm text-muted-foreground mb-3">
                   {isEditing ? "Modifica, agrega o elimina piezas." : "Define las piezas que componen este disfraz."}
                 </p>
+                {!isEditing && form.cantidad > 1 && (
+                  <p className="text-xs text-primary bg-primary/5 border border-primary/20 rounded p-2 mb-3">
+                    Esta lista de piezas se duplicará para cada una de las {form.cantidad} unidades.
+                  </p>
+                )}
               </div>
               <PiezasBuilder piezas={form.piezas} onChange={(p) => set("piezas", p)} categoria={form.categoria} />
               {Object.entries(errors).filter(([k]) => k.startsWith("pieza_")).map(([k, v]) => (

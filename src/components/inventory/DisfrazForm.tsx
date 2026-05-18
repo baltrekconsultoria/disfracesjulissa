@@ -382,6 +382,35 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 <Input id="nombre" placeholder="Princesa Elsa Talla M" value={form.nombre} onChange={(e) => set("nombre", e.target.value.toUpperCase())} className={errors.nombre ? "border-destructive" : ""} />
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
+
+              {!isEditing && (
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <Label htmlFor="cantidad" className="text-sm">Cantidad de unidades a registrar</Label>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => set("cantidad", Math.max(1, (form.cantidad || 1) - 1))}
+                      disabled={(form.cantidad || 1) <= 1}>−</Button>
+                    <Input
+                      id="cantidad"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={form.cantidad}
+                      onChange={(e) => {
+                        const n = parseInt(e.target.value || "1", 10);
+                        set("cantidad", Math.max(1, Math.min(50, isNaN(n) ? 1 : n)));
+                      }}
+                      className="h-9 w-20 text-center"
+                    />
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => set("cantidad", Math.min(50, (form.cantidad || 1) + 1))}
+                      disabled={(form.cantidad || 1) >= 50}>+</Button>
+                    <p className="text-xs text-muted-foreground ml-2">
+                      Se generará un <span className="font-medium">SKU y QR independiente</span> por cada unidad. Cada una podrá alquilarse, lavarse y darse de baja por separado.
+                    </p>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const isVest = form.categoria === "vestuario";
                 const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;

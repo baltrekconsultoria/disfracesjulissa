@@ -1,64 +1,64 @@
-## Problema
+# Selector de ubicación ágil — Paso 2 del Alta
 
-Hoy cada unidad física es una fila independiente en la base de datos (con su propio SKU y QR único). Al registrar N unidades del mismo disfraz, en el inventario se ven como N filas separadas (ej. DJ-000602, DJ-000603, DJ-000604 "PRUEBAS PRUEBAS 01 / Vestuario / Talla 12") y al abrir el "ojito" de cualquiera no hay forma visual de saber que existen hermanas idénticas ni en qué estado está cada una.
+Reemplazar el árbol expandible por **un solo input de búsqueda inteligente** con atajos. Sin tabs, sin modos, sin columnas. Mínima fricción.
 
-Más allá del código (SKU), el usuario necesita identificar de un vistazo:
-- Cuántas unidades idénticas existen
-- Cómo están distribuidas por estado (disponibles, alquiladas, en lavandería, etc.)
-- Acceso rápido a cada unidad hermana
+## Cómo se verá
 
-## Solución propuesta: bloque "Unidades hermanas" en el detalle
-
-Se define como **unidad hermana** todo disfraz activo que comparta exactamente: `nombre` + `categoria` + (`categoria_vestuario` si aplica) + `talla` + `genero`. Es el mismo criterio que ya usa el aviso de duplicados al dar de alta, por lo que es coherente con el resto del aplicativo.
-
-### Cambios en `src/components/inventory/DisfrazDetail.tsx`
-
-Agregar un nuevo bloque **"Unidades de este disfraz"** entre "Información General" y "Ubicación", solo visible cuando existe más de 1 unidad hermana.
-
-Contenido del bloque:
-
-1. **Encabezado con conteo total**: "5 unidades registradas de este disfraz" + badge sutil.
-
-2. **Resumen por estado** (chips horizontales con el color semántico ya existente del sistema unificado de 11 estados):
-   ```
-   [● 3 Disponibles]  [● 1 Alquilado]  [● 1 En lavandería]
-   ```
-
-3. **Listado compacto de las hermanas** (tabla mini o lista):
-   - SKU (la actual marcada con un punto/indicador "estás viendo esta")
-   - Estado (badge)
-   - Ubicación (breadcrumb corto)
-   - Condición
-   - Acción: ícono "ojo" para abrir el detalle de esa hermana sin cerrar el modal (reemplaza el `disfraz` actual del estado)
-
-4. Si la lista supera 8 hermanas, mostrar las primeras y un "Ver todas (N)" que filtra el inventario por ese nombre+talla.
-
-### Cambios en `src/hooks/useDisfraces.ts`
-
-Agregar hook `useHermanas(disfraz)` que consulta:
-```sql
-select id, sku, estado_alquiler, condicion_general, ubicacion_id, activo
-from disfraces
-where activo = true
-  and nombre = $nombre
-  and categoria = $categoria
-  and (categoria_vestuario is not distinct from $cat_vest)
-  and (talla is not distinct from $talla)
-  and (genero = $genero)
-order by sku
+```text
+┌──────────────────────────────────────────────────┐
+│ Ubicación inicial                                │
+│ ┌──────────────────────────────────────────────┐ │
+│ │ 🔍  Escribe almacén, bloque o sector...    │ │
+│ └──────────────────────────────────────────────┘ │
+│                                                   │
+│ Recientes                                         │
+│  • Lince › P1 › B.Amarillo › Sec1 › Sector A    │
+│  • Lince › P1 › B.Amarillo › Sec1 › Sector B    │
+│  • Breña › P2 › B.Rojo › Sec3 › Sector C        │
+│                                                   │
+│ ✓ Seleccionado:                                  │
+│   Almacén Lince › Piso 1 › ... › Sector A    [x]│
+└──────────────────────────────────────────────────┘
 ```
-Cacheado por React Query con `staleTime` corto para que refleje cambios de estado entre módulos.
 
-### Cambios mínimos adicionales
+Al escribir, debajo del input aparece una lista de resultados (máx 8) con la **ruta completa resaltada**. Enter o click selecciona. Listo.
 
-- **`InventoryList.tsx`** (opcional, mejora secundaria): mostrar en la columna SKU un mini-badge "×N" cuando una fila tiene hermanas, para identificar agrupaciones desde la grilla sin necesidad de abrir el detalle. Es un agregado visual, no cambia la lógica de filas individuales.
+## Comportamiento
 
-### Lo que NO cambia
+1. **Input único con autocomplete**
+   - Busca solo en **sectores hoja** (lo único asignable) por su `path` completo.
+   - Match por palabras sueltas en cualquier orden: "lince amarillo a" encuentra "Almacén Lince › Piso 1 › Bloque Amarillo › ... › Sector A".
+   - Insensible a mayúsculas/acentos.
+   - Resultados muestran ruta completa con las palabras coincidentes en **negrita**.
+   - Teclado: ↑↓ navega, Enter selecciona, Esc limpia.
 
-- Estructura de la BD: cada unidad sigue siendo una fila con SKU/QR únicos y ciclo de vida independiente.
-- Flujos de alquiler, lavandería, taller, recepción: ya operan por unidad y siguen igual.
-- No se introduce concepto de "modelo padre" ni agrupación a nivel de datos — la agrupación es derivada en tiempo de lectura.
+2. **Recientes (sin configurar nada)**
+   - Las últimas 5 ubicaciones usadas por el usuario en altas previas, guardadas en `localStorage` por DNI.
+   - Se muestran como chips clickeables debajo del input cuando está vacío.
+   - 1 clic = ubicación seleccionada.
 
-## Resultado para el usuario
+3. **Selección visible y editable**
+   - Una vez elegido, se muestra la ruta completa con botón [x] para cambiar.
+   - Al hacer clic en [x] vuelve al input vacío.
 
-Al hacer click en el ojito de DJ-000602, además de toda la información actual, verá una sección clara que dice "5 unidades registradas" con el desglose por estado y la lista de las otras 4 hermanas (DJ-000603, DJ-000604, etc.) con su estado y ubicación, pudiendo saltar entre ellas con un click.
+## Lo que se elimina
+
+- El árbol con 5 niveles de expansión (`UbicacionTreeSelect`).
+- Los clics para expandir cada nivel.
+- El scroll vertical largo entre nodos.
+
+## Detalles técnicos
+
+- Componente nuevo: `src/components/inventory/alta/UbicacionQuickSelect.tsx` usando `Command` de shadcn (`cmdk`).
+- Reutiliza `useUbicaciones()` que ya carga todos en memoria → búsqueda instantánea client-side.
+- `useMemo` para precalcular `{ id, path, searchTokens }[]` solo de sectores (`tipo === 'sector'`).
+- Match: normaliza con `String.prototype.normalize('NFD').replace(/[\u0300-\u036f]/g,'')` para acentos, split por espacios, `every(token => path.includes(token))`.
+- Recientes: `localStorage` key `julissa:ubicaciones-recientes:{dni}`, array de `{id, path}` con cap de 5, dedupe.
+- Al guardar el disfraz, hook `useCreateDisfraz` (o donde se confirme) pushea el sector usado a recientes.
+- Reemplaza el uso de `UbicacionTreeSelect` en `DisfrazForm.tsx` paso 2. El árbol queda intacto en el módulo Ubicaciones (gestión), no se toca.
+
+## Ganancia esperada
+
+- **3 letras + Enter** = ubicación seleccionada (≈2 s).
+- **1 clic en reciente** = caso más común al registrar lote (≈1 s).
+- Antes: 4-5 clics de expansión + scroll (≈15-20 s).

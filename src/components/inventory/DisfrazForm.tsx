@@ -21,7 +21,8 @@ import {
 } from "@/hooks/useDisfraces";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
-import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
+import UbicacionQuickSelect, { pushReciente } from "./alta/UbicacionQuickSelect";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
@@ -82,6 +83,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const debouncedClienteSearch = useDebounce(clienteSearch, 300);
   const { data: clientes } = useClientes(debouncedClienteSearch || undefined);
 
+  const { profile } = useAuth();
   const createMutation = useCreateDisfraz();
   const updateMutation = useUpdateDisfraz();
   const createPieza = useCreatePieza();
@@ -312,6 +314,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
+        // Guardar ubicación en recientes del usuario
+        if (form.ubicacion_id && form.ubicacion_path) {
+          pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
+        }
+
+
+
         // Show QR print dialog (single o lote)
         if (cantidad > 1) {
           setCreatedBatch(createdItems);
@@ -320,6 +329,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           setCreatedDisfraz({ id: first.id, sku: first.sku, nombre: form.nombre });
         }
         return;
+      }
+      // Guardar ubicación en recientes (edición)
+      if (form.ubicacion_id && form.ubicacion_path) {
+        pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
       }
       onClose();
       setForm(INITIAL);
@@ -530,7 +543,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </p>
                 )}
               </div>
-              <UbicacionTreeSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
+              <UbicacionQuickSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
             </div>
           )}
 

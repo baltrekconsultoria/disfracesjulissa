@@ -330,6 +330,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         }
         return;
       }
+      // Guardar ubicación en recientes (edición)
+      if (form.ubicacion_id && form.ubicacion_path) {
+        pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
+      }
       onClose();
       setForm(INITIAL);
       setStep(0);

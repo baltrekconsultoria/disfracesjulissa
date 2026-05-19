@@ -83,6 +83,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const debouncedClienteSearch = useDebounce(clienteSearch, 300);
   const { data: clientes } = useClientes(debouncedClienteSearch || undefined);
 
+  const { profile } = useAuth();
   const createMutation = useCreateDisfraz();
   const updateMutation = useUpdateDisfraz();
   const createPieza = useCreatePieza();

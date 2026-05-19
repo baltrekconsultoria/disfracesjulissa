@@ -21,7 +21,8 @@ import {
 } from "@/hooks/useDisfraces";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
-import UbicacionTreeSelect from "./alta/UbicacionTreeSelect";
+import UbicacionQuickSelect, { pushReciente } from "./alta/UbicacionQuickSelect";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
@@ -530,7 +531,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   </p>
                 )}
               </div>
-              <UbicacionTreeSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
+              <UbicacionQuickSelect value={form.ubicacion_id} onChange={(id, path) => { set("ubicacion_id", id); set("ubicacion_path", path); }} />
             </div>
           )}
 

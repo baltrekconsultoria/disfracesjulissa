@@ -314,6 +314,13 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
+        // Guardar ubicación en recientes del usuario
+        if (form.ubicacion_id && form.ubicacion_path) {
+          pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
+        }
+
+
+
         // Show QR print dialog (single o lote)
         if (cantidad > 1) {
           setCreatedBatch(createdItems);

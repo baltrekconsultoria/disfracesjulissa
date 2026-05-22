@@ -141,3 +141,25 @@ export function useToggleTaxonomia() {
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+export function useDeleteTaxonomia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.rpc("delete_taxonomia_safe", { _id: id });
+      if (error) throw error;
+      return data as { deleted: boolean; count: number; reason?: string };
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["taxonomias"] });
+      if (res.deleted) {
+        toast.success("Valor eliminado");
+      } else {
+        toast.error(
+          `No se puede eliminar: ${res.count} registro(s) usan este valor. Desactívalo para ocultarlo.`
+        );
+      }
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}

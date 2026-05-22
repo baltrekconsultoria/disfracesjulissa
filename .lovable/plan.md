@@ -1,64 +1,38 @@
-# Selector de ubicación ágil — Paso 2 del Alta
+# Agregar campo de cantidad al editar disfraz
 
-Reemplazar el árbol expandible por **un solo input de búsqueda inteligente** con atajos. Sin tabs, sin modos, sin columnas. Mínima fricción.
+## Contexto
 
-## Cómo se verá
+Hoy, en `DisfrazForm.tsx` (Paso 1 · Identificación), el campo **"Cantidad de Disfraz a registrar"** solo se muestra cuando `!isEditing` (alta nueva). Si el usuario olvidó poner la cantidad al dar de alta, no tiene forma de agregar unidades hermanas desde la edición y debe volver a hacer altas manuales.
 
-```text
-┌──────────────────────────────────────────────────┐
-│ Ubicación inicial                                │
-│ ┌──────────────────────────────────────────────┐ │
-│ │ 🔍  Escribe almacén, bloque o sector...    │ │
-│ └──────────────────────────────────────────────┘ │
-│                                                   │
-│ Recientes                                         │
-│  • Lince › P1 › B.Amarillo › Sec1 › Sector A    │
-│  • Lince › P1 › B.Amarillo › Sec1 › Sector B    │
-│  • Breña › P2 › B.Rojo › Sec3 › Sector C        │
-│                                                   │
-│ ✓ Seleccionado:                                  │
-│   Almacén Lince › Piso 1 › ... › Sector A    [x]│
-└──────────────────────────────────────────────────┘
-```
+## Cambio propuesto
 
-Al escribir, debajo del input aparece una lista de resultados (máx 8) con la **ruta completa resaltada**. Enter o click selecciona. Listo.
+Mostrar el control de cantidad también en modo **edición**, pero con semántica clara: **"Agregar unidades adicionales"** (no modifica la unidad actual, solo crea hermanas idénticas).
 
-## Comportamiento
+### Comportamiento en edición
 
-1. **Input único con autocomplete**
-   - Busca solo en **sectores hoja** (lo único asignable) por su `path` completo.
-   - Match por palabras sueltas en cualquier orden: "lince amarillo a" encuentra "Almacén Lince › Piso 1 › Bloque Amarillo › ... › Sector A".
-   - Insensible a mayúsculas/acentos.
-   - Resultados muestran ruta completa con las palabras coincidentes en **negrita**.
-   - Teclado: ↑↓ navega, Enter selecciona, Esc limpia.
+- **Etiqueta:** "Agregar unidades adicionales" (en lugar de "Cantidad de Disfraz a registrar").
+- **Valor inicial:** `0` (rango 0–49). Si el usuario lo deja en 0, no se crea nada nuevo: la edición funciona igual que hoy.
+- **Texto auxiliar:** "Se crearán N unidades hermanas con el mismo Nombre, Categoría, Talla, Género y Ubicación, cada una con su propio SKU y QR independientes."
+- **Al guardar:**
+  1. Se actualiza la unidad actual con los cambios del formulario (igual que hoy).
+  2. Si `unidades_adicionales > 0`, se ejecuta el mismo bucle de inserción que ya existe para alta múltiple (`for (let u = 0; u < cantidad; u++)`), reutilizando todos los datos del formulario (incluidas piezas y ubicación), generando SKU nuevo por cada una.
+  3. Toast final: "Disfraz actualizado y N unidades adicionales creadas".
 
-2. **Recientes (sin configurar nada)**
-   - Las últimas 5 ubicaciones usadas por el usuario en altas previas, guardadas en `localStorage` por DNI.
-   - Se muestran como chips clickeables debajo del input cuando está vacío.
-   - 1 clic = ubicación seleccionada.
+### En alta nueva
 
-3. **Selección visible y editable**
-   - Una vez elegido, se muestra la ruta completa con botón [x] para cambiar.
-   - Al hacer clic en [x] vuelve al input vacío.
+Sin cambios: sigue mostrándose "Cantidad de Disfraz a registrar" con valor inicial 1.
 
-## Lo que se elimina
+## Archivos a tocar
 
-- El árbol con 5 niveles de expansión (`UbicacionTreeSelect`).
-- Los clics para expandir cada nivel.
-- El scroll vertical largo entre nodos.
+- `src/components/inventory/DisfrazForm.tsx`
+  - Quitar el `!isEditing` que envuelve el bloque de cantidad (líneas 399–426).
+  - Renderizar etiqueta/texto distinto y rango distinto según `isEditing`.
+  - En el handler de guardado en modo edición, después del `updateDisfraz`, si `cantidad > 0` ejecutar el mismo bucle de creación de hermanas que ya existe para alta múltiple.
+  - Resetear `cantidad` a `0` al abrir en modo edición (línea ~101).
 
-## Detalles técnicos
+## Lo que NO cambia
 
-- Componente nuevo: `src/components/inventory/alta/UbicacionQuickSelect.tsx` usando `Command` de shadcn (`cmdk`).
-- Reutiliza `useUbicaciones()` que ya carga todos en memoria → búsqueda instantánea client-side.
-- `useMemo` para precalcular `{ id, path, searchTokens }[]` solo de sectores (`tipo === 'sector'`).
-- Match: normaliza con `String.prototype.normalize('NFD').replace(/[\u0300-\u036f]/g,'')` para acentos, split por espacios, `every(token => path.includes(token))`.
-- Recientes: `localStorage` key `julissa:ubicaciones-recientes:{dni}`, array de `{id, path}` con cap de 5, dedupe.
-- Al guardar el disfraz, hook `useCreateDisfraz` (o donde se confirme) pushea el sector usado a recientes.
-- Reemplaza el uso de `UbicacionTreeSelect` en `DisfrazForm.tsx` paso 2. El árbol queda intacto en el módulo Ubicaciones (gestión), no se toca.
-
-## Ganancia esperada
-
-- **3 letras + Enter** = ubicación seleccionada (≈2 s).
-- **1 clic en reciente** = caso más común al registrar lote (≈1 s).
-- Antes: 4-5 clics de expansión + scroll (≈15-20 s).
+- Esquema de base de datos.
+- Flujo de alta nueva.
+- Lógica de duplicados / índice único (las hermanas siempre se permiten con cantidad > 1).
+- Componente `UbicacionQuickSelect` ni piezas.

@@ -1,38 +1,121 @@
-# Agregar campo de cantidad al editar disfraz
+# Módulo de Mantenimiento de Catálogos (Listas Desplegables)
 
-## Contexto
+Confirmado con el usuario:
+- **Solo se editan las listas de texto libre** (Grupo A). Los enums del sistema (estados, prioridad, género, condición, tipo de movimiento, etc.) NO se tocan.
+- **Géneros fijos:** solo Adulto y Niño. No se permite agregar nuevos.
+- **Acceso 100% solo `admin`.**
 
-Hoy, en `DisfrazForm.tsx` (Paso 1 · Identificación), el campo **"Cantidad de Disfraz a registrar"** solo se muestra cuando `!isEditing` (alta nueva). Si el usuario olvidó poner la cantidad al dar de alta, no tiene forma de agregar unidades hermanas desde la edición y debe volver a hacer altas manuales.
+## Alcance — Listas editables
 
-## Cambio propuesto
+| # | Lista | Notas |
+|---|---|---|
+| 1 | Tipo de Disfraz | Vestuario / Muñeco (texto libre) |
+| 2 | Categoría Vestuario | ANIME, DISNEY, PELICULA, etc. |
+| 3 | Subcategorías Vestuario | BATMAN, AVATAR, etc. |
+| 4 | Categoría Muñeco | PAYASOS, HADAS, etc. |
+| 5 | Subcategorías Muñeco | (hoy vacía) |
+| 6 | Temporadas | HALLOWEEN, NAVIDAD, etc. |
+| 7 | Tallas Adulto | XS…XXL (parent fijo: `adulto`) |
+| 8 | Tallas Niño | 1…16 (parent fijo: `niño`) |
+| 9 | Piezas predefinidas | BLUSA, CAPA, etc. |
+| 10 | Tipos de Lavado | Lavandería (campo `tipo_lavado` text) |
 
-Mostrar el control de cantidad también en modo **edición**, pero con semántica clara: **"Agregar unidades adicionales"** (no modifica la unidad actual, solo crea hermanas idénticas).
+Géneros, condición, estados, prioridad, tipos de trabajo de taller, tipos de movimiento, tipos de ubicación → **fuera del módulo**, siguen hardcodeados.
 
-### Comportamiento en edición
+## 1. Base de datos
 
-- **Etiqueta:** "Agregar unidades adicionales" (en lugar de "Cantidad de Disfraz a registrar").
-- **Valor inicial:** `0` (rango 0–49). Si el usuario lo deja en 0, no se crea nada nuevo: la edición funciona igual que hoy.
-- **Texto auxiliar:** "Se crearán N unidades hermanas con el mismo Nombre, Categoría, Talla, Género y Ubicación, cada una con su propio SKU y QR independientes."
-- **Al guardar:**
-  1. Se actualiza la unidad actual con los cambios del formulario (igual que hoy).
-  2. Si `unidades_adicionales > 0`, se ejecuta el mismo bucle de inserción que ya existe para alta múltiple (`for (let u = 0; u < cantidad; u++)`), reutilizando todos los datos del formulario (incluidas piezas y ubicación), generando SKU nuevo por cada una.
-  3. Toast final: "Disfraz actualizado y N unidades adicionales creadas".
+Tabla única `taxonomias`:
 
-### En alta nueva
+```text
+id            uuid pk
+tipo          text   -- 'tipo_disfraz' | 'categoria_vestuario' | 'subcategoria_vestuario'
+                    -- | 'categoria_muneco' | 'subcategoria_muneco'
+                    -- | 'temporada' | 'talla' | 'pieza' | 'tipo_lavado'
+valor         text   -- UPPERCASE
+parent_valor  text null  -- p.ej. talla "M" cuelga de género "adulto"
+orden         int    default 0
+activo        bool   default true
+created_at, updated_at, created_by
+UNIQUE (tipo, valor, parent_valor)
+```
 
-Sin cambios: sigue mostrándose "Cantidad de Disfraz a registrar" con valor inicial 1.
+**RLS:**
+- SELECT: cualquier `authenticated` (las listas se usan en toda la app).
+- INSERT/UPDATE: solo `admin` vía `has_role(auth.uid(), 'admin')`.
+- Sin DELETE: soft delete con `activo=false` para no romper disfraces existentes.
 
-## Archivos a tocar
+**Seed:** migración inserta 1:1 los valores actuales desde `useDisfraces.ts`.
 
+**Auditoría:** trigger usando `fn_audit_trigger` existente.
+
+## 2. Hook
+
+`src/hooks/useTaxonomias.ts`:
+- `useTaxonomias(tipo, { parent?, soloActivos = true })` — cacheado con React Query.
+- `useCreateTaxonomia`, `useUpdateTaxonomia`, `useToggleTaxonomia`, `useReorderTaxonomia`.
+- Las constantes hardcodeadas se mantienen como **fallback** (`?? CONSTANTE_LEGACY`) mientras se migra.
+
+## 3. UI — Página `/catalogos` (solo admin)
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ Catálogos                                                    │
+├──────────────────────────────────────────────────────────────┤
+│ [Tabs verticales]            │  Tabla del catálogo            │
+│  • Tipo de Disfraz           │  ┌──────────────────────────┐  │
+│  • Cat. Vestuario            │  │ Valor │ Orden │ ✓ │ ⋮   │  │
+│  • Subcat. Vestuario         │  │ ANIME │  2    │ ✓ │     │  │
+│  • Cat. Muñeco               │  └──────────────────────────┘  │
+│  • Subcat. Muñeco            │  [+ Agregar]   [Buscar]        │
+│  • Temporadas                │                                │
+│  • Tallas Adulto             │                                │
+│  • Tallas Niño               │                                │
+│  • Piezas                    │                                │
+│  • Tipos de Lavado           │                                │
+└──────────────────────────────────────────────────────────────┘
+```
+
+Acciones por fila: agregar, editar valor, reordenar (drag handle), activar/desactivar.
+
+**Validaciones:**
+- Único por `tipo + valor + parent`.
+- Texto se fuerza a UPPERCASE al guardar (regla del proyecto).
+- Al desactivar un valor en uso → advertencia con cuántos disfraces lo usan (no bloquea).
+
+## 4. Integración en formularios
+
+Reemplazar imports de constantes por `useTaxonomias('xxx')` en:
 - `src/components/inventory/DisfrazForm.tsx`
-  - Quitar el `!isEditing` que envuelve el bloque de cantidad (líneas 399–426).
-  - Renderizar etiqueta/texto distinto y rango distinto según `isEditing`.
-  - En el handler de guardado en modo edición, después del `updateDisfraz`, si `cantidad > 0` ejecutar el mismo bucle de creación de hermanas que ya existe para alta múltiple.
-  - Resetear `cantidad` a `0` al abrir en modo edición (línea ~101).
+- `src/components/inventory/alta/PiezasBuilder.tsx`
+- `src/components/inventory/InventoryList.tsx` (filtros)
+- Formularios de Lavandería (`tipo_lavado`)
+
+Sin cambios visuales: los `<Select>` siguen igual, solo cambia la fuente de datos.
+
+## 5. Permisos y navegación
+
+- Sidebar: entrada **"Catálogos"** solo si `has_role('admin')`.
+- Ruta `/catalogos` envuelta en `ProtectedRoute` + check admin (redirige a `/` si no lo es).
+- Agregar `catalogos` al array `MODULES` de `src/lib/constants.ts`.
+
+## 6. Archivos
+
+**Crear:**
+- `supabase/migrations/<ts>_taxonomias.sql` — tabla, RLS, trigger audit, seed.
+- `src/hooks/useTaxonomias.ts`
+- `src/pages/Catalogos.tsx`
+- `src/components/catalogos/TaxonomiaTable.tsx`
+- `src/components/catalogos/TaxonomiaFormDialog.tsx`
+
+**Editar:**
+- `src/App.tsx` (ruta)
+- `src/components/layout/AppSidebar.tsx` (link admin)
+- `src/lib/constants.ts` (módulo)
+- Formularios listados en sección 4
 
 ## Lo que NO cambia
 
-- Esquema de base de datos.
-- Flujo de alta nueva.
-- Lógica de duplicados / índice único (las hermanas siempre se permiten con cantidad > 1).
-- Componente `UbicacionQuickSelect` ni piezas.
+- Enums de Postgres (estados, género, condición, prioridad, etc.).
+- Esquema de `disfraces`, `piezas`, `alquileres`.
+- Triggers existentes.
+- Datos en producción (seed garantiza paridad 1:1).

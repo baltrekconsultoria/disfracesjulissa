@@ -285,6 +285,43 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             motivo: "Alquiler registrado desde inventario",
           } as any);
         }
+
+        // Crear unidades hermanas adicionales si el usuario lo solicitó
+        const cantidadExtra = Math.max(0, Math.min(50, form.cantidad || 0));
+        if (cantidadExtra > 0) {
+          const hermanaPayload = { ...payload };
+          delete hermanaPayload.id;
+          hermanaPayload.sku = "";
+          // Forzar ubicación en hermanas (aunque no haya cambiado en la edición)
+          hermanaPayload.ubicacion_id = form.ubicacion_id || null;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) hermanaPayload.created_by = user.id;
+
+          const createdItems: Array<{ id: string; sku: string }> = [];
+          for (let u = 0; u < cantidadExtra; u++) {
+            const created = await createMutation.mutateAsync(hermanaPayload);
+            createdItems.push({ id: created.id, sku: created.sku });
+            for (let i = 0; i < form.piezas.length; i++) {
+              const p = form.piezas[i];
+              if (!p.nombre_pieza.trim()) continue;
+              await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+            }
+          }
+
+          toast.success(`Disfraz actualizado y ${cantidadExtra} unidad${cantidadExtra > 1 ? "es" : ""} adicional${cantidadExtra > 1 ? "es" : ""} creada${cantidadExtra > 1 ? "s" : ""}`);
+
+          if (form.ubicacion_id && form.ubicacion_path) {
+            pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
+          }
+
+          if (cantidadExtra === 1) {
+            const first = createdItems[0];
+            setCreatedDisfraz({ id: first.id, sku: first.sku, nombre: form.nombre });
+          } else {
+            setCreatedBatch(createdItems);
+          }
+          return;
+        }
       } else {
         const cantidad = Math.max(1, Math.min(50, form.cantidad || 1));
         const createdItems: Array<{ id: string; sku: string }> = [];

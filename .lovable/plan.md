@@ -1,121 +1,55 @@
-# Módulo de Mantenimiento de Catálogos (Listas Desplegables)
+## Objetivo
 
-Confirmado con el usuario:
-- **Solo se editan las listas de texto libre** (Grupo A). Los enums del sistema (estados, prioridad, género, condición, tipo de movimiento, etc.) NO se tocan.
-- **Géneros fijos:** solo Adulto y Niño. No se permite agregar nuevos.
-- **Acceso 100% solo `admin`.**
+Permitir eliminar valores del módulo Catálogos **solo si nunca se usaron** en el aplicativo. Si el valor ya tiene datos asociados (disfraces, piezas, órdenes, etc.), bloquear el borrado y sugerir desactivarlo.
 
-## Alcance — Listas editables
+## Comportamiento
 
-| # | Lista | Notas |
-|---|---|---|
-| 1 | Tipo de Disfraz | Vestuario / Muñeco (texto libre) |
-| 2 | Categoría Vestuario | ANIME, DISNEY, PELICULA, etc. |
-| 3 | Subcategorías Vestuario | BATMAN, AVATAR, etc. |
-| 4 | Categoría Muñeco | PAYASOS, HADAS, etc. |
-| 5 | Subcategorías Muñeco | (hoy vacía) |
-| 6 | Temporadas | HALLOWEEN, NAVIDAD, etc. |
-| 7 | Tallas Adulto | XS…XXL (parent fijo: `adulto`) |
-| 8 | Tallas Niño | 1…16 (parent fijo: `niño`) |
-| 9 | Piezas predefinidas | BLUSA, CAPA, etc. |
-| 10 | Tipos de Lavado | Lavandería (campo `tipo_lavado` text) |
+- Botón **🗑 Eliminar** junto al lápiz en cada fila de `TaxonomiaTable`.
+- Al hacer clic → `AlertDialog` de confirmación.
+- Antes de borrar, una función RPC cuenta cuántos registros usan ese valor en las tablas relevantes según el `tipo`:
 
-Géneros, condición, estados, prioridad, tipos de trabajo de taller, tipos de movimiento, tipos de ubicación → **fuera del módulo**, siguen hardcodeados.
+| Tipo de taxonomía | Tablas / columnas que se verifican |
+|---|---|
+| `tipo_disfraz` | `disfraces.tipo` |
+| `categoria_vestuario` / `categoria_muneco` | `disfraces.categoria` |
+| `subcategoria_vestuario` / `subcategoria_muneco` | `disfraces.subcategoria` |
+| `temporada` | `disfraces.temporada` |
+| `talla` (adulto/niño) | `disfraces.talla` (filtrado por género del parent) |
+| `pieza` | `piezas.nombre` |
+| `tipo_lavado` | `ordenes_lavanderia.tipo_lavado` |
 
-## 1. Base de datos
+- Si **uso = 0** → DELETE físico de la fila en `taxonomias`. Toast: "Valor eliminado".
+- Si **uso > 0** → no borra. Toast/diálogo: "No se puede eliminar: {N} registros usan este valor. Desactívalo para ocultarlo de las listas."
 
-Tabla única `taxonomias`:
+## Cambios técnicos
 
-```text
-id            uuid pk
-tipo          text   -- 'tipo_disfraz' | 'categoria_vestuario' | 'subcategoria_vestuario'
-                    -- | 'categoria_muneco' | 'subcategoria_muneco'
-                    -- | 'temporada' | 'talla' | 'pieza' | 'tipo_lavado'
-valor         text   -- UPPERCASE
-parent_valor  text null  -- p.ej. talla "M" cuelga de género "adulto"
-orden         int    default 0
-activo        bool   default true
-created_at, updated_at, created_by
-UNIQUE (tipo, valor, parent_valor)
-```
+### 1. Migración (DB)
 
-**RLS:**
-- SELECT: cualquier `authenticated` (las listas se usan en toda la app).
-- INSERT/UPDATE: solo `admin` vía `has_role(auth.uid(), 'admin')`.
-- Sin DELETE: soft delete con `activo=false` para no romper disfraces existentes.
+- RPC `public.taxonomia_usage_count(_tipo text, _valor text, _parent text) RETURNS int` con `SECURITY DEFINER`, `search_path = public`. Devuelve el conteo según el mapeo de arriba.
+- RPC `public.delete_taxonomia_safe(_id uuid) RETURNS jsonb` con `SECURITY DEFINER`:
+  - Valida que el caller sea `admin` (`has_role(auth.uid(),'admin')`), si no → `RAISE EXCEPTION`.
+  - Lee la fila, calcula uso con la función anterior.
+  - Si uso > 0 → devuelve `{ deleted: false, count: N }`.
+  - Si uso = 0 → `DELETE FROM taxonomias WHERE id = _id`, devuelve `{ deleted: true }`.
+- Política RLS: no hace falta abrir DELETE a clientes; todo va vía RPC.
 
-**Seed:** migración inserta 1:1 los valores actuales desde `useDisfraces.ts`.
+### 2. Hook `useTaxonomias.ts`
 
-**Auditoría:** trigger usando `fn_audit_trigger` existente.
+- `useTaxonomiaUsage(id)` — query opcional usada por el diálogo de confirmación para mostrar el conteo antes de confirmar.
+- `useDeleteTaxonomia()` — mutation que llama `supabase.rpc('delete_taxonomia_safe', { _id })`. Invalida `["taxonomias"]`. Maneja respuesta `{deleted:false}` mostrando toast con conteo.
 
-## 2. Hook
+### 3. UI
 
-`src/hooks/useTaxonomias.ts`:
-- `useTaxonomias(tipo, { parent?, soloActivos = true })` — cacheado con React Query.
-- `useCreateTaxonomia`, `useUpdateTaxonomia`, `useToggleTaxonomia`, `useReorderTaxonomia`.
-- Las constantes hardcodeadas se mantienen como **fallback** (`?? CONSTANTE_LEGACY`) mientras se migra.
-
-## 3. UI — Página `/catalogos` (solo admin)
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ Catálogos                                                    │
-├──────────────────────────────────────────────────────────────┤
-│ [Tabs verticales]            │  Tabla del catálogo            │
-│  • Tipo de Disfraz           │  ┌──────────────────────────┐  │
-│  • Cat. Vestuario            │  │ Valor │ Orden │ ✓ │ ⋮   │  │
-│  • Subcat. Vestuario         │  │ ANIME │  2    │ ✓ │     │  │
-│  • Cat. Muñeco               │  └──────────────────────────┘  │
-│  • Subcat. Muñeco            │  [+ Agregar]   [Buscar]        │
-│  • Temporadas                │                                │
-│  • Tallas Adulto             │                                │
-│  • Tallas Niño               │                                │
-│  • Piezas                    │                                │
-│  • Tipos de Lavado           │                                │
-└──────────────────────────────────────────────────────────────┘
-```
-
-Acciones por fila: agregar, editar valor, reordenar (drag handle), activar/desactivar.
-
-**Validaciones:**
-- Único por `tipo + valor + parent`.
-- Texto se fuerza a UPPERCASE al guardar (regla del proyecto).
-- Al desactivar un valor en uso → advertencia con cuántos disfraces lo usan (no bloquea).
-
-## 4. Integración en formularios
-
-Reemplazar imports de constantes por `useTaxonomias('xxx')` en:
-- `src/components/inventory/DisfrazForm.tsx`
-- `src/components/inventory/alta/PiezasBuilder.tsx`
-- `src/components/inventory/InventoryList.tsx` (filtros)
-- Formularios de Lavandería (`tipo_lavado`)
-
-Sin cambios visuales: los `<Select>` siguen igual, solo cambia la fuente de datos.
-
-## 5. Permisos y navegación
-
-- Sidebar: entrada **"Catálogos"** solo si `has_role('admin')`.
-- Ruta `/catalogos` envuelta en `ProtectedRoute` + check admin (redirige a `/` si no lo es).
-- Agregar `catalogos` al array `MODULES` de `src/lib/constants.ts`.
-
-## 6. Archivos
-
-**Crear:**
-- `supabase/migrations/<ts>_taxonomias.sql` — tabla, RLS, trigger audit, seed.
-- `src/hooks/useTaxonomias.ts`
-- `src/pages/Catalogos.tsx`
-- `src/components/catalogos/TaxonomiaTable.tsx`
-- `src/components/catalogos/TaxonomiaFormDialog.tsx`
-
-**Editar:**
-- `src/App.tsx` (ruta)
-- `src/components/layout/AppSidebar.tsx` (link admin)
-- `src/lib/constants.ts` (módulo)
-- Formularios listados en sección 4
+- `TaxonomiaTable.tsx`: agregar columna acción con botón `Trash2` → abre `AlertDialog`.
+- Diálogo muestra: "¿Eliminar '{valor}'?" + (si ya se consultó) "Está en uso por N registros, no se puede eliminar — desactívalo." con botón **Desactivar** alternativo, o "No tiene uso, se eliminará permanentemente."
 
 ## Lo que NO cambia
 
-- Enums de Postgres (estados, género, condición, prioridad, etc.).
-- Esquema de `disfraces`, `piezas`, `alquileres`.
-- Triggers existentes.
-- Datos en producción (seed garantiza paridad 1:1).
+- Schema de `taxonomias` (solo se agregan RPCs).
+- Lógica de orden, edición y toggle activo.
+- Resto de componentes (DisfrazForm, PiezasBuilder, etc.) — no se tocan.
+
+## Archivos
+
+- **Nueva migración**: RPCs `taxonomia_usage_count` y `delete_taxonomia_safe`.
+- **Editar**: `src/hooks/useTaxonomias.ts`, `src/components/catalogos/TaxonomiaTable.tsx`.

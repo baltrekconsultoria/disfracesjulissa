@@ -127,35 +127,78 @@ export function useAlquileres(params: AlquilerFetchParams) {
   });
 }
 
+export function useAlquiler(id: string | null) {
+  return useQuery({
+    queryKey: ["alquiler", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select(
+          "*, disfraces(sku, nombre, ubicacion_id), clientes(nombre, dni, telefono, direccion)"
+        )
+        .eq("id", id!)
+        .single();
+      if (error) throw error;
+      return data as Alquiler;
+    },
+  });
+}
+
 export function useCreateAlquiler() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (alquiler: AlquilerInsert) => {
-      const { data, error } = await supabase
+      const requiereTraslado = alquiler.requiere_traslado === true;
+      const estadoInicial = requiereTraslado ? "reservado" : "activo";
+
+      // 1. Insert alquiler
+      const { traslado, ...payload } = alquiler;
+      const { data: created, error } = await supabase
         .from("alquileres")
-        .insert(alquiler as any)
+        .insert({ ...payload, estado: estadoInicial } as any)
         .select()
         .single();
       if (error) throw error;
 
-      await supabase.from("movimientos").insert({
-        disfraz_id: alquiler.disfraz_id,
-        tipo: "salida",
-        motivo: `Alquiler #${data.id.slice(0, 8)}`,
-      } as any);
+      // 2. If requires traslado → create traslados record + link
+      if (requiereTraslado && traslado && alquiler.almacen_origen_id && alquiler.almacen_destino_id) {
+        const { data: auth } = await supabase.auth.getUser();
+        const { data: tr, error: trErr } = await supabase
+          .from("traslados")
+          .insert({
+            disfraz_id: alquiler.disfraz_id,
+            alquiler_id: created.id,
+            almacen_origen_id: alquiler.almacen_origen_id,
+            almacen_destino_id: alquiler.almacen_destino_id,
+            fecha_limite: traslado.fecha_limite,
+            prioridad: traslado.prioridad ?? "alta",
+            motivo: traslado.motivo ?? `Contrato ${created.numero_contrato}`,
+            solicitado_por: auth.user?.id,
+          } as any)
+          .select()
+          .single();
+        if (trErr) throw trErr;
 
-      await supabase
-        .from("disfraces")
-        .update({ estado_alquiler: "alquilado" } as any)
-        .eq("id", alquiler.disfraz_id);
+        await supabase.from("alquileres").update({ traslado_id: tr.id } as any).eq("id", created.id);
+      } else {
+        // 3. Direct rental → movement of salida
+        await supabase.from("movimientos").insert({
+          disfraz_id: alquiler.disfraz_id,
+          tipo: "salida",
+          motivo: `Contrato N° ${created.numero_contrato}`,
+        } as any);
+      }
 
-      return data;
+      return created as Alquiler;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Alquiler registrado");
+      qc.invalidateQueries({ queryKey: ["traslados"] });
+      qc.invalidateQueries({ queryKey: ["traslados-pendientes-count"] });
+      toast.success("Contrato generado");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

@@ -98,7 +98,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (isEditing && disfraz) {
       setForm({
         nombre: disfraz.nombre,
-        cantidad: 1,
+        cantidad: 0,
         categoria: disfraz.categoria,
         subcategoria: disfraz.subcategoria ?? "",
         categoria_vestuario: (disfraz as any).categoria_vestuario ?? "",

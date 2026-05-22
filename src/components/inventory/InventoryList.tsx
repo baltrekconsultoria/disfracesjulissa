@@ -115,6 +115,8 @@ export default function InventoryList() {
   const [ubicacionFilter, setUbicacionFilter] = useState("");
   const [subcategoriasFilter, setSubcategoriasFilter] = useState<string[]>([]);
   const [soloActivos, setSoloActivos] = useState(true);
+  const subVestDb = useTaxonomiaValues("subcategoria_vestuario");
+  const subVestOptions = subVestDb.length > 0 ? subVestDb : SUBCATEGORIAS_VESTUARIO;
 
   // Sorting
   const [sortBy, setSortBy] = useState<SortColumn>("created_at");
@@ -402,9 +404,7 @@ export default function InventoryList() {
 
         <div className="w-[240px]">
           <MultiSelect
-            options={(useTaxonomiaValues("subcategoria_vestuario").length > 0
-              ? useTaxonomiaValues("subcategoria_vestuario")
-              : SUBCATEGORIAS_VESTUARIO)}
+            options={subVestOptions}
             value={subcategoriasFilter}
             onChange={(v) => { setSubcategoriasFilter(v); setPage(0); }}
             placeholder="Subcategorías..."

@@ -23,6 +23,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
 import UbicacionQuickSelect, { pushReciente } from "./alta/UbicacionQuickSelect";
 import { useAuth } from "@/hooks/useAuth";
+import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
@@ -472,8 +473,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               })()}
               {(() => {
                 const isVest = form.categoria === "vestuario";
-                const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;
-                const subOptions = isVest ? SUBCATEGORIAS_VESTUARIO : SUBCATEGORIAS_MUNECO;
+                const catFromDb = useTaxonomiaValues(isVest ? "categoria_vestuario" : "categoria_muneco");
+                const subFromDb = useTaxonomiaValues(isVest ? "subcategoria_vestuario" : "subcategoria_muneco");
+                const catOptions = catFromDb.length > 0 ? catFromDb : (isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO);
+                const subOptions = subFromDb.length > 0 ? subFromDb : (isVest ? SUBCATEGORIAS_VESTUARIO : SUBCATEGORIAS_MUNECO);
                 const sortedCats = [...catOptions].sort((a, b) => a.localeCompare(b, "es"));
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

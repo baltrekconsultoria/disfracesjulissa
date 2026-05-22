@@ -42,11 +42,41 @@ interface UseTaxonomiasOpts {
   soloActivos?: boolean;
 }
 
+const TALLA_ADULTO_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+
+function sortTaxonomias(tipo: TaxonomiaTipo, parent: string | null | undefined, list: Taxonomia[]): Taxonomia[] {
+  const arr = [...list];
+  if (tipo === "talla" && parent === "adulto") {
+    arr.sort((a, b) => {
+      const ia = TALLA_ADULTO_ORDER.indexOf(a.valor.toUpperCase());
+      const ib = TALLA_ADULTO_ORDER.indexOf(b.valor.toUpperCase());
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.valor.localeCompare(b.valor, "es", { numeric: true, sensitivity: "base" });
+    });
+  } else if (tipo === "talla" && parent === "niño") {
+    arr.sort((a, b) => {
+      const na = parseInt(a.valor, 10);
+      const nb = parseInt(b.valor, 10);
+      const aNum = !isNaN(na);
+      const bNum = !isNaN(nb);
+      if (aNum && bNum) return na - nb;
+      if (aNum) return -1;
+      if (bNum) return 1;
+      return a.valor.localeCompare(b.valor, "es", { numeric: true, sensitivity: "base" });
+    });
+  } else {
+    arr.sort((a, b) => a.valor.localeCompare(b.valor, "es", { numeric: true, sensitivity: "base" }));
+  }
+  return arr;
+}
+
 export function useTaxonomias(tipo: TaxonomiaTipo, opts: UseTaxonomiasOpts = {}) {
   const { parent, soloActivos = true } = opts;
   return useQuery({
     queryKey: ["taxonomias", tipo, parent ?? null, soloActivos],
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
     queryFn: async () => {
       let q = supabase.from("taxonomias").select("*").eq("tipo", tipo);
       if (soloActivos) q = q.eq("activo", true);
@@ -54,9 +84,9 @@ export function useTaxonomias(tipo: TaxonomiaTipo, opts: UseTaxonomiasOpts = {})
         if (parent === null) q = q.is("parent_valor", null);
         else q = q.eq("parent_valor", parent);
       }
-      const { data, error } = await q.order("orden").order("valor");
+      const { data, error } = await q;
       if (error) throw error;
-      return data as Taxonomia[];
+      return sortTaxonomias(tipo, parent, (data ?? []) as Taxonomia[]);
     },
   });
 }

@@ -98,7 +98,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
     if (isEditing && disfraz) {
       setForm({
         nombre: disfraz.nombre,
-        cantidad: 1,
+        cantidad: 0,
         categoria: disfraz.categoria,
         subcategoria: disfraz.subcategoria ?? "",
         categoria_vestuario: (disfraz as any).categoria_vestuario ?? "",
@@ -285,6 +285,43 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             motivo: "Alquiler registrado desde inventario",
           } as any);
         }
+
+        // Crear unidades hermanas adicionales si el usuario lo solicitó
+        const cantidadExtra = Math.max(0, Math.min(50, form.cantidad || 0));
+        if (cantidadExtra > 0) {
+          const hermanaPayload = { ...payload };
+          delete hermanaPayload.id;
+          hermanaPayload.sku = "";
+          // Forzar ubicación en hermanas (aunque no haya cambiado en la edición)
+          hermanaPayload.ubicacion_id = form.ubicacion_id || null;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) hermanaPayload.created_by = user.id;
+
+          const createdItems: Array<{ id: string; sku: string }> = [];
+          for (let u = 0; u < cantidadExtra; u++) {
+            const created = await createMutation.mutateAsync(hermanaPayload);
+            createdItems.push({ id: created.id, sku: created.sku });
+            for (let i = 0; i < form.piezas.length; i++) {
+              const p = form.piezas[i];
+              if (!p.nombre_pieza.trim()) continue;
+              await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
+            }
+          }
+
+          toast.success(`Disfraz actualizado y ${cantidadExtra} unidad${cantidadExtra > 1 ? "es" : ""} adicional${cantidadExtra > 1 ? "es" : ""} creada${cantidadExtra > 1 ? "s" : ""}`);
+
+          if (form.ubicacion_id && form.ubicacion_path) {
+            pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
+          }
+
+          if (cantidadExtra === 1) {
+            const first = createdItems[0];
+            setCreatedDisfraz({ id: first.id, sku: first.sku, nombre: form.nombre });
+          } else {
+            setCreatedBatch(createdItems);
+          }
+          return;
+        }
       } else {
         const cantidad = Math.max(1, Math.min(50, form.cantidad || 1));
         const createdItems: Array<{ id: string; sku: string }> = [];
@@ -396,34 +433,43 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 {errors.nombre && <p className="text-xs text-destructive mt-1">{errors.nombre}</p>}
               </div>
 
-              {!isEditing && (
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <Label htmlFor="cantidad" className="text-sm">Cantidad de Disfraz a registrar</Label>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                      onClick={() => set("cantidad", Math.max(1, (form.cantidad || 1) - 1))}
-                      disabled={(form.cantidad || 1) <= 1}>−</Button>
-                    <Input
-                      id="cantidad"
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={form.cantidad}
-                      onChange={(e) => {
-                        const n = parseInt(e.target.value || "1", 10);
-                        set("cantidad", Math.max(1, Math.min(50, isNaN(n) ? 1 : n)));
-                      }}
-                      className="h-9 w-20 text-center"
-                    />
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                      onClick={() => set("cantidad", Math.min(50, (form.cantidad || 1) + 1))}
-                      disabled={(form.cantidad || 1) >= 50}>+</Button>
-                    <p className="text-xs text-muted-foreground ml-2">
-                      Se generará un <span className="font-medium">SKU y QR independiente</span> por cada unidad. Cada una podrá alquilarse, lavarse y darse de baja por separado.
-                    </p>
+              {(() => {
+                const minCant = isEditing ? 0 : 1;
+                const label = isEditing ? "Agregar unidades adicionales" : "Cantidad de Disfraz a registrar";
+                const helper = isEditing
+                  ? "Se crearán N unidades hermanas con el mismo Nombre, Categoría, Talla, Género y Ubicación. Cada una tendrá su propio SKU y QR independiente. Déjalo en 0 si no deseas crear unidades adicionales."
+                  : "Se generará un SKU y QR independiente por cada unidad. Cada una podrá alquilarse, lavarse y darse de baja por separado.";
+                return (
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <Label htmlFor="cantidad" className="text-sm">{label}</Label>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                        onClick={() => set("cantidad", Math.max(minCant, (form.cantidad ?? minCant) - 1))}
+                        disabled={(form.cantidad ?? minCant) <= minCant}>−</Button>
+                      <Input
+                        id="cantidad"
+                        type="number"
+                        min={minCant}
+                        max={50}
+                        value={form.cantidad}
+                        onChange={(e) => {
+                          const n = parseInt(e.target.value || String(minCant), 10);
+                          set("cantidad", Math.max(minCant, Math.min(50, isNaN(n) ? minCant : n)));
+                        }}
+                        className="h-9 w-20 text-center"
+                      />
+                      <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                        onClick={() => set("cantidad", Math.min(50, (form.cantidad ?? minCant) + 1))}
+                        disabled={(form.cantidad ?? minCant) >= 50}>+</Button>
+                      <p className="text-xs text-muted-foreground ml-2">
+                        {helper.includes("SKU") ? (
+                          <>Se generará un <span className="font-medium">SKU y QR independiente</span> por cada unidad. Cada una podrá alquilarse, lavarse y darse de baja por separado.</>
+                        ) : helper}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {(() => {
                 const isVest = form.categoria === "vestuario";
                 const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;

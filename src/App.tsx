@@ -15,6 +15,8 @@ import Lavanderia from "./pages/Lavanderia";
 import Taller from "./pages/Taller";
 import Trazabilidad from "./pages/Trazabilidad";
 import Catalogos from "./pages/Catalogos";
+import Alquileres from "./pages/Alquileres";
+import Traslados from "./pages/Traslados";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
@@ -46,6 +48,8 @@ const App = () => (
           <Route path="/taller" element={<ProtectedRoute requiredModule="taller"><Taller /></ProtectedRoute>} />
           <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />
           <Route path="/catalogos" element={<ProtectedRoute><Catalogos /></ProtectedRoute>} />
+          <Route path="/alquileres" element={<ProtectedRoute requiredModule="alquileres"><Alquileres /></ProtectedRoute>} />
+          <Route path="/traslados" element={<ProtectedRoute requiredModule="traslados"><Traslados /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

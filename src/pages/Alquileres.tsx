@@ -1,0 +1,152 @@
+import { useState } from "react";
+import AppLayout from "@/components/layout/AppLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FileText, Plus, Search, Truck } from "lucide-react";
+import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
+import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
+import { format } from "date-fns";
+
+const ESTADO_COLORS: Record<string, string> = {
+  reservado: "bg-info/10 text-info border-info/20",
+  activo: "bg-warning/10 text-warning border-warning/20",
+  devuelto: "bg-success/10 text-success border-success/20",
+  observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
+  vencido: "bg-destructive/10 text-destructive border-destructive/20",
+  perdido: "bg-destructive/10 text-destructive border-destructive/20",
+};
+
+export default function Alquileres() {
+  const [page, setPage] = useState(0);
+  const [estado, setEstado] = useState<AlquilerEstado | "">("");
+  const [search, setSearch] = useState("");
+  const [wizardOpen, setWizardOpen] = useState(false);
+
+  const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search });
+  const rows = (data?.data ?? []).filter((a) => {
+    if (!search) return true;
+    const s = search.toLowerCase();
+    return (
+      a.numero_contrato.toLowerCase().includes(s) ||
+      a.disfraces?.sku.toLowerCase().includes(s) ||
+      a.clientes?.nombre.toLowerCase().includes(s)
+    );
+  });
+
+  return (
+    <AppLayout>
+      <div className="p-6 space-y-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 className="text-2xl font-display font-bold flex items-center gap-2">
+              <FileText className="h-6 w-6 text-primary" /> Alquileres y Contratos
+            </h1>
+            <p className="text-sm text-muted-foreground">Gestión de contratos y reservas.</p>
+          </div>
+          <Button onClick={() => setWizardOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" /> Nuevo contrato
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Filtros</CardTitle>
+          </CardHeader>
+          <CardContent className="flex gap-3 flex-wrap">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="N° contrato, SKU, cliente…"
+                className="pl-8"
+              />
+            </div>
+            <Select value={estado || "all"} onValueChange={(v) => { setEstado(v === "all" ? "" : (v as AlquilerEstado)); setPage(0); }}>
+              <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los estados</SelectItem>
+                {ALQUILER_ESTADOS.map((e) => (
+                  <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>N° Contrato</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Disfraz</TableHead>
+                  <TableHead>Recoge</TableHead>
+                  <TableHead>Devuelve</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">A cuenta</TableHead>
+                  <TableHead className="text-right">Resta</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading && (
+                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
+                )}
+                {!isLoading && rows.length === 0 && (
+                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
+                )}
+                {rows.map((a) => {
+                  const total = Number(a.total ?? 0);
+                  const aCuenta = Number(a.a_cuenta ?? 0);
+                  return (
+                    <TableRow key={a.id}>
+                      <TableCell className="font-mono font-medium">{a.numero_contrato}</TableCell>
+                      <TableCell>{a.clientes?.nombre ?? "—"}</TableCell>
+                      <TableCell>
+                        <div className="text-xs">
+                          <div className="font-medium">{a.disfraces?.nombre}</div>
+                          <div className="text-muted-foreground font-mono">{a.disfraces?.sku}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs">{a.fecha_recoge ? format(new Date(a.fecha_recoge), "dd/MM/yyyy") : "—"}</TableCell>
+                      <TableCell className="text-xs">{a.fecha_devuelve ? format(new Date(a.fecha_devuelve), "dd/MM/yyyy") : "—"}</TableCell>
+                      <TableCell className="text-right">S/ {total.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">S/ {aCuenta.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{a.estado}</Badge>
+                          {a.requiere_traslado && (
+                            <Badge variant="outline" className="border-warning text-warning text-[10px]">
+                              <Truck className="h-3 w-3 mr-1" /> Traslado
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-between items-center text-sm">
+          <span className="text-muted-foreground">Total: {data?.count ?? 0}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
+            <Button variant="outline" size="sm" disabled={(page + 1) * 25 >= (data?.count ?? 0)} onClick={() => setPage(page + 1)}>Siguiente</Button>
+          </div>
+        </div>
+      </div>
+
+      <AlquilerWizard open={wizardOpen} onClose={() => setWizardOpen(false)} />
+    </AppLayout>
+  );
+}

@@ -748,6 +748,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
       get_user_permissions: {
         Args: { _user_id: string }
         Returns: {
@@ -768,6 +769,10 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      taxonomia_usage_count: {
+        Args: { _parent: string; _tipo: string; _valor: string }
+        Returns: number
+      }
     }
     Enums: {
       alquiler_estado:

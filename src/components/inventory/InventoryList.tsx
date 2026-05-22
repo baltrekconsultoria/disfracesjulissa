@@ -24,6 +24,7 @@ import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz, useUpdateDisfraz,
   CATEGORIAS, ESTADOS_ALQUILER, SUBCATEGORIAS_VESTUARIO,
 } from "@/hooks/useDisfraces";
+import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import { MultiSelect } from "@/components/ui/multi-select";
 import type {
   Disfraz, DisfrazCategoria, DisfrazEstadoAlquiler,
@@ -401,7 +402,9 @@ export default function InventoryList() {
 
         <div className="w-[240px]">
           <MultiSelect
-            options={SUBCATEGORIAS_VESTUARIO}
+            options={(useTaxonomiaValues("subcategoria_vestuario").length > 0
+              ? useTaxonomiaValues("subcategoria_vestuario")
+              : SUBCATEGORIAS_VESTUARIO)}
             value={subcategoriasFilter}
             onChange={(v) => { setSubcategoriasFilter(v); setPage(0); }}
             placeholder="Subcategorías..."

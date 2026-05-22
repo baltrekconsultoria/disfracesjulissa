@@ -79,21 +79,19 @@ export default function TaxonomiaTable({ tipo, parent, titulo }: Props) {
           <TableHeader>
             <TableRow>
               <TableHead>Valor</TableHead>
-              <TableHead className="w-24">Orden</TableHead>
               <TableHead className="w-24">Activo</TableHead>
               <TableHead className="w-28 text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">Cargando...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground py-6">Cargando...</TableCell></TableRow>
             ) : filtered.length === 0 ? (
-              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">Sin valores</TableCell></TableRow>
+              <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground py-6">Sin valores</TableCell></TableRow>
             ) : (
               filtered.map((t) => (
                 <TableRow key={t.id} className={!t.activo ? "opacity-50" : undefined}>
                   <TableCell className="font-medium">{t.valor}</TableCell>
-                  <TableCell>{t.orden}</TableCell>
                   <TableCell>
                     <Switch
                       checked={t.activo}

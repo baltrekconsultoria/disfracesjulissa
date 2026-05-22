@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { PIEZA_ESTADOS, PIEZAS_VESTUARIO, type PiezaEstado } from "@/hooks/useDisfraces";
+import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 
 const PIEZAS_MUNECO = [
   "BLUSA", "CABEZA", "CAMISA", "CAPUCHA", "CASACA", "CHALECO",
@@ -38,7 +39,10 @@ export function createEmptyPieza(nombre = ""): PiezaDraft {
 export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario" }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const piezasList = categoria === "vestuario" ? PIEZAS_VESTUARIO : PIEZAS_MUNECO;
+  const piezasDb = useTaxonomiaValues("pieza");
+  const piezasList = categoria === "vestuario"
+    ? (piezasDb.length > 0 ? piezasDb : PIEZAS_VESTUARIO)
+    : PIEZAS_MUNECO;
 
   const filtered = useMemo(() => {
     const sorted = [...piezasList].sort((a, b) => a.localeCompare(b, "es"));

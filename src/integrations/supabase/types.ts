@@ -619,6 +619,42 @@ export type Database = {
         }
         Relationships: []
       }
+      taxonomias: {
+        Row: {
+          activo: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          orden: number
+          parent_valor: string | null
+          tipo: string
+          updated_at: string
+          valor: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          orden?: number
+          parent_valor?: string | null
+          tipo: string
+          updated_at?: string
+          valor: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          orden?: number
+          parent_valor?: string | null
+          tipo?: string
+          updated_at?: string
+          valor?: string
+        }
+        Relationships: []
+      }
       ubicaciones: {
         Row: {
           activo: boolean

@@ -23,6 +23,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { useClientes } from "@/hooks/useClientes";
 import UbicacionQuickSelect, { pushReciente } from "./alta/UbicacionQuickSelect";
 import { useAuth } from "@/hooks/useAuth";
+import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
@@ -89,6 +90,15 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const createPieza = useCreatePieza();
   const updatePieza = useUpdatePieza();
   const deletePieza = useDeletePieza();
+
+  // Taxonomías editables (con fallback a constantes legacy si la BD aún no responde)
+  const catVestDb = useTaxonomiaValues("categoria_vestuario");
+  const catMunDb = useTaxonomiaValues("categoria_muneco");
+  const subVestDb = useTaxonomiaValues("subcategoria_vestuario");
+  const subMunDb = useTaxonomiaValues("subcategoria_muneco");
+  const temporadasDb = useTaxonomiaValues("temporada");
+  const tallaAdultoDb = useTaxonomiaValues("talla", "adulto");
+  const tallaNinoDb = useTaxonomiaValues("talla", "niño");
 
   const { data: existingPiezas } = usePiezas(isEditing && open ? disfraz!.id : null);
 
@@ -472,8 +482,10 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
               })()}
               {(() => {
                 const isVest = form.categoria === "vestuario";
-                const catOptions = isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO;
-                const subOptions = isVest ? SUBCATEGORIAS_VESTUARIO : SUBCATEGORIAS_MUNECO;
+                const catFromDb = isVest ? catVestDb : catMunDb;
+                const subFromDb = isVest ? subVestDb : subMunDb;
+                const catOptions = catFromDb.length > 0 ? catFromDb : (isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO);
+                const subOptions = subFromDb.length > 0 ? subFromDb : (isVest ? SUBCATEGORIAS_VESTUARIO : SUBCATEGORIAS_MUNECO);
                 const sortedCats = [...catOptions].sort((a, b) => a.localeCompare(b, "es"));
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -545,9 +557,11 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <Select value={form.talla} onValueChange={(v) => set("talla", v)}>
                     <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
                     <SelectContent>
-                      {(TALLAS_POR_GENERO[form.genero] ?? []).map((t) => (
-                        <SelectItem key={t} value={t}>{t}</SelectItem>
-                      ))}
+                      {(() => {
+                        const dbTallas = form.genero === "adulto" ? tallaAdultoDb : tallaNinoDb;
+                        const tallas = dbTallas.length > 0 ? dbTallas : (TALLAS_POR_GENERO[form.genero] ?? []);
+                        return tallas.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>);
+                      })()}
                     </SelectContent>
                   </Select>
                 </div>
@@ -555,7 +569,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <Label>Temporada</Label>
                   <Select value={form.temporada} onValueChange={(v) => set("temporada", v)}>
                     <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                    <SelectContent>{TEMPORADAS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                    <SelectContent>{(temporadasDb.length > 0 ? temporadasDb : TEMPORADAS).map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               </div>

@@ -243,6 +243,27 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
 
           <Separator />
 
+          {/* Almacén operativo */}
+          <div>
+            <h3 className="text-sm font-semibold text-foreground mb-1">Almacén operativo</h3>
+            <p className="text-xs text-muted-foreground mb-3">
+              Almacén físico donde opera el usuario. Obligatorio para generar contratos y traslados.
+            </p>
+            <Select value={almacenOperativoId || "none"} onValueChange={(v) => setAlmacenOperativoId(v === "none" ? "" : v)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Sin asignar" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin asignar</SelectItem>
+                {almacenes.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>{a.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Separator />
+
           {/* Section 3: Permissions Matrix */}
           <div>
             <div className="flex items-center justify-between mb-3">

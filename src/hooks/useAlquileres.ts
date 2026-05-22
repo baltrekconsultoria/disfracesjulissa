@@ -5,32 +5,60 @@ import { type OrdenPrioridad } from "@/lib/prioridad";
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
 
+export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "otro";
+
 export interface Alquiler {
   id: string;
+  numero_contrato: string;
   disfraz_id: string;
   cliente_id: string;
   fecha_salida: string;
   fecha_devolucion_esperada: string | null;
   fecha_devolucion_real: string | null;
+  fecha_recoge: string | null;
+  fecha_devuelve: string | null;
   estado: AlquilerEstado;
   monto: number | null;
+  total: number | null;
+  a_cuenta: number | null;
   garantia: number | null;
+  garantia_tipo: GarantiaTipo | null;
+  garantia_doc: string | null;
+  actividad: string | null;
+  detalles: string | null;
+  almacen_origen_id: string | null;
+  almacen_destino_id: string | null;
+  requiere_traslado: boolean;
+  traslado_id: string | null;
   notas: string | null;
   user_id: string;
   created_at: string;
   updated_at: string;
-  disfraces?: { sku: string; nombre: string } | null;
-  clientes?: { nombre: string; dni: string | null } | null;
+  disfraces?: { sku: string; nombre: string; ubicacion_id: string | null } | null;
+  clientes?: { nombre: string; dni: string | null; telefono: string | null; direccion: string | null } | null;
 }
 
 export interface AlquilerInsert {
   disfraz_id: string;
   cliente_id: string;
-  fecha_salida?: string;
-  fecha_devolucion_esperada?: string | null;
-  monto?: number | null;
-  garantia?: number | null;
+  fecha_recoge?: string | null;
+  fecha_devuelve?: string | null;
+  total?: number | null;
+  a_cuenta?: number | null;
+  garantia_tipo?: GarantiaTipo | null;
+  garantia_doc?: string | null;
+  actividad?: string | null;
+  detalles?: string | null;
+  almacen_origen_id?: string | null;
+  almacen_destino_id?: string | null;
+  requiere_traslado?: boolean;
   notas?: string | null;
+  // Traslado options when requiere_traslado=true
+  traslado?: {
+    fecha_limite: string;
+    prioridad?: "alta" | "media" | "baja";
+    motivo?: string;
+  };
 }
 
 export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [

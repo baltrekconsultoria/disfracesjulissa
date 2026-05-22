@@ -16,51 +16,104 @@ export type Database = {
     Tables: {
       alquileres: {
         Row: {
+          a_cuenta: number | null
+          actividad: string | null
+          almacen_destino_id: string | null
+          almacen_origen_id: string | null
           cliente_id: string
           created_at: string
+          detalles: string | null
           disfraz_id: string
           estado: Database["public"]["Enums"]["alquiler_estado"]
           fecha_devolucion_esperada: string | null
           fecha_devolucion_real: string | null
+          fecha_devuelve: string | null
+          fecha_recoge: string | null
           fecha_salida: string
           garantia: number | null
+          garantia_doc: string | null
+          garantia_tipo: string | null
           id: string
           monto: number | null
           notas: string | null
+          numero_contrato: string
+          requiere_traslado: boolean
+          total: number | null
+          traslado_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          a_cuenta?: number | null
+          actividad?: string | null
+          almacen_destino_id?: string | null
+          almacen_origen_id?: string | null
           cliente_id: string
           created_at?: string
+          detalles?: string | null
           disfraz_id: string
           estado?: Database["public"]["Enums"]["alquiler_estado"]
           fecha_devolucion_esperada?: string | null
           fecha_devolucion_real?: string | null
+          fecha_devuelve?: string | null
+          fecha_recoge?: string | null
           fecha_salida?: string
           garantia?: number | null
+          garantia_doc?: string | null
+          garantia_tipo?: string | null
           id?: string
           monto?: number | null
           notas?: string | null
+          numero_contrato?: string
+          requiere_traslado?: boolean
+          total?: number | null
+          traslado_id?: string | null
           updated_at?: string
           user_id?: string
         }
         Update: {
+          a_cuenta?: number | null
+          actividad?: string | null
+          almacen_destino_id?: string | null
+          almacen_origen_id?: string | null
           cliente_id?: string
           created_at?: string
+          detalles?: string | null
           disfraz_id?: string
           estado?: Database["public"]["Enums"]["alquiler_estado"]
           fecha_devolucion_esperada?: string | null
           fecha_devolucion_real?: string | null
+          fecha_devuelve?: string | null
+          fecha_recoge?: string | null
           fecha_salida?: string
           garantia?: number | null
+          garantia_doc?: string | null
+          garantia_tipo?: string | null
           id?: string
           monto?: number | null
           notas?: string | null
+          numero_contrato?: string
+          requiere_traslado?: boolean
+          total?: number | null
+          traslado_id?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "alquileres_almacen_destino_id_fkey"
+            columns: ["almacen_destino_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alquileres_almacen_origen_id_fkey"
+            columns: ["almacen_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "alquileres_cliente_id_fkey"
             columns: ["cliente_id"]
@@ -73,6 +126,13 @@ export type Database = {
             columns: ["disfraz_id"]
             isOneToOne: false
             referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_alquileres_traslado"
+            columns: ["traslado_id"]
+            isOneToOne: false
+            referencedRelation: "traslados"
             referencedColumns: ["id"]
           },
         ]
@@ -489,6 +549,7 @@ export type Database = {
       profiles: {
         Row: {
           activo: boolean
+          almacen_operativo_id: string | null
           apellidos: string | null
           celular: string | null
           created_at: string
@@ -500,6 +561,7 @@ export type Database = {
         }
         Insert: {
           activo?: boolean
+          almacen_operativo_id?: string | null
           apellidos?: string | null
           celular?: string | null
           created_at?: string
@@ -511,6 +573,7 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          almacen_operativo_id?: string | null
           apellidos?: string | null
           celular?: string | null
           created_at?: string
@@ -521,6 +584,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_almacen_operativo_id_fkey"
+            columns: ["almacen_operativo_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "profiles_role_id_fkey"
             columns: ["role_id"]
@@ -654,6 +724,108 @@ export type Database = {
           valor?: string
         }
         Relationships: []
+      }
+      traslados: {
+        Row: {
+          almacen_destino_id: string
+          almacen_origen_id: string
+          alquiler_id: string | null
+          created_at: string
+          disfraz_id: string
+          estado: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado: string | null
+          fecha_limite: string
+          fecha_recepcion: string | null
+          fecha_solicitud: string
+          id: string
+          motivo: string | null
+          notas: string | null
+          prioridad: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por: string | null
+          solicitado_por: string
+          trasladado_por: string | null
+          ubicacion_destino_final_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          almacen_destino_id: string
+          almacen_origen_id: string
+          alquiler_id?: string | null
+          created_at?: string
+          disfraz_id: string
+          estado?: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado?: string | null
+          fecha_limite: string
+          fecha_recepcion?: string | null
+          fecha_solicitud?: string
+          id?: string
+          motivo?: string | null
+          notas?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por?: string | null
+          solicitado_por: string
+          trasladado_por?: string | null
+          ubicacion_destino_final_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          almacen_destino_id?: string
+          almacen_origen_id?: string
+          alquiler_id?: string | null
+          created_at?: string
+          disfraz_id?: string
+          estado?: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado?: string | null
+          fecha_limite?: string
+          fecha_recepcion?: string | null
+          fecha_solicitud?: string
+          id?: string
+          motivo?: string | null
+          notas?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por?: string | null
+          solicitado_por?: string
+          trasladado_por?: string | null
+          ubicacion_destino_final_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traslados_almacen_destino_id_fkey"
+            columns: ["almacen_destino_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslados_almacen_origen_id_fkey"
+            columns: ["almacen_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslados_alquiler_id_fkey"
+            columns: ["alquiler_id"]
+            isOneToOne: false
+            referencedRelation: "alquileres"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslados_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traslados_ubicacion_destino_final_id_fkey"
+            columns: ["ubicacion_destino_final_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ubicaciones: {
         Row: {
@@ -838,6 +1010,11 @@ export type Database = {
         | "aplicacion_accesorios"
         | "decoracion"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
+      traslado_estado:
+        | "pendiente"
+        | "en_transito"
+        | "recepcionado"
+        | "cancelado"
       ubicacion_tipo:
         | "almacen"
         | "piso"
@@ -1040,6 +1217,12 @@ export const Constants = {
         "decoracion",
       ],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
+      traslado_estado: [
+        "pendiente",
+        "en_transito",
+        "recepcionado",
+        "cancelado",
+      ],
       ubicacion_tipo: [
         "almacen",
         "piso",

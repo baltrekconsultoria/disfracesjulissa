@@ -1,6 +1,6 @@
 import {
   Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
-  Wrench, QrCode, Building2, Users, LogOut, Activity,
+  Wrench, QrCode, Building2, Users, LogOut, Activity, ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -15,6 +15,7 @@ interface NavItem {
   href: string;
   disabled: boolean;
   module?: ModuleKey;
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -23,6 +24,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: Package, label: "Inventario", href: "/", disabled: false, module: "inventario" },
   { icon: Building2, label: "Ubicaciones", href: "/ubicaciones", disabled: false, module: "ubicaciones" },
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },
+  { icon: ListChecks, label: "Catálogos", href: "/catalogos", disabled: false, adminOnly: true },
   { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false, module: "movimientos" },
   { icon: ClipboardCheck, label: "Recepción", href: "/recepcion", disabled: false, module: "recepcion" },
   { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false, module: "lavanderia" },
@@ -34,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { profile, isAdmin, signOut } = useAuth();
   const { canAccess, loading } = usePermissions();
 
   const handleSignOut = async () => {
@@ -44,6 +46,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (item.disabled) return true;
+    if (item.adminOnly) return isAdmin;
     if (!item.module) return true;
     if (loading) return false;
     return canAccess(item.module);

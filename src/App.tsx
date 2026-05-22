@@ -14,6 +14,7 @@ import Recepcion from "./pages/Recepcion";
 import Lavanderia from "./pages/Lavanderia";
 import Taller from "./pages/Taller";
 import Trazabilidad from "./pages/Trazabilidad";
+import Catalogos from "./pages/Catalogos";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
@@ -44,6 +45,7 @@ const App = () => (
           <Route path="/lavanderia" element={<ProtectedRoute requiredModule="lavanderia"><Lavanderia /></ProtectedRoute>} />
           <Route path="/taller" element={<ProtectedRoute requiredModule="taller"><Taller /></ProtectedRoute>} />
           <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />
+          <Route path="/catalogos" element={<ProtectedRoute><Catalogos /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

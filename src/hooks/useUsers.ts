@@ -12,6 +12,7 @@ export interface UserRow {
   role: string;
   role_id: string | null;
   role_nombre: string | null;
+  almacen_operativo_id: string | null;
   permission_ids: string[];
 }
 
@@ -44,7 +45,8 @@ export function useUsers() {
           activo: p.activo,
           role: r?.role ?? "usuario",
           role_id: p.role_id ?? null,
-          role_nombre: null, // will be enriched in the UI if needed
+          role_nombre: null,
+          almacen_operativo_id: p.almacen_operativo_id ?? null,
           permission_ids: perms,
         };
       });

@@ -28,6 +28,10 @@ import {
   useUpdateUser,
   type UserRow,
 } from "@/hooks/useUsers";
+import { useUbicaciones } from "@/hooks/useUbicaciones";
+import { getAlmacenesRaiz } from "@/lib/almacenes";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface Props {
   open: boolean;
@@ -38,6 +42,8 @@ interface Props {
 export default function UserForm({ open, onOpenChange, editUser }: Props) {
   const { data: roles = [] } = useRoles();
   const { data: allPermissions = [] } = usePermissionsCatalog();
+  const { data: ubicaciones = [] } = useUbicaciones();
+  const almacenes = getAlmacenesRaiz(ubicaciones);
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
 
@@ -47,6 +53,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
   const [celular, setCelular] = useState("");
   const [password, setPassword] = useState("");
   const [roleId, setRoleId] = useState<string>("");
+  const [almacenOperativoId, setAlmacenOperativoId] = useState<string>("");
   const [permissionIds, setPermissionIds] = useState<string[]>([]);
   const [useCustomPerms, setUseCustomPerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -57,7 +64,6 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
   // Initialize form when editing
   useEffect(() => {
     if (editUser) {
-      // Split nombre_completo for backwards compat
       const parts = editUser.nombre_completo?.split(" ") ?? [];
       setNombres(editUser.apellidos ? editUser.nombre_completo.replace(` ${editUser.apellidos}`, "") : parts[0] || "");
       setApellidos(editUser.apellidos || parts.slice(1).join(" ") || "");
@@ -65,6 +71,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
       setCelular(editUser.celular || "");
       setPassword("");
       setRoleId(editUser.role_id || "");
+      setAlmacenOperativoId((editUser as any).almacen_operativo_id || "");
       const hasCustom = editUser.permission_ids.length > 0;
       setUseCustomPerms(hasCustom);
       setPermissionIds(hasCustom ? editUser.permission_ids : []);
@@ -75,6 +82,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
       setCelular("");
       setPassword("");
       setRoleId("");
+      setAlmacenOperativoId("");
       setPermissionIds([]);
       setUseCustomPerms(false);
     }
@@ -90,6 +98,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
   const effectivePermIds = useCustomPerms ? permissionIds : rolePermIds;
 
   const handleSubmit = async () => {
+    let targetUserId = editUser?.id;
     if (editUser) {
       await updateMutation.mutateAsync({
         user_id: editUser.id,
@@ -101,7 +110,7 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
         ...(password ? { password } : {}),
       });
     } else {
-      await createMutation.mutateAsync({
+      const created: any = await createMutation.mutateAsync({
         dni,
         nombres,
         apellidos,
@@ -110,7 +119,18 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
         role_id: roleId,
         permission_ids: useCustomPerms ? permissionIds : [],
       });
+      targetUserId = created?.user_id ?? created?.id ?? created?.user?.id;
     }
+
+    // Persist almacén operativo directly on profiles (admin RLS allows it)
+    if (targetUserId) {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ almacen_operativo_id: almacenOperativoId || null } as any)
+        .eq("id", targetUserId);
+      if (error) toast.error("Almacén operativo: " + error.message);
+    }
+
     onOpenChange(false);
   };
 
@@ -216,6 +236,27 @@ export default function UserForm({ open, onOpenChange, editUser }: Props) {
                   <SelectItem key={r.id} value={r.id}>
                     {r.nombre}
                   </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Separator />
+
+          {/* Almacén operativo */}
+          <div>
+            <h3 className="text-sm font-semibold text-foreground mb-1">Almacén operativo</h3>
+            <p className="text-xs text-muted-foreground mb-3">
+              Almacén físico donde opera el usuario. Obligatorio para generar contratos y traslados.
+            </p>
+            <Select value={almacenOperativoId || "none"} onValueChange={(v) => setAlmacenOperativoId(v === "none" ? "" : v)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Sin asignar" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin asignar</SelectItem>
+                {almacenes.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>{a.nombre}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

@@ -15,24 +15,20 @@ interface Props {
 
 export default function TaxonomiaFormDialog({ open, onOpenChange, tipo, parent, editing }: Props) {
   const [valor, setValor] = useState("");
-  const [orden, setOrden] = useState<number>(0);
   const createMut = useCreateTaxonomia();
   const updateMut = useUpdateTaxonomia();
 
   useEffect(() => {
-    if (open) {
-      setValor(editing?.valor ?? "");
-      setOrden(editing?.orden ?? 0);
-    }
+    if (open) setValor(editing?.valor ?? "");
   }, [open, editing]);
 
   const handleSave = async () => {
     const v = valor.trim();
     if (!v) return;
     if (editing) {
-      await updateMut.mutateAsync({ id: editing.id, valor: v, orden });
+      await updateMut.mutateAsync({ id: editing.id, valor: v });
     } else {
-      await createMut.mutateAsync({ tipo, valor: v, parent_valor: parent ?? null, orden });
+      await createMut.mutateAsync({ tipo, valor: v, parent_valor: parent ?? null });
     }
     onOpenChange(false);
   };
@@ -50,19 +46,13 @@ export default function TaxonomiaFormDialog({ open, onOpenChange, tipo, parent, 
               id="valor"
               value={valor}
               onChange={(e) => setValor(e.target.value.toUpperCase())}
+              onKeyDown={(e) => { if (e.key === "Enter") handleSave(); }}
               placeholder="Ej: NUEVA CATEGORÍA"
               autoFocus
             />
-            <p className="text-xs text-muted-foreground">Se guardará en mayúsculas.</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="orden">Orden</Label>
-            <Input
-              id="orden"
-              type="number"
-              value={orden}
-              onChange={(e) => setOrden(parseInt(e.target.value || "0", 10))}
-            />
+            <p className="text-xs text-muted-foreground">
+              Se guardará en mayúsculas. El orden se asigna automáticamente.
+            </p>
           </div>
         </div>
         <DialogFooter>

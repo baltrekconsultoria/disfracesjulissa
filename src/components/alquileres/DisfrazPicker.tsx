@@ -33,9 +33,9 @@ export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
     queryFn: async () => {
       let q = supabase
         .from("disfraces")
-        .select("id, sku, nombre, talla, ubicacion_id, imagen_url, condicion_general")
+        .select("id, sku, nombre, talla, ubicacion_id, imagen_url, condicion_general, estado_alquiler")
         .eq("activo", true)
-        .eq("estado_alquiler", "disponible")
+        .in("estado_alquiler", ["disponible", "nuevo"])
         .limit(50);
       if (debounced) {
         q = q.or(`sku.ilike.%${debounced}%,nombre.ilike.%${debounced}%`);
@@ -107,7 +107,10 @@ export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
                     </p>
                   </div>
                 </div>
-                <div className="shrink-0">
+                <div className="shrink-0 flex flex-col items-end gap-1">
+                  {d.estado_alquiler === "nuevo" && (
+                    <Badge variant="outline" className="border-info text-info">Nuevo</Badge>
+                  )}
                   {requiereTraslado ? (
                     <Badge variant="outline" className="border-warning text-warning gap-1">
                       <AlertTriangle className="h-3 w-3" /> Traslado

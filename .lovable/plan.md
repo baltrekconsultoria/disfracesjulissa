@@ -1,21 +1,21 @@
-## Plan: permitir alquilar disfraces en estado `nuevo`
+## Problema
+Al crear cliente/alquiler aparece: `new row violates row-level security policy for table audit_log`.
 
-### Problema
-DJ-000604 tiene `estado_alquiler = 'nuevo'` y el wizard de alquiler solo lista los `disponible`, por eso no aparece.
+Las funciones de auditoría que insertan en `public.audit_log` no son `SECURITY DEFINER`, así que corren como el usuario autenticado. La tabla `audit_log` solo tiene política `SELECT` para admins y **ninguna** política de `INSERT`, por lo que cualquier insert hecho por un usuario no-admin es bloqueado por RLS.
 
-### Cambios
+## Solución (1 migración SQL)
+Recrear las 7 funciones de trigger de auditoría con `SECURITY DEFINER` (manteniendo cuerpo idéntico y `SET search_path = public`):
 
-**1. `src/components/alquileres/DisfrazPicker.tsx`**
-- Cambiar el filtro `.eq("estado_alquiler", "disponible")` por `.in("estado_alquiler", ["disponible", "nuevo"])`.
-- Mostrar un pequeño badge "Nuevo" cuando el disfraz venga en ese estado, para que el operador lo identifique.
+- `fn_audit_trigger` (clientes, ubicaciones, disfraces, qrcodes, profiles según uso genérico)
+- `fn_audit_alquileres_trigger`
+- `fn_audit_piezas_trigger`
+- `fn_audit_movimientos_trigger`
+- `fn_audit_ordenes_lavanderia_trigger`
+- `fn_audit_ordenes_taller_trigger`
+- `fn_audit_traslados_trigger`
 
-**2. Validación en BD — `fn_validate_alquiler_disponible`**
-- Hoy lanza excepción si `estado_alquiler <> 'disponible'`. Actualizar para aceptar también `'nuevo'`:
-  `IF v_disfraz.estado_alquiler NOT IN ('disponible','nuevo') THEN RAISE …`
-- Sin este cambio el insert fallaría aunque el picker lo muestre.
+Esto permite que el insert en `audit_log` se ejecute con privilegios del owner del schema, saltando RLS de forma controlada (el insert solo ocurre desde un trigger, no es invocable desde la API REST).
 
-**3. Memoria del proyecto**
-- Actualizar `mem://business-rules/costume-lifecycle` para reflejar que un disfraz `nuevo` puede alquilarse directamente sin pasar obligatoriamente por Lavandería/Inspección.
-
-### Fuera de alcance
-No se toca el trigger `sync_alquiler_to_disfraz` (ya pone el disfraz en `alquilado` al crear el contrato, así que el ciclo posterior sigue funcionando: al devolver pasará por Recepción → Lavandería → Disponible).
+## Fuera de alcance
+- No se cambia la política RLS de `audit_log` (sigue siendo SELECT-only para admins).
+- No se tocan otras funciones SECURITY DEFINER existentes ni el flujo del wizard.

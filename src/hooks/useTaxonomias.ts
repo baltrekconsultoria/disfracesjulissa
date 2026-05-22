@@ -122,7 +122,7 @@ export function useCreateTaxonomia() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["taxonomias"] });
+      qc.invalidateQueries({ queryKey: ["taxonomias"], refetchType: "active" });
       toast.success("Valor agregado");
     },
     onError: (e: any) => {
@@ -148,7 +148,7 @@ export function useUpdateTaxonomia() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["taxonomias"] });
+      qc.invalidateQueries({ queryKey: ["taxonomias"], refetchType: "active" });
       toast.success("Actualizado");
     },
     onError: (e: any) => {
@@ -166,7 +166,7 @@ export function useToggleTaxonomia() {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["taxonomias"] });
+      qc.invalidateQueries({ queryKey: ["taxonomias"], refetchType: "active" });
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
@@ -181,7 +181,7 @@ export function useDeleteTaxonomia() {
       return data as { deleted: boolean; count: number; reason?: string };
     },
     onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ["taxonomias"] });
+      qc.invalidateQueries({ queryKey: ["taxonomias"], refetchType: "active" });
       if (res.deleted) {
         toast.success("Valor eliminado");
       } else {

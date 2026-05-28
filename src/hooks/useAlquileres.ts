@@ -123,7 +123,23 @@ export function useAlquileres(params: AlquilerFetchParams) {
         .range(from, to);
 
       if (error) throw error;
-      return { data: data as Alquiler[], count: count ?? 0 };
+
+      // Fetch linked traslados in a second query (avoids FK embed ambiguity)
+      const rows = (data ?? []) as any[];
+      const trasladoIds = Array.from(
+        new Set(rows.map((r) => r.traslado_id).filter(Boolean))
+      ) as string[];
+      let trMap: Record<string, any> = {};
+      if (trasladoIds.length > 0) {
+        const { data: trs } = await supabase
+          .from("traslados")
+          .select("id, estado, fecha_limite, almacen_origen_id, almacen_destino_id")
+          .in("id", trasladoIds);
+        (trs ?? []).forEach((t: any) => (trMap[t.id] = t));
+      }
+      const enriched = rows.map((r) => ({ ...r, traslado: r.traslado_id ? trMap[r.traslado_id] ?? null : null }));
+
+      return { data: enriched as unknown as Alquiler[], count: count ?? 0 };
     },
     placeholderData: (prev) => prev,
   });

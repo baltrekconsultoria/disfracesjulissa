@@ -271,13 +271,14 @@ Deno.serve(async (req) => {
     });
 
     // Movimientos por día (consulta directa a la tabla)
-    const { data: movRows } = await admin
-      .from("movimientos")
-      .select("created_at")
-      .gte("created_at", fromIso)
-      .lte("created_at", toIso)
-      .neq("user_id", excl)
-      .limit(50000);
+    const { data: movRows } = await applyExcl(
+      admin
+        .from("movimientos")
+        .select("created_at")
+        .gte("created_at", fromIso)
+        .lte("created_at", toIso)
+        .limit(50000),
+    );
     const movMap = new Map<string, number>();
     (movRows ?? []).forEach((m: any) => {
       const k = dayKey(m.created_at);

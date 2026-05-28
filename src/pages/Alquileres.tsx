@@ -97,6 +97,8 @@ export default function Alquileres() {
                   <TableHead className="text-right">A cuenta</TableHead>
                   <TableHead className="text-right">Resta</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+
                 </TableRow>
               </TableHeader>
               <TableBody>

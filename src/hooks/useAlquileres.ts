@@ -153,7 +153,7 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, talla, ubicacion_id), clientes(nombre, dni, telefono, direccion)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion)"
         )
         .eq("id", id!)
         .single();

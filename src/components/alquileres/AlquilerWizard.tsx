@@ -230,12 +230,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     } catch { /* toast handled in hook */ }
   };
 
+  const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
+
   const handleConfirmFinalize = async () => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,
+        keep_timestamp: isEdit,
         cliente: {
           id: cliente.id,
           nombre: cliente.nombre,
@@ -261,9 +264,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirm = isFinalize ? handleConfirmFinalize : handleConfirmCreate;
   const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
 
-  const title = isFinalize
-    ? `Generar contrato definitivo — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
-    : `Nuevo contrato de alquiler — Paso ${step} de 4`;
+  const title = isEdit
+    ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
+    : isFinalize
+      ? `Generar contrato definitivo — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
+      : `Nuevo contrato de alquiler — Paso ${step} de 4`;
+
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>

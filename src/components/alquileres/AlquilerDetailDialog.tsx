@@ -15,7 +15,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
 }
-}
 
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixed(2)}`);

@@ -21,6 +21,7 @@ export type Database = {
           almacen_destino_id: string | null
           almacen_origen_id: string | null
           cliente_id: string
+          contrato_generado_at: string | null
           created_at: string
           detalles: string | null
           disfraz_id: string
@@ -49,6 +50,7 @@ export type Database = {
           almacen_destino_id?: string | null
           almacen_origen_id?: string | null
           cliente_id: string
+          contrato_generado_at?: string | null
           created_at?: string
           detalles?: string | null
           disfraz_id: string
@@ -77,6 +79,7 @@ export type Database = {
           almacen_destino_id?: string | null
           almacen_origen_id?: string | null
           cliente_id?: string
+          contrato_generado_at?: string | null
           created_at?: string
           detalles?: string | null
           disfraz_id?: string

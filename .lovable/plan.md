@@ -1,80 +1,48 @@
-## Diagnóstico
-
-Verifiqué DJ-000602 en la base de datos:
-
-- Contrato **000169** → `estado = activo`
-- Traslado interno → `estado = recepcionado`
-- Disfraz → `estado_alquiler = alquilado`
-
-El flujo de datos **ya funciona**: cuando recepcionas el traslado, el trigger `fn_traslado_aplicar_recepcion` activa el alquiler automáticamente (`reservado → activo`). El problema es de **UI** y de **documento generado**:
-
-1. Hoy el wizard de alquiler genera **siempre el mismo PDF de contrato definitivo**, incluso cuando el disfraz aún debe trasladarse y el cliente no se lo lleva.
-2. La página `/alquileres` es una tabla de solo lectura — no hay botón para ver el detalle ni reimprimir.
-
-La devolución se mantiene en **Recepción** (sin cambios).
-
 ## Objetivo
 
-Diferenciar dos momentos del ciclo y darle a Alquileres las acciones que faltan:
+Cuando un alquiler que requiere traslado ya tiene el inventario recibido y está **"Pendiente de generar contrato"**, abrir un flujo de edición/revisión **idéntico al wizard de "Nuevo contrato"** (mismos pasos, mismos campos, misma UX) para poder ajustar cualquier dato antes de sellar el contrato e imprimir el PDF.
 
-1. **Reserva con traslado interno** → al crear el contrato, generar una **Proforma simple** (no es contrato firmable, es un comprobante interno de reserva).
-2. **Entrega al cliente** → cuando el disfraz ya está en el almacén operativo y el cliente viene a recoger, generar el **Contrato definitivo** (el PDF actual de `ContractPDF.ts`).
-3. **Acciones por fila en Alquileres** → ver detalle e imprimir una copia cuando se necesite.
+Solo aplica a alquileres con `requiere_traslado = true` y `contrato_generado_at IS NULL` (los directos siguen sellándose automáticamente al crearse).
 
-## Cambios propuestos (solo frontend)
+## Cambios
 
-### 1. `src/components/alquileres/ContractPDF.ts` — dos documentos
+### 1. `src/components/alquileres/AlquilerWizard.tsx` (refactor a modo dual)
 
-Mantener el contrato actual y agregar la proforma:
+Agregar soporte para **modo "finalizar"** además del modo "crear":
 
-- **`generarContratoPDF(...)`** (ya existe) — contrato definitivo, sin cambios.
-- **`generarProformaPDF(...)`** (nuevo) — documento simple, una página, claramente marcado:
-  - Título: **"PROFORMA DE RESERVA"** + marca de agua o banda "NO ES CONTRATO".
-  - Datos: nº de reserva (= `numero_contrato`), cliente, garantía declarada, disfraz (SKU + nombre + talla), fechas tentativas recoge/devuelve, total/a cuenta/resta, almacén origen, almacén destino, fecha límite de traslado.
-  - Nota explícita: *"Este documento confirma la reserva. El contrato definitivo se firma al momento de entregar el disfraz al cliente."*
-- **`generarContratoPDFFromAlquiler(alquiler)`** (nuevo helper) — arma el payload desde el registro de BD para que el wizard y el botón de reimpresión usen la misma fuente.
+- Nueva prop opcional `alquiler?: Alquiler` — cuando se pasa, el wizard entra en modo edición/finalización.
+- Al abrir con `alquiler`:
+  - Precargar `disfraz` desde `alquiler.disfraces` + `alquiler.disfraz_id` (bloqueado, no editable: ya está reservado y trasladado).
+  - Precargar `cliente` desde `alquiler.clientes` + `alquiler.cliente_id` (editable: permite cambiar datos del cliente).
+  - Precargar `form` con todos los campos del alquiler (fechas, montos, garantía, actividad, detalles, notas).
+  - Saltar directamente al **Paso 2** (Cliente) — el Paso 1 (disfraz) queda en modo solo lectura/resumen ya que el ítem ya fue trasladado.
+  - Ocultar la sección de "traslado" del Paso 1 (ya no aplica, ya llegó).
+- Al confirmar en el último paso:
+  - Si es modo crear → `useCreateAlquiler` (comportamiento actual).
+  - Si es modo finalizar → `useGenerarContrato` con todos los campos editados + actualización del cliente, luego `generarContratoPDFFromAlquiler(updated)`.
+- Cambiar título del diálogo según modo: "Nuevo contrato" vs `"Generar contrato definitivo — N° {numero_contrato}"`.
+- Botón final: "Generar contrato" vs "Generar e imprimir contrato".
 
-### 2. `src/components/alquileres/AlquilerWizard.tsx` — elegir PDF según flujo
+### 2. `src/pages/Alquileres.tsx`
 
-En `handleConfirm`, después de crear el alquiler:
+- Reemplazar el uso de `GenerarContratoDialog` por `AlquilerWizard` pasándole la prop `alquiler` cuando se hace clic en "Generar contrato" desde el detalle o desde la fila pendiente.
+- Estado nuevo: `finalizarAlquiler: Alquiler | null` que controla la apertura del wizard en modo finalización.
 
-- Si `disfraz.requiere_traslado === true` → llamar a `generarProformaPDF(...)`.
-- Si no → llamar a `generarContratoPDF(...)` (comportamiento actual).
+### 3. `src/components/alquileres/AlquilerDetailDialog.tsx`
 
-Actualizar el texto del paso 4 (resumen) y el botón final para reflejar qué documento se descargará ("Generar reserva y proforma" vs "Generar contrato y PDF").
+- El botón "Generar contrato" en lugar de abrir `GenerarContratoDialog` dispara un callback `onFinalizar(alquiler)` al padre, que abre el wizard en modo finalización.
 
-### 3. `src/pages/Alquileres.tsx` — columna de acciones
+### 4. `src/components/alquileres/GenerarContratoDialog.tsx`
 
-Nueva columna "Acciones" con `DropdownMenu` por fila:
+- Eliminar (ya no se usa). La lógica equivalente vive ahora dentro del wizard.
 
-- **Ver detalle** → abre `AlquilerDetailDialog`.
-- **Imprimir copia** → según el estado del alquiler y del traslado vinculado:
-  - Si `requiere_traslado` y el traslado aún no está `recepcionado` → reimprime **Proforma**.
-  - En cualquier otro caso → reimprime **Contrato definitivo**.
+### 5. Hook `useGenerarContrato` (sin cambios funcionales)
 
-Las acciones de escritura quedan ocultas para usuarios sin `usePermissions("alquileres", "write")`.
+- Sigue siendo el mutation usado en modo finalización; ya acepta todos los campos necesarios (cliente, fechas, montos, garantía, actividad, detalles, notas).
 
-### 4. `src/components/alquileres/AlquilerDetailDialog.tsx` (nuevo)
+## Resultado para el usuario
 
-- Recibe `alquilerId`, usa `useAlquiler(id)` (ya existe en `useAlquileres.ts`).
-- Muestra: nº contrato, cliente (nombre, DNI, teléfono, dirección), garantía (tipo + documento), disfraz (SKU, nombre, talla), fechas recoge/devuelve, total/a cuenta/resta, almacén origen/destino, badge de traslado y su estado (`pendiente / en_transito / recepcionado`), actividad, detalles, notas.
-- Botones:
-  - **Imprimir proforma** (visible solo si la entrega aún no se concreta).
-  - **Imprimir contrato** (visible cuando el disfraz ya está en el almacén destino o el alquiler ya pasó por `activo`).
-  - **Cerrar**.
-
-### 5. Ajuste menor en `useAlquileres.ts` (hook `useAlquiler`)
-
-Extender el `select` para traer también `traslados!alquileres_traslado_id_fkey(estado, almacen_destino_id)` y poder decidir en el diálogo qué botón mostrar sin consultas extra.
-
-## Fuera de alcance
-
-- Devolución / cierre del contrato → se mantiene en **Recepción**.
-- No se tocan triggers, RLS ni la lógica de creación de alquileres/traslados.
-- No se cambian los módulos Recepción, Traslados ni Lavandería.
-- No se agregan estados nuevos al alquiler — la diferencia "proforma vs contrato" se basa solo en `requiere_traslado` + estado del traslado.
-
-## Resultado esperado para DJ-000602 (contrato 000169)
-
-- Como el traslado ya está `recepcionado` y el alquiler `activo`, en `/alquileres` aparecerá la acción **Imprimir contrato** lista para el momento en que el cliente venga a recoger.
-- Para futuros alquileres con traslado interno: al crear la reserva se descarga la **Proforma**, y el **Contrato definitivo** se imprime desde Alquileres al momento de la entrega.
+- En la lista de Alquileres, los contratos con badge **"Pendiente de generar contrato"** al hacer clic en "Generar contrato" abren la **misma interfaz de wizard** que un nuevo alquiler, con todos los datos prellenados.
+- El usuario puede recorrer los pasos, ajustar cliente, fechas, montos, garantía, actividad y detalles.
+- Al confirmar en el último paso, se sella `contrato_generado_at`, se actualizan los datos y se descarga el PDF definitivo.
+- Los alquileres directos (sin traslado) siguen comportándose como hoy: contrato sellado e impreso al momento de creación.

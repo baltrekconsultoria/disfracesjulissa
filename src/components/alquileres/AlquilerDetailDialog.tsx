@@ -1,28 +1,29 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { FileSignature, FileText, Printer, Truck } from "lucide-react";
-import { useAlquiler } from "@/hooks/useAlquileres";
+import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
-import GenerarContratoDialog from "./GenerarContratoDialog";
 import { format } from "date-fns";
 
 interface Props {
   alquilerId: string | null;
   open: boolean;
   onClose: () => void;
+  onFinalizar?: (alquiler: Alquiler) => void;
 }
+
 
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixed(2)}`);
 
-export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Props) {
+export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
-  const [generarOpen, setGenerarOpen] = useState(false);
+
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -172,7 +173,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
             </Button>
           )}
           {modo === "pendiente" && (
-            <Button onClick={() => setGenerarOpen(true)}>
+            <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)}>
               <FileSignature className="h-4 w-4 mr-2" /> Generar contrato
             </Button>
           )}
@@ -184,12 +185,6 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
-
-      <GenerarContratoDialog
-        alquiler={alquiler ?? null}
-        open={generarOpen}
-        onClose={() => setGenerarOpen(false)}
-      />
     </Dialog>
   );
 }

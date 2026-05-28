@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,21 +7,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText } from "lucide-react";
+import { AlertTriangle, FileText, Lock } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquiler, type GarantiaTipo } from "@/hooks/useAlquileres";
+import { useCreateAlquiler, useGenerarContrato, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
-import { findAlmacenRoot } from "@/lib/almacenes";
 import { useParametroNumero } from "@/hooks/useParametros";
-import { generarContratoPDF, generarProformaPDF } from "./ContractPDF";
+import { generarContratoPDF, generarProformaPDF, generarContratoPDFFromAlquiler } from "./ContractPDF";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** When provided, the wizard runs in "finalize" mode: precharges all fields,
+   *  locks the disfraz selection and seals the contract via useGenerarContrato. */
+  alquiler?: Alquiler | null;
 }
 
 type Step = 1 | 2 | 3 | 4;
@@ -37,11 +39,16 @@ interface DisfrazSel {
   requiere_traslado: boolean;
 }
 
-export default function AlquilerWizard({ open, onClose }: Props) {
+const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+
+export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 2);
   const createAlquiler = useCreateAlquiler();
+  const generarContrato = useGenerarContrato();
+
+  const isFinalize = !!alquiler;
 
   const [step, setStep] = useState<Step>(1);
   const [disfraz, setDisfraz] = useState<DisfrazSel | null>(null);
@@ -64,11 +71,49 @@ export default function AlquilerWizard({ open, onClose }: Props) {
     [ubicaciones, almacenOperativoId]
   );
 
+  // Preload state when running in finalize mode
+  useEffect(() => {
+    if (!open || !alquiler) return;
+    const d = alquiler.disfraces;
+    setDisfraz({
+      id: alquiler.disfraz_id,
+      sku: d?.sku ?? "",
+      nombre: d?.nombre ?? "",
+      talla: d?.talla ?? null,
+      ubicacion_id: d?.ubicacion_id ?? null,
+      almacen_id: alquiler.almacen_origen_id ?? null,
+      almacen_nombre: null,
+      requiere_traslado: alquiler.requiere_traslado,
+    });
+    setCliente({
+      id: alquiler.cliente_id,
+      nombre: alquiler.clientes?.nombre ?? "",
+      dni: alquiler.clientes?.dni ?? null,
+      telefono: alquiler.clientes?.telefono ?? null,
+      direccion: alquiler.clientes?.direccion ?? null,
+      email: null,
+      notas: null,
+      activo: true,
+    } as Cliente);
+    setForm({
+      actividad: alquiler.actividad ?? "",
+      detalles: alquiler.detalles ?? "",
+      fecha_recoge: toInputDate(alquiler.fecha_recoge),
+      fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
+      total: alquiler.total?.toString() ?? "",
+      a_cuenta: alquiler.a_cuenta?.toString() ?? "",
+      garantia_tipo: (alquiler.garantia_tipo ?? "dni") as GarantiaTipo,
+      garantia_doc: alquiler.garantia_doc ?? "",
+      notas: alquiler.notas ?? "",
+    });
+    setStep(2); // skip disfraz picker
+  }, [open, alquiler]);
+
   const minFechaRecoge = useMemo(() => {
     const d = new Date();
-    if (disfraz?.requiere_traslado) d.setDate(d.getDate() + bufferDias);
+    if (!isFinalize && disfraz?.requiere_traslado) d.setDate(d.getDate() + bufferDias);
     return d.toISOString().slice(0, 10);
-  }, [disfraz, bufferDias]);
+  }, [disfraz, bufferDias, isFinalize]);
 
   const reset = () => {
     setStep(1);
@@ -94,7 +139,7 @@ export default function AlquilerWizard({ open, onClose }: Props) {
     !!form.garantia_doc.trim() &&
     aCuenta <= total;
 
-  if (!almacenOperativoId) {
+  if (!isFinalize && !almacenOperativoId) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent>
@@ -113,7 +158,7 @@ export default function AlquilerWizard({ open, onClose }: Props) {
     );
   }
 
-  const handleConfirm = async () => {
+  const handleConfirmCreate = async () => {
     if (!disfraz || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
@@ -178,10 +223,44 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         generarContratoPDF({ ...baseData, notas_traslado: null });
       }
 
-
       handleClose();
     } catch { /* toast handled in hook */ }
   };
+
+  const handleConfirmFinalize = async () => {
+    if (!alquiler || !cliente) return;
+    if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    try {
+      const updated = await generarContrato.mutateAsync({
+        id: alquiler.id,
+        cliente: {
+          id: cliente.id,
+          nombre: cliente.nombre,
+          dni: cliente.dni,
+          telefono: cliente.telefono,
+          direccion: cliente.direccion,
+        },
+        fecha_recoge: new Date(form.fecha_recoge).toISOString(),
+        fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
+        total: total || null,
+        a_cuenta: aCuenta || null,
+        garantia_tipo: form.garantia_tipo,
+        garantia_doc: form.garantia_doc.trim().toUpperCase() || null,
+        actividad: form.actividad.toUpperCase() || null,
+        detalles: form.detalles.toUpperCase() || null,
+        notas: form.notas || null,
+      });
+      generarContratoPDFFromAlquiler(updated);
+      handleClose();
+    } catch { /* toast handled in hook */ }
+  };
+
+  const handleConfirm = isFinalize ? handleConfirmFinalize : handleConfirmCreate;
+  const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
+
+  const title = isFinalize
+    ? `Generar contrato definitivo — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
+    : `Nuevo contrato de alquiler — Paso ${step} de 4`;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -189,7 +268,7 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
-            Nuevo contrato de alquiler — Paso {step} de 4
+            {title}
           </DialogTitle>
         </DialogHeader>
 
@@ -199,7 +278,16 @@ export default function AlquilerWizard({ open, onClose }: Props) {
           ))}
         </div>
 
-        {step === 1 && (
+        {isFinalize && (
+          <Alert>
+            <Lock className="h-4 w-4" />
+            <AlertDescription>
+              Reserva ya trasladada al almacén de entrega. Revisa y ajusta los datos antes de sellar el contrato definitivo.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {step === 1 && !isFinalize && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Selecciona un disfraz disponible. Tu almacén operativo es <b>{almacenOperativo?.nombre ?? "—"}</b>.
@@ -216,21 +304,40 @@ export default function AlquilerWizard({ open, onClose }: Props) {
             {disfraz && (
               <div className="rounded-md border bg-muted/30 p-3 text-sm">
                 <p className="font-medium">{disfraz.nombre}</p>
-                <p className="text-xs text-muted-foreground">{disfraz.sku} · {disfraz.almacen_nombre}</p>
-                {disfraz.requiere_traslado && (
+                <p className="text-xs text-muted-foreground">
+                  {disfraz.sku}{disfraz.talla ? ` · Talla ${disfraz.talla}` : ""}
+                  {disfraz.almacen_nombre ? ` · ${disfraz.almacen_nombre}` : ""}
+                </p>
+                {isFinalize && (
+                  <Badge variant="outline" className="mt-2">
+                    <Lock className="h-3 w-3 mr-1" /> Disfraz bloqueado
+                  </Badge>
+                )}
+                {!isFinalize && disfraz.requiere_traslado && (
                   <Badge variant="outline" className="border-warning text-warning mt-2">
                     Requiere traslado interno
                   </Badge>
                 )}
               </div>
             )}
-            <ClientePicker onSelect={(c) => { setCliente(c); setStep(3); }} />
+            {isFinalize && cliente ? (
+              <div className="rounded-md border p-3 space-y-1 text-sm">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Cliente (editable abajo)</p>
+                <p><b>{cliente.nombre}</b></p>
+                <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)}>
+                  Continuar
+                </Button>
+              </div>
+            ) : (
+              <ClientePicker onSelect={(c) => { setCliente(c); setStep(3); }} />
+            )}
           </div>
         )}
 
         {step === 3 && (
           <div className="space-y-3">
-            {disfraz?.requiere_traslado && (
+            {!isFinalize && disfraz?.requiere_traslado && (
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
@@ -239,6 +346,31 @@ export default function AlquilerWizard({ open, onClose }: Props) {
                 </AlertDescription>
               </Alert>
             )}
+
+            {isFinalize && cliente && (
+              <div className="rounded-md border p-3 space-y-2">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Datos del cliente</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <Label>Nombre</Label>
+                    <Input value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value.toUpperCase() })} />
+                  </div>
+                  <div>
+                    <Label>DNI</Label>
+                    <Input value={cliente.dni ?? ""} onChange={(e) => setCliente({ ...cliente, dni: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Teléfono</Label>
+                    <Input value={cliente.telefono ?? ""} onChange={(e) => setCliente({ ...cliente, telefono: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Dirección</Label>
+                    <Input value={cliente.direccion ?? ""} onChange={(e) => setCliente({ ...cliente, direccion: e.target.value.toUpperCase() })} />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Label>Actividad</Label>
@@ -250,11 +382,11 @@ export default function AlquilerWizard({ open, onClose }: Props) {
               </div>
               <div>
                 <Label>Fecha de recoge *</Label>
-                <Input type="date" min={minFechaRecoge} value={form.fecha_recoge} onChange={(e) => setForm({ ...form, fecha_recoge: e.target.value })} />
+                <Input type="date" min={isFinalize ? undefined : minFechaRecoge} value={form.fecha_recoge} onChange={(e) => setForm({ ...form, fecha_recoge: e.target.value })} />
               </div>
               <div>
                 <Label>Fecha de devolución *</Label>
-                <Input type="date" min={form.fecha_recoge || minFechaRecoge} value={form.fecha_devuelve} onChange={(e) => setForm({ ...form, fecha_devuelve: e.target.value })} />
+                <Input type="date" min={form.fecha_recoge || (isFinalize ? undefined : minFechaRecoge)} value={form.fecha_devuelve} onChange={(e) => setForm({ ...form, fecha_devuelve: e.target.value })} />
               </div>
               <div>
                 <Label>Total (S/)</Label>
@@ -299,31 +431,36 @@ export default function AlquilerWizard({ open, onClose }: Props) {
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>
-              {disfraz.requiere_traslado && (
+              {!isFinalize && disfraz.requiere_traslado && (
                 <p className="text-warning"><b>⚠ Traslado interno</b> desde {disfraz.almacen_nombre} → {almacenOperativo?.nombre}</p>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {disfraz.requiere_traslado
-                ? "Al confirmar se generará el N° de reserva, se solicitará el traslado interno y se descargará una PROFORMA de reserva. El contrato definitivo se imprime al entregar el disfraz al cliente desde el módulo Alquileres."
-                : "Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF del contrato."}
+              {isFinalize
+                ? "Al confirmar se sellará el contrato definitivo, se actualizarán los datos del cliente y se descargará el PDF para que firme."
+                : disfraz.requiere_traslado
+                  ? "Al confirmar se generará el N° de reserva, se solicitará el traslado interno y se descargará una PROFORMA de reserva. El contrato definitivo se imprime al entregar el disfraz al cliente desde el módulo Alquileres."
+                  : "Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF del contrato."}
             </p>
           </div>
         )}
 
         <DialogFooter className="gap-2">
-          {step > 1 && <Button variant="outline" onClick={() => setStep((step - 1) as Step)}>Atrás</Button>}
-          {step === 2 && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
+          {step > (isFinalize ? 2 : 1) && (
+            <Button variant="outline" onClick={() => setStep((step - 1) as Step)}>Atrás</Button>
+          )}
+          {step === 2 && isFinalize && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
           {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
-            <Button onClick={handleConfirm} disabled={createAlquiler.isPending}>
-              {createAlquiler.isPending
+            <Button onClick={handleConfirm} disabled={isPending}>
+              {isPending
                 ? "Generando…"
-                : disfraz?.requiere_traslado
-                  ? "Generar reserva y proforma"
-                  : "Generar contrato y PDF"}
+                : isFinalize
+                  ? "Generar e imprimir contrato"
+                  : disfraz?.requiere_traslado
+                    ? "Generar reserva y proforma"
+                    : "Generar contrato y PDF"}
             </Button>
-
           )}
         </DialogFooter>
       </DialogContent>

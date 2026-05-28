@@ -466,12 +466,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           {step === 4 && (
             <Button onClick={handleConfirm} disabled={isPending}>
               {isPending
-                ? "Generando…"
-                : isFinalize
-                  ? "Generar e imprimir contrato"
-                  : disfraz?.requiere_traslado
-                    ? "Generar reserva y proforma"
-                    : "Generar contrato y PDF"}
+                ? "Guardando…"
+                : isEdit
+                  ? "Guardar y reimprimir contrato"
+                  : isFinalize
+                    ? "Generar e imprimir contrato"
+                    : disfraz?.requiere_traslado
+                      ? "Generar reserva y proforma"
+                      : "Generar contrato y PDF"}
+
             </Button>
           )}
         </DialogFooter>

@@ -177,7 +177,7 @@ Deno.serve(async (req) => {
       .limit(50000);
 
     const audit = (auditRows ?? []).filter(
-      (a: any) => !excludedUserId || a.user_id !== excludedUserId,
+      (a: any) => !a.user_id || !excludedIds.has(a.user_id),
     );
 
     // DAU/WAU/MAU

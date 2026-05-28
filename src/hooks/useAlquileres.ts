@@ -30,12 +30,14 @@ export interface Alquiler {
   almacen_destino_id: string | null;
   requiere_traslado: boolean;
   traslado_id: string | null;
+  contrato_generado_at: string | null;
   notas: string | null;
   user_id: string;
   created_at: string;
   updated_at: string;
-  disfraces?: { sku: string; nombre: string; ubicacion_id: string | null } | null;
+  disfraces?: { sku: string; nombre: string; ubicacion_id?: string | null; talla?: string | null } | null;
   clientes?: { nombre: string; dni: string | null; telefono: string | null; direccion: string | null } | null;
+  traslado?: { id: string; estado: string; fecha_limite: string | null; almacen_origen_id: string | null; almacen_destino_id: string | null } | null;
 }
 
 export interface AlquilerInsert {
@@ -121,7 +123,23 @@ export function useAlquileres(params: AlquilerFetchParams) {
         .range(from, to);
 
       if (error) throw error;
-      return { data: data as Alquiler[], count: count ?? 0 };
+
+      // Fetch linked traslados in a second query (avoids FK embed ambiguity)
+      const rows = (data ?? []) as any[];
+      const trasladoIds = Array.from(
+        new Set(rows.map((r) => r.traslado_id).filter(Boolean))
+      ) as string[];
+      let trMap: Record<string, any> = {};
+      if (trasladoIds.length > 0) {
+        const { data: trs } = await supabase
+          .from("traslados")
+          .select("id, estado, fecha_limite, almacen_origen_id, almacen_destino_id")
+          .in("id", trasladoIds);
+        (trs ?? []).forEach((t: any) => (trMap[t.id] = t));
+      }
+      const enriched = rows.map((r) => ({ ...r, traslado: r.traslado_id ? trMap[r.traslado_id] ?? null : null }));
+
+      return { data: enriched as unknown as Alquiler[], count: count ?? 0 };
     },
     placeholderData: (prev) => prev,
   });
@@ -165,11 +183,13 @@ export function useCreateAlquiler() {
       const requiereTraslado = alquiler.requiere_traslado === true;
       const estadoInicial = requiereTraslado ? "reservado" : "activo";
 
-      // 1. Insert alquiler
+      // 1. Insert alquiler — direct rentals get contrato_generado_at sealed now
       const { traslado, ...payload } = alquiler;
+      const insertPayload: any = { ...payload, estado: estadoInicial };
+      if (!requiereTraslado) insertPayload.contrato_generado_at = new Date().toISOString();
       const { data: created, error } = await supabase
         .from("alquileres")
-        .insert({ ...payload, estado: estadoInicial } as any)
+        .insert(insertPayload)
         .select()
         .single();
       if (error) throw error;
@@ -305,6 +325,70 @@ export function useDevolucionAlquiler() {
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       qc.invalidateQueries({ queryKey: ["piezas"] });
       toast.success("Devolución registrada");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+export interface GenerarContratoPayload {
+  id: string;
+  fecha_recoge?: string | null;
+  fecha_devuelve?: string | null;
+  total?: number | null;
+  a_cuenta?: number | null;
+  garantia_tipo?: GarantiaTipo | null;
+  garantia_doc?: string | null;
+  actividad?: string | null;
+  detalles?: string | null;
+  notas?: string | null;
+  cliente?: {
+    id: string;
+    nombre?: string;
+    dni?: string | null;
+    telefono?: string | null;
+    direccion?: string | null;
+  };
+}
+
+export function useGenerarContrato() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: GenerarContratoPayload) => {
+      if (p.cliente?.id) {
+        const { id: cid, ...c } = p.cliente;
+        const cleaned: any = {};
+        Object.entries(c).forEach(([k, v]) => {
+          if (v !== undefined) cleaned[k] = typeof v === "string" ? v.toUpperCase() : v;
+        });
+        if (Object.keys(cleaned).length > 0) {
+          const { error: cErr } = await supabase.from("clientes").update(cleaned).eq("id", cid);
+          if (cErr) throw cErr;
+        }
+      }
+
+      const update: any = { contrato_generado_at: new Date().toISOString() };
+      const fields: (keyof GenerarContratoPayload)[] = [
+        "fecha_recoge", "fecha_devuelve", "total", "a_cuenta",
+        "garantia_tipo", "garantia_doc", "actividad", "detalles", "notas",
+      ];
+      fields.forEach((f) => {
+        if (p[f] !== undefined) update[f] = p[f];
+      });
+
+      const { data, error } = await supabase
+        .from("alquileres")
+        .update(update)
+        .eq("id", p.id)
+        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .single();
+      if (error) throw error;
+      return data as any;
+    },
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
+      qc.invalidateQueries({ queryKey: ["clientes"] });
+      toast.success("Contrato generado");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

@@ -1,12 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileText, Printer, Truck } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck } from "lucide-react";
 import { useAlquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import GenerarContratoDialog from "./GenerarContratoDialog";
 import { format } from "date-fns";
 
 interface Props {
@@ -21,6 +22,7 @@ const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixe
 export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
+  const [generarOpen, setGenerarOpen] = useState(false);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -28,9 +30,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
   const traslado = (alquiler as any)?.traslado ?? null;
   const requiereTraslado = !!alquiler?.requiere_traslado;
   const trasladoEntregado = !requiereTraslado || traslado?.estado === "recepcionado";
+  const contratoGenerado = !!alquiler?.contrato_generado_at;
 
-  const proformaDisponible = requiereTraslado && !trasladoEntregado;
-  const contratoDisponible = trasladoEntregado;
+  // 3 exclusive modes
+  const modo: "proforma" | "pendiente" | "contrato" = !trasladoEntregado
+    ? "proforma"
+    : !contratoGenerado
+      ? "pendiente"
+      : "contrato";
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),
@@ -79,9 +86,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
         {alquiler && (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className={estadoColor[alquiler.estado]}>
-                {alquiler.estado}
-              </Badge>
+              {modo === "pendiente" ? (
+                <Badge variant="outline" className="bg-info/10 text-info border-info/20">
+                  <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
+                </Badge>
+              ) : (
+                <Badge variant="outline" className={estadoColor[alquiler.estado]}>{alquiler.estado}</Badge>
+              )}
               {requiereTraslado && (
                 <Badge variant="outline" className="border-warning text-warning">
                   <Truck className="h-3 w-3 mr-1" /> Traslado: {traslado?.estado ?? "—"}
@@ -145,27 +156,40 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
 
             <Separator />
             <p className="text-xs text-muted-foreground">
-              {proformaDisponible
-                ? "El disfraz aún está en traslado interno. Por ahora solo se puede imprimir la proforma de reserva."
-                : "El disfraz ya está disponible en el almacén de entrega. Puedes imprimir el contrato definitivo para que el cliente firme al recoger."}
+              {modo === "proforma"
+                ? "El disfraz aún está en traslado interno. Solo se puede imprimir la proforma de reserva."
+                : modo === "pendiente"
+                  ? "El disfraz ya llegó al almacén de entrega. Genera el contrato definitivo para que el cliente firme al recoger."
+                  : "Contrato definitivo ya generado. Puedes reimprimir una copia."}
             </p>
           </div>
         )}
 
         <DialogFooter className="gap-2 flex-wrap">
-          {proformaDisponible && (
+          {modo === "proforma" && (
             <Button variant="outline" onClick={handleProforma}>
               <Printer className="h-4 w-4 mr-2" /> Imprimir proforma
             </Button>
           )}
-          {contratoDisponible && (
+          {modo === "pendiente" && (
+            <Button onClick={() => setGenerarOpen(true)}>
+              <FileSignature className="h-4 w-4 mr-2" /> Generar contrato
+            </Button>
+          )}
+          {modo === "contrato" && (
             <Button onClick={handleContrato}>
-              <Printer className="h-4 w-4 mr-2" /> Imprimir contrato
+              <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
+
+      <GenerarContratoDialog
+        alquiler={alquiler ?? null}
+        open={generarOpen}
+        onClose={() => setGenerarOpen(false)}
+      />
     </Dialog>
   );
 }

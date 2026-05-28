@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Eye, FileText, Plus, Search, Truck } from "lucide-react";
+import { Eye, FileSignature, FileText, Plus, Search, Truck } from "lucide-react";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
@@ -129,7 +129,13 @@ export default function Alquileres() {
                       <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{a.estado}</Badge>
+                          {a.requiere_traslado && (a as any).traslado?.estado === "recepcionado" && !a.contrato_generado_at ? (
+                            <Badge variant="outline" className="bg-info/10 text-info border-info/20">
+                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{a.estado}</Badge>
+                          )}
                           {a.requiere_traslado && (
                             <Badge variant="outline" className="border-warning text-warning text-[10px]">
                               <Truck className="h-3 w-3 mr-1" /> Traslado

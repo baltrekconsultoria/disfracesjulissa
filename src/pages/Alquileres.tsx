@@ -138,7 +138,7 @@ export default function Alquileres() {
                               <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{a.estado}</Badge>
+                            <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{ALQUILER_ESTADOS.find(e => e.value === a.estado)?.label ?? a.estado}</Badge>
                           )}
                           {a.requiere_traslado && (
                             <Badge variant="outline" className="border-warning text-warning text-[10px]">

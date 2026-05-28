@@ -1,18 +1,20 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileText, Printer, Truck } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck } from "lucide-react";
 import { useAlquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import GenerarContratoDialog from "./GenerarContratoDialog";
 import { format } from "date-fns";
 
 interface Props {
   alquilerId: string | null;
   open: boolean;
   onClose: () => void;
+}
 }
 
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");

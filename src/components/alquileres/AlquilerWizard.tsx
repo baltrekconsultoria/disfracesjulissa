@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { findAlmacenRoot } from "@/lib/almacenes";
 import { useParametroNumero } from "@/hooks/useParametros";
-import { generarContratoPDF } from "./ContractPDF";
+import { generarContratoPDF, generarProformaPDF } from "./ContractPDF";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 

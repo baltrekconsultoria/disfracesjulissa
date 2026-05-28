@@ -79,17 +79,19 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       id: alquiler.disfraz_id,
       sku: d?.sku ?? "",
       nombre: d?.nombre ?? "",
-      talla: d?.talla ?? null,
-      ubicacion_id: d?.ubicacion_id ?? null,
-      almacen_id: alquiler.almacen_origen_id ?? null,
-      almacen_nombre: null,
-      requiere_traslado: alquiler.requiere_traslado,
-    });
     setCliente({
       id: alquiler.cliente_id,
       nombre: alquiler.clientes?.nombre ?? "",
       dni: alquiler.clientes?.dni ?? null,
       telefono: alquiler.clientes?.telefono ?? null,
+      direccion: alquiler.clientes?.direccion ?? null,
+      email: null,
+      notas: null,
+      activo: true,
+      created_at: "",
+      updated_at: "",
+    });
+
       direccion: alquiler.clientes?.direccion ?? null,
       email: null,
       notas: null,

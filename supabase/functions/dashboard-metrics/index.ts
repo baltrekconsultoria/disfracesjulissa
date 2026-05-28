@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
     const lastActivityMap = new Map<string, number>();
     const pushTs = (uid: string | null | undefined, iso: string | null | undefined) => {
       if (!uid || !iso) return;
-      if (excludedUserId && uid === excludedUserId) return;
+      if (excludedIds.has(uid)) return;
       const ts = new Date(iso).getTime();
       if (isNaN(ts)) return;
       if (ts < fromTs || ts > toTs) return;

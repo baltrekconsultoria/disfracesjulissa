@@ -170,7 +170,18 @@ export default function Alquileres() {
       </div>
 
       <AlquilerWizard open={wizardOpen} onClose={() => setWizardOpen(false)} />
-      <AlquilerDetailDialog alquilerId={detailId} open={!!detailId} onClose={() => setDetailId(null)} />
+      <AlquilerWizard
+        open={!!finalizarAlquiler}
+        alquiler={finalizarAlquiler}
+        onClose={() => setFinalizarAlquiler(null)}
+      />
+      <AlquilerDetailDialog
+        alquilerId={detailId}
+        open={!!detailId}
+        onClose={() => setDetailId(null)}
+        onFinalizar={(a) => { setDetailId(null); setFinalizarAlquiler(a); }}
+      />
+
 
     </AppLayout>
   );

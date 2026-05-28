@@ -386,7 +386,7 @@ export function useGenerarContrato() {
         .from("alquileres")
         .update(update)
         .eq("id", p.id)
-        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion)")
         .single();
       if (error) throw error;
       return data as any;

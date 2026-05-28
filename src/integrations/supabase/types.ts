@@ -554,6 +554,7 @@ export type Database = {
           celular: string | null
           created_at: string
           dni: string
+          exclude_from_metrics: boolean
           id: string
           nombre_completo: string
           role_id: string | null
@@ -566,6 +567,7 @@ export type Database = {
           celular?: string | null
           created_at?: string
           dni: string
+          exclude_from_metrics?: boolean
           id: string
           nombre_completo: string
           role_id?: string | null
@@ -578,6 +580,7 @@ export type Database = {
           celular?: string | null
           created_at?: string
           dni?: string
+          exclude_from_metrics?: boolean
           id?: string
           nombre_completo?: string
           role_id?: string | null

@@ -85,6 +85,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       almacen_id: alquiler.almacen_origen_id ?? null,
       almacen_nombre: null,
       requiere_traslado: alquiler.requiere_traslado,
+      precio_alquiler: d?.precio_alquiler ?? null,
     });
     setCliente({
       id: alquiler.cliente_id,

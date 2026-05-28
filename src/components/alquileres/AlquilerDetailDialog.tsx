@@ -173,7 +173,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             </Button>
           )}
           {modo === "pendiente" && (
-            <Button onClick={() => setGenerarOpen(true)}>
+            <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)}>
               <FileSignature className="h-4 w-4 mr-2" /> Generar contrato
             </Button>
           )}
@@ -185,12 +185,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
-
-      <GenerarContratoDialog
-        alquiler={alquiler ?? null}
-        open={generarOpen}
-        onClose={() => setGenerarOpen(false)}
-      />
     </Dialog>
+  );
+}
+
   );
 }

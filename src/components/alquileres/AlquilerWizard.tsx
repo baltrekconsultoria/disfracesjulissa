@@ -304,7 +304,9 @@ export default function AlquilerWizard({ open, onClose }: Props) {
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF.
+              {disfraz.requiere_traslado
+                ? "Al confirmar se generará el N° de reserva, se solicitará el traslado interno y se descargará una PROFORMA de reserva. El contrato definitivo se imprime al entregar el disfraz al cliente desde el módulo Alquileres."
+                : "Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF del contrato."}
             </p>
           </div>
         )}
@@ -315,8 +317,13 @@ export default function AlquilerWizard({ open, onClose }: Props) {
           {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
             <Button onClick={handleConfirm} disabled={createAlquiler.isPending}>
-              {createAlquiler.isPending ? "Generando…" : "Generar contrato y PDF"}
+              {createAlquiler.isPending
+                ? "Generando…"
+                : disfraz?.requiere_traslado
+                  ? "Generar reserva y proforma"
+                  : "Generar contrato y PDF"}
             </Button>
+
           )}
         </DialogFooter>
       </DialogContent>

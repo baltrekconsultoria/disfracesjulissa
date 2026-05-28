@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     };
 
     const accept = (uid: string | null | undefined): uid is string =>
-      !!uid && uid !== excludedId;
+      !!uid && !excludedIds.has(uid);
 
     // Altas / Bajas — audit_log entidad=disfraces
     const { data: auditRows } = await admin

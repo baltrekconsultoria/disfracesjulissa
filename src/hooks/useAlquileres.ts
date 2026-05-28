@@ -329,3 +329,67 @@ export function useDevolucionAlquiler() {
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+export interface GenerarContratoPayload {
+  id: string;
+  fecha_recoge?: string | null;
+  fecha_devuelve?: string | null;
+  total?: number | null;
+  a_cuenta?: number | null;
+  garantia_tipo?: GarantiaTipo | null;
+  garantia_doc?: string | null;
+  actividad?: string | null;
+  detalles?: string | null;
+  notas?: string | null;
+  cliente?: {
+    id: string;
+    nombre?: string;
+    dni?: string | null;
+    telefono?: string | null;
+    direccion?: string | null;
+  };
+}
+
+export function useGenerarContrato() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: GenerarContratoPayload) => {
+      if (p.cliente?.id) {
+        const { id: cid, ...c } = p.cliente;
+        const cleaned: any = {};
+        Object.entries(c).forEach(([k, v]) => {
+          if (v !== undefined) cleaned[k] = typeof v === "string" ? v.toUpperCase() : v;
+        });
+        if (Object.keys(cleaned).length > 0) {
+          const { error: cErr } = await supabase.from("clientes").update(cleaned).eq("id", cid);
+          if (cErr) throw cErr;
+        }
+      }
+
+      const update: any = { contrato_generado_at: new Date().toISOString() };
+      const fields: (keyof GenerarContratoPayload)[] = [
+        "fecha_recoge", "fecha_devuelve", "total", "a_cuenta",
+        "garantia_tipo", "garantia_doc", "actividad", "detalles", "notas",
+      ];
+      fields.forEach((f) => {
+        if (p[f] !== undefined) update[f] = p[f];
+      });
+
+      const { data, error } = await supabase
+        .from("alquileres")
+        .update(update)
+        .eq("id", p.id)
+        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .single();
+      if (error) throw error;
+      return data as any;
+    },
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
+      qc.invalidateQueries({ queryKey: ["clientes"] });
+      toast.success("Contrato generado");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}

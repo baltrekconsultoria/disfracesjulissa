@@ -135,12 +135,13 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, ubicacion_id), clientes(nombre, dni, telefono, direccion)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id), clientes(nombre, dni, telefono, direccion), traslados!alquileres_traslado_id_fkey(estado, fecha_limite, almacen_origen_id, almacen_destino_id)"
         )
         .eq("id", id!)
         .single();
       if (error) throw error;
-      return data as Alquiler;
+      return data as any;
+
     },
   });
 }

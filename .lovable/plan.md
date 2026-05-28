@@ -1,48 +1,33 @@
 ## Objetivo
 
-Cuando un alquiler que requiere traslado ya tiene el inventario recibido y está **"Pendiente de generar contrato"**, abrir un flujo de edición/revisión **idéntico al wizard de "Nuevo contrato"** (mismos pasos, mismos campos, misma UX) para poder ajustar cualquier dato antes de sellar el contrato e imprimir el PDF.
+Para contratos con `contrato_generado_at != null` (ej. **N° 000174**), permitir abrir el **mismo wizard de "Nuevo contrato"** en modo edición para corregir datos del cliente, fechas, montos, garantía, actividad, detalles y notas, y **reimprimir** el PDF actualizado.
 
-Solo aplica a alquileres con `requiere_traslado = true` y `contrato_generado_at IS NULL` (los directos siguen sellándose automáticamente al crearse).
+Hoy el detalle solo muestra "Reimprimir contrato"; falta la acción de editar. Aplica tanto a contratos directos como a los que pasaron por traslado.
 
 ## Cambios
 
-### 1. `src/components/alquileres/AlquilerWizard.tsx` (refactor a modo dual)
+### 1. `src/hooks/useAlquileres.ts`
+- Reutilizar `useGenerarContrato` (ya actualiza todos los campos editables + cliente). En modo edición de un contrato ya sellado **no** debe re-sellar el timestamp si ya existe: ajustar la mutación para preservar `contrato_generado_at` cuando ya está seteado (solo lo asigna si era `null`).
 
-Agregar soporte para **modo "finalizar"** además del modo "crear":
-
-- Nueva prop opcional `alquiler?: Alquiler` — cuando se pasa, el wizard entra en modo edición/finalización.
-- Al abrir con `alquiler`:
-  - Precargar `disfraz` desde `alquiler.disfraces` + `alquiler.disfraz_id` (bloqueado, no editable: ya está reservado y trasladado).
-  - Precargar `cliente` desde `alquiler.clientes` + `alquiler.cliente_id` (editable: permite cambiar datos del cliente).
-  - Precargar `form` con todos los campos del alquiler (fechas, montos, garantía, actividad, detalles, notas).
-  - Saltar directamente al **Paso 2** (Cliente) — el Paso 1 (disfraz) queda en modo solo lectura/resumen ya que el ítem ya fue trasladado.
-  - Ocultar la sección de "traslado" del Paso 1 (ya no aplica, ya llegó).
-- Al confirmar en el último paso:
-  - Si es modo crear → `useCreateAlquiler` (comportamiento actual).
-  - Si es modo finalizar → `useGenerarContrato` con todos los campos editados + actualización del cliente, luego `generarContratoPDFFromAlquiler(updated)`.
-- Cambiar título del diálogo según modo: "Nuevo contrato" vs `"Generar contrato definitivo — N° {numero_contrato}"`.
-- Botón final: "Generar contrato" vs "Generar e imprimir contrato".
-
-### 2. `src/pages/Alquileres.tsx`
-
-- Reemplazar el uso de `GenerarContratoDialog` por `AlquilerWizard` pasándole la prop `alquiler` cuando se hace clic en "Generar contrato" desde el detalle o desde la fila pendiente.
-- Estado nuevo: `finalizarAlquiler: Alquiler | null` que controla la apertura del wizard en modo finalización.
+### 2. `src/components/alquileres/AlquilerWizard.tsx`
+- Aceptar el alquiler también cuando `contrato_generado_at != null` (ya lo acepta vía prop `alquiler`).
+- Ajustar el título y el copy del banner según el caso:
+  - Sin sellar → "Generar contrato definitivo — N° X" + "Revisa y ajusta antes de sellar".
+  - Ya sellado → "Editar contrato — N° X" + "Edita los datos del contrato y reimprime el PDF actualizado".
+- Texto del botón final: "Generar e imprimir contrato" vs **"Guardar y reimprimir contrato"**.
+- Al confirmar en modo edición, llama `useGenerarContrato` (que ahora preserva el timestamp original) y luego `generarContratoPDFFromAlquiler(updated)`.
 
 ### 3. `src/components/alquileres/AlquilerDetailDialog.tsx`
+- En el modo `contrato` (ya generado), mostrar **dos botones**:
+  - **"Editar contrato"** (primario) → dispara `onFinalizar(alquiler)` para reabrir el wizard.
+  - **"Reimprimir contrato"** (outline) → comportamiento actual.
+- Actualizar el texto inferior: "Contrato definitivo generado. Puedes editar los datos o reimprimir una copia."
 
-- El botón "Generar contrato" en lugar de abrir `GenerarContratoDialog` dispara un callback `onFinalizar(alquiler)` al padre, que abre el wizard en modo finalización.
-
-### 4. `src/components/alquileres/GenerarContratoDialog.tsx`
-
-- Eliminar (ya no se usa). La lógica equivalente vive ahora dentro del wizard.
-
-### 5. Hook `useGenerarContrato` (sin cambios funcionales)
-
-- Sigue siendo el mutation usado en modo finalización; ya acepta todos los campos necesarios (cliente, fechas, montos, garantía, actividad, detalles, notas).
+### 4. `src/pages/Alquileres.tsx`
+- Sin cambios estructurales; el estado `finalizarAlquiler` y el `<AlquilerWizard alquiler={...}>` ya manejan la reapertura. Solo se asegura que `onFinalizar` se ejecute desde el detalle tanto en estado "pendiente" como en "contrato".
 
 ## Resultado para el usuario
 
-- En la lista de Alquileres, los contratos con badge **"Pendiente de generar contrato"** al hacer clic en "Generar contrato" abren la **misma interfaz de wizard** que un nuevo alquiler, con todos los datos prellenados.
-- El usuario puede recorrer los pasos, ajustar cliente, fechas, montos, garantía, actividad y detalles.
-- Al confirmar en el último paso, se sella `contrato_generado_at`, se actualizan los datos y se descarga el PDF definitivo.
-- Los alquileres directos (sin traslado) siguen comportándose como hoy: contrato sellado e impreso al momento de creación.
+- Al abrir el contrato **000174** desde la lista, en el detalle aparece el botón **"Editar contrato"** además de "Reimprimir contrato".
+- Al hacer clic se abre el **mismo wizard de Nuevo contrato** con todos los campos prellenados (cliente, fechas, montos, garantía, actividad, detalles, notas). El disfraz queda bloqueado.
+- Al confirmar, se actualiza el registro (sin alterar la fecha original de generación del contrato) y se descarga el PDF con los datos corregidos — útil para corregir delante del cliente.

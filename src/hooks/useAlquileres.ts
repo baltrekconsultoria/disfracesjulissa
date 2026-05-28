@@ -135,12 +135,24 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, talla, ubicacion_id), clientes(nombre, dni, telefono, direccion), traslados!alquileres_traslado_id_fkey(estado, fecha_limite, almacen_origen_id, almacen_destino_id)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id), clientes(nombre, dni, telefono, direccion)"
         )
         .eq("id", id!)
         .single();
       if (error) throw error;
-      return data as any;
+
+      // Fetch linked traslado separately to avoid FK embed ambiguity
+      let traslado: any = null;
+      if ((data as any)?.traslado_id) {
+        const { data: tr } = await supabase
+          .from("traslados")
+          .select("id, estado, fecha_limite, almacen_origen_id, almacen_destino_id")
+          .eq("id", (data as any).traslado_id)
+          .maybeSingle();
+        traslado = tr;
+      }
+      return { ...(data as any), traslado } as any;
+
 
     },
   });

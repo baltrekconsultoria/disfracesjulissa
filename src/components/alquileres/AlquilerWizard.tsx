@@ -37,6 +37,7 @@ interface DisfrazSel {
   almacen_id: string | null;
   almacen_nombre: string | null;
   requiere_traslado: boolean;
+  precio_alquiler: number | null;
 }
 
 const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");

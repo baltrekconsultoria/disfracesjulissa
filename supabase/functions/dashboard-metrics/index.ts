@@ -232,14 +232,17 @@ Deno.serve(async (req) => {
       (a: any) => a.entidad === "disfraces" && a.accion === "SOFT_DELETE",
     ).length;
 
-    const excl = excludedUserId ?? "00000000-0000-0000-0000-000000000000";
+    const exclList = excludedIds.size > 0
+      ? `(${Array.from(excludedIds).join(",")})`
+      : `(00000000-0000-0000-0000-000000000000)`;
+    const applyExcl = (q: any) => q.not("user_id", "in", exclList);
     const [{ count: movimientos }, { count: alquileres }, { count: devoluciones }, { count: ordLav }, { count: ordTal }] =
       await Promise.all([
-        admin.from("movimientos").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("alquileres").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("alquileres").select("*", { count: "exact", head: true }).gte("fecha_devolucion_real", fromIso).lte("fecha_devolucion_real", toIso).neq("user_id", excl),
-        admin.from("ordenes_lavanderia").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("ordenes_taller").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
+        applyExcl(admin.from("movimientos").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("alquileres").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("alquileres").select("*", { count: "exact", head: true }).gte("fecha_devolucion_real", fromIso).lte("fecha_devolucion_real", toIso)),
+        applyExcl(admin.from("ordenes_lavanderia").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("ordenes_taller").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
       ]);
 
     // ---- Series diarias: altas / bajas / movimientos ----

@@ -183,11 +183,13 @@ export function useCreateAlquiler() {
       const requiereTraslado = alquiler.requiere_traslado === true;
       const estadoInicial = requiereTraslado ? "reservado" : "activo";
 
-      // 1. Insert alquiler
+      // 1. Insert alquiler — direct rentals get contrato_generado_at sealed now
       const { traslado, ...payload } = alquiler;
+      const insertPayload: any = { ...payload, estado: estadoInicial };
+      if (!requiereTraslado) insertPayload.contrato_generado_at = new Date().toISOString();
       const { data: created, error } = await supabase
         .from("alquileres")
-        .insert({ ...payload, estado: estadoInicial } as any)
+        .insert(insertPayload)
         .select()
         .single();
       if (error) throw error;

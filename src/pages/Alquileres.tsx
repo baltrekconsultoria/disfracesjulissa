@@ -137,8 +137,13 @@ export default function Alquileres() {
                           )}
                         </div>
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => setDetailId(a.id)}>
+                          <Eye className="h-4 w-4 mr-1" /> Ver
+                        </Button>
+                      </TableCell>
                     </TableRow>
-                  );
+
                 })}
               </TableBody>
             </Table>

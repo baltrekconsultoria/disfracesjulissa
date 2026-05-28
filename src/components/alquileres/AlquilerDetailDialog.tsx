@@ -22,6 +22,7 @@ const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixe
 export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
+  const [generarOpen, setGenerarOpen] = useState(false);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -29,9 +30,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Prop
   const traslado = (alquiler as any)?.traslado ?? null;
   const requiereTraslado = !!alquiler?.requiere_traslado;
   const trasladoEntregado = !requiereTraslado || traslado?.estado === "recepcionado";
+  const contratoGenerado = !!alquiler?.contrato_generado_at;
 
-  const proformaDisponible = requiereTraslado && !trasladoEntregado;
-  const contratoDisponible = trasladoEntregado;
+  // 3 exclusive modes
+  const modo: "proforma" | "pendiente" | "contrato" = !trasladoEntregado
+    ? "proforma"
+    : !contratoGenerado
+      ? "pendiente"
+      : "contrato";
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),

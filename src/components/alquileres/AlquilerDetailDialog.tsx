@@ -20,10 +20,10 @@ interface Props {
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixed(2)}`);
 
-export default function AlquilerDetailDialog({ alquilerId, open, onClose }: Props) {
+export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
-  const [generarOpen, setGenerarOpen] = useState(false);
+
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";

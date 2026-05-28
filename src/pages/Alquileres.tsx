@@ -103,11 +103,12 @@ export default function Alquileres() {
               </TableHeader>
               <TableBody>
                 {isLoading && (
-                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
                 )}
                 {!isLoading && rows.length === 0 && (
-                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
                 )}
+
                 {rows.map((a) => {
                   const total = Number(a.total ?? 0);
                   const aCuenta = Number(a.a_cuenta ?? 0);

@@ -395,6 +395,8 @@ export function useGenerarContrato() {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
       qc.invalidateQueries({ queryKey: ["clientes"] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraz"] });
       toast.success(vars.keep_timestamp ? "Contrato actualizado" : "Contrato generado");
     },
 

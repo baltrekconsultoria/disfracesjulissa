@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Eye, FileSignature, FileText, Plus, Search, Truck } from "lucide-react";
-import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
+import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
+
 import { format } from "date-fns";
 
 

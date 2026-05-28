@@ -1,33 +1,56 @@
 ## Objetivo
 
-Para contratos con `contrato_generado_at != null` (ej. **N° 000174**), permitir abrir el **mismo wizard de "Nuevo contrato"** en modo edición para corregir datos del cliente, fechas, montos, garantía, actividad, detalles y notas, y **reimprimir** el PDF actualizado.
+El estado del disfraz debe cambiar a **"Alquilado"** únicamente cuando se imprime el contrato por primera vez (sea con o sin traslado). Hoy, el trigger de BD lo marca como `alquilado` apenas se crea la reserva, lo cual es prematuro.
 
-Hoy el detalle solo muestra "Reimprimir contrato"; falta la acción de editar. Aplica tanto a contratos directos como a los que pasaron por traslado.
+## Comportamiento deseado
+
+| Momento | Estado disfraz hoy | Estado disfraz deseado |
+|---|---|---|
+| Crear contrato directo (sin traslado) | alquilado (inmediato) | reservado |
+| Crear reserva con traslado | alquilado (inmediato) | reservado |
+| Traslado recepcionado | alquilado | reservado (no cambia) |
+| **Imprimir contrato 1ra vez** | sin cambio | **alquilado** |
+| Reimprimir / editar contrato | sin cambio | sin cambio |
+| Devolución | disponible | disponible (igual) |
 
 ## Cambios
 
-### 1. `src/hooks/useAlquileres.ts`
-- Reutilizar `useGenerarContrato` (ya actualiza todos los campos editables + cliente). En modo edición de un contrato ya sellado **no** debe re-sellar el timestamp si ya existe: ajustar la mutación para preservar `contrato_generado_at` cuando ya está seteado (solo lo asigna si era `null`).
+### 1. Migración de BD: ajustar trigger `sync_alquiler_to_disfraz`
 
-### 2. `src/components/alquileres/AlquilerWizard.tsx`
-- Aceptar el alquiler también cuando `contrato_generado_at != null` (ya lo acepta vía prop `alquiler`).
-- Ajustar el título y el copy del banner según el caso:
-  - Sin sellar → "Generar contrato definitivo — N° X" + "Revisa y ajusta antes de sellar".
-  - Ya sellado → "Editar contrato — N° X" + "Edita los datos del contrato y reimprime el PDF actualizado".
-- Texto del botón final: "Generar e imprimir contrato" vs **"Guardar y reimprimir contrato"**.
-- Al confirmar en modo edición, llama `useGenerarContrato` (que ahora preserva el timestamp original) y luego `generarContratoPDFFromAlquiler(updated)`.
+Reemplazar la lógica que marca `alquilado` al crear/actualizar a `reservado` o `activo`. Nuevo comportamiento:
 
-### 3. `src/components/alquileres/AlquilerDetailDialog.tsx`
-- En el modo `contrato` (ya generado), mostrar **dos botones**:
-  - **"Editar contrato"** (primario) → dispara `onFinalizar(alquiler)` para reabrir el wizard.
-  - **"Reimprimir contrato"** (outline) → comportamiento actual.
-- Actualizar el texto inferior: "Contrato definitivo generado. Puedes editar los datos o reimprimir una copia."
+- **INSERT** alquiler con estado `reservado` o `activo` → poner disfraz en `reservado` (NO `alquilado`).
+- **UPDATE** alquiler: cuando `contrato_generado_at` pasa de NULL → valor (primera impresión), marcar disfraz como `alquilado`.
+- **UPDATE** de cierre (`devuelto`/`perdido`/`vencido`): sin cambios (libera a `disponible` si no hay otro activo).
 
-### 4. `src/pages/Alquileres.tsx`
-- Sin cambios estructurales; el estado `finalizarAlquiler` y el `<AlquilerWizard alquiler={...}>` ya manejan la reapertura. Solo se asegura que `onFinalizar` se ejecute desde el detalle tanto en estado "pendiente" como en "contrato".
+Esto requiere que el valor `reservado` exista en el enum `disfraz_estado_alquiler`. Si no existe, agregarlo previamente (`ALTER TYPE ... ADD VALUE 'reservado'`).
 
-## Resultado para el usuario
+También ajustar `fn_validate_alquiler_disponible` para aceptar `reservado` como estado permitido al insertar un nuevo alquiler del mismo disfraz solo en el bypass de auto-sync (mantener el resto de validaciones).
 
-- Al abrir el contrato **000174** desde la lista, en el detalle aparece el botón **"Editar contrato"** además de "Reimprimir contrato".
-- Al hacer clic se abre el **mismo wizard de Nuevo contrato** con todos los campos prellenados (cliente, fechas, montos, garantía, actividad, detalles, notas). El disfraz queda bloqueado.
-- Al confirmar, se actualiza el registro (sin alterar la fecha original de generación del contrato) y se descarga el PDF con los datos corregidos — útil para corregir delante del cliente.
+### 2. `src/hooks/useAlquileres.ts` — `useCreateAlquiler`
+
+- Para contratos **sin traslado** (directos): ya NO sellar `contrato_generado_at` en la creación. El alquiler nace en `activo` pero sin contrato impreso. El cambio a `alquilado` ocurrirá al imprimir.
+- Para contratos **con traslado**: sigue naciendo en `reservado`, sin `contrato_generado_at` (como hoy).
+- Invalidar `disfraces` y `disfraz` en `onSuccess` (ya lo hace).
+
+### 3. `src/hooks/useAlquileres.ts` — `useGenerarContrato`
+
+Tras el `update` que sella `contrato_generado_at` (cuando `!keep_timestamp`), invalidar `disfraces` y `disfraz`. El trigger de BD hará la transición a `alquilado` automáticamente.
+
+### 4. UI: `src/pages/Alquileres.tsx` y `AlquilerDetailDialog`
+
+- Mostrar badge **"Pendiente de generar contrato"** también para alquileres directos (sin traslado) que aún no tengan `contrato_generado_at`, no solo los de traslado recepcionado.
+- El botón principal del detalle pasa a **"Imprimir contrato"** (abre wizard finalize) hasta que se selle; luego cambia a "Editar contrato" / "Reimprimir" como hoy.
+
+## Notas técnicas
+
+- El enum `disfraz_estado_alquiler` ya incluye estados como `disponible`, `nuevo`, `alquilado`. Hay que verificar/agregar `reservado`.
+- El badge de estado del disfraz en Inventario seguirá funcionando con el mapeo de colores existente (memory `style/status-visual-semantics`).
+- Los alquileres ya creados (000168, 000174) quedarán como están; el cambio aplica a nuevos contratos. Opcionalmente se puede correr un backfill que: si `contrato_generado_at IS NOT NULL` y disfraz no está `alquilado`, marcarlo `alquilado`.
+
+## Archivos a tocar
+
+- migración SQL (enum + 2 triggers)
+- `src/hooks/useAlquileres.ts`
+- `src/pages/Alquileres.tsx`
+- `src/components/alquileres/AlquilerDetailDialog.tsx`

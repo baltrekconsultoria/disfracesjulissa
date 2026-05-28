@@ -183,15 +183,18 @@ export function useCreateAlquiler() {
       const requiereTraslado = alquiler.requiere_traslado === true;
       const estadoInicial = requiereTraslado ? "reservado" : "activo";
 
-      // 1. Insert alquiler — direct rentals get contrato_generado_at sealed now
+      // 1. Insert alquiler — contrato NO se sella en la creación.
+      // El disfraz quedará en 'reservado' por trigger; pasará a 'alquilado'
+      // recién cuando se imprima el contrato por primera vez.
       const { traslado, ...payload } = alquiler;
       const insertPayload: any = { ...payload, estado: estadoInicial };
-      if (!requiereTraslado) insertPayload.contrato_generado_at = new Date().toISOString();
       const { data: created, error } = await supabase
         .from("alquileres")
         .insert(insertPayload)
         .select()
         .single();
+      if (error) throw error;
+
       if (error) throw error;
 
       // 2. If requires traslado → create traslados record + link
@@ -392,6 +395,8 @@ export function useGenerarContrato() {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
       qc.invalidateQueries({ queryKey: ["clientes"] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraz"] });
       toast.success(vars.keep_timestamp ? "Contrato actualizado" : "Contrato generado");
     },
 

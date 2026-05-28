@@ -161,7 +161,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 ? "El disfraz aún está en traslado interno. Solo se puede imprimir la proforma de reserva."
                 : modo === "pendiente"
                   ? "El disfraz ya llegó al almacén de entrega. Genera el contrato definitivo para que el cliente firme al recoger."
-                  : "Contrato definitivo ya generado. Puedes reimprimir una copia."}
+                  : "Contrato definitivo ya generado. Puedes editar los datos o reimprimir una copia."}
             </p>
           </div>
         )}

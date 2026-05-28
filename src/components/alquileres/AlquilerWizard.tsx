@@ -105,7 +105,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
-      total: alquiler.total?.toString() ?? "",
+      total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       garantia_tipo: (alquiler.garantia_tipo ?? "dni") as GarantiaTipo,
       garantia_doc: alquiler.garantia_doc ?? "",

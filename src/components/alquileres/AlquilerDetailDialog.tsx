@@ -188,6 +188,3 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
     </Dialog>
   );
 }
-
-  );
-}

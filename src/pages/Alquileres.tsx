@@ -29,6 +29,8 @@ export default function Alquileres() {
   const [search, setSearch] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
+
 
 
 

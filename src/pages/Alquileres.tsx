@@ -27,6 +27,9 @@ export default function Alquileres() {
   const [estado, setEstado] = useState<AlquilerEstado | "">("");
   const [search, setSearch] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+
 
   const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search });
   const rows = (data?.data ?? []).filter((a) => {

@@ -75,13 +75,12 @@ Deno.serve(async (req) => {
     const fromIso = from.toISOString();
     const toIso = to.toISOString();
 
-    // Resolver UUID a excluir (DNI 72696484)
-    const { data: excludedProfile } = await admin
+    // Resolver UUIDs a excluir (usuarios marcados como exclude_from_metrics)
+    const { data: excludedProfiles } = await admin
       .from("profiles")
       .select("id")
-      .eq("dni", "72696484")
-      .maybeSingle();
-    const excludedId = excludedProfile?.id ?? null;
+      .eq("exclude_from_metrics", true);
+    const excludedIds = new Set<string>((excludedProfiles ?? []).map((p: any) => p.id));
 
     // Perfiles para nombres
     const { data: profiles } = await admin

@@ -178,9 +178,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             </Button>
           )}
           {modo === "contrato" && (
-            <Button onClick={handleContrato}>
-              <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
-            </Button>
+            <>
+              <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)}>
+                <FileSignature className="h-4 w-4 mr-2" /> Editar contrato
+              </Button>
+              <Button variant="outline" onClick={handleContrato}>
+                <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
+              </Button>
+            </>
           )}
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>

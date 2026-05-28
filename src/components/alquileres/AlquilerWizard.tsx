@@ -148,7 +148,7 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         traslado: trasladoPayload,
       });
 
-      generarContratoPDF({
+      const baseData = {
         numero_contrato: created.numero_contrato,
         cliente: {
           nombre: cliente.nombre,
@@ -165,10 +165,19 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         actividad: form.actividad,
         fecha_recoge: fechaRecogeIso,
         fecha_devuelve: fechaDevuelveIso,
-        notas_traslado: disfraz.requiere_traslado
-          ? `Disfraz en ${disfraz.almacen_nombre}. Traslado interno a ${almacenOperativo?.nombre ?? ""} antes del ${new Date(trasladoPayload!.fecha_limite).toLocaleDateString("es-PE")}.`
-          : null,
-      });
+      };
+
+      if (disfraz.requiere_traslado && trasladoPayload) {
+        generarProformaPDF({
+          ...baseData,
+          almacen_origen: disfraz.almacen_nombre,
+          almacen_destino: almacenOperativo?.nombre ?? null,
+          fecha_limite_traslado: trasladoPayload.fecha_limite,
+        });
+      } else {
+        generarContratoPDF({ ...baseData, notas_traslado: null });
+      }
+
 
       handleClose();
     } catch { /* toast handled in hook */ }

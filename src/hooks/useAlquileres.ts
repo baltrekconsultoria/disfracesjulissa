@@ -30,12 +30,14 @@ export interface Alquiler {
   almacen_destino_id: string | null;
   requiere_traslado: boolean;
   traslado_id: string | null;
+  contrato_generado_at: string | null;
   notas: string | null;
   user_id: string;
   created_at: string;
   updated_at: string;
-  disfraces?: { sku: string; nombre: string; ubicacion_id: string | null } | null;
+  disfraces?: { sku: string; nombre: string; ubicacion_id?: string | null; talla?: string | null } | null;
   clientes?: { nombre: string; dni: string | null; telefono: string | null; direccion: string | null } | null;
+  traslado?: { id: string; estado: string; fecha_limite: string | null; almacen_origen_id: string | null; almacen_destino_id: string | null } | null;
 }
 
 export interface AlquilerInsert {

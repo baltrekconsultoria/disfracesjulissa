@@ -162,9 +162,12 @@ export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre, ge
     const printWindow = window.open("", "_blank", "width=400,height=500");
     if (!printWindow) return;
     const imgs = items.map((it) => buildLabelCanvas(it, getQrCanvas(it)).toDataURL("image/png"));
+    const escHtml = (s: string) =>
+      s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const title = isBatch ? `Etiquetas (${items.length})` : `Etiqueta ${escHtml(items[0].sku)}`;
 
     printWindow.document.write(`<!DOCTYPE html><html><head>
-      <title>${isBatch ? `Etiquetas (${items.length})` : `Etiqueta ${items[0].sku}`}</title>
+      <title>${title}</title>
       <style>
         @page { size: ${LABEL_W_MM}mm ${LABEL_H_MM}mm; margin: 0; }
         * { margin: 0; padding: 0; }
@@ -173,7 +176,7 @@ export default function QRLabelPrint({ open, onClose, disfrazId, sku, nombre, ge
         .label:last-child { page-break-after: auto; }
         img { width: ${LABEL_W_MM}mm; height: ${LABEL_H_MM}mm; image-rendering: pixelated; }
       </style>
-    </head><body>${imgs.map((src) => `<div class="label"><img src="${src}" /></div>`).join("")}</body></html>`);
+    </head><body>${imgs.map((src) => `<div class="label"><img src="${escHtml(src)}" /></div>`).join("")}</body></html>`);
     printWindow.document.close();
     printWindow.focus();
     setTimeout(() => { printWindow.print(); printWindow.close(); }, 400);

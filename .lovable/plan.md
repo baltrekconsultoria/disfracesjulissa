@@ -1,58 +1,80 @@
+## Diagnóstico
 
-# Problema
+Verifiqué DJ-000602 en la base de datos:
 
-En **Traslados → Pendientes** no aparece DJ-000602 aunque el registro existe correctamente en BD (estado `pendiente`, Breña → Lince, contrato 000169). Las 4 pestañas muestran "Sin traslados en esta categoría".
+- Contrato **000169** → `estado = activo`
+- Traslado interno → `estado = recepcionado`
+- Disfraz → `estado_alquiler = alquilado`
 
-# Causa raíz
+El flujo de datos **ya funciona**: cuando recepcionas el traslado, el trigger `fn_traslado_aplicar_recepcion` activa el alquiler automáticamente (`reservado → activo`). El problema es de **UI** y de **documento generado**:
 
-La consulta de `useTraslados` (en `src/hooks/useTraslados.ts`) hace un embed PostgREST:
+1. Hoy el wizard de alquiler genera **siempre el mismo PDF de contrato definitivo**, incluso cuando el disfraz aún debe trasladarse y el cliente no se lo lleva.
+2. La página `/alquileres` es una tabla de solo lectura — no hay botón para ver el detalle ni reimprimir.
 
-```ts
-.select("*, ..., alquileres(numero_contrato, fecha_recoge, clientes(nombre))")
-```
+La devolución se mantiene en **Recepción** (sin cambios).
 
-Pero hay **dos FKs** entre `traslados` y `alquileres`:
+## Objetivo
 
-- `traslados_alquiler_id_fkey`: `traslados.alquiler_id → alquileres.id` ← la que queremos
-- `fk_alquileres_traslado`: `alquileres.traslado_id → traslados.id` ← añadida después
+Diferenciar dos momentos del ciclo y darle a Alquileres las acciones que faltan:
 
-PostgREST devuelve:
+1. **Reserva con traslado interno** → al crear el contrato, generar una **Proforma simple** (no es contrato firmable, es un comprobante interno de reserva).
+2. **Entrega al cliente** → cuando el disfraz ya está en el almacén operativo y el cliente viene a recoger, generar el **Contrato definitivo** (el PDF actual de `ContractPDF.ts`).
+3. **Acciones por fila en Alquileres** → ver detalle e imprimir una copia cuando se necesite.
 
-```
-PGRST201 — Could not embed because more than one relationship was found
-for 'traslados' and 'alquileres'
-```
+## Cambios propuestos (solo frontend)
 
-La consulta **falla por completo**, React Query devuelve `[]` y la UI muestra vacío en todas las pestañas. Esto afecta a TODOS los traslados, no solo a DJ-000602.
+### 1. `src/components/alquileres/ContractPDF.ts` — dos documentos
 
-# Solución
+Mantener el contrato actual y agregar la proforma:
 
-Desambiguar el embed indicando explícitamente la FK a usar, según sugiere el propio error de PostgREST.
+- **`generarContratoPDF(...)`** (ya existe) — contrato definitivo, sin cambios.
+- **`generarProformaPDF(...)`** (nuevo) — documento simple, una página, claramente marcado:
+  - Título: **"PROFORMA DE RESERVA"** + marca de agua o banda "NO ES CONTRATO".
+  - Datos: nº de reserva (= `numero_contrato`), cliente, garantía declarada, disfraz (SKU + nombre + talla), fechas tentativas recoge/devuelve, total/a cuenta/resta, almacén origen, almacén destino, fecha límite de traslado.
+  - Nota explícita: *"Este documento confirma la reserva. El contrato definitivo se firma al momento de entregar el disfraz al cliente."*
+- **`generarContratoPDFFromAlquiler(alquiler)`** (nuevo helper) — arma el payload desde el registro de BD para que el wizard y el botón de reimpresión usen la misma fuente.
 
-## Cambio (1 archivo, 1 línea)
+### 2. `src/components/alquileres/AlquilerWizard.tsx` — elegir PDF según flujo
 
-En `src/hooks/useTraslados.ts`, dentro de `useTraslados(...)`, reemplazar:
+En `handleConfirm`, después de crear el alquiler:
 
-```ts
-alquileres(numero_contrato, fecha_recoge, clientes(nombre))
-```
+- Si `disfraz.requiere_traslado === true` → llamar a `generarProformaPDF(...)`.
+- Si no → llamar a `generarContratoPDF(...)` (comportamiento actual).
 
-por:
+Actualizar el texto del paso 4 (resumen) y el botón final para reflejar qué documento se descargará ("Generar reserva y proforma" vs "Generar contrato y PDF").
 
-```ts
-alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))
-```
+### 3. `src/pages/Alquileres.tsx` — columna de acciones
 
-El resto del select (`disfraces(...)`, `almacen_origen:almacen_origen_id(...)`, etc.) ya está desambiguado correctamente con alias y no necesita cambios.
+Nueva columna "Acciones" con `DropdownMenu` por fila:
+
+- **Ver detalle** → abre `AlquilerDetailDialog`.
+- **Imprimir copia** → según el estado del alquiler y del traslado vinculado:
+  - Si `requiere_traslado` y el traslado aún no está `recepcionado` → reimprime **Proforma**.
+  - En cualquier otro caso → reimprime **Contrato definitivo**.
+
+Las acciones de escritura quedan ocultas para usuarios sin `usePermissions("alquileres", "write")`.
+
+### 4. `src/components/alquileres/AlquilerDetailDialog.tsx` (nuevo)
+
+- Recibe `alquilerId`, usa `useAlquiler(id)` (ya existe en `useAlquileres.ts`).
+- Muestra: nº contrato, cliente (nombre, DNI, teléfono, dirección), garantía (tipo + documento), disfraz (SKU, nombre, talla), fechas recoge/devuelve, total/a cuenta/resta, almacén origen/destino, badge de traslado y su estado (`pendiente / en_transito / recepcionado`), actividad, detalles, notas.
+- Botones:
+  - **Imprimir proforma** (visible solo si la entrega aún no se concreta).
+  - **Imprimir contrato** (visible cuando el disfraz ya está en el almacén destino o el alquiler ya pasó por `activo`).
+  - **Cerrar**.
+
+### 5. Ajuste menor en `useAlquileres.ts` (hook `useAlquiler`)
+
+Extender el `select` para traer también `traslados!alquileres_traslado_id_fkey(estado, almacen_destino_id)` y poder decidir en el diálogo qué botón mostrar sin consultas extra.
 
 ## Fuera de alcance
 
-- No se tocan triggers, RLS, ni la lógica de creación de traslados desde el wizard de alquileres.
-- No se cambia la UI de `Traslados.tsx`.
-- No se borran FKs existentes.
+- Devolución / cierre del contrato → se mantiene en **Recepción**.
+- No se tocan triggers, RLS ni la lógica de creación de alquileres/traslados.
+- No se cambian los módulos Recepción, Traslados ni Lavandería.
+- No se agregan estados nuevos al alquiler — la diferencia "proforma vs contrato" se basa solo en `requiere_traslado` + estado del traslado.
 
-# Verificación esperada
+## Resultado esperado para DJ-000602 (contrato 000169)
 
-- Traslados → Pendientes muestra la tarjeta de DJ-000602 (Breña → Lince, contrato 000169, fecha límite hoy, borde rojo por vencido).
-- El badge "Pendientes" del sidebar refleja el conteo real (1).
-- Cualquier traslado futuro creado desde el wizard de alquileres aparece automáticamente.
+- Como el traslado ya está `recepcionado` y el alquiler `activo`, en `/alquileres` aparecerá la acción **Imprimir contrato** lista para el momento en que el cliente venga a recoger.
+- Para futuros alquileres con traslado interno: al crear la reserva se descarga la **Proforma**, y el **Contrato definitivo** se imprime desde Alquileres al momento de la entrega.

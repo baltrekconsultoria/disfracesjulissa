@@ -1,56 +1,39 @@
 ## Objetivo
 
-El estado del disfraz debe cambiar a **"Alquilado"** únicamente cuando se imprime el contrato por primera vez (sea con o sin traslado). Hoy, el trigger de BD lo marca como `alquilado` apenas se crea la reserva, lo cual es prematuro.
-
-## Comportamiento deseado
-
-| Momento | Estado disfraz hoy | Estado disfraz deseado |
-|---|---|---|
-| Crear contrato directo (sin traslado) | alquilado (inmediato) | reservado |
-| Crear reserva con traslado | alquilado (inmediato) | reservado |
-| Traslado recepcionado | alquilado | reservado (no cambia) |
-| **Imprimir contrato 1ra vez** | sin cambio | **alquilado** |
-| Reimprimir / editar contrato | sin cambio | sin cambio |
-| Devolución | disponible | disponible (igual) |
+En el wizard "Nuevo contrato de alquiler" (paso 1, `DisfrazPicker`):
+1. La búsqueda debe devolver disfraces en **cualquier estado** (no solo `disponible`/`nuevo`), mostrando el estado actual con su badge para que el usuario sepa la situación sin ir a Inventario.
+2. Al elegir el disfraz se debe **prellenar el campo "Total (S/)"** con el `precio_alquiler` registrado en Inventario.
 
 ## Cambios
 
-### 1. Migración de BD: ajustar trigger `sync_alquiler_to_disfraz`
+### 1. `src/components/alquileres/DisfrazPicker.tsx`
 
-Reemplazar la lógica que marca `alquilado` al crear/actualizar a `reservado` o `activo`. Nuevo comportamiento:
+- Quitar el filtro `.in("estado_alquiler", ["disponible","nuevo"])` para que el query traiga todos los estados (manteniendo `activo = true` y el límite/búsqueda actuales).
+- Agregar `precio_alquiler` al `select`.
+- Mostrar el estado real con `EstadoBadge` (mapeo de colores existente).
+- Si el estado **no** es `disponible` ni `nuevo`: la tarjeta se renderiza deshabilitada (no clickeable, opacidad reducida) con leyenda "No se puede alquilar — estado actual: X". Así el usuario ve el estado sin poder generar contrato sobre un disfraz no disponible.
+- Si hay `precio_alquiler`, mostrarlo en la tarjeta (ej. `S/ 120.00`) y pasarlo al `onSelect`.
 
-- **INSERT** alquiler con estado `reservado` o `activo` → poner disfraz en `reservado` (NO `alquilado`).
-- **UPDATE** alquiler: cuando `contrato_generado_at` pasa de NULL → valor (primera impresión), marcar disfraz como `alquilado`.
-- **UPDATE** de cierre (`devuelto`/`perdido`/`vencido`): sin cambios (libera a `disponible` si no hay otro activo).
+Actualizar la interfaz `onSelect` para incluir `precio_alquiler: number | null`.
 
-Esto requiere que el valor `reservado` exista en el enum `disfraz_estado_alquiler`. Si no existe, agregarlo previamente (`ALTER TYPE ... ADD VALUE 'reservado'`).
+### 2. `src/components/alquileres/AlquilerWizard.tsx`
 
-También ajustar `fn_validate_alquiler_disponible` para aceptar `reservado` como estado permitido al insertar un nuevo alquiler del mismo disfraz solo en el bypass de auto-sync (mantener el resto de validaciones).
+- Extender el tipo local `DisfrazSel` con `precio_alquiler: number | null`.
+- En el handler de selección del paso 1, al setear el disfraz, prellenar `form.total` con `precio_alquiler` (convertido a string) **solo si el usuario aún no escribió un total**.
+- En modo finalize (precarga desde `alquiler`): si `alquiler.total` está vacío, caer en `alquiler.disfraces?.precio_alquiler`. Para esto incluir `precio_alquiler` en el `select` del disfraz embebido en `useAlquileres` (paso 3).
 
-### 2. `src/hooks/useAlquileres.ts` — `useCreateAlquiler`
+### 3. `src/hooks/useAlquileres.ts`
 
-- Para contratos **sin traslado** (directos): ya NO sellar `contrato_generado_at` en la creación. El alquiler nace en `activo` pero sin contrato impreso. El cambio a `alquilado` ocurrirá al imprimir.
-- Para contratos **con traslado**: sigue naciendo en `reservado`, sin `contrato_generado_at` (como hoy).
-- Invalidar `disfraces` y `disfraz` en `onSuccess` (ya lo hace).
+- En el `select` de `disfraces(...)` dentro de `useAlquileres` / `useAlquiler`, agregar `precio_alquiler` para que esté disponible en el wizard de finalización y en el detalle.
 
-### 3. `src/hooks/useAlquileres.ts` — `useGenerarContrato`
+## Notas
 
-Tras el `update` que sella `contrato_generado_at` (cuando `!keep_timestamp`), invalidar `disfraces` y `disfraz`. El trigger de BD hará la transición a `alquilado` automáticamente.
-
-### 4. UI: `src/pages/Alquileres.tsx` y `AlquilerDetailDialog`
-
-- Mostrar badge **"Pendiente de generar contrato"** también para alquileres directos (sin traslado) que aún no tengan `contrato_generado_at`, no solo los de traslado recepcionado.
-- El botón principal del detalle pasa a **"Imprimir contrato"** (abre wizard finalize) hasta que se selle; luego cambia a "Editar contrato" / "Reimprimir" como hoy.
-
-## Notas técnicas
-
-- El enum `disfraz_estado_alquiler` ya incluye estados como `disponible`, `nuevo`, `alquilado`. Hay que verificar/agregar `reservado`.
-- El badge de estado del disfraz en Inventario seguirá funcionando con el mapeo de colores existente (memory `style/status-visual-semantics`).
-- Los alquileres ya creados (000168, 000174) quedarán como están; el cambio aplica a nuevos contratos. Opcionalmente se puede correr un backfill que: si `contrato_generado_at IS NOT NULL` y disfraz no está `alquilado`, marcarlo `alquilado`.
+- El usuario sigue editando el "Total" libremente; el prellenado es solo una sugerencia.
+- No se cambia ninguna regla de negocio del trigger ni del estado del disfraz; solo UI + lectura de datos.
+- La validación del backend (`fn_validate_alquiler_disponible`) ya bloquea inserts contra disfraces no disponibles, así que el bloqueo en UI es coherente.
 
 ## Archivos a tocar
 
-- migración SQL (enum + 2 triggers)
+- `src/components/alquileres/DisfrazPicker.tsx`
+- `src/components/alquileres/AlquilerWizard.tsx`
 - `src/hooks/useAlquileres.ts`
-- `src/pages/Alquileres.tsx`
-- `src/components/alquileres/AlquilerDetailDialog.tsx`

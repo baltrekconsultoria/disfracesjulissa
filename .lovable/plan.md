@@ -1,39 +1,29 @@
 ## Objetivo
 
-En el wizard "Nuevo contrato de alquiler" (paso 1, `DisfrazPicker`):
-1. La búsqueda debe devolver disfraces en **cualquier estado** (no solo `disponible`/`nuevo`), mostrando el estado actual con su badge para que el usuario sepa la situación sin ir a Inventario.
-2. Al elegir el disfraz se debe **prellenar el campo "Total (S/)"** con el `precio_alquiler` registrado en Inventario.
+Dejar todos los disfraces de PRUEBAS listos para volver a alquilarlos (especialmente `DJ-000659`), cerrando los contratos viejos colgados.
 
-## Cambios
+## Estado actual
 
-### 1. `src/components/alquileres/DisfrazPicker.tsx`
+- `DJ-000659` (PRUEBAS 002): `estado_alquiler = disponible`, pero tiene el contrato `000168` aún en `activo`.
+- Misma inconsistencia en: `DJ-000604` (000174), `DJ-000603` (000170), `DJ-000602` (000169), `DJ-000601` (000145).
+- `DJ-000091` está correctamente `alquilado` con contrato `000028` activo — se cierra también para que quede libre.
 
-- Quitar el filtro `.in("estado_alquiler", ["disponible","nuevo"])` para que el query traiga todos los estados (manteniendo `activo = true` y el límite/búsqueda actuales).
-- Agregar `precio_alquiler` al `select`.
-- Mostrar el estado real con `EstadoBadge` (mapeo de colores existente).
-- Si el estado **no** es `disponible` ni `nuevo`: la tarjeta se renderiza deshabilitada (no clickeable, opacidad reducida) con leyenda "No se puede alquilar — estado actual: X". Así el usuario ve el estado sin poder generar contrato sobre un disfraz no disponible.
-- Si hay `precio_alquiler`, mostrarlo en la tarjeta (ej. `S/ 120.00`) y pasarlo al `onSelect`.
+## Cambios (solo datos, sin código ni esquema)
 
-Actualizar la interfaz `onSelect` para incluir `precio_alquiler: number | null`.
+Vía herramienta de inserción de datos:
 
-### 2. `src/components/alquileres/AlquilerWizard.tsx`
+1. Cerrar todos los alquileres en estado `activo`/`reservado` de los SKUs de PRUEBAS, seteando:
+   - `estado = 'devuelto'`
+   - `fecha_devolucion_real = now()`
+   - `updated_at = now()`
+2. Forzar `estado_alquiler = 'disponible'` en los 6 disfraces de PRUEBAS (DJ-000601, 602, 603, 604, 659, 091) por si el trigger `sync_alquiler_to_disfraz` no los baja (DJ-000091 sí bajará).
 
-- Extender el tipo local `DisfrazSel` con `precio_alquiler: number | null`.
-- En el handler de selección del paso 1, al setear el disfraz, prellenar `form.total` con `precio_alquiler` (convertido a string) **solo si el usuario aún no escribió un total**.
-- En modo finalize (precarga desde `alquiler`): si `alquiler.total` está vacío, caer en `alquiler.disfraces?.precio_alquiler`. Para esto incluir `precio_alquiler` en el `select` del disfraz embebido en `useAlquileres` (paso 3).
+Disfraces afectados:
+- DJ-000601 PRUEBAS 001
+- DJ-000602, DJ-000603, DJ-000604 PRUEBAS PRUEBAS 01
+- DJ-000659 PRUEBAS 002
+- DJ-000091 PRUEBAS NEGRO BLANCO 234 AMARILLO 58 VERSIÓN 1
 
-### 3. `src/hooks/useAlquileres.ts`
+## Resultado
 
-- En el `select` de `disfraces(...)` dentro de `useAlquileres` / `useAlquiler`, agregar `precio_alquiler` para que esté disponible en el wizard de finalización y en el detalle.
-
-## Notas
-
-- El usuario sigue editando el "Total" libremente; el prellenado es solo una sugerencia.
-- No se cambia ninguna regla de negocio del trigger ni del estado del disfraz; solo UI + lectura de datos.
-- La validación del backend (`fn_validate_alquiler_disponible`) ya bloquea inserts contra disfraces no disponibles, así que el bloqueo en UI es coherente.
-
-## Archivos a tocar
-
-- `src/components/alquileres/DisfrazPicker.tsx`
-- `src/components/alquileres/AlquilerWizard.tsx`
-- `src/hooks/useAlquileres.ts`
+Después podrás abrir "Nuevo contrato" en `/alquileres`, buscar `DJ-000659` y generar el alquiler de prueba sin bloqueos.

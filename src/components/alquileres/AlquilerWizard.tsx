@@ -308,7 +308,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             </p>
             <DisfrazPicker
               almacenOperativoId={almacenOperativoId}
-              onSelect={(d) => { setDisfraz(d); setStep(2); }}
+              onSelect={(d) => {
+                setDisfraz(d);
+                setForm((f) => (!f.total && d.precio_alquiler != null ? { ...f, total: String(d.precio_alquiler) } : f));
+                setStep(2);
+              }}
             />
           </div>
         )}

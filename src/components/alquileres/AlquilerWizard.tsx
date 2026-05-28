@@ -37,6 +37,7 @@ interface DisfrazSel {
   almacen_id: string | null;
   almacen_nombre: string | null;
   requiere_traslado: boolean;
+  precio_alquiler: number | null;
 }
 
 const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
@@ -84,6 +85,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       almacen_id: alquiler.almacen_origen_id ?? null,
       almacen_nombre: null,
       requiere_traslado: alquiler.requiere_traslado,
+      precio_alquiler: d?.precio_alquiler ?? null,
     });
     setCliente({
       id: alquiler.cliente_id,
@@ -103,7 +105,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
-      total: alquiler.total?.toString() ?? "",
+      total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       garantia_tipo: (alquiler.garantia_tipo ?? "dni") as GarantiaTipo,
       garantia_doc: alquiler.garantia_doc ?? "",
@@ -306,7 +308,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             </p>
             <DisfrazPicker
               almacenOperativoId={almacenOperativoId}
-              onSelect={(d) => { setDisfraz(d); setStep(2); }}
+              onSelect={(d) => {
+                setDisfraz(d);
+                setForm((f) => (!f.total && d.precio_alquiler != null ? { ...f, total: String(d.precio_alquiler) } : f));
+                setStep(2);
+              }}
             />
           </div>
         )}

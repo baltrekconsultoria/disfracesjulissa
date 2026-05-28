@@ -35,7 +35,7 @@ export interface Alquiler {
   user_id: string;
   created_at: string;
   updated_at: string;
-  disfraces?: { sku: string; nombre: string; ubicacion_id?: string | null; talla?: string | null } | null;
+  disfraces?: { sku: string; nombre: string; ubicacion_id?: string | null; talla?: string | null; precio_alquiler?: number | null } | null;
   clientes?: { nombre: string; dni: string | null; telefono: string | null; direccion: string | null } | null;
   traslado?: { id: string; estado: string; fecha_limite: string | null; almacen_origen_id: string | null; almacen_destino_id: string | null } | null;
 }
@@ -153,7 +153,7 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, talla, ubicacion_id), clientes(nombre, dni, telefono, direccion)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion)"
         )
         .eq("id", id!)
         .single();
@@ -386,7 +386,7 @@ export function useGenerarContrato() {
         .from("alquileres")
         .update(update)
         .eq("id", p.id)
-        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion)")
         .single();
       if (error) throw error;
       return data as any;

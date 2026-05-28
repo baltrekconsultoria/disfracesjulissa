@@ -143,8 +143,9 @@ export default function Alquileres() {
                         </Button>
                       </TableCell>
                     </TableRow>
-
+                  );
                 })}
+
               </TableBody>
             </Table>
           </CardContent>

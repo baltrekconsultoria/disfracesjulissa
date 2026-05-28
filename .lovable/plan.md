@@ -1,54 +1,58 @@
+
 # Problema
 
-Al cambiar el estado de un disfraz a **alquilado** desde el inventario (popover inline), aparece:
+En **Traslados → Pendientes** no aparece DJ-000602 aunque el registro existe correctamente en BD (estado `pendiente`, Breña → Lince, contrato 000169). Las 4 pestañas muestran "Sin traslados en esta categoría".
 
-> "Error al actualizar: El disfraz no está disponible (estado actual: alquilado)"
+# Causa raíz
 
-## Causa raíz
+La consulta de `useTraslados` (en `src/hooks/useTraslados.ts`) hace un embed PostgREST:
 
-Es un conflicto entre dos triggers de base de datos:
+```ts
+.select("*, ..., alquileres(numero_contrato, fecha_recoge, clientes(nombre))")
+```
 
-1. El usuario hace `UPDATE disfraces SET estado_alquiler = 'alquilado'`.
-2. El trigger **`sync_disfraz_alquiler`** detecta el cambio y automáticamente hace `INSERT INTO alquileres` (cliente MOSTRADOR, estado activo).
-3. Ese INSERT dispara el trigger **`fn_validate_alquiler_disponible`**, que lee la fila de `disfraces` — pero ya quedó como `alquilado` por el paso 1 — y rechaza:  
-   `estado_alquiler NOT IN ('disponible','nuevo')` ⇒ excepción.
+Pero hay **dos FKs** entre `traslados` y `alquileres`:
 
-Por eso DJ-000187 (estaba en **reservado**) y cualquier otro disfraz no puede pasar a `alquilado` desde el inventario. Lo mismo ocurriría desde `disponible` cuando ya hay reservas previas, etc.
+- `traslados_alquiler_id_fkey`: `traslados.alquiler_id → alquileres.id` ← la que queremos
+- `fk_alquileres_traslado`: `alquileres.traslado_id → traslados.id` ← añadida después
+
+PostgREST devuelve:
+
+```
+PGRST201 — Could not embed because more than one relationship was found
+for 'traslados' and 'alquileres'
+```
+
+La consulta **falla por completo**, React Query devuelve `[]` y la UI muestra vacío en todas las pestañas. Esto afecta a TODOS los traslados, no solo a DJ-000602.
 
 # Solución
 
-Ajustar `fn_validate_alquiler_disponible` para que **omita la validación cuando el alquiler está siendo creado automáticamente por el trigger de sincronización**. La forma robusta es:
+Desambiguar el embed indicando explícitamente la FK a usar, según sugiere el propio error de PostgREST.
 
-- Si la fila de `disfraces` ya está en `alquilado` **y no existe otro alquiler activo/reservado para ese disfraz**, permitir el INSERT (es exactamente el alquiler que el trigger está creando para reflejar el cambio manual).
-- En cualquier otro caso, mantener la validación actual (`activo = true`, `estado_alquiler IN ('disponible','nuevo')`, regla de `requiere_traslado`).
+## Cambio (1 archivo, 1 línea)
 
-## Cambio técnico (una sola migración)
+En `src/hooks/useTraslados.ts`, dentro de `useTraslados(...)`, reemplazar:
 
-Recrear `fn_validate_alquiler_disponible` con esta lógica adicional al inicio:
-
-```sql
--- Bypass: alquiler auto-creado por sync_disfraz_alquiler
-IF v_disfraz.estado_alquiler = 'alquilado'
-   AND NOT EXISTS (
-     SELECT 1 FROM public.alquileres
-     WHERE disfraz_id = NEW.disfraz_id
-       AND estado IN ('activo','reservado')
-   )
-THEN
-  RETURN NEW;
-END IF;
+```ts
+alquileres(numero_contrato, fecha_recoge, clientes(nombre))
 ```
 
-Se mantiene el resto del cuerpo igual (chequeo de `activo`, estados permitidos, regla de traslado).
+por:
+
+```ts
+alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))
+```
+
+El resto del select (`disfraces(...)`, `almacen_origen:almacen_origen_id(...)`, etc.) ya está desambiguado correctamente con alias y no necesita cambios.
 
 ## Fuera de alcance
 
-- No se tocan `sync_disfraz_alquiler`, `sync_alquiler_to_disfraz`, ni el flujo del wizard de alquileres.
-- No se modifican políticas RLS ni la UI.
+- No se tocan triggers, RLS, ni la lógica de creación de traslados desde el wizard de alquileres.
+- No se cambia la UI de `Traslados.tsx`.
+- No se borran FKs existentes.
 
 # Verificación esperada
 
-- DJ-000187 (Reservado) → Alquilado ✅ se crea alquiler con CLIENTE MOSTRADOR.
-- DJ-000186 (Disponible) → Alquilado ✅ igual.
-- Crear alquiler manual sobre un disfraz `de_baja` / `perdido` → sigue fallando con el mensaje correcto.
-- Crear alquiler con `requiere_traslado=true` y estado distinto de `reservado` → sigue fallando.
+- Traslados → Pendientes muestra la tarjeta de DJ-000602 (Breña → Lince, contrato 000169, fecha límite hoy, borde rojo por vencido).
+- El badge "Pendientes" del sidebar refleja el conteo real (1).
+- Cualquier traslado futuro creado desde el wizard de alquileres aparece automáticamente.

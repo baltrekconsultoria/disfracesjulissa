@@ -6,10 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FileText, Plus, Search, Truck } from "lucide-react";
+import { Eye, FileText, Plus, Search, Truck } from "lucide-react";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
+import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import { format } from "date-fns";
+
 
 const ESTADO_COLORS: Record<string, string> = {
   reservado: "bg-info/10 text-info border-info/20",
@@ -25,6 +27,9 @@ export default function Alquileres() {
   const [estado, setEstado] = useState<AlquilerEstado | "">("");
   const [search, setSearch] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+
 
   const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search });
   const rows = (data?.data ?? []).filter((a) => {
@@ -92,15 +97,18 @@ export default function Alquileres() {
                   <TableHead className="text-right">A cuenta</TableHead>
                   <TableHead className="text-right">Resta</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading && (
-                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
                 )}
                 {!isLoading && rows.length === 0 && (
-                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
                 )}
+
                 {rows.map((a) => {
                   const total = Number(a.total ?? 0);
                   const aCuenta = Number(a.a_cuenta ?? 0);
@@ -129,9 +137,15 @@ export default function Alquileres() {
                           )}
                         </div>
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => setDetailId(a.id)}>
+                          <Eye className="h-4 w-4 mr-1" /> Ver
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
+
               </TableBody>
             </Table>
           </CardContent>
@@ -147,6 +161,8 @@ export default function Alquileres() {
       </div>
 
       <AlquilerWizard open={wizardOpen} onClose={() => setWizardOpen(false)} />
+      <AlquilerDetailDialog alquilerId={detailId} open={!!detailId} onClose={() => setDetailId(null)} />
+
     </AppLayout>
   );
 }

@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { findAlmacenRoot } from "@/lib/almacenes";
 import { useParametroNumero } from "@/hooks/useParametros";
-import { generarContratoPDF } from "./ContractPDF";
+import { generarContratoPDF, generarProformaPDF } from "./ContractPDF";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 
@@ -148,7 +148,7 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         traslado: trasladoPayload,
       });
 
-      generarContratoPDF({
+      const baseData = {
         numero_contrato: created.numero_contrato,
         cliente: {
           nombre: cliente.nombre,
@@ -165,10 +165,19 @@ export default function AlquilerWizard({ open, onClose }: Props) {
         actividad: form.actividad,
         fecha_recoge: fechaRecogeIso,
         fecha_devuelve: fechaDevuelveIso,
-        notas_traslado: disfraz.requiere_traslado
-          ? `Disfraz en ${disfraz.almacen_nombre}. Traslado interno a ${almacenOperativo?.nombre ?? ""} antes del ${new Date(trasladoPayload!.fecha_limite).toLocaleDateString("es-PE")}.`
-          : null,
-      });
+      };
+
+      if (disfraz.requiere_traslado && trasladoPayload) {
+        generarProformaPDF({
+          ...baseData,
+          almacen_origen: disfraz.almacen_nombre,
+          almacen_destino: almacenOperativo?.nombre ?? null,
+          fecha_limite_traslado: trasladoPayload.fecha_limite,
+        });
+      } else {
+        generarContratoPDF({ ...baseData, notas_traslado: null });
+      }
+
 
       handleClose();
     } catch { /* toast handled in hook */ }
@@ -295,7 +304,9 @@ export default function AlquilerWizard({ open, onClose }: Props) {
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF.
+              {disfraz.requiere_traslado
+                ? "Al confirmar se generará el N° de reserva, se solicitará el traslado interno y se descargará una PROFORMA de reserva. El contrato definitivo se imprime al entregar el disfraz al cliente desde el módulo Alquileres."
+                : "Al confirmar se generará el N° de contrato definitivo, se descontará el disfraz del stock y se descargará el PDF del contrato."}
             </p>
           </div>
         )}
@@ -306,8 +317,13 @@ export default function AlquilerWizard({ open, onClose }: Props) {
           {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
             <Button onClick={handleConfirm} disabled={createAlquiler.isPending}>
-              {createAlquiler.isPending ? "Generando…" : "Generar contrato y PDF"}
+              {createAlquiler.isPending
+                ? "Generando…"
+                : disfraz?.requiere_traslado
+                  ? "Generar reserva y proforma"
+                  : "Generar contrato y PDF"}
             </Button>
+
           )}
         </DialogFooter>
       </DialogContent>

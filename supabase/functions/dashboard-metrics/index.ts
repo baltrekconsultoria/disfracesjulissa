@@ -116,13 +116,14 @@ Deno.serve(async (req) => {
     // ---- Perfiles para nombres ----
     const { data: profiles } = await admin
       .from("profiles")
-      .select("id, nombre_completo, dni");
+      .select("id, nombre_completo, exclude_from_metrics");
     const nameMap = new Map<string, string>();
-    let excludedUserId: string | null = null;
+    const excludedIds = new Set<string>();
     profiles?.forEach((p: any) => {
       nameMap.set(p.id, p.nombre_completo || "—");
-      if (p.dni === "72696484") excludedUserId = p.id;
+      if (p.exclude_from_metrics) excludedIds.add(p.id);
     });
+    
 
     // ---- Última actividad por usuario (acción real, no login) ----
     // Combina MAX(created_at/timestamps) en audit_log + tablas operativas dentro del rango.
@@ -131,7 +132,7 @@ Deno.serve(async (req) => {
     const lastActivityMap = new Map<string, number>();
     const pushTs = (uid: string | null | undefined, iso: string | null | undefined) => {
       if (!uid || !iso) return;
-      if (excludedUserId && uid === excludedUserId) return;
+      if (excludedIds.has(uid)) return;
       const ts = new Date(iso).getTime();
       if (isNaN(ts)) return;
       if (ts < fromTs || ts > toTs) return;
@@ -176,7 +177,7 @@ Deno.serve(async (req) => {
       .limit(50000);
 
     const audit = (auditRows ?? []).filter(
-      (a: any) => !excludedUserId || a.user_id !== excludedUserId,
+      (a: any) => !a.user_id || !excludedIds.has(a.user_id),
     );
 
     // DAU/WAU/MAU
@@ -231,14 +232,17 @@ Deno.serve(async (req) => {
       (a: any) => a.entidad === "disfraces" && a.accion === "SOFT_DELETE",
     ).length;
 
-    const excl = excludedUserId ?? "00000000-0000-0000-0000-000000000000";
+    const exclList = excludedIds.size > 0
+      ? `(${Array.from(excludedIds).join(",")})`
+      : `(00000000-0000-0000-0000-000000000000)`;
+    const applyExcl = (q: any) => q.not("user_id", "in", exclList);
     const [{ count: movimientos }, { count: alquileres }, { count: devoluciones }, { count: ordLav }, { count: ordTal }] =
       await Promise.all([
-        admin.from("movimientos").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("alquileres").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("alquileres").select("*", { count: "exact", head: true }).gte("fecha_devolucion_real", fromIso).lte("fecha_devolucion_real", toIso).neq("user_id", excl),
-        admin.from("ordenes_lavanderia").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
-        admin.from("ordenes_taller").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso).neq("user_id", excl),
+        applyExcl(admin.from("movimientos").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("alquileres").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("alquileres").select("*", { count: "exact", head: true }).gte("fecha_devolucion_real", fromIso).lte("fecha_devolucion_real", toIso)),
+        applyExcl(admin.from("ordenes_lavanderia").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
+        applyExcl(admin.from("ordenes_taller").select("*", { count: "exact", head: true }).gte("created_at", fromIso).lte("created_at", toIso)),
       ]);
 
     // ---- Series diarias: altas / bajas / movimientos ----
@@ -267,13 +271,14 @@ Deno.serve(async (req) => {
     });
 
     // Movimientos por día (consulta directa a la tabla)
-    const { data: movRows } = await admin
-      .from("movimientos")
-      .select("created_at")
-      .gte("created_at", fromIso)
-      .lte("created_at", toIso)
-      .neq("user_id", excl)
-      .limit(50000);
+    const { data: movRows } = await applyExcl(
+      admin
+        .from("movimientos")
+        .select("created_at")
+        .gte("created_at", fromIso)
+        .lte("created_at", toIso)
+        .limit(50000),
+    );
     const movMap = new Map<string, number>();
     (movRows ?? []).forEach((m: any) => {
       const k = dayKey(m.created_at);

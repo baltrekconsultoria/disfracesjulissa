@@ -116,13 +116,14 @@ Deno.serve(async (req) => {
     // ---- Perfiles para nombres ----
     const { data: profiles } = await admin
       .from("profiles")
-      .select("id, nombre_completo, dni");
+      .select("id, nombre_completo, exclude_from_metrics");
     const nameMap = new Map<string, string>();
-    let excludedUserId: string | null = null;
+    const excludedIds = new Set<string>();
     profiles?.forEach((p: any) => {
       nameMap.set(p.id, p.nombre_completo || "—");
-      if (p.dni === "72696484") excludedUserId = p.id;
+      if (p.exclude_from_metrics) excludedIds.add(p.id);
     });
+    let excludedUserId: string | null = excludedIds.size > 0 ? Array.from(excludedIds)[0] : null;
 
     // ---- Última actividad por usuario (acción real, no login) ----
     // Combina MAX(created_at/timestamps) en audit_log + tablas operativas dentro del rango.

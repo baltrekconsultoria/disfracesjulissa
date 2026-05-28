@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       nameMap.set(p.id, p.nombre_completo || "—");
       if (p.exclude_from_metrics) excludedIds.add(p.id);
     });
-    let excludedUserId: string | null = excludedIds.size > 0 ? Array.from(excludedIds)[0] : null;
+    
 
     // ---- Última actividad por usuario (acción real, no login) ----
     // Combina MAX(created_at/timestamps) en audit_log + tablas operativas dentro del rango.

@@ -78,7 +78,7 @@ export function useTraslados(estado?: TrasladoEstado | "todos") {
       let q = supabase
         .from("traslados")
         .select(
-          "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres(numero_contrato, fecha_recoge, clientes(nombre))"
+          "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
         )
         .order("fecha_limite", { ascending: true });
       if (estado && estado !== "todos") q = q.eq("estado", estado);

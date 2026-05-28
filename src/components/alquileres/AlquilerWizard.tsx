@@ -291,10 +291,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           <Alert>
             <Lock className="h-4 w-4" />
             <AlertDescription>
-              Reserva ya trasladada al almacén de entrega. Revisa y ajusta los datos antes de sellar el contrato definitivo.
+              {isEdit
+                ? "Contrato ya generado. Edita los datos y reimprime el PDF actualizado."
+                : "Reserva ya trasladada al almacén de entrega. Revisa y ajusta los datos antes de sellar el contrato definitivo."}
             </AlertDescription>
           </Alert>
         )}
+
 
         {step === 1 && !isFinalize && (
           <div className="space-y-3">

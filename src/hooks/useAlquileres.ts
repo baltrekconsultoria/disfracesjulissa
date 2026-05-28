@@ -341,6 +341,8 @@ export interface GenerarContratoPayload {
   actividad?: string | null;
   detalles?: string | null;
   notas?: string | null;
+  /** When true, do not overwrite contrato_generado_at (edit mode for already-sealed contracts). */
+  keep_timestamp?: boolean;
   cliente?: {
     id: string;
     nombre?: string;
@@ -366,7 +368,8 @@ export function useGenerarContrato() {
         }
       }
 
-      const update: any = { contrato_generado_at: new Date().toISOString() };
+      const update: any = {};
+      if (!p.keep_timestamp) update.contrato_generado_at = new Date().toISOString();
       const fields: (keyof GenerarContratoPayload)[] = [
         "fecha_recoge", "fecha_devuelve", "total", "a_cuenta",
         "garantia_tipo", "garantia_doc", "actividad", "detalles", "notas",
@@ -374,6 +377,7 @@ export function useGenerarContrato() {
       fields.forEach((f) => {
         if (p[f] !== undefined) update[f] = p[f];
       });
+
 
       const { data, error } = await supabase
         .from("alquileres")
@@ -388,8 +392,9 @@ export function useGenerarContrato() {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
       qc.invalidateQueries({ queryKey: ["clientes"] });
-      toast.success("Contrato generado");
+      toast.success(vars.keep_timestamp ? "Contrato actualizado" : "Contrato generado");
     },
+
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }

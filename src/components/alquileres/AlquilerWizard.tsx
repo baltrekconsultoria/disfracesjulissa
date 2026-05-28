@@ -230,12 +230,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     } catch { /* toast handled in hook */ }
   };
 
+  const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
+
   const handleConfirmFinalize = async () => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,
+        keep_timestamp: isEdit,
         cliente: {
           id: cliente.id,
           nombre: cliente.nombre,
@@ -261,9 +264,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirm = isFinalize ? handleConfirmFinalize : handleConfirmCreate;
   const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
 
-  const title = isFinalize
-    ? `Generar contrato definitivo — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
-    : `Nuevo contrato de alquiler — Paso ${step} de 4`;
+  const title = isEdit
+    ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
+    : isFinalize
+      ? `Generar contrato definitivo — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
+      : `Nuevo contrato de alquiler — Paso ${step} de 4`;
+
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -285,10 +291,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           <Alert>
             <Lock className="h-4 w-4" />
             <AlertDescription>
-              Reserva ya trasladada al almacén de entrega. Revisa y ajusta los datos antes de sellar el contrato definitivo.
+              {isEdit
+                ? "Contrato ya generado. Edita los datos y reimprime el PDF actualizado."
+                : "Reserva ya trasladada al almacén de entrega. Revisa y ajusta los datos antes de sellar el contrato definitivo."}
             </AlertDescription>
           </Alert>
         )}
+
 
         {step === 1 && !isFinalize && (
           <div className="space-y-3">
@@ -457,12 +466,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           {step === 4 && (
             <Button onClick={handleConfirm} disabled={isPending}>
               {isPending
-                ? "Generando…"
-                : isFinalize
-                  ? "Generar e imprimir contrato"
-                  : disfraz?.requiere_traslado
-                    ? "Generar reserva y proforma"
-                    : "Generar contrato y PDF"}
+                ? "Guardando…"
+                : isEdit
+                  ? "Guardar y reimprimir contrato"
+                  : isFinalize
+                    ? "Generar e imprimir contrato"
+                    : disfraz?.requiere_traslado
+                      ? "Generar reserva y proforma"
+                      : "Generar contrato y PDF"}
+
             </Button>
           )}
         </DialogFooter>

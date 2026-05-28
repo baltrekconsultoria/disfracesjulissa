@@ -132,7 +132,8 @@ export default function Alquileres() {
                       <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          {a.requiere_traslado && (a as any).traslado?.estado === "recepcionado" && !a.contrato_generado_at ? (
+                          {!a.contrato_generado_at &&
+                            (!a.requiere_traslado || (a as any).traslado?.estado === "recepcionado") ? (
                             <Badge variant="outline" className="bg-info/10 text-info border-info/20">
                               <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
                             </Badge>
@@ -146,6 +147,7 @@ export default function Alquileres() {
                           )}
                         </div>
                       </TableCell>
+
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => setDetailId(a.id)}>
                           <Eye className="h-4 w-4 mr-1" /> Ver

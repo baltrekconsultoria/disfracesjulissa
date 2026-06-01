@@ -61,7 +61,7 @@ function setStroke(doc: jsPDF, c: [number, number, number]) { doc.setDrawColor(c
 function setText(doc: jsPDF, c: [number, number, number]) { doc.setTextColor(c[0], c[1], c[2]); }
 
 // ============ Header (cinta superior) ============
-function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
+function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, whatsapp?: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftTextX = M + 30;

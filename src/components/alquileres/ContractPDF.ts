@@ -495,31 +495,50 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
 
 function drawCondiciones(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
+  const H_PAGE = doc.internal.pageSize.getHeight();
   const M = 12;
   const lineH = 3.6;
-  const itemGap = 1.2;
+  const itemGap = 1.4;
+  const BOTTOM_LIMIT = H_PAGE - 45; // reservar espacio para firmas (~40mm)
+
+  const ensureSpace = (need: number) => {
+    if (cursor + need > BOTTOM_LIMIT) {
+      doc.addPage();
+      cursor = 20;
+    }
+  };
+
+  let cursor = y;
 
   setText(doc, RED);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
-  doc.text("CONDICIONES:", M, y);
-  y += 4;
+  doc.text("CONDICIONES:", M, cursor);
+
+  setText(doc, NAVY);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.text("Sres. Clientes.", M + 34, cursor);
+  cursor += 5;
 
   setText(doc, NAVY);
   doc.setFontSize(8);
 
-  let cursor = y;
   CLAUSULAS.forEach((cl, i) => {
     const num = `${i + 1}.`;
+    doc.setFont("helvetica", "normal");
+    const txt = doc.splitTextToSize(cl, W - 2 * M - 10) as string[];
+    const blockH = txt.length * lineH + itemGap;
+    ensureSpace(blockH);
     doc.setFont("helvetica", "bold");
     doc.text(num, M + 2, cursor);
     doc.setFont("helvetica", "normal");
-    const txt = doc.splitTextToSize(cl, W - 2 * M - 10) as string[];
     txt.forEach((ln, k) => doc.text(ln, M + 9, cursor + k * lineH));
-    cursor += txt.length * lineH + itemGap;
+    cursor += blockH;
   });
   return cursor + 2;
 }
+
 
 function drawFirmas(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();

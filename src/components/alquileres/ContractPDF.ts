@@ -573,6 +573,7 @@ export interface ContractData {
   fecha_recoge?: string|null;
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
+  disfraz_id?: string|null;
 }
 
 export interface ProformaData extends ContractData {

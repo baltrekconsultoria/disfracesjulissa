@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 
@@ -54,6 +55,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [disfraz, setDisfraz] = useState<DisfrazSel | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
+  const [firmaLoading, setFirmaLoading] = useState(false);
   const [form, setForm] = useState({
     actividad: "",
     detalles: "",

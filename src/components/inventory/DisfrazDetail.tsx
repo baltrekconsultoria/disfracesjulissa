@@ -13,6 +13,7 @@ import EstadoBadge from "./EstadoBadge";
 import PiezasList from "./PiezasList";
 import BajaDialog from "./BajaDialog";
 import QRLabelPrint from "./QRLabelPrint";
+import DisfrazGallery from "./DisfrazGallery";
 import type { Disfraz, HermanaUnidad } from "@/hooks/useDisfraces";
 import { CATEGORIAS, GENEROS, usePiezas, useHermanas } from "@/hooks/useDisfraces";
 import { useUbicaciones } from "@/hooks/useUbicaciones";

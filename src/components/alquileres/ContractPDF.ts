@@ -603,6 +603,7 @@ export interface ContractData {
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
   disfraz_id?: string|null;
+  firma_cliente?: string|null;
 }
 
 export interface ProformaData extends ContractData {

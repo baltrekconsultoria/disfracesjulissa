@@ -347,6 +347,8 @@ export interface GenerarContratoPayload {
   actividad?: string | null;
   detalles?: string | null;
   notas?: string | null;
+  /** PNG data URL with the client's hand-drawn signature. */
+  firma_cliente?: string | null;
   /** When true, do not overwrite contrato_generado_at (edit mode for already-sealed contracts). */
   keep_timestamp?: boolean;
   cliente?: {
@@ -384,6 +386,12 @@ export function useGenerarContrato() {
         if (p[f] !== undefined) update[f] = p[f];
       });
 
+      if (p.firma_cliente !== undefined) {
+        update.firma_cliente = p.firma_cliente;
+        update.firma_cliente_at = new Date().toISOString();
+        const { data: auth } = await supabase.auth.getUser();
+        update.firma_cliente_by = auth.user?.id ?? null;
+      }
 
       const { data, error } = await supabase
         .from("alquileres")

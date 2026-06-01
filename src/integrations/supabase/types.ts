@@ -31,6 +31,9 @@ export type Database = {
           fecha_devuelve: string | null
           fecha_recoge: string | null
           fecha_salida: string
+          firma_cliente: string | null
+          firma_cliente_at: string | null
+          firma_cliente_by: string | null
           garantia: number | null
           garantia_doc: string | null
           garantia_tipo: string | null
@@ -60,6 +63,9 @@ export type Database = {
           fecha_devuelve?: string | null
           fecha_recoge?: string | null
           fecha_salida?: string
+          firma_cliente?: string | null
+          firma_cliente_at?: string | null
+          firma_cliente_by?: string | null
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null
@@ -89,6 +95,9 @@ export type Database = {
           fecha_devuelve?: string | null
           fecha_recoge?: string | null
           fecha_salida?: string
+          firma_cliente?: string | null
+          firma_cliente_at?: string | null
+          firma_cliente_by?: string | null
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null

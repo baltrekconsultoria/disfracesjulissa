@@ -14,7 +14,9 @@ import { useCreateAlquiler, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTip
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
+import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 
@@ -54,6 +56,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [disfraz, setDisfraz] = useState<DisfrazSel | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
+  const [firmaLoading, setFirmaLoading] = useState(false);
   const [form, setForm] = useState({
     actividad: "",
     detalles: "",
@@ -177,7 +181,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     );
   }
 
-  const handleConfirmCreate = async () => {
+  const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
+  /** Sellar contrato definitivo requiere firma. Proforma y reediciones, no. */
+  const requiresFirma = isFinalize ? !isEdit : !disfraz?.requiere_traslado;
+
+  const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraz || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
@@ -213,6 +221,19 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         traslado: trasladoPayload,
       });
 
+      // Persistir firma si corresponde (solo contrato directo, no proforma)
+      if (firmaDataUrl && !disfraz.requiere_traslado) {
+        const { data: auth } = await supabase.auth.getUser();
+        await supabase
+          .from("alquileres")
+          .update({
+            firma_cliente: firmaDataUrl,
+            firma_cliente_at: new Date().toISOString(),
+            firma_cliente_by: auth.user?.id ?? null,
+          } as any)
+          .eq("id", created.id);
+      }
+
       const alquilerForPDF = {
         numero_contrato: created.numero_contrato,
         disfraz_id: disfraz.id,
@@ -226,6 +247,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         actividad: form.actividad,
         detalles: form.detalles,
         created_at: new Date().toISOString(),
+        firma_cliente: firmaDataUrl ?? null,
         disfraces: { sku: disfraz.sku, nombre: disfraz.nombre, talla: disfraz.talla },
         clientes: {
           nombre: cliente.nombre,
@@ -249,9 +271,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     } catch { /* toast handled in hook */ }
   };
 
-  const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
-
-  const handleConfirmFinalize = async () => {
+  const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
     try {
@@ -275,13 +295,33 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         actividad: form.actividad.toUpperCase() || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
+        firma_cliente: firmaDataUrl ?? undefined,
       });
       generarContratoPDFFromAlquiler(updated);
       handleClose();
     } catch { /* toast handled in hook */ }
   };
 
-  const handleConfirm = isFinalize ? handleConfirmFinalize : handleConfirmCreate;
+  const handleConfirm = () => {
+    if (requiresFirma) {
+      setFirmaDialogOpen(true);
+      return;
+    }
+    if (isFinalize) void handleConfirmFinalize();
+    else void handleConfirmCreate();
+  };
+
+  const handleFirmaConfirm = async (dataUrl: string) => {
+    setFirmaLoading(true);
+    try {
+      if (isFinalize) await handleConfirmFinalize(dataUrl);
+      else await handleConfirmCreate(dataUrl);
+      setFirmaDialogOpen(false);
+    } finally {
+      setFirmaLoading(false);
+    }
+  };
+
   const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
 
   const title = isEdit
@@ -515,6 +555,18 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           )}
         </DialogFooter>
       </DialogContent>
+
+      <FirmaClienteDialog
+        open={firmaDialogOpen}
+        onClose={() => !firmaLoading && setFirmaDialogOpen(false)}
+        numeroContrato={alquiler?.numero_contrato}
+        clienteNombre={cliente?.nombre}
+        clienteDni={cliente?.dni ?? null}
+        disfrazSku={disfraz?.sku}
+        disfrazNombre={disfraz?.nombre}
+        onConfirm={handleFirmaConfirm}
+        loading={firmaLoading}
+      />
     </Dialog>
   );
 }

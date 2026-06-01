@@ -530,11 +530,31 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number) {
+function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null }) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
   const rightCx = W - M - 50;
+
+  // Firma digital del cliente (lado izquierdo "Aceptado"), si existe
+  if (opts?.firmaClienteDataUrl) {
+    try {
+      const boxW = 70;
+      const boxH = 18;
+      doc.addImage(
+        opts.firmaClienteDataUrl,
+        "PNG",
+        leftCx - boxW / 2,
+        y - boxH,
+        boxW,
+        boxH,
+        undefined,
+        "FAST",
+      );
+    } catch {
+      /* ignore image errors, line still drawn */
+    }
+  }
 
   setStroke(doc, TEXT);
   doc.setLineWidth(0.4);
@@ -583,6 +603,7 @@ export interface ContractData {
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
   disfraz_id?: string|null;
+  firma_cliente?: string|null;
 }
 
 export interface ProformaData extends ContractData {
@@ -630,7 +651,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268));
+  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null });
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
@@ -711,6 +732,7 @@ export interface AlquilerForPDF {
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
+  firma_cliente?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }
@@ -750,6 +772,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
     disfraz_id: a.disfraz_id ?? null,
+    firma_cliente: a.firma_cliente ?? null,
   };
 }
 

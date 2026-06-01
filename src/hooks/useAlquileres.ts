@@ -5,7 +5,8 @@ import { type OrdenPrioridad } from "@/lib/prioridad";
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
 
-export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "otro";
+export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "efectivo" | "otro";
+export const GARANTIA_TIPOS: GarantiaTipo[] = ["dni", "brevete", "pasaporte", "efectivo", "otro"];
 
 export interface Alquiler {
   id: string;

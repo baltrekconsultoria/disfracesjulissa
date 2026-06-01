@@ -117,57 +117,102 @@ function roundedBox(doc: jsPDF, x: number, y: number, w: number, h: number) {
   doc.roundedRect(x, y, w, h, 1.5, 1.5, "S");
 }
 
+// Wrap text helper: returns lines array
+function wrapLines(doc: jsPDF, text: string, maxWidth: number, fontSize: number, style: "normal" | "bold" | "italic" = "normal"): string[] {
+  doc.setFont("helvetica", style);
+  doc.setFontSize(fontSize);
+  if (!text) return [""];
+  return doc.splitTextToSize(String(text), maxWidth) as string[];
+}
+
+// Draw a label + multi-line value with dotted underline per line.
+// Returns the y offset AFTER the last line (baseline of last line).
+function drawLabelValueWrap(
+  doc: jsPDF,
+  label: string,
+  value: string,
+  lx: number,
+  vx: number,
+  vw: number,
+  yy: number,
+  opts: { valueFontSize?: number; labelFontSize?: number; lineH?: number } = {}
+): { endY: number; lines: number } {
+  const valueFontSize = opts.valueFontSize ?? 9;
+  const labelFontSize = opts.labelFontSize ?? 9.5;
+  const lineH = opts.lineH ?? 4.5;
+
+  setText(doc, NAVY);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(labelFontSize);
+  doc.text(label, lx, yy);
+
+  const lines = wrapLines(doc, value || "", vw, valueFontSize, "normal");
+  setText(doc, TEXT);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(valueFontSize);
+
+  lines.forEach((ln, i) => {
+    const ly = yy + i * lineH;
+    doc.text(ln, vx, ly);
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineDashPattern([0.4, 0.6], 0);
+    doc.line(vx, ly + 1, vx + vw, ly + 1);
+    doc.setLineDashPattern([], 0);
+  });
+
+  return { endY: yy + (lines.length - 1) * lineH, lines: lines.length };
+}
+
 function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: string|null; direccion?: string|null }, fecha: Date, dni: string | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const H = 36;
+  const lineH = 4.5;
+  const rowGap = 3;
+
+  // Pre-measure each row to compute box height
+  const nombreW = 100;
+  const telfW = 46;
+  const docW = 140;
+  const dirW = 160;
+  const fechaW = 60;
+
+  const nLines = wrapLines(doc, c.nombre ?? "", nombreW, 9).length;
+  const tLines = wrapLines(doc, c.telefono ?? "", telfW, 9).length;
+  const row1Lines = Math.max(nLines, tLines);
+  const dLines = wrapLines(doc, dni ?? "", docW, 9).length;
+  const dirLines = wrapLines(doc, c.direccion ?? "", dirW, 9).length;
+  const row4Lines = 1; // fecha + S/.
+
+  const totalLines = row1Lines + dLines + dirLines + row4Lines;
+  const H = 8 + totalLines * lineH + rowGap * 3 + 2;
+
   roundedBox(doc, M, y, W - 2 * M, H);
 
   // GARANTÍA tab (navy, top-right)
   setFill(doc, NAVY);
   doc.rect(W - M - 56, y - 4, 56, 6, "F");
-  // triangle accent
   doc.triangle(W - M - 56, y - 4, W - M - 60, y - 4, W - M - 56, y + 2, "F");
   setText(doc, [255, 255, 255]);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.text("GARANTÍA", W - M - 28, y, { align: "center" });
 
-  setText(doc, NAVY);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-
   const labelX = M + 4;
   let yy = y + 7;
 
-  const labelValue = (label: string, value: string, lx: number, vx: number, vw: number, yy: number) => {
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.text(label, lx, yy);
-    setText(doc, TEXT);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    const txt = doc.splitTextToSize(value || "", vw);
-    doc.text(txt, vx, yy);
-    setStroke(doc, LIGHT_BORDER);
-    doc.setLineDashPattern([0.4, 0.6], 0);
-    doc.line(vx, yy + 1, vx + vw, yy + 1);
-    doc.setLineDashPattern([], 0);
-  };
-
   // Row 1: Nombre + Telf
-  labelValue("Nombre:", c.nombre ?? "", labelX, labelX + 18, 100, yy);
-  labelValue("Telf.:", c.telefono ?? "", W - M - 60, W - M - 50, 46, yy);
-  yy += 7;
+  const r1a = drawLabelValueWrap(doc, "Nombre:", c.nombre ?? "", labelX, labelX + 18, nombreW, yy);
+  const r1b = drawLabelValueWrap(doc, "Telf.:", c.telefono ?? "", W - M - 60, W - M - 50, telfW, yy);
+  yy = Math.max(r1a.endY, r1b.endY) + lineH + rowGap - lineH;
+  yy += lineH; // advance past last line
   // Row 2: Doc.
-  labelValue("Doc.:", dni ?? "", labelX, labelX + 12, 140, yy);
-  yy += 7;
+  const r2 = drawLabelValueWrap(doc, "Doc.:", dni ?? "", labelX, labelX + 12, docW, yy);
+  yy = r2.endY + lineH + rowGap - lineH + lineH;
   // Row 3: Dirección
-  labelValue("Dirección:", c.direccion ?? "", labelX, labelX + 21, 160, yy);
-  yy += 7;
+  const r3 = drawLabelValueWrap(doc, "Dirección:", c.direccion ?? "", labelX, labelX + 21, dirW, yy);
+  yy = r3.endY + lineH + rowGap - lineH + lineH;
   // Row 4: Fecha + S/.
-  labelValue("Fecha:", fmt(fecha), labelX, labelX + 14, 60, yy);
+  drawLabelValueWrap(doc, "Fecha:", fmt(fecha), labelX, labelX + 14, fechaW, yy);
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
@@ -182,7 +227,19 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
 function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const H = 18;
+  const lineH = 4.5;
+
+  const skuW = 48;
+  const nombreX = M + 78;
+  const nombreLabelW = 52; // "Nombre del disfraz / personaje:"
+  const nombreValX = nombreX + nombreLabelW;
+  const nombreValW = W - M - 3 - nombreValX;
+
+  const skuLines = wrapLines(doc, sku || "", skuW, 9);
+  const nomLines = wrapLines(doc, nombre || "", nombreValW, 9);
+  const valueLines = Math.max(skuLines.length, nomLines.length);
+
+  const H = 8 + valueLines * lineH + 4;
   roundedBox(doc, M, y, W - 2 * M, H);
 
   setText(doc, RED);
@@ -190,27 +247,39 @@ function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
   doc.setFontSize(9.5);
   doc.text("ALQUILER DE:", M + 3, y + 5);
 
-  setText(doc, NAVY);
-  doc.setFontSize(9);
-  doc.text("DISFRAZ:", M + 3, y + 13);
-  setText(doc, TEXT);
-  doc.setFont("helvetica", "normal");
-  doc.text(sku, M + 22, y + 13);
-  setStroke(doc, LIGHT_BORDER);
-  doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(M + 22, y + 14, M + 70, y + 14);
-  doc.setLineDashPattern([], 0);
+  const baseY = y + 13;
 
+  // SKU
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
-  doc.text("Nombre del disfraz / personaje:", M + 78, y + 13);
+  doc.setFontSize(9);
+  doc.text("DISFRAZ:", M + 3, baseY);
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");
-  doc.text(nombre, M + 130, y + 13);
-  setStroke(doc, LIGHT_BORDER);
-  doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(M + 130, y + 14, W - M - 3, y + 14);
-  doc.setLineDashPattern([], 0);
+  skuLines.forEach((ln, i) => {
+    const ly = baseY + i * lineH;
+    doc.text(ln, M + 22, ly);
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineDashPattern([0.4, 0.6], 0);
+    doc.line(M + 22, ly + 1, M + 22 + skuW, ly + 1);
+    doc.setLineDashPattern([], 0);
+  });
+
+  // Nombre del disfraz / personaje
+  setText(doc, NAVY);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("Nombre del disfraz / personaje:", nombreX, baseY);
+  setText(doc, TEXT);
+  doc.setFont("helvetica", "normal");
+  nomLines.forEach((ln, i) => {
+    const ly = baseY + i * lineH;
+    doc.text(ln, nombreValX, ly);
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineDashPattern([0.4, 0.6], 0);
+    doc.line(nombreValX, ly + 1, nombreValX + nombreValW, ly + 1);
+    doc.setLineDashPattern([], 0);
+  });
 
   return y + H;
 }
@@ -218,8 +287,21 @@ function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
 function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const linesNeeded = Math.max(piezas.length, 5);
-  const H = Math.max(40, 14 + linesNeeded * 4.5);
+  const lineH = 4.5;
+  const textX = M + 46;
+  const textW = W - M - 3 - textX;
+
+  // Pre-wrap pieces to count lines
+  const wrapped = piezas.length === 0
+    ? [["Sin piezas registradas para este disfraz."]]
+    : piezas.map((p) => wrapLines(doc, p, textW, 9));
+  const totalTextLines = wrapped.reduce((acc, l) => acc + l.length, 0);
+
+  // Header takes ~10mm, then lines
+  const contentH = 14 + Math.max(totalTextLines, 5) * lineH + 4;
+  // ensure room for jacket icon (~26mm)
+  const H = Math.max(40, contentH, 36);
+
   roundedBox(doc, M, y, W - 2 * M, H);
 
   setText(doc, RED);
@@ -227,10 +309,8 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
   doc.setFontSize(9.5);
   doc.text("DETALLES:", M + 3, y + 5);
 
-  // Jacket icon
   doc.addImage(jacket, "PNG", M + 6, y + 8, 26, 26, undefined, "FAST");
 
-  // Bullets
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
@@ -240,17 +320,21 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
 
+  let cursor = y + 17;
   if (piezas.length === 0) {
     doc.setFont("helvetica", "italic");
     setText(doc, SOFT);
-    doc.text("Sin piezas registradas para este disfraz.", M + 42, y + 18);
+    doc.text("Sin piezas registradas para este disfraz.", textX - 4, cursor);
   } else {
-    piezas.forEach((p, i) => {
-      const yy = y + 17 + i * 4.5;
+    wrapped.forEach((lines) => {
       setFill(doc, NAVY);
-      doc.circle(M + 42, yy - 1.2, 0.9, "F");
+      doc.circle(M + 42, cursor - 1.2, 0.9, "F");
       setText(doc, TEXT);
-      doc.text(p, M + 46, yy);
+      doc.setFont("helvetica", "normal");
+      lines.forEach((ln, i) => {
+        doc.text(ln, textX, cursor + i * lineH);
+      });
+      cursor += lines.length * lineH;
     });
   }
 
@@ -303,22 +387,33 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
 function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, recoge: string|null|undefined, devuelve: string|null|undefined) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const H = 16;
   const totalW = W - 2 * M;
   const colW = totalW / 3;
+  const lineH = 4;
+  const innerPad = 3;
+
+  const actLines = wrapLines(doc, actividad ?? "", colW - innerPad * 2, 9);
+  const recLines = [fmt(recoge)];
+  const devLines = [fmt(devuelve)];
+  const maxLines = Math.max(actLines.length, recLines.length, devLines.length);
+
+  const H = 8 + maxLines * lineH + 4;
   roundedBox(doc, M, y, totalW, H);
 
   setStroke(doc, LIGHT_BORDER);
   doc.setLineWidth(0.3);
   for (let i = 1; i < 3; i++) doc.line(M + colW * i, y + 1, M + colW * i, y + H - 1);
 
-  const cols = [
-    { label: "ACTIVIDAD / EVENTO:", value: actividad ?? "" },
-    { label: "RECOGE", sub: "(Fecha y Hora):", value: fmt(recoge) },
-    { label: "DEVUELVE", sub: "(Fecha y Hora):", value: fmt(devuelve) },
+  const cols: Array<{ label: string; sub?: string; lines: string[] }> = [
+    { label: "ACTIVIDAD / EVENTO:", lines: actLines },
+    { label: "RECOGE", sub: "(Fecha y Hora):", lines: recLines },
+    { label: "DEVUELVE", sub: "(Fecha y Hora):", lines: devLines },
   ];
+
   cols.forEach((c, i) => {
-    const x = M + colW * i + 3;
+    const x = M + colW * i + innerPad;
+    const innerW = colW - innerPad * 2;
+
     setText(doc, NAVY);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
@@ -330,14 +425,19 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
       doc.setFontSize(7.5);
       doc.text(c.sub, x + lw + 1, y + 5);
     }
+
     setText(doc, TEXT);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
-    doc.text(c.value, x, y + 12);
-    setStroke(doc, LIGHT_BORDER);
-    doc.setLineDashPattern([0.4, 0.6], 0);
-    doc.line(x, y + 13, x + colW - 6, y + 13);
-    doc.setLineDashPattern([], 0);
+    const baseY = y + 9 + lineH;
+    c.lines.forEach((ln, j) => {
+      const ly = baseY + j * lineH;
+      doc.text(ln, x, ly);
+      setStroke(doc, LIGHT_BORDER);
+      doc.setLineDashPattern([0.4, 0.6], 0);
+      doc.line(x, ly + 1, x + innerW, ly + 1);
+      doc.setLineDashPattern([], 0);
+    });
   });
 
   return y + H;
@@ -346,6 +446,8 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
 function drawCondiciones(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
+  const lineH = 3.6;
+  const itemGap = 1.2;
 
   setText(doc, RED);
   doc.setFont("helvetica", "bold");
@@ -354,17 +456,19 @@ function drawCondiciones(doc: jsPDF, y: number) {
   y += 4;
 
   setText(doc, NAVY);
-  doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
+
+  let cursor = y;
   CLAUSULAS.forEach((cl, i) => {
     const num = `${i + 1}.`;
     doc.setFont("helvetica", "bold");
-    doc.text(num, M + 2, y + i * 4.6);
+    doc.text(num, M + 2, cursor);
     doc.setFont("helvetica", "normal");
-    const txt = doc.splitTextToSize(cl, W - 2 * M - 10);
-    doc.text(txt, M + 9, y + i * 4.6);
+    const txt = doc.splitTextToSize(cl, W - 2 * M - 10) as string[];
+    txt.forEach((ln, k) => doc.text(ln, M + 9, cursor + k * lineH));
+    cursor += txt.length * lineH + itemGap;
   });
-  return y + CLAUSULAS.length * 4.6 + 2;
+  return cursor + 2;
 }
 
 function drawFirmas(doc: jsPDF, y: number) {

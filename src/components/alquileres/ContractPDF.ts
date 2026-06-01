@@ -580,13 +580,20 @@ function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.text("DNI: ", leftCx - 35, y + 11);
-  doc.text("DNI: ", rightCx - 35, y + 11);
+  doc.text("DNI N°: ", leftCx - 35, y + 11);
+  doc.text("DNI N°: ", rightCx - 35, y + 11);
   setStroke(doc, LIGHT_BORDER);
   doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(leftCx - 25, y + 12, leftCx + 35, y + 12);
-  doc.line(rightCx - 25, y + 12, rightCx + 35, y + 12);
+  doc.line(leftCx - 22, y + 12, leftCx + 35, y + 12);
+  doc.line(rightCx - 22, y + 12, rightCx + 35, y + 12);
   doc.setLineDashPattern([], 0);
+  // Imprimir el DNI del cliente en el lado izquierdo ("Aceptado")
+  if (opts?.clienteDni) {
+    setText(doc, TEXT);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
+  }
 
   // Footer
   setText(doc, RED);

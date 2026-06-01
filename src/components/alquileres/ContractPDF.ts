@@ -262,22 +262,26 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
   return y + H;
 }
 
-function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
+function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string, qrDataUrl?: string | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 4.5;
+
+  const qrSize = 18;
+  const qrSlot = qrDataUrl ? qrSize + 4 : 0; // reserva 22mm a la derecha
 
   const skuW = 48;
   const nombreX = M + 78;
   const nombreLabelW = 52; // "Nombre del disfraz / personaje:"
   const nombreValX = nombreX + nombreLabelW;
-  const nombreValW = W - M - 3 - nombreValX;
+  const nombreValW = W - M - 3 - nombreValX - qrSlot;
 
   const skuLines = wrapLines(doc, sku || "", skuW, 9);
   const nomLines = wrapLines(doc, nombre || "", nombreValW, 9);
   const valueLines = Math.max(skuLines.length, nomLines.length);
 
-  const H = 8 + valueLines * lineH + 4;
+  let H = 8 + valueLines * lineH + 4;
+  if (qrDataUrl) H = Math.max(H, qrSize + 6);
   roundedBox(doc, M, y, W - 2 * M, H);
 
   setText(doc, RED);
@@ -319,8 +323,16 @@ function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
     doc.setLineDashPattern([], 0);
   });
 
+  // QR del disfraz (lado derecho, dentro del box)
+  if (qrDataUrl) {
+    const qrX = W - M - qrSize - 2;
+    const qrY = y + (H - qrSize) / 2;
+    doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize, undefined, "FAST");
+  }
+
   return y + H;
 }
+
 
 function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string) {
   const W = doc.internal.pageSize.getWidth();

@@ -445,7 +445,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                       ...form,
                       garantia_tipos: labels
                         .map((l) => GARANTIA_TIPOS.find((t) => GARANTIA_LABEL[t] === l))
-                        .filter((t): t is string => !!t),
+                        .filter((t): t is GarantiaTipo => !!t),
                     })
                   }
                   placeholder="Seleccionar tipo(s) de garantía…"

@@ -198,34 +198,36 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         traslado: trasladoPayload,
       });
 
-      const baseData = {
+      const alquilerForPDF = {
         numero_contrato: created.numero_contrato,
-        cliente: {
-          nombre: cliente.nombre,
-          telefono: cliente.telefono,
-          direccion: cliente.direccion,
-          dni: cliente.dni,
-        },
-        garantia_tipo: form.garantia_tipo,
-        garantia_doc: form.garantia_doc,
-        fecha: new Date(),
-        alquiler_de: `${disfraz.sku} — ${disfraz.nombre}${disfraz.talla ? ` (Talla ${disfraz.talla})` : ""}`,
-        detalles: form.detalles,
-        total, a_cuenta: aCuenta,
-        actividad: form.actividad,
+        disfraz_id: disfraz.id,
         fecha_recoge: fechaRecogeIso,
         fecha_devuelve: fechaDevuelveIso,
+        total,
+        a_cuenta: aCuenta,
+        garantia: null,
+        garantia_tipo: form.garantia_tipo,
+        garantia_doc: form.garantia_doc,
+        actividad: form.actividad,
+        detalles: form.detalles,
+        created_at: new Date().toISOString(),
+        disfraces: { sku: disfraz.sku, nombre: disfraz.nombre, talla: disfraz.talla },
+        clientes: {
+          nombre: cliente.nombre,
+          dni: cliente.dni,
+          telefono: cliente.telefono,
+          direccion: cliente.direccion,
+        },
       };
 
       if (disfraz.requiere_traslado && trasladoPayload) {
-        generarProformaPDF({
-          ...baseData,
+        generarProformaPDFFromAlquiler(alquilerForPDF, {
           almacen_origen: disfraz.almacen_nombre,
           almacen_destino: almacenOperativo?.nombre ?? null,
           fecha_limite_traslado: trasladoPayload.fecha_limite,
         });
       } else {
-        generarContratoPDF({ ...baseData, notas_traslado: null });
+        generarContratoPDFFromAlquiler(alquilerForPDF, { notas_traslado: null });
       }
 
       handleClose();

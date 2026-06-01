@@ -553,17 +553,26 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   if (c.notas_traslado) {
     const W = doc.internal.pageSize.getWidth();
     const M = 12;
-    setFill(doc, [255, 243, 205]);
-    doc.rect(M, y, W - 2 * M, 6, "F");
-    setText(doc, [133, 100, 4]);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.text(c.notas_traslado, M + 2, y + 4);
-    y += 8;
+    const lines = doc.splitTextToSize(c.notas_traslado, W - 2 * M - 4) as string[];
+    const bannerH = Math.max(6, 3 + lines.length * 3.6);
+    setFill(doc, [255, 243, 205]);
+    doc.rect(M, y, W - 2 * M, bannerH, "F");
+    setText(doc, [133, 100, 4]);
+    lines.forEach((ln, i) => doc.text(ln, M + 2, y + 4 + i * 3.6));
+    y += bannerH + 2;
+  }
+
+  // Page-break safety: ensure room for condiciones + firmas (~55mm)
+  if (y > 215) {
+    doc.addPage();
+    y = 20;
   }
 
   y = drawCondiciones(doc, y);
   drawFirmas(doc, Math.max(y + 8, 268));
+
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
 }

@@ -555,7 +555,7 @@ function drawFirmas(doc: jsPDF, y: number) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.text("Aceptado", leftCx, y + 5, { align: "center" });
-  doc.text("Recibí Conforme", rightCx, y + 5, { align: "center" });
+  doc.text("Recibí", rightCx, y + 5, { align: "center" });
 
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,15 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
   const [ubicacionId, setUbicacionId] = useState<string>("");
   const [comentario, setComentario] = useState("");
 
-  // Leaf nodes under the destination almacén — excluyendo la ubicación "EN TRÁNSITO" del sistema
+  // Ubicación TEMPORAL del almacén destino (sugerida por defecto)
+  const temporalDestino = useMemo(() => {
+    if (!traslado) return null;
+    return ubicaciones.find(
+      (u) => u.parent_id === traslado.almacen_destino_id && u.nombre === "TEMPORAL"
+    ) ?? null;
+  }, [ubicaciones, traslado]);
+
+  // Leaf nodes bajo almacén destino — excluyendo "EN TRÁNSITO" (sistema)
   const leafOptions = useMemo(() => {
     if (!traslado) return [];
     const byParent = new Map<string | null, typeof ubicaciones>();
@@ -29,21 +37,39 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
       arr.push(u);
       byParent.set(u.parent_id, arr);
     });
-    const result: { id: string; path: string }[] = [];
+    const result: { id: string; path: string; isTemporal: boolean }[] = [];
     const walk = (id: string) => {
       const node = ubicaciones.find((x) => x.id === id);
       if (!node) return;
       if ((node as any).es_sistema) return; // ignorar EN TRÁNSITO
       const children = (byParent.get(id) ?? []).filter((c) => !(c as any).es_sistema);
       if (children.length === 0) {
-        if (node.tipo !== "almacen") result.push({ id: node.id, path: node.path });
+        if (node.tipo !== "almacen") {
+          result.push({ id: node.id, path: node.path, isTemporal: node.nombre === "TEMPORAL" });
+        }
       } else {
         children.forEach((c) => walk(c.id));
       }
     };
     walk(traslado.almacen_destino_id);
-    return result.sort((a, b) => a.path.localeCompare(b.path));
+    return result.sort((a, b) => {
+      if (a.isTemporal && !b.isTemporal) return -1;
+      if (!a.isTemporal && b.isTemporal) return 1;
+      return a.path.localeCompare(b.path);
+    });
   }, [ubicaciones, traslado]);
+
+  // Pre-seleccionar TEMPORAL al abrir el diálogo
+  useEffect(() => {
+    if (open && temporalDestino && !ubicacionId) {
+      setUbicacionId(temporalDestino.id);
+    }
+    if (!open) {
+      setUbicacionId("");
+      setComentario("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, temporalDestino?.id]);
 
   if (!traslado) return null;
 
@@ -74,16 +100,30 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
           </div>
           <Alert>
             <AlertDescription className="text-xs">
-              Selecciona la ubicación exacta (hoja del árbol) donde se almacenará el disfraz.
+              Sugerimos la <b>ubicación TEMPORAL</b> del almacén destino. Puedes moverlo a su
+              ubicación definitiva más adelante desde Inventario.
             </AlertDescription>
           </Alert>
+          {temporalDestino && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => setUbicacionId(temporalDestino.id)}
+            >
+              ⭐ Usar TEMPORAL ({traslado.almacen_destino?.nombre})
+            </Button>
+          )}
           <div>
             <Label>Ubicación final *</Label>
             <Select value={ubicacionId} onValueChange={setUbicacionId}>
               <SelectTrigger><SelectValue placeholder="Selecciona ubicación…" /></SelectTrigger>
               <SelectContent className="max-h-72">
                 {leafOptions.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>{o.path}</SelectItem>
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.isTemporal ? `⭐ ${o.path} (sugerida)` : o.path}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>

@@ -628,14 +628,9 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
     y += bannerH + 2;
   }
 
-  // Page-break safety: ensure room for condiciones + firmas (~55mm)
-  if (y > 215) {
-    doc.addPage();
-    y = 20;
-  }
-
+  // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 8, 268));
+  drawFirmas(doc, Math.max(y + 4, 268));
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);

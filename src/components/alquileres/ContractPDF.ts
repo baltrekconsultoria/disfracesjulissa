@@ -623,8 +623,14 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
     y += 5;
   }
 
+  if (y > 215) {
+    doc.addPage();
+    y = 20;
+  }
+
   y = drawCondiciones(doc, y);
   drawFirmas(doc, Math.max(y + 8, 268));
+
 
   doc.save(`Proforma-${p.numero_contrato}.pdf`);
 }

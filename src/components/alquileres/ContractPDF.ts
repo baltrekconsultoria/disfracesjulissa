@@ -669,7 +669,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null });
+  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null, clienteDni: c.cliente.dni ?? null });
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);

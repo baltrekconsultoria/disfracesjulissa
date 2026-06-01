@@ -267,21 +267,13 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
           </div>
 
           <div className="px-6 py-4 space-y-5">
-            {/* Image placeholder */}
-            {disfraz.imagen_url ? (
-              <img
-                src={disfraz.imagen_url}
-                alt={disfraz.nombre}
-                className="w-full max-h-48 object-cover rounded-lg bg-muted"
-              />
-            ) : (
-              <div className="w-full h-32 rounded-lg bg-muted/40 border-2 border-dashed border-border flex items-center justify-center">
-                <div className="text-center text-muted-foreground">
-                  <ImageIcon className="h-8 w-8 mx-auto mb-1" />
-                  <p className="text-xs">Sin imagen</p>
-                </div>
-              </div>
-            )}
+            {/* Galería HD con upload y zoom */}
+            <DisfrazGallery
+              disfrazId={disfraz.id}
+              sku={disfraz.sku}
+              nombre={disfraz.nombre}
+            />
+
 
             {/* General info */}
             <div>

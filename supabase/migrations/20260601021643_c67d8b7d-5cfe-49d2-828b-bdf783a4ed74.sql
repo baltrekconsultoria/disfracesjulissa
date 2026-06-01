@@ -1,0 +1,1 @@
+ALTER TABLE public.alquileres DROP CONSTRAINT IF EXISTS chk_alquileres_garantia_tipo;

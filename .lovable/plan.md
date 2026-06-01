@@ -1,84 +1,46 @@
-## Diagnóstico
+## Problema
 
-**Por qué el PDF salió distinto al preview v3 aprobado:**
+En el PDF de Contrato/Proforma el texto largo se desborda y se solapa con celdas vecinas. Caso visible: `ACTIVIDAD / EVENTO` ("LO VA USAR PARA UNA FIESTA CORPORATIVA") pisa la fecha de `RECOGE`. El mismo riesgo existe en `Nombre`, `Dirección`, `Nombre del disfraz / personaje`, piezas largas, y `notas_traslado`.
 
-- El preview v3 era un PNG compuesto en Python/PIL — un diseño nuevo: encabezado navy/azul oscuro, cajas redondeadas, 4 columnas de montos (TOTAL/A CUENTA/RESTA/SALDO), ícono de saco, 5 condiciones cortas en rojo y línea "¡Gracias por su preferencia!".
-- En la implementación reutilicé el código jsPDF anterior (layout tipo boleta crema con cláusulas largas), solo cambié el logo. Por eso visualmente no coinciden.
+Causa: varias filas (`drawFechasRow`, `drawAlquilerDeBox`, `drawClienteBox`, `drawDetallesBox`, banner de notas) escriben con `doc.text(value, x, y)` sin `splitTextToSize`, con alturas fijas, y el contenido se sale del ancho de la columna.
 
-**Por qué no salen las piezas del disfraz:**
+## Cambios (solo en `src/components/alquileres/ContractPDF.ts`)
 
-- `useAlquileres.useAlquiler()` selecciona `disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler)` pero **no incluye `piezas`**.
-- Las piezas se guardan en una tabla separada `piezas` (FK a `disfraz_id`), no como columna del disfraz.
-- `ContractPDF.ts` lee `a.disfraces?.piezas` que siempre llega `undefined`.
+1. **Helper `wrapText(doc, text, maxWidth, fontSize)`** que devuelve líneas + alto necesario, para reutilizar en todas las celdas.
 
-## Plan
+2. **`drawFechasRow` — altura dinámica + wrap**
+   - Calcular líneas de `ACTIVIDAD` con `splitTextToSize(value, colW - 6)` a 8.5pt.
+   - Para `RECOGE` y `DEVUELVE` el valor es corto (fecha) → 1 línea.
+   - Alto de la fila = max(16, 8 + lineas*4 + 4). Líneas verticales de separación se dibujan según el alto calculado.
+   - Líneas punteadas debajo de cada línea de texto (no una sola fija).
 
-### 1. Rehacer `ContractPDF.ts` para clonar el preview v3 en jsPDF
+3. **`drawClienteBox` — altura dinámica**
+   - `Nombre`, `Dirección`, `Doc.` con wrap a su ancho de columna.
+   - Recalcular `yy` acumulando el alto real de cada fila (no `+= 7` fijo).
+   - La pestaña `GARANTÍA` y el recuadro `S/.` se posicionan respecto al `y` inicial y al `yy` final respectivamente.
 
-Nuevo layout (A4 portrait, márgenes 12 mm), todo en navy `#1F3A66` + rojo `#C5252C` + blanco:
+4. **`drawAlquilerDeBox` — wrap del nombre del disfraz**
+   - `Nombre del disfraz / personaje` con `splitTextToSize` al ancho disponible (`W - M - 130 - 3`).
+   - Si son 2 líneas, expandir la caja (alto dinámico).
+   - SKU también con wrap defensivo.
 
-- **Header** (cinta superior con borde inferior navy):
-  - Logo a la izquierda (24×24 mm, transparente).
-  - Bloque central con "DISFRACES COMERCIAL JULISSA S.A.C." (navy bold), "MUÑECOS PUBLICITARIOS" (navy), e ícono+texto para dirección, web y email.
-  - Columna central: "CONTRATO" navy bold grande, debajo "N°" navy + número en rojo.
-  - Columna derecha: "DISFRACES - VESTUARIOS / TEATRO - CINE - TELEVISION / EN 24 HORAS" (rojo bold) y "R.U.C. 20451717368" navy.
-  - Tab navy "GARANTÍA" inclinada en esquina superior derecha del bloque cliente.
+5. **`drawDetallesBox` — wrap por pieza**
+   - Cada pieza con `splitTextToSize(p, W - 2*M - 50)`; recalcular alto acumulando líneas reales en vez de `piezas.length`.
 
-- **Caja Cliente** (rounded rect, borde navy 0.5pt): filas Nombre/Telf, Doc., Dirección, Fecha + cajita S/ a la derecha.
+6. **Banner `notas_traslado`** en `generarContratoPDFAsync`
+   - Wrap del texto y alto dinámico del rectángulo amarillo.
 
-- **Caja ALQUILER DE** (rounded rect, título "ALQUILER DE:" rojo bold): subfila "DISFRAZ:" con SKU y "Nombre del disfraz / personaje:" con nombre+talla.
+7. **Paginación defensiva**
+   - Antes de `drawCondiciones` y `drawFirmas`, si `y > 240` (contrato) o queda poco espacio para condiciones+firmas, `doc.addPage()` y reiniciar `y = 20`.
+   - Mantiene el contrato en una sola página cuando el contenido es corto (caso actual), pero soporta crecimiento sin romper diseño.
 
-- **Caja DETALLES** (rounded rect, título "DETALLES:" rojo): a la izquierda ícono de saco/disfraz (SVG/PNG pequeño en `src/assets/disfraz-icon.png`), a la derecha texto "Incluye las siguientes piezas y accesorios:" y bullets con cada pieza.
+8. **Aplicar mismas correcciones a `generarProformaPDFAsync`** (usa los mismos helpers).
 
-- **Fila de 4 cajas** (borde superior navy, divisores verticales finos): TOTAL · A CUENTA · RESTA · SALDO (Garantía), montos en rojo bold con "S/." prefijo.
+## QA
 
-- **Fila de 3 cajas**: ACTIVIDAD / EVENTO · RECOGE (Fecha y Hora) · DEVUELVE (Fecha y Hora).
+- Regenerar con datos cortos (caso actual) → debe verse igual al preview v3 aprobado.
+- Regenerar con textos largos (nombre cliente 60 chars, dirección 80 chars, actividad 120 chars, 12 piezas) → ninguna celda se solapa, todo legible, paginación correcta.
 
-- **CONDICIONES** (título rojo bold, 5 ítems numerados, texto navy 8pt — versión corta del preview):
-  1. El alquiler es por el periodo y fecha indicada. La prórroga está sujeta a disponibilidad y a cargos adicionales.
-  2. El cliente se compromete a devolver el disfraz completo, limpio y en las mismas condiciones en que fue entregado.
-  3. En caso de pérdida, robo o daño total/parcial de las piezas, el cliente asumirá el costo de reposición o reparación.
-  4. La garantía será devuelta al momento de la revisión y conformidad del disfraz y accesorios al ser entregados.
-  5. La empresa no se responsabiliza por accidentes, mal uso o deterioro ocasionado durante el evento.
+## Fuera de alcance
 
-- **Firmas**: dos líneas con "Aceptado" / "Recibí Conforme" + "DNI: ........." debajo de cada una.
-
-- **Footer**: "¡Gracias por su preferencia!" en cursiva rojo, centrado.
-
-Mismo encabezado y caja de condiciones se reutilizan para la Proforma (manteniendo el banner amarillo "NO ES CONTRATO" arriba).
-
-### 2. Traer piezas al generar el PDF
-
-En `ContractPDF.ts`, convertir `generarContratoPDFFromAlquiler` y `generarProformaPDFFromAlquiler` en `async` (ya lo son internamente). Antes de dibujar:
-
-```ts
-const { data: piezas } = await supabase
-  .from("piezas")
-  .select("nombre")
-  .eq("disfraz_id", a.disfraz_id)
-  .eq("activo", true)
-  .order("orden", { ascending: true });
-```
-
-Pasar `piezas.map(p => p.nombre)` al payload. Si no hay piezas, mostrar "Sin piezas registradas" en la caja DETALLES.
-
-(Alternativa más limpia: añadir el join a `useAlquiler` con `disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler, piezas(nombre, orden))`; lo prefiero porque evita una request extra y deja el PDF síncrono respecto a datos.)
-
-**Decisión técnica:** uso el join en `useAlquiler` y también en la query de lista de `Alquileres` solo cuando se requiera (no para la tabla). Para el PDF basta con un fetch puntual desde `ContractPDF.ts` usando `disfraz_id` ya presente en el alquiler — más simple y sin tocar otros consumidores.
-
-### 3. Activo gráfico del saco
-
-Generar `src/assets/disfraz-icon.png` (transparente, ~256×256, silueta de saco navy con corbatín, estilo del preview). Se incrusta vía import + dataURL como el logo.
-
-### 4. Archivos a modificar
-
-- `src/components/alquileres/ContractPDF.ts` — rehacer layout completo, sumar fetch de piezas, exportar funciones async.
-- `src/components/alquileres/AlquilerDetailDialog.tsx` — los handlers `handleProforma` / `handleContrato` deben hacer `await` (ya son fire-and-forget, así sigue OK con `void`).
-- `src/assets/disfraz-icon.png` — nuevo (generado con imagegen, fondo transparente).
-- `src/lib/constants.ts` — añadir `CONTRATO_CLAUSULAS_CORTAS` (las 5 del preview) sin tocar las largas existentes por si se usan en otro lado.
-
-### 5. Verificación
-
-- Generar el contrato del alquiler de prueba DJ-000659 y comparar visualmente contra `contrato_preview_v3.png`.
-- Confirmar que aparezcan las piezas reales del disfraz (no la lista demo "Sombrero, Capa, Guantes…").
-- Confirmar legibilidad de las 5 condiciones a tamaño A4 real.
+No se tocan datos, queries, ni `AlquilerWizard.tsx`. Solo el renderizado del PDF.

@@ -107,7 +107,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Nombre:</b> {alquiler.clientes?.nombre ?? "—"}</p>
                 <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
                 <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
-                <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "").toUpperCase()} {alquiler.garantia_doc ?? ""}</p>
+                <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}</p>
               </div>
             </section>
 

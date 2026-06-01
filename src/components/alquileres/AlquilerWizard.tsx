@@ -14,7 +14,7 @@ import { useCreateAlquiler, useGenerarContrato, type GarantiaTipo, type Alquiler
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
-import { generarContratoPDF, generarProformaPDF, generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 

@@ -49,6 +49,9 @@ function setText(doc: jsPDF, c: [number, number, number]) { doc.setTextColor(c[0
 function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
+  const leftTextX = M + 30;
+  const companyColW = 50;
+  const rightBlockLeft = W - M - 55;
 
   // Top border line (navy)
   setFill(doc, NAVY);
@@ -60,35 +63,56 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
   // Center-left: company name (navy bold)
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text("DISFRACES COMERCIAL", M + 30, 10);
-  doc.text("JULISSA S.A.C.", M + 30, 15.5);
-  doc.setFontSize(8.5);
-  doc.text("MUÑECOS PUBLICITARIOS", M + 30, 20);
+  doc.setFontSize(11.5);
+  let companyY = 9.5;
+  const companyLines = [
+    ...wrapLines(doc, "DISFRACES COMERCIAL", companyColW, 11.5, "bold"),
+    ...wrapLines(doc, "JULISSA S.A.C.", companyColW, 11.5, "bold"),
+  ];
+  companyLines.forEach((line) => {
+    doc.text(line, leftTextX, companyY);
+    companyY += 4.8;
+  });
+  doc.setFontSize(8);
+  doc.text("MUÑECOS PUBLICITARIOS", leftTextX, companyY + 0.2);
 
   // Contact lines with mini-icons (small filled circles as marker)
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.5);
   setFill(doc, RED);
   doc.circle(M + 31.2, 24.5 - 0.6, 0.8, "F");
-  doc.text(`${EMPRESA.direccion} • ${EMPRESA.telefono}`, M + 33.5, 24.5);
+  doc.text(wrapLines(doc, `${EMPRESA.direccion} • ${EMPRESA.telefono}`, 62, 6.5)[0], M + 33.5, 24.5);
   doc.circle(M + 31.2, 28 - 0.6, 0.8, "F");
-  doc.text(EMPRESA.web, M + 33.5, 28);
+  doc.text(wrapLines(doc, EMPRESA.web, 62, 6.5)[0], M + 33.5, 28);
   doc.circle(M + 31.2, 31.5 - 0.6, 0.8, "F");
-  doc.text(EMPRESA.email, M + 33.5, 31.5);
+  doc.text(wrapLines(doc, EMPRESA.email, 62, 6.5)[0], M + 33.5, 31.5);
 
   // Center column: CONTRATO / PROFORMA + N°
-  const centerX = W / 2 + 8;
+  let titleFont = 22;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(titleFont);
+  let titleWidth = doc.getTextWidth(title);
+  while (
+    titleFont > 20 &&
+    leftTextX + companyColW + 4 + titleWidth / 2 > rightBlockLeft - 3 - titleWidth / 2
+  ) {
+    titleFont -= 1;
+    doc.setFontSize(titleFont);
+    titleWidth = doc.getTextWidth(title);
+  }
+  const minCenterX = leftTextX + companyColW + 4 + titleWidth / 2;
+  const maxCenterX = rightBlockLeft - 3 - titleWidth / 2;
+  const centerX = Math.min(Math.max(W / 2 + 14, minCenterX), maxCenterX);
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
+  doc.setFontSize(titleFont);
   doc.text(title, centerX, 14, { align: "center" });
   doc.setFontSize(11);
-  doc.text("N°", centerX - 14, 24);
+  doc.text("N°", centerX - 18, 24);
   setText(doc, RED);
   doc.setFontSize(15);
-  doc.text(numero, centerX + 6, 24.5);
+  doc.text(numero, centerX + 7, 24.5);
 
   // Right column: services + RUC
   setText(doc, RED);

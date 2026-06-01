@@ -631,14 +631,15 @@ export interface ProformaData extends ContractData {
 
 // ============ CONTRATO ============
 async function generarContratoPDFAsync(c: ContractData): Promise<void> {
-  const [logo, jacket, qrDataUrl] = await Promise.all([
+  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
+    loadAsset(whatsappUrl),
     makeQRDataUrl(c.disfraz_id),
   ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
-  drawHeader(doc, "CONTRATO", c.numero_contrato, logo);
+  drawHeader(doc, "CONTRATO", c.numero_contrato, logo, whatsapp);
 
   let y = 42;
   y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);

@@ -1,46 +1,29 @@
 ## Problema
 
-En el PDF de Contrato/Proforma el texto largo se desborda y se solapa con celdas vecinas. Caso visible: `ACTIVIDAD / EVENTO` ("LO VA USAR PARA UNA FIESTA CORPORATIVA") pisa la fecha de `RECOGE`. El mismo riesgo existe en `Nombre`, `Dirección`, `Nombre del disfraz / personaje`, piezas largas, y `notas_traslado`.
+En el encabezado del PDF el título **CONTRATO** se superpone con la línea **"JULISSA S.A.C."**. La razón: la columna izquierda (logo + nombre de empresa a 13pt bold) y la columna central (CONTRATO a 22pt) usan posiciones fijas sin medir el ancho real del texto, así que al renderizar a la fuente helvetica de jsPDF se solapan.
 
-Causa: varias filas (`drawFechasRow`, `drawAlquilerDeBox`, `drawClienteBox`, `drawDetallesBox`, banner de notas) escriben con `doc.text(value, x, y)` sin `splitTextToSize`, con alturas fijas, y el contenido se sale del ancho de la columna.
+## Cambios (solo en `drawHeader` de `src/components/alquileres/ContractPDF.ts`)
 
-## Cambios (solo en `src/components/alquileres/ContractPDF.ts`)
+1. **Reducir y separar la columna izquierda de empresa**
+   - Bajar `"DISFRACES COMERCIAL"` y `"JULISSA S.A.C."` de 13pt a 11.5pt bold.
+   - Mantener `MUÑECOS PUBLICITARIOS` a 8pt.
+   - Limitar el ancho disponible para esa columna a `centerX - (M+30) - 4mm` y aplicar `splitTextToSize` por seguridad.
 
-1. **Helper `wrapText(doc, text, maxWidth, fontSize)`** que devuelve líneas + alto necesario, para reutilizar en todas las celdas.
+2. **Mover el bloque central (CONTRATO / N° / número) más a la derecha**
+   - Cambiar `centerX` de `W/2 + 8` a un valor calculado: `M + 30 + anchoMaxColumnaEmpresa + 8mm`, con un mínimo de `W/2 + 14`.
+   - Reposicionar `N°` y el número del contrato relativos al nuevo `centerX`.
 
-2. **`drawFechasRow` — altura dinámica + wrap**
-   - Calcular líneas de `ACTIVIDAD` con `splitTextToSize(value, colW - 6)` a 8.5pt.
-   - Para `RECOGE` y `DEVUELVE` el valor es corto (fecha) → 1 línea.
-   - Alto de la fila = max(16, 8 + lineas*4 + 4). Líneas verticales de separación se dibujan según el alto calculado.
-   - Líneas punteadas debajo de cada línea de texto (no una sola fija).
+3. **Garantizar que la columna derecha (servicios + RUC) no choque con CONTRATO**
+   - Calcular el borde izquierdo del bloque derecho (`W - M - 55`) y, si el ancho de "CONTRATO" supera el espacio entre `centerX` y ese borde, bajar el font del título a 20pt.
 
-3. **`drawClienteBox` — altura dinámica**
-   - `Nombre`, `Dirección`, `Doc.` con wrap a su ancho de columna.
-   - Recalcular `yy` acumulando el alto real de cada fila (no `+= 7` fijo).
-   - La pestaña `GARANTÍA` y el recuadro `S/.` se posicionan respecto al `y` inicial y al `yy` final respectivamente.
+4. **Verificación defensiva con texto largo**
+   - Si en el futuro `EMPRESA.web` o `EMPRESA.email` exceden el ancho de la columna izquierda, hacer wrap con `splitTextToSize` (las 3 líneas de contacto a 7.5pt).
 
-4. **`drawAlquilerDeBox` — wrap del nombre del disfraz**
-   - `Nombre del disfraz / personaje` con `splitTextToSize` al ancho disponible (`W - M - 130 - 3`).
-   - Si son 2 líneas, expandir la caja (alto dinámico).
-   - SKU también con wrap defensivo.
+## QA visual
 
-5. **`drawDetallesBox` — wrap por pieza**
-   - Cada pieza con `splitTextToSize(p, W - 2*M - 50)`; recalcular alto acumulando líneas reales en vez de `piezas.length`.
-
-6. **Banner `notas_traslado`** en `generarContratoPDFAsync`
-   - Wrap del texto y alto dinámico del rectángulo amarillo.
-
-7. **Paginación defensiva**
-   - Antes de `drawCondiciones` y `drawFirmas`, si `y > 240` (contrato) o queda poco espacio para condiciones+firmas, `doc.addPage()` y reiniciar `y = 20`.
-   - Mantiene el contrato en una sola página cuando el contenido es corto (caso actual), pero soporta crecimiento sin romper diseño.
-
-8. **Aplicar mismas correcciones a `generarProformaPDFAsync`** (usa los mismos helpers).
-
-## QA
-
-- Regenerar con datos cortos (caso actual) → debe verse igual al preview v3 aprobado.
-- Regenerar con textos largos (nombre cliente 60 chars, dirección 80 chars, actividad 120 chars, 12 piezas) → ninguna celda se solapa, todo legible, paginación correcta.
+- Regenerar un contrato (caso actual de Kevin Bonifacio) → el encabezado debe verse limpio: logo + nombre empresa a la izquierda, CONTRATO + N° centrado sin tocar "JULISSA S.A.C.", y bloque RUC a la derecha intacto.
+- Probar con un número de contrato largo (`000185` actual y un hipotético `0001850`) para confirmar que sigue sin solaparse.
 
 ## Fuera de alcance
 
-No se tocan datos, queries, ni `AlquilerWizard.tsx`. Solo el renderizado del PDF.
+No se tocan datos, queries, ni el resto del PDF (cliente, detalles, montos, condiciones). Solo el encabezado.

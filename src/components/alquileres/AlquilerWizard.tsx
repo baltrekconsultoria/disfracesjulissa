@@ -14,6 +14,7 @@ import { useCreateAlquiler, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTip
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
+import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";

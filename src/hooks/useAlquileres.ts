@@ -5,7 +5,8 @@ import { type OrdenPrioridad } from "@/lib/prioridad";
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
 
-export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "otro";
+export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "efectivo" | "otro";
+export const GARANTIA_TIPOS: GarantiaTipo[] = ["dni", "brevete", "pasaporte", "efectivo", "otro"];
 
 export interface Alquiler {
   id: string;
@@ -22,7 +23,7 @@ export interface Alquiler {
   total: number | null;
   a_cuenta: number | null;
   garantia: number | null;
-  garantia_tipo: GarantiaTipo | null;
+  garantia_tipo: string | null;
   garantia_doc: string | null;
   actividad: string | null;
   detalles: string | null;
@@ -47,7 +48,8 @@ export interface AlquilerInsert {
   fecha_devuelve?: string | null;
   total?: number | null;
   a_cuenta?: number | null;
-  garantia_tipo?: GarantiaTipo | null;
+  garantia?: number | null;
+  garantia_tipo?: string | null;
   garantia_doc?: string | null;
   actividad?: string | null;
   detalles?: string | null;
@@ -339,7 +341,8 @@ export interface GenerarContratoPayload {
   fecha_devuelve?: string | null;
   total?: number | null;
   a_cuenta?: number | null;
-  garantia_tipo?: GarantiaTipo | null;
+  garantia?: number | null;
+  garantia_tipo?: string | null;
   garantia_doc?: string | null;
   actividad?: string | null;
   detalles?: string | null;
@@ -374,7 +377,7 @@ export function useGenerarContrato() {
       const update: any = {};
       if (!p.keep_timestamp) update.contrato_generado_at = new Date().toISOString();
       const fields: (keyof GenerarContratoPayload)[] = [
-        "fecha_recoge", "fecha_devuelve", "total", "a_cuenta",
+        "fecha_recoge", "fecha_devuelve", "total", "a_cuenta", "garantia",
         "garantia_tipo", "garantia_doc", "actividad", "detalles", "notas",
       ];
       fields.forEach((f) => {

@@ -603,7 +603,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   drawHeader(doc, "CONTRATO", c.numero_contrato, logo);
 
   let y = 42;
-  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? c.garantia_doc ?? null);
+  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
   y += 3;
   y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrDataUrl);
   y += 3;
@@ -663,7 +663,7 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
   doc.text("DOCUMENTO INTERNO DE RESERVA — NO ES CONTRATO DE ALQUILER", W / 2, y + 4.2, { align: "center" });
   y += 9;
 
-  y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? p.garantia_doc ?? null);
+  y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? null);
   y += 3;
   y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz, qrDataUrl);
   y += 3;

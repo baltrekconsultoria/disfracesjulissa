@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, FileText, Lock } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquiler, useGenerarContrato, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquiler, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
@@ -61,10 +61,20 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     fecha_devuelve: "",
     total: "",
     a_cuenta: "",
-    garantia_tipo: "dni" as GarantiaTipo,
-    garantia_doc: "",
+    garantia_tipos: [] as string[],
+    garantia_monto: "",
     notas: "",
   });
+
+  const GARANTIA_LABEL: Record<string, string> = {
+    dni: "DNI",
+    brevete: "BREVETE",
+    pasaporte: "PASAPORTE",
+    efectivo: "EFECTIVO",
+    otro: "OTRO",
+  };
+  const garantiaTipoStr = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(", ");
+  const garantiaMonto = Number(form.garantia_monto) || 0;
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
   const almacenOperativo = useMemo(
@@ -107,8 +117,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
-      garantia_tipo: (alquiler.garantia_tipo ?? "dni") as GarantiaTipo,
-      garantia_doc: alquiler.garantia_doc ?? "",
+      garantia_tipos: (alquiler.garantia_tipo ?? "")
+        .split(/[,;\/]/)
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => GARANTIA_TIPOS.includes(s as any)),
+      garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker
@@ -126,7 +139,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       actividad: "", detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", garantia_tipo: "dni", garantia_doc: "", notas: "",
+      total: "", a_cuenta: "", garantia_tipos: [], garantia_monto: "", notas: "",
     });
   };
 
@@ -141,7 +154,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     canStep3 &&
     !!form.fecha_recoge &&
     !!form.fecha_devuelve &&
-    !!form.garantia_doc.trim() &&
+    form.garantia_tipos.length > 0 &&
+    garantiaMonto > 0 &&
     aCuenta <= total;
 
   if (!isFinalize && !almacenOperativoId) {
@@ -187,8 +201,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: form.garantia_tipo,
-        garantia_doc: form.garantia_doc.trim().toUpperCase(),
+        garantia_tipo: garantiaTipoStr || null,
+        garantia: garantiaMonto || null,
+        garantia_doc: null,
         actividad: form.actividad.toUpperCase() || null,
         detalles: form.detalles.toUpperCase() || null,
         almacen_origen_id: disfraz.almacen_id,
@@ -205,9 +220,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total,
         a_cuenta: aCuenta,
-        garantia: null,
-        garantia_tipo: form.garantia_tipo,
-        garantia_doc: form.garantia_doc,
+        garantia: garantiaMonto || null,
+        garantia_tipo: garantiaTipoStr || null,
+        garantia_doc: null,
         actividad: form.actividad,
         detalles: form.detalles,
         created_at: new Date().toISOString(),
@@ -254,8 +269,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: form.garantia_tipo,
-        garantia_doc: form.garantia_doc.trim().toUpperCase() || null,
+        garantia_tipo: garantiaTipoStr || null,
+        garantia: garantiaMonto || null,
+        garantia_doc: null,
         actividad: form.actividad.toUpperCase() || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
@@ -420,20 +436,31 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
               <div>
-                <Label>Garantía — Tipo *</Label>
-                <Select value={form.garantia_tipo} onValueChange={(v) => setForm({ ...form, garantia_tipo: v as GarantiaTipo })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dni">DNI</SelectItem>
-                    <SelectItem value="brevete">Brevete</SelectItem>
-                    <SelectItem value="pasaporte">Pasaporte</SelectItem>
-                    <SelectItem value="otro">Otro</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Garantía — Tipo * (puede marcar varios)</Label>
+                <MultiSelect
+                  options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
+                  value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
+                  onChange={(labels) =>
+                    setForm({
+                      ...form,
+                      garantia_tipos: labels
+                        .map((l) => GARANTIA_TIPOS.find((t) => GARANTIA_LABEL[t] === l))
+                        .filter((t): t is GarantiaTipo => !!t),
+                    })
+                  }
+                  placeholder="Seleccionar tipo(s) de garantía…"
+                />
               </div>
               <div>
-                <Label>Garantía — N° documento *</Label>
-                <Input value={form.garantia_doc} onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })} />
+                <Label>Garantía — Monto (S/) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.garantia_monto}
+                  onChange={(e) => setForm({ ...form, garantia_monto: e.target.value })}
+                  placeholder="0.00"
+                />
               </div>
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>
@@ -447,7 +474,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           <div className="space-y-3 text-sm">
             <h3 className="font-medium">Resumen del contrato</h3>
             <div className="rounded-md border p-3 space-y-1">
-              <p><b>Cliente:</b> {cliente.nombre} ({form.garantia_tipo.toUpperCase()} {form.garantia_doc})</p>
+              <p><b>Cliente:</b> {cliente.nombre}</p>
+              <p><b>Garantía:</b> {garantiaTipoStr || "—"} · <b>Monto:</b> S/ {garantiaMonto.toFixed(2)}</p>
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>

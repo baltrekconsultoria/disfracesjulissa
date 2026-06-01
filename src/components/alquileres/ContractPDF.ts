@@ -638,7 +638,11 @@ export function generarContratoPDF(c: ContractData): void {
 
 // ============ PROFORMA ============
 async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket] = await Promise.all([loadAsset(logoUrl), loadAsset(jacketUrl)]);
+  const [logo, jacket, qrDataUrl] = await Promise.all([
+    loadAsset(logoUrl),
+    loadAsset(jacketUrl),
+    makeQRDataUrl(p.disfraz_id),
+  ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
   drawHeader(doc, "PROFORMA", p.numero_contrato, logo);
@@ -657,7 +661,7 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
 
   y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? p.garantia_doc ?? null);
   y += 3;
-  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz);
+  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz, qrDataUrl);
   y += 3;
   y = drawDetallesBox(doc, y, p.piezas, jacket);
   y += 3;

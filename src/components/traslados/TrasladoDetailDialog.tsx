@@ -172,7 +172,7 @@ export default function TrasladoDetailDialog({ open, onClose, traslado }: Props)
                   Piezas / accesorios a contemplar en el traslado
                 </p>
                 <div className="rounded-md border p-3 bg-card">
-                  <PiezasList disfrazId={disfraz.id} />
+                  <PiezasList disfrazId={disfraz.id} readonly />
                 </div>
               </div>
             )}

@@ -15,7 +15,7 @@ const ESTADO_COLORS: Record<PiezaEstado, string> = {
   en_reparacion: "text-info",
 };
 
-export default function PiezasList({ disfrazId }: { disfrazId: string }) {
+export default function PiezasList({ disfrazId, readonly = false }: { disfrazId: string; readonly?: boolean }) {
   const { data: piezas, isLoading } = usePiezas(disfrazId);
   const createPieza = useCreatePieza();
   const updatePieza = useUpdatePieza();
@@ -118,18 +118,22 @@ export default function PiezasList({ disfrazId }: { disfrazId: string }) {
                     <span className={cn("text-xs font-medium", ESTADO_COLORS[p.estado_pieza])}>
                       {PIEZA_ESTADOS.find((e) => e.value === p.estado_pieza)?.label}
                     </span>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => handleReorder(p, "up")} disabled={idx === 0}>
-                      <ArrowUp className="h-3 w-3" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => handleReorder(p, "down")} disabled={idx === piezas.length - 1}>
-                      <ArrowDown className="h-3 w-3" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => startEdit(p)}>
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={() => deletePieza.mutate({ id: p.id, disfrazId })}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {!readonly && (
+                      <>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => handleReorder(p, "up")} disabled={idx === 0}>
+                          <ArrowUp className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => handleReorder(p, "down")} disabled={idx === piezas.length - 1}>
+                          <ArrowDown className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground" onClick={() => startEdit(p)}>
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={() => deletePieza.mutate({ id: p.id, disfrazId })}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -140,19 +144,21 @@ export default function PiezasList({ disfrazId }: { disfrazId: string }) {
         <p className="text-xs text-muted-foreground italic">Sin piezas registradas</p>
       )}
 
-      <div className="flex gap-2 mt-2">
-        <Input
-          placeholder="Nueva pieza..."
-          value={newName}
-          onChange={(e) => setNewName(e.target.value.toUpperCase())}
-          className="h-8 text-sm"
-          maxLength={200}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}
-        />
-        <Button size="sm" variant="outline" className="h-8" onClick={handleAdd} disabled={createPieza.isPending || !newName.trim()}>
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      {!readonly && (
+        <div className="flex gap-2 mt-2">
+          <Input
+            placeholder="Nueva pieza..."
+            value={newName}
+            onChange={(e) => setNewName(e.target.value.toUpperCase())}
+            className="h-8 text-sm"
+            maxLength={200}
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}
+          />
+          <Button size="sm" variant="outline" className="h-8" onClick={handleAdd} disabled={createPieza.isPending || !newName.trim()}>
+            <Plus className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

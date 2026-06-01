@@ -540,7 +540,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null }) {
+function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null }) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;

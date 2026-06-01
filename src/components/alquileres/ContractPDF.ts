@@ -1,8 +1,22 @@
 import jsPDF from "jspdf";
+import QRCode from "qrcode";
 import { EMPRESA } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
+
+async function makeQRDataUrl(uuid?: string | null): Promise<string | null> {
+  if (!uuid) return null;
+  try {
+    return await QRCode.toDataURL(String(uuid), {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 256,
+    });
+  } catch {
+    return null;
+  }
+}
 
 // ============ Color palette (preview v3) ============
 const NAVY: [number, number, number] = [31, 58, 102];      // #1F3A66

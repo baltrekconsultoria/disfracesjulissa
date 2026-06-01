@@ -1,8 +1,22 @@
 import jsPDF from "jspdf";
+import QRCode from "qrcode";
 import { EMPRESA } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
+
+async function makeQRDataUrl(uuid?: string | null): Promise<string | null> {
+  if (!uuid) return null;
+  try {
+    return await QRCode.toDataURL(String(uuid), {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 256,
+    });
+  } catch {
+    return null;
+  }
+}
 
 // ============ Color palette (preview v3) ============
 const NAVY: [number, number, number] = [31, 58, 102];      // #1F3A66
@@ -248,22 +262,26 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
   return y + H;
 }
 
-function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
+function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string, qrDataUrl?: string | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 4.5;
+
+  const qrSize = 18;
+  const qrSlot = qrDataUrl ? qrSize + 4 : 0; // reserva 22mm a la derecha
 
   const skuW = 48;
   const nombreX = M + 78;
   const nombreLabelW = 52; // "Nombre del disfraz / personaje:"
   const nombreValX = nombreX + nombreLabelW;
-  const nombreValW = W - M - 3 - nombreValX;
+  const nombreValW = W - M - 3 - nombreValX - qrSlot;
 
   const skuLines = wrapLines(doc, sku || "", skuW, 9);
   const nomLines = wrapLines(doc, nombre || "", nombreValW, 9);
   const valueLines = Math.max(skuLines.length, nomLines.length);
 
-  const H = 8 + valueLines * lineH + 4;
+  let H = 8 + valueLines * lineH + 4;
+  if (qrDataUrl) H = Math.max(H, qrSize + 6);
   roundedBox(doc, M, y, W - 2 * M, H);
 
   setText(doc, RED);
@@ -305,8 +323,16 @@ function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string) {
     doc.setLineDashPattern([], 0);
   });
 
+  // QR del disfraz (lado derecho, dentro del box)
+  if (qrDataUrl) {
+    const qrX = W - M - qrSize - 2;
+    const qrY = y + (H - qrSize) / 2;
+    doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize, undefined, "FAST");
+  }
+
   return y + H;
 }
+
 
 function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string) {
   const W = doc.internal.pageSize.getWidth();
@@ -547,6 +573,7 @@ export interface ContractData {
   fecha_recoge?: string|null;
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
+  disfraz_id?: string|null;
 }
 
 export interface ProformaData extends ContractData {
@@ -557,7 +584,11 @@ export interface ProformaData extends ContractData {
 
 // ============ CONTRATO ============
 async function generarContratoPDFAsync(c: ContractData): Promise<void> {
-  const [logo, jacket] = await Promise.all([loadAsset(logoUrl), loadAsset(jacketUrl)]);
+  const [logo, jacket, qrDataUrl] = await Promise.all([
+    loadAsset(logoUrl),
+    loadAsset(jacketUrl),
+    makeQRDataUrl(c.disfraz_id),
+  ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
   drawHeader(doc, "CONTRATO", c.numero_contrato, logo);
@@ -565,7 +596,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   let y = 42;
   y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? c.garantia_doc ?? null);
   y += 3;
-  y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz);
+  y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrDataUrl);
   y += 3;
   y = drawDetallesBox(doc, y, c.piezas, jacket);
   y += 3;
@@ -607,7 +638,11 @@ export function generarContratoPDF(c: ContractData): void {
 
 // ============ PROFORMA ============
 async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket] = await Promise.all([loadAsset(logoUrl), loadAsset(jacketUrl)]);
+  const [logo, jacket, qrDataUrl] = await Promise.all([
+    loadAsset(logoUrl),
+    loadAsset(jacketUrl),
+    makeQRDataUrl(p.disfraz_id),
+  ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
   drawHeader(doc, "PROFORMA", p.numero_contrato, logo);
@@ -626,7 +661,7 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
 
   y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? p.garantia_doc ?? null);
   y += 3;
-  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz);
+  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz, qrDataUrl);
   y += 3;
   y = drawDetallesBox(doc, y, p.piezas, jacket);
   y += 3;
@@ -715,6 +750,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     actividad: a.actividad ?? null,
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
+    disfraz_id: a.disfraz_id ?? null,
   };
 }
 

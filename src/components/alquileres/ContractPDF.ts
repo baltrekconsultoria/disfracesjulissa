@@ -97,7 +97,16 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   doc.setFontSize(6.5);
   setFill(doc, RED);
   doc.circle(M + 31.2, 24.5 - 0.6, 0.8, "F");
-  doc.text(wrapLines(doc, `${EMPRESA.direccion} • ${EMPRESA.telefono}`, 62, 6.5)[0], M + 33.5, 24.5);
+  const direccionTxt = `${EMPRESA.direccion} • `;
+  doc.text(direccionTxt, M + 33.5, 24.5);
+  const dirW = doc.getTextWidth(direccionTxt);
+  // WhatsApp icon next to the phone number
+  if (whatsapp) {
+    try {
+      doc.addImage(whatsapp, "PNG", M + 33.5 + dirW, 24.5 - 2.6, 3, 3, undefined, "FAST");
+    } catch { /* ignore */ }
+  }
+  doc.text(String(EMPRESA.telefono), M + 33.5 + dirW + 3.6, 24.5);
   doc.circle(M + 31.2, 28 - 0.6, 0.8, "F");
   doc.text(wrapLines(doc, EMPRESA.web, 62, 6.5)[0], M + 33.5, 28);
   doc.circle(M + 31.2, 31.5 - 0.6, 0.8, "F");

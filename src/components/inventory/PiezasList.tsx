@@ -15,7 +15,7 @@ const ESTADO_COLORS: Record<PiezaEstado, string> = {
   en_reparacion: "text-info",
 };
 
-export default function PiezasList({ disfrazId }: { disfrazId: string }) {
+export default function PiezasList({ disfrazId, readonly = false }: { disfrazId: string; readonly?: boolean }) {
   const { data: piezas, isLoading } = usePiezas(disfrazId);
   const createPieza = useCreatePieza();
   const updatePieza = useUpdatePieza();

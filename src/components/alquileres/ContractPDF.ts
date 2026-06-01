@@ -50,7 +50,7 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftTextX = M + 30;
-  const companyColW = 48;
+  const companyColW = 50;
   const rightBlockLeft = W - M - 55;
 
   // Top border line (navy)

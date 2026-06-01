@@ -436,20 +436,31 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
               <div>
-                <Label>Garantía — Tipo *</Label>
-                <Select value={form.garantia_tipo} onValueChange={(v) => setForm({ ...form, garantia_tipo: v as GarantiaTipo })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dni">DNI</SelectItem>
-                    <SelectItem value="brevete">Brevete</SelectItem>
-                    <SelectItem value="pasaporte">Pasaporte</SelectItem>
-                    <SelectItem value="otro">Otro</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Garantía — Tipo * (puede marcar varios)</Label>
+                <MultiSelect
+                  options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
+                  value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
+                  onChange={(labels) =>
+                    setForm({
+                      ...form,
+                      garantia_tipos: labels
+                        .map((l) => GARANTIA_TIPOS.find((t) => GARANTIA_LABEL[t] === l))
+                        .filter((t): t is string => !!t),
+                    })
+                  }
+                  placeholder="Seleccionar tipo(s) de garantía…"
+                />
               </div>
               <div>
-                <Label>Garantía — N° documento *</Label>
-                <Input value={form.garantia_doc} onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })} />
+                <Label>Garantía — Monto (S/) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.garantia_monto}
+                  onChange={(e) => setForm({ ...form, garantia_monto: e.target.value })}
+                  placeholder="0.00"
+                />
               </div>
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>

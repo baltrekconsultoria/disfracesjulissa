@@ -4,6 +4,7 @@ import { EMPRESA } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
+import whatsappUrl from "@/assets/whatsapp-logo.png";
 
 async function makeQRDataUrl(uuid?: string | null): Promise<string | null> {
   if (!uuid) return null;
@@ -60,7 +61,7 @@ function setStroke(doc: jsPDF, c: [number, number, number]) { doc.setDrawColor(c
 function setText(doc: jsPDF, c: [number, number, number]) { doc.setTextColor(c[0], c[1], c[2]); }
 
 // ============ Header (cinta superior) ============
-function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
+function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, whatsapp?: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftTextX = M + 30;
@@ -96,7 +97,16 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string) {
   doc.setFontSize(6.5);
   setFill(doc, RED);
   doc.circle(M + 31.2, 24.5 - 0.6, 0.8, "F");
-  doc.text(wrapLines(doc, `${EMPRESA.direccion} • ${EMPRESA.telefono}`, 62, 6.5)[0], M + 33.5, 24.5);
+  const direccionTxt = `${EMPRESA.direccion} • `;
+  doc.text(direccionTxt, M + 33.5, 24.5);
+  const dirW = doc.getTextWidth(direccionTxt);
+  // WhatsApp icon next to the phone number
+  if (whatsapp) {
+    try {
+      doc.addImage(whatsapp, "PNG", M + 33.5 + dirW, 24.5 - 2.6, 3, 3, undefined, "FAST");
+    } catch { /* ignore */ }
+  }
+  doc.text(String(EMPRESA.telefono), M + 33.5 + dirW + 3.6, 24.5);
   doc.circle(M + 31.2, 28 - 0.6, 0.8, "F");
   doc.text(wrapLines(doc, EMPRESA.web, 62, 6.5)[0], M + 33.5, 28);
   doc.circle(M + 31.2, 31.5 - 0.6, 0.8, "F");
@@ -530,7 +540,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null }) {
+function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null }) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
@@ -570,13 +580,20 @@ function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.text("DNI: ", leftCx - 35, y + 11);
-  doc.text("DNI: ", rightCx - 35, y + 11);
+  doc.text("DNI N°: ", leftCx - 35, y + 11);
+  doc.text("DNI N°: ", rightCx - 35, y + 11);
   setStroke(doc, LIGHT_BORDER);
   doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(leftCx - 25, y + 12, leftCx + 35, y + 12);
-  doc.line(rightCx - 25, y + 12, rightCx + 35, y + 12);
+  doc.line(leftCx - 22, y + 12, leftCx + 35, y + 12);
+  doc.line(rightCx - 22, y + 12, rightCx + 35, y + 12);
   doc.setLineDashPattern([], 0);
+  // Imprimir el DNI del cliente en el lado izquierdo ("Aceptado")
+  if (opts?.clienteDni) {
+    setText(doc, TEXT);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
+  }
 
   // Footer
   setText(doc, RED);
@@ -614,14 +631,15 @@ export interface ProformaData extends ContractData {
 
 // ============ CONTRATO ============
 async function generarContratoPDFAsync(c: ContractData): Promise<void> {
-  const [logo, jacket, qrDataUrl] = await Promise.all([
+  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
+    loadAsset(whatsappUrl),
     makeQRDataUrl(c.disfraz_id),
   ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
-  drawHeader(doc, "CONTRATO", c.numero_contrato, logo);
+  drawHeader(doc, "CONTRATO", c.numero_contrato, logo, whatsapp);
 
   let y = 42;
   y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
@@ -651,7 +669,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null });
+  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null, clienteDni: c.cliente.dni ?? null });
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
@@ -663,14 +681,15 @@ export function generarContratoPDF(c: ContractData): void {
 
 // ============ PROFORMA ============
 async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket, qrDataUrl] = await Promise.all([
+  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
+    loadAsset(whatsappUrl),
     makeQRDataUrl(p.disfraz_id),
   ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
-  drawHeader(doc, "PROFORMA", p.numero_contrato, logo);
+  drawHeader(doc, "PROFORMA", p.numero_contrato, logo, whatsapp);
 
   let y = 38;
   // Banner amarillo "NO ES CONTRATO"
@@ -708,7 +727,7 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
   }
 
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268));
+  drawFirmas(doc, Math.max(y + 4, 268), { clienteDni: p.cliente.dni ?? null });
 
 
   doc.save(`Proforma-${p.numero_contrato}.pdf`);

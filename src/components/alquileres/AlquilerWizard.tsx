@@ -61,10 +61,20 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     fecha_devuelve: "",
     total: "",
     a_cuenta: "",
-    garantia_tipo: "dni" as GarantiaTipo,
-    garantia_doc: "",
+    garantia_tipos: [] as string[],
+    garantia_monto: "",
     notas: "",
   });
+
+  const GARANTIA_LABEL: Record<string, string> = {
+    dni: "DNI",
+    brevete: "BREVETE",
+    pasaporte: "PASAPORTE",
+    efectivo: "EFECTIVO",
+    otro: "OTRO",
+  };
+  const garantiaTipoStr = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(", ");
+  const garantiaMonto = Number(form.garantia_monto) || 0;
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
   const almacenOperativo = useMemo(

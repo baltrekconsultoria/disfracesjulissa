@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, FileText, Lock } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquiler, useGenerarContrato, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquiler, useGenerarContrato, GARANTIA_TIPOS, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";

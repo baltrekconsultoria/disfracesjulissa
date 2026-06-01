@@ -25,13 +25,13 @@ const SOFT: [number, number, number] = [120, 120, 140];     // labels
 const TEXT: [number, number, number] = [25, 25, 35];
 const LIGHT_BORDER: [number, number, number] = [200, 205, 220];
 
-// ============ Short clauses (preview v3) ============
+// ============ Cláusulas oficiales del contrato ============
 const CLAUSULAS = [
-  "El alquiler es por el periodo y fecha indicada. La prórroga está sujeta a disponibilidad y a cargos adicionales.",
-  "El cliente se compromete a devolver el disfraz completo, limpio y en las mismas condiciones en que fue entregado.",
-  "En caso de pérdida, robo o daño total/parcial de las piezas, el cliente asumirá el costo de reposición o reparación.",
-  "La garantía será devuelta al momento de la revisión y conformidad del disfraz y accesorios al ser entregados.",
-  "La empresa no se responsabiliza por accidentes, mal uso o deterioro ocasionado durante el evento.",
+  'Al retirar el disfraz, deberá dejar en garantía su DNI, brevete o pasaporte vigentes y personales, mas recibo de luz y agua. Si Ud. no acepta esta condición no podremos realizar el contrato.',
+  'Al realizar su contrato Ud. debe estar seguro del disfraz que va a alquilar, la empresa no se responsabiliza por cambios ni devoluciones, por lo tanto, no se devolverá dinero, aunque solo lo haya separado. Podremos hacer valer el monto que ha dejado del alquiler para otra oportunidad. (Por tiempo indefinido).',
+  'El alquiler es solo por 24 horas, en este contrato se indica la fecha de devolución del disfraz. En caso de retraso en la entrega del traje en las fechas acordadas, se cobrará el mismo valor del alquiler acordado o el 50% de este, por día de retraso, (previa autorización de gerencia) comprometiéndose el cliente a abonarlo, a la firma de este contrato.',
+  'Dentro del precio del alquiler se incluye solo el servicio de lavado de las prendas post-uso, excluidos por tanto los rotos, desgarros o aquellas manchas que no puedan eliminarse con facilidad. Estos desperfectos que sean subsanables o reparables mediante un servicio de compostura, deberá ser cobrado según las condiciones de la prenda, comprometiéndose el cliente a abonarlo. En aquellos casos en los que los desperfectos o el estado del disfraz a su entrega hagan imposible su uso posterior, el cliente deberá pagar el valor íntegro del traje, descontando el precio pagado por su alquiler.',
+  'El Cliente es responsable de la custodia del disfraz desde su recepción hasta su entrega en nuestra tienda. Por ello, el Cliente responderá en caso de la pérdida, robo o extravío del disfraz alquilado. En estos casos y mediante la firma de este contrato, el cliente autoriza expresamente a "Disfraces Comercial Julissa S.A.C" con RUC: 20451717368 a cobrar el precio íntegro del disfraz o la prenda. A este precio se le restaría el precio del alquiler que haya pagado por el disfraz o la prenda.',
 ];
 
 // ============ Asset cache ============
@@ -495,31 +495,50 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
 
 function drawCondiciones(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
+  const H_PAGE = doc.internal.pageSize.getHeight();
   const M = 12;
   const lineH = 3.6;
-  const itemGap = 1.2;
+  const itemGap = 1.4;
+  const BOTTOM_LIMIT = H_PAGE - 45; // reservar espacio para firmas (~40mm)
+
+  const ensureSpace = (need: number) => {
+    if (cursor + need > BOTTOM_LIMIT) {
+      doc.addPage();
+      cursor = 20;
+    }
+  };
+
+  let cursor = y;
 
   setText(doc, RED);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
-  doc.text("CONDICIONES:", M, y);
-  y += 4;
+  doc.text("CONDICIONES:", M, cursor);
+
+  setText(doc, NAVY);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.text("Sres. Clientes.", M + 34, cursor);
+  cursor += 5;
 
   setText(doc, NAVY);
   doc.setFontSize(8);
 
-  let cursor = y;
   CLAUSULAS.forEach((cl, i) => {
     const num = `${i + 1}.`;
+    doc.setFont("helvetica", "normal");
+    const txt = doc.splitTextToSize(cl, W - 2 * M - 10) as string[];
+    const blockH = txt.length * lineH + itemGap;
+    ensureSpace(blockH);
     doc.setFont("helvetica", "bold");
     doc.text(num, M + 2, cursor);
     doc.setFont("helvetica", "normal");
-    const txt = doc.splitTextToSize(cl, W - 2 * M - 10) as string[];
     txt.forEach((ln, k) => doc.text(ln, M + 9, cursor + k * lineH));
-    cursor += txt.length * lineH + itemGap;
+    cursor += blockH;
   });
   return cursor + 2;
 }
+
 
 function drawFirmas(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
@@ -536,7 +555,7 @@ function drawFirmas(doc: jsPDF, y: number) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.text("Aceptado", leftCx, y + 5, { align: "center" });
-  doc.text("Recibí Conforme", rightCx, y + 5, { align: "center" });
+  doc.text("Recibí", rightCx, y + 5, { align: "center" });
 
   setText(doc, TEXT);
   doc.setFont("helvetica", "normal");

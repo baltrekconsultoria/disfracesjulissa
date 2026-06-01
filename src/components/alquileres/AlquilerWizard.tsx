@@ -555,6 +555,18 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           )}
         </DialogFooter>
       </DialogContent>
+
+      <FirmaClienteDialog
+        open={firmaDialogOpen}
+        onClose={() => !firmaLoading && setFirmaDialogOpen(false)}
+        numeroContrato={alquiler?.numero_contrato}
+        clienteNombre={cliente?.nombre}
+        clienteDni={cliente?.dni ?? null}
+        disfrazSku={disfraz?.sku}
+        disfrazNombre={disfraz?.nombre}
+        onConfirm={handleFirmaConfirm}
+        loading={firmaLoading}
+      />
     </Dialog>
   );
 }

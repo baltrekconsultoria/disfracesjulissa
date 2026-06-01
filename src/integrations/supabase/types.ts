@@ -310,6 +310,65 @@ export type Database = {
           },
         ]
       }
+      disfraz_fotos: {
+        Row: {
+          created_at: string
+          disfraz_id: string
+          drive_file_id: string | null
+          es_principal: boolean
+          height: number | null
+          id: string
+          orden: number
+          origen: string
+          size_bytes: number | null
+          storage_path: string | null
+          updated_at: string
+          uploaded_by: string | null
+          url: string
+          width: number | null
+        }
+        Insert: {
+          created_at?: string
+          disfraz_id: string
+          drive_file_id?: string | null
+          es_principal?: boolean
+          height?: number | null
+          id?: string
+          orden?: number
+          origen?: string
+          size_bytes?: number | null
+          storage_path?: string | null
+          updated_at?: string
+          uploaded_by?: string | null
+          url: string
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          disfraz_id?: string
+          drive_file_id?: string | null
+          es_principal?: boolean
+          height?: number | null
+          id?: string
+          orden?: number
+          origen?: string
+          size_bytes?: number | null
+          storage_path?: string | null
+          updated_at?: string
+          uploaded_by?: string | null
+          url?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disfraz_fotos_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       movimientos: {
         Row: {
           created_at: string

@@ -731,6 +731,41 @@ export type Database = {
         }
         Relationships: []
       }
+      traslado_comentarios: {
+        Row: {
+          comentario: string
+          created_at: string
+          id: string
+          rol: Database["public"]["Enums"]["traslado_comentario_rol"]
+          traslado_id: string
+          user_id: string
+        }
+        Insert: {
+          comentario: string
+          created_at?: string
+          id?: string
+          rol: Database["public"]["Enums"]["traslado_comentario_rol"]
+          traslado_id: string
+          user_id?: string
+        }
+        Update: {
+          comentario?: string
+          created_at?: string
+          id?: string
+          rol?: Database["public"]["Enums"]["traslado_comentario_rol"]
+          traslado_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traslado_comentarios_traslado_id_fkey"
+            columns: ["traslado_id"]
+            isOneToOne: false
+            referencedRelation: "traslados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       traslados: {
         Row: {
           almacen_destino_id: string
@@ -741,13 +776,17 @@ export type Database = {
           estado: Database["public"]["Enums"]["traslado_estado"]
           fecha_inicio_traslado: string | null
           fecha_limite: string
+          fecha_preparado: string | null
           fecha_recepcion: string | null
+          fecha_recibido_destino: string | null
           fecha_solicitud: string
           id: string
           motivo: string | null
           notas: string | null
+          preparado_por: string | null
           prioridad: Database["public"]["Enums"]["orden_prioridad"]
           recepcionado_por: string | null
+          recibido_en_destino_por: string | null
           solicitado_por: string
           trasladado_por: string | null
           ubicacion_destino_final_id: string | null
@@ -762,13 +801,17 @@ export type Database = {
           estado?: Database["public"]["Enums"]["traslado_estado"]
           fecha_inicio_traslado?: string | null
           fecha_limite: string
+          fecha_preparado?: string | null
           fecha_recepcion?: string | null
+          fecha_recibido_destino?: string | null
           fecha_solicitud?: string
           id?: string
           motivo?: string | null
           notas?: string | null
+          preparado_por?: string | null
           prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           recepcionado_por?: string | null
+          recibido_en_destino_por?: string | null
           solicitado_por: string
           trasladado_por?: string | null
           ubicacion_destino_final_id?: string | null
@@ -783,13 +826,17 @@ export type Database = {
           estado?: Database["public"]["Enums"]["traslado_estado"]
           fecha_inicio_traslado?: string | null
           fecha_limite?: string
+          fecha_preparado?: string | null
           fecha_recepcion?: string | null
+          fecha_recibido_destino?: string | null
           fecha_solicitud?: string
           id?: string
           motivo?: string | null
           notas?: string | null
+          preparado_por?: string | null
           prioridad?: Database["public"]["Enums"]["orden_prioridad"]
           recepcionado_por?: string | null
+          recibido_en_destino_por?: string | null
           solicitado_por?: string
           trasladado_por?: string | null
           ubicacion_destino_final_id?: string | null
@@ -837,6 +884,7 @@ export type Database = {
         Row: {
           activo: boolean
           created_at: string
+          es_sistema: boolean
           id: string
           level: number
           nombre: string
@@ -848,6 +896,7 @@ export type Database = {
         Insert: {
           activo?: boolean
           created_at?: string
+          es_sistema?: boolean
           id?: string
           level?: number
           nombre: string
@@ -859,6 +908,7 @@ export type Database = {
         Update: {
           activo?: boolean
           created_at?: string
+          es_sistema?: boolean
           id?: string
           level?: number
           nombre?: string
@@ -1016,9 +1066,17 @@ export type Database = {
         | "aplicacion_accesorios"
         | "decoracion"
       pieza_estado: "ok" | "dañado" | "perdido" | "en_reparacion"
+      traslado_comentario_rol:
+        | "solicitante"
+        | "preparador"
+        | "transportista"
+        | "receptor_destino"
+        | "recepcionista_final"
       traslado_estado:
         | "pendiente"
+        | "preparado"
         | "en_transito"
+        | "en_destino"
         | "recepcionado"
         | "cancelado"
       ubicacion_tipo:
@@ -1223,9 +1281,18 @@ export const Constants = {
         "decoracion",
       ],
       pieza_estado: ["ok", "dañado", "perdido", "en_reparacion"],
+      traslado_comentario_rol: [
+        "solicitante",
+        "preparador",
+        "transportista",
+        "receptor_destino",
+        "recepcionista_final",
+      ],
       traslado_estado: [
         "pendiente",
+        "preparado",
         "en_transito",
+        "en_destino",
         "recepcionado",
         "cancelado",
       ],

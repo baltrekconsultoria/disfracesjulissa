@@ -117,8 +117,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
-      garantia_tipo: (alquiler.garantia_tipo ?? "dni") as GarantiaTipo,
-      garantia_doc: alquiler.garantia_doc ?? "",
+      garantia_tipos: (alquiler.garantia_tipo ?? "")
+        .split(/[,;\/]/)
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => GARANTIA_TIPOS.includes(s as any)),
+      garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker

@@ -603,7 +603,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   drawHeader(doc, "CONTRATO", c.numero_contrato, logo);
 
   let y = 42;
-  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? c.garantia_doc ?? null);
+  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
   y += 3;
   y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrDataUrl);
   y += 3;

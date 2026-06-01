@@ -681,14 +681,15 @@ export function generarContratoPDF(c: ContractData): void {
 
 // ============ PROFORMA ============
 async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket, qrDataUrl] = await Promise.all([
+  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
+    loadAsset(whatsappUrl),
     makeQRDataUrl(p.disfraz_id),
   ]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
-  drawHeader(doc, "PROFORMA", p.numero_contrato, logo);
+  drawHeader(doc, "PROFORMA", p.numero_contrato, logo, whatsapp);
 
   let y = 38;
   // Banner amarillo "NO ES CONTRATO"

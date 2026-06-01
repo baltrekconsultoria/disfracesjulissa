@@ -750,6 +750,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     actividad: a.actividad ?? null,
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
+    disfraz_id: a.disfraz_id ?? null,
   };
 }
 

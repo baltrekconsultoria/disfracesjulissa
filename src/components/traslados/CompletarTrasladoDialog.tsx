@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -17,8 +18,9 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
   const { data: ubicaciones = [] } = useUbicaciones();
   const recepcionar = useRecepcionarTraslado();
   const [ubicacionId, setUbicacionId] = useState<string>("");
+  const [comentario, setComentario] = useState("");
 
-  // Leaf nodes under the destination almacén
+  // Leaf nodes under the destination almacén — excluyendo la ubicación "EN TRÁNSITO" del sistema
   const leafOptions = useMemo(() => {
     if (!traslado) return [];
     const byParent = new Map<string | null, typeof ubicaciones>();
@@ -29,10 +31,12 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
     });
     const result: { id: string; path: string }[] = [];
     const walk = (id: string) => {
-      const children = byParent.get(id) ?? [];
+      const node = ubicaciones.find((x) => x.id === id);
+      if (!node) return;
+      if ((node as any).es_sistema) return; // ignorar EN TRÁNSITO
+      const children = (byParent.get(id) ?? []).filter((c) => !(c as any).es_sistema);
       if (children.length === 0) {
-        const u = ubicaciones.find((x) => x.id === id);
-        if (u && u.tipo !== "almacen") result.push({ id: u.id, path: u.path });
+        if (node.tipo !== "almacen") result.push({ id: node.id, path: node.path });
       } else {
         children.forEach((c) => walk(c.id));
       }
@@ -45,8 +49,13 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
 
   const handleSubmit = async () => {
     if (!ubicacionId) return;
-    await recepcionar.mutateAsync({ id: traslado.id, ubicacion_destino_final_id: ubicacionId });
+    await recepcionar.mutateAsync({
+      id: traslado.id,
+      ubicacion_destino_final_id: ubicacionId,
+      comentario: comentario.trim() || undefined,
+    });
     setUbicacionId("");
+    setComentario("");
     onClose();
   };
 
@@ -78,6 +87,16 @@ export default function CompletarTrasladoDialog({ open, onClose, traslado }: Pro
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div>
+            <Label>Comentario del recepcionista (opcional)</Label>
+            <Textarea
+              value={comentario}
+              onChange={(e) => setComentario(e.target.value.toUpperCase())}
+              placeholder="OBSERVACIONES AL RECIBIR…"
+              className="text-sm h-20"
+              maxLength={500}
+            />
           </div>
         </div>
         <DialogFooter>

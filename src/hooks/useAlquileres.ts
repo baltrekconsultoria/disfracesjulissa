@@ -341,7 +341,8 @@ export interface GenerarContratoPayload {
   fecha_devuelve?: string | null;
   total?: number | null;
   a_cuenta?: number | null;
-  garantia_tipo?: GarantiaTipo | null;
+  garantia?: number | null;
+  garantia_tipo?: string | null;
   garantia_doc?: string | null;
   actividad?: string | null;
   detalles?: string | null;

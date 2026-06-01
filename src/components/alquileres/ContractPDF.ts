@@ -732,6 +732,7 @@ export interface AlquilerForPDF {
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
+  firma_cliente?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }
@@ -771,6 +772,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
     disfraz_id: a.disfraz_id ?? null,
+    firma_cliente: a.firma_cliente ?? null,
   };
 }
 

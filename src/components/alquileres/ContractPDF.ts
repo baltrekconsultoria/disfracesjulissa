@@ -4,6 +4,7 @@ import { EMPRESA } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
+import whatsappUrl from "@/assets/whatsapp-logo.png";
 
 async function makeQRDataUrl(uuid?: string | null): Promise<string | null> {
   if (!uuid) return null;

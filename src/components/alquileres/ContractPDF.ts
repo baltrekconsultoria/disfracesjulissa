@@ -530,11 +530,31 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number) {
+function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null }) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
   const rightCx = W - M - 50;
+
+  // Firma digital del cliente (lado izquierdo "Aceptado"), si existe
+  if (opts?.firmaClienteDataUrl) {
+    try {
+      const boxW = 70;
+      const boxH = 18;
+      doc.addImage(
+        opts.firmaClienteDataUrl,
+        "PNG",
+        leftCx - boxW / 2,
+        y - boxH,
+        boxW,
+        boxH,
+        undefined,
+        "FAST",
+      );
+    } catch {
+      /* ignore image errors, line still drawn */
+    }
+  }
 
   setStroke(doc, TEXT);
   doc.setLineWidth(0.4);

@@ -27,8 +27,8 @@ export default function DisfrazGallery({ disfrazId, sku, nombre }: Props) {
   const upload = useUploadDisfrazFoto();
   const setPrincipal = useSetPrincipalFoto();
   const removeFoto = useDeleteDisfrazFoto();
-  const { has } = usePermissions();
-  const canEdit = has("inventario", "write");
+  const { hasPermission } = usePermissions();
+  const canEdit = hasPermission("inventario", "write");
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);

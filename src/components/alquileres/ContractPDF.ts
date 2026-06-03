@@ -633,6 +633,7 @@ export interface ContractData {
   notas_traslado?: string|null;
   disfraz_id?: string|null;
   firma_cliente?: string|null;
+  firma_cliente_at?: string|null;
 }
 
 export interface ProformaData extends ContractData {

@@ -53,6 +53,17 @@ async function loadAsset(url: string): Promise<string> {
 // ============ Helpers ============
 const fmt = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+// Para fechas seleccionadas en inputs type="date" (formato YYYY-MM-DD almacenado como ISO UTC 00:00:00).
+// Extrae la parte de fecha directamente del ISO para evitar el shift de zona horaria que muestra el día anterior.
+const fmtFechaSeleccionada = (d: string | null | undefined) => {
+  if (!d) return "—";
+  const s = String(d);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return fmt(d);
+};
+const fmtFechaHora = (d: string | Date | null | undefined) =>
+  d ? new Date(d).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 const money = (v: number | null | undefined) =>
   v == null || isNaN(Number(v)) ? "____________" : `S/. ${Number(v).toFixed(2)}`;
 
@@ -236,14 +247,15 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
 
   roundedBox(doc, M, y, W - 2 * M, H);
 
-  // GARANTÍA tab (navy, top-right)
+  // DATOS DEL CLIENTE tab (navy, top-right)
+  const tabW = 70;
   setFill(doc, NAVY);
-  doc.rect(W - M - 56, y - 4, 56, 6, "F");
-  doc.triangle(W - M - 56, y - 4, W - M - 60, y - 4, W - M - 56, y + 2, "F");
+  doc.rect(W - M - tabW, y - 4, tabW, 6, "F");
+  doc.triangle(W - M - tabW, y - 4, W - M - tabW - 4, y - 4, W - M - tabW, y + 2, "F");
   setText(doc, [255, 255, 255]);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("GARANTÍA", W - M - 28, y, { align: "center" });
+  doc.text("DATOS DEL CLIENTE", W - M - tabW / 2, y, { align: "center" });
 
   const labelX = M + 4;
   let yy = y + 7;
@@ -418,7 +430,7 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
     { label: "TOTAL", value: money(total) },
     { label: "A CUENTA", value: money(aCuenta) },
     { label: "RESTA", value: money((total ?? 0) - (aCuenta ?? 0)) },
-    { label: "SALDO", sublabel: "(Garantía)", value: money(garantia) },
+    { label: "GARANTÍA", value: money(garantia) },
   ];
 
   cols.forEach((c, i) => {
@@ -426,15 +438,7 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
     setText(doc, NAVY);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    if (c.sublabel) {
-      doc.text(c.label, cx - 6, y + 6, { align: "center" });
-      setText(doc, SOFT);
-      doc.setFontSize(7);
-      doc.setFont("helvetica", "normal");
-      doc.text(c.sublabel, cx + 6, y + 6, { align: "center" });
-    } else {
-      doc.text(c.label, cx, y + 6, { align: "center" });
-    }
+    doc.text(c.label, cx, y + 6, { align: "center" });
     setText(doc, RED);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
@@ -453,8 +457,8 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
   const innerPad = 3;
 
   const actLines = wrapLines(doc, actividad ?? "", colW - innerPad * 2, 9);
-  const recLines = [fmt(recoge)];
-  const devLines = [fmt(devuelve)];
+  const recLines = [fmtFechaSeleccionada(recoge)];
+  const devLines = [fmtFechaSeleccionada(devuelve)];
   const maxLines = Math.max(actLines.length, recLines.length, devLines.length);
 
   const H = 8 + maxLines * lineH + 4;
@@ -540,7 +544,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null }) {
+function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null; firmaClienteAt?: string | null }) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
@@ -595,6 +599,14 @@ function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string
     doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
   }
 
+  // Fecha y hora exacta del firmado del cliente (debajo del DNI, lado izquierdo)
+  if (opts?.firmaClienteAt && opts?.firmaClienteDataUrl) {
+    setText(doc, SOFT);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.text(`Firmado: ${fmtFechaHora(opts.firmaClienteAt)}`, leftCx, y + 17, { align: "center" });
+  }
+
   // Footer
   setText(doc, RED);
   doc.setFont("helvetica", "italic");
@@ -621,6 +633,7 @@ export interface ContractData {
   notas_traslado?: string|null;
   disfraz_id?: string|null;
   firma_cliente?: string|null;
+  firma_cliente_at?: string|null;
 }
 
 export interface ProformaData extends ContractData {
@@ -669,7 +682,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null, clienteDni: c.cliente.dni ?? null });
+  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null, clienteDni: c.cliente.dni ?? null, firmaClienteAt: c.firma_cliente_at ?? null });
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
@@ -752,6 +765,7 @@ export interface AlquilerForPDF {
   detalles?: string|null;
   created_at?: string;
   firma_cliente?: string|null;
+  firma_cliente_at?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }
@@ -792,6 +806,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     fecha_devuelve: a.fecha_devuelve ?? null,
     disfraz_id: a.disfraz_id ?? null,
     firma_cliente: a.firma_cliente ?? null,
+    firma_cliente_at: a.firma_cliente_at ?? null,
   };
 }
 

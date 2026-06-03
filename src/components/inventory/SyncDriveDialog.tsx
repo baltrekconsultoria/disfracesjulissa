@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft, RefreshCw, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -19,11 +20,14 @@ interface Props {
 }
 
 type AnalyzeResult = {
-  summary: { total: number; to_import: number; ambiguous: number; has_photo: number; not_found: number };
+  summary: { total: number; to_import: number; needs_review?: number; ambiguous: number; has_photo: number; not_found: number };
   preview: Array<{ name: string; status: string; sku?: string }>;
   not_found_sample: string[];
   ambiguous_sample: string[];
 };
+
+type Candidate = { disfrazId: string; sku: string; nombre: string; score: number };
+type ReviewItem = { fileId: string; fileName: string; candidates: Candidate[] };
 
 type Job = {
   id: string;
@@ -36,6 +40,7 @@ type Job = {
   skipped_has_photo: number;
   not_found: number;
   log: Array<{ name: string; status: string; error?: string }>;
+  review_items: ReviewItem[];
   finished_at: string | null;
 };
 
@@ -53,11 +58,15 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
   const [manageMode, setManageMode] = useState(false);
   const [newUrl, setNewUrl] = useState("");
   const [newLabel, setNewLabel] = useState("");
+  const [pickedCandidate, setPickedCandidate] = useState<Record<string, string>>({});
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [rescanning, setRescanning] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setExtraUrlsText(""); setAnalysis(null); setJobId(null); setJob(null);
       setExcludedDefaults(new Set()); setManageMode(false); setNewUrl(""); setNewLabel("");
+      setPickedCandidate({}); setResolvingId(null); setRescanning(false);
     }
   }, [open]);
 
@@ -161,6 +170,65 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     }
   }
 
+  async function handleAssign(item: ReviewItem) {
+    const disfrazId = pickedCandidate[item.fileId] ?? item.candidates[0]?.disfrazId;
+    if (!disfrazId || !jobId) return;
+    setResolvingId(item.fileId);
+    try {
+      const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
+        body: { action: "resolve_review", jobId, fileId: item.fileId, disfrazId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.message || data.error);
+      toast.success("Foto asignada");
+      // refrescar job
+      const { data: jobRow } = await supabase.from("drive_sync_jobs").select("*").eq("id", jobId).maybeSingle();
+      if (jobRow) setJob(jobRow as any);
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+    } catch (e: any) {
+      toast.error(e.message || "No se pudo asignar");
+    } finally {
+      setResolvingId(null);
+    }
+  }
+
+  async function handleDiscard(item: ReviewItem) {
+    if (!jobId) return;
+    setResolvingId(item.fileId);
+    try {
+      const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
+        body: { action: "discard_review", jobId, fileId: item.fileId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.message || data.error);
+      const { data: jobRow } = await supabase.from("drive_sync_jobs").select("*").eq("id", jobId).maybeSingle();
+      if (jobRow) setJob(jobRow as any);
+    } catch (e: any) {
+      toast.error(e.message || "Error");
+    } finally {
+      setResolvingId(null);
+    }
+  }
+
+  async function handleRescan() {
+    if (!jobId) return;
+    setRescanning(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
+        body: { action: "rescan_not_found", jobId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.message || data.error);
+      toast.success(`Re-escaneado: ${data.needs_review ?? 0} para revisar`);
+      const { data: jobRow } = await supabase.from("drive_sync_jobs").select("*").eq("id", jobId).maybeSingle();
+      if (jobRow) setJob(jobRow as any);
+    } catch (e: any) {
+      toast.error(e.message || "Error al re-escanear");
+    } finally {
+      setRescanning(false);
+    }
+  }
+
   function downloadReport() {
     if (!analysis) return;
     const rows = [
@@ -194,10 +262,11 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
   const isDone = job && (job.status === "done" || job.status === "failed");
   const progressPct = job && job.total > 0 ? Math.round((job.processed / Math.max(1, analysis?.summary.to_import ?? job.total)) * 100) : 0;
   const totalSelectedUrls = parseUrls().length;
+  const reviewItems: ReviewItem[] = job?.review_items ?? [];
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {manageMode && (
@@ -211,7 +280,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           <DialogDescription>
             {manageMode
               ? "Estas carpetas se cargan automáticamente cada vez que sincronizas."
-              : "Las imágenes se asignarán al disfraz cuyo nombre exacto coincida con el nombre del archivo (sin extensión). Solo se importa si el disfraz aún no tiene foto."}
+              : "El sistema asigna automáticamente cuando hay alta confianza. Cuando el nombre es parecido pero no exacto, te pide que confirmes el disfraz correcto antes de subir la foto."}
           </DialogDescription>
         </DialogHeader>
 
@@ -316,9 +385,9 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
               <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                   <Stat label="Total" value={analysis.summary.total} />
-                  <Stat label="A importar" value={analysis.summary.to_import} variant="primary" />
+                  <Stat label="Auto-importar" value={analysis.summary.to_import} variant="primary" />
+                  <Stat label="A revisar" value={analysis.summary.needs_review ?? 0} variant="warn" />
                   <Stat label="Ya con foto" value={analysis.summary.has_photo} variant="muted" />
-                  <Stat label="Ambiguos" value={analysis.summary.ambiguous} variant="warn" />
                   <Stat label="Sin match" value={analysis.summary.not_found} variant="warn" />
                 </div>
                 {(analysis.summary.not_found > 0 || analysis.summary.ambiguous > 0) && (
@@ -351,14 +420,75 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
               <Progress value={progressPct} />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
               <Stat label="Importadas" value={job.matched} variant="primary" />
+              <Stat label="A revisar" value={reviewItems.length} variant="warn" />
               <Stat label="Ya con foto" value={job.skipped_has_photo} variant="muted" />
-              <Stat label="Ambiguas" value={job.skipped_ambiguous} variant="warn" />
+              <Stat label="Sin match" value={job.not_found} variant={job.not_found > 0 ? "warn" : "muted"} />
               <Stat label="Errores" value={job.errors} variant={job.errors > 0 ? "warn" : "muted"} />
             </div>
 
-            {job.errors > 0 && job.log.length > 0 && (
+            {/* Panel de revisión manual */}
+            {reviewItems.length > 0 && (
+              <div className="rounded-lg border bg-amber-500/5 border-amber-500/20 p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-medium flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    Revisar coincidencias ({reviewItems.length})
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Confirma el disfraz correcto para cada archivo.</p>
+                </div>
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {reviewItems.map((item) => {
+                    const selected = pickedCandidate[item.fileId] ?? item.candidates[0]?.disfrazId;
+                    const busy = resolvingId === item.fileId;
+                    return (
+                      <div key={item.fileId} className="rounded border bg-background p-2 space-y-2">
+                        <div className="text-xs font-mono truncate" title={item.fileName}>{item.fileName}</div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <Select
+                            value={selected}
+                            onValueChange={(v) => setPickedCandidate((p) => ({ ...p, [item.fileId]: v }))}
+                            disabled={busy}
+                          >
+                            <SelectTrigger className="h-8 text-xs flex-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {item.candidates.map((c) => (
+                                <SelectItem key={c.disfrazId} value={c.disfrazId} className="text-xs">
+                                  <span className="font-mono text-muted-foreground mr-1">{c.sku}</span>
+                                  {c.nombre}
+                                  <span className="ml-2 text-[10px] text-muted-foreground">({Math.round(c.score * 100)}%)</span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <div className="flex gap-1">
+                            <Button size="sm" className="h-8" onClick={() => handleAssign(item)} disabled={busy}>
+                              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                              <span className="ml-1">Asignar</span>
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-8" onClick={() => handleDiscard(item)} disabled={busy}>
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {isDone && (
+              <Button variant="outline" size="sm" onClick={handleRescan} disabled={rescanning} className="w-full">
+                {rescanning ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
+                Reintentar coincidencias (re-escanear contra inventario actual)
+              </Button>
+            )}
+
+            {job.errors > 0 && job.log.filter((l) => l.status === "error").length > 0 && (
               <div className="rounded border bg-destructive/5 p-2 max-h-32 overflow-auto text-xs space-y-1">
                 {job.log.filter((l) => l.status === "error").slice(0, 20).map((l, i) => (
                   <div key={i}><span className="font-mono">{l.name}</span> — {l.error}</div>
@@ -385,10 +515,10 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
                   <Button variant="outline" onClick={() => setAnalysis(null)}>Re-analizar</Button>
                   <Button
                     onClick={handleImport}
-                    disabled={starting || analysis.summary.to_import === 0}
+                    disabled={starting || (analysis.summary.to_import === 0 && (analysis.summary.needs_review ?? 0) === 0)}
                   >
                     {starting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Importar {analysis.summary.to_import} foto{analysis.summary.to_import === 1 ? "" : "s"}
+                    Importar
                   </Button>
                 </>
               )}

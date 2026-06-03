@@ -548,31 +548,44 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
             <Button onClick={() => setManageMode(false)}>Listo</Button>
           ) : !jobId ? (
             <>
-              <Button variant="outline" onClick={onClose} disabled={analyzing}>Cancelar</Button>
+              <Button variant="outline" onClick={onClose} disabled={analyzing || starting}>Cancelar</Button>
               {!analysis && (
-                <Button onClick={handleAnalyze} disabled={analyzing || totalSelectedUrls === 0}>
-                  {analyzing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Analizar {totalSelectedUrls > 0 ? `(${totalSelectedUrls})` : ""}
-                </Button>
-              )}
-              {analysis && (
                 <>
-                  <Button variant="outline" onClick={() => setAnalysis(null)}>Re-analizar</Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleAnalyze()}
+                    disabled={analyzing || starting || totalSelectedUrls === 0}
+                  >
+                    Solo analizar (vista previa)
+                  </Button>
+                  <Button
+                    onClick={() => handleAnalyze({ autoImport: true })}
+                    disabled={analyzing || starting || totalSelectedUrls === 0}
+                  >
+                    {(analyzing || starting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Sincronizar ahora {totalSelectedUrls > 0 ? `(${totalSelectedUrls})` : ""}
+                  </Button>
+                </>
+              )}
+              {analysis && !autoImport && (
+                <>
+                  <Button variant="outline" onClick={() => setAnalysis(null)}>Volver a analizar</Button>
                   <Button
                     onClick={handleImport}
                     disabled={starting || (analysis.summary.to_import === 0 && (analysis.summary.needs_review ?? 0) === 0)}
                   >
                     {starting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Importar
+                    Continuar e importar
                   </Button>
                 </>
               )}
             </>
           ) : (
             <Button onClick={onClose} variant={isDone ? "default" : "outline"}>
-              {isDone ? "Cerrar" : "Cerrar (continúa en segundo plano)"}
+              {isDone ? "Cerrar" : "Cerrar (sigue en segundo plano)"}
             </Button>
           )}
+
         </DialogFooter>
       </DialogContent>
     </Dialog>

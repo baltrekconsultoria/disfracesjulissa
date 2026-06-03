@@ -7,12 +7,15 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft, RefreshCw, Check, X } from "lucide-react";
+import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft, RefreshCw, Check, X, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useDriveFolders, type DriveFolder } from "@/hooks/useDriveFolders";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
+
 
 interface Props {
   open: boolean;
@@ -61,12 +64,30 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
   const [pickedCandidate, setPickedCandidate] = useState<Record<string, string>>({});
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
+  const [autoImport, setAutoImport] = useState(false);
+  const [lastSync, setLastSync] = useState<{ finished_at: string; matched: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      const { data } = await supabase
+        .from("drive_sync_jobs")
+        .select("finished_at, matched")
+        .eq("status", "done")
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data?.finished_at) setLastSync(data as any);
+      else setLastSync(null);
+    })();
+  }, [open]);
+
 
   useEffect(() => {
     if (!open) {
       setExtraUrlsText(""); setAnalysis(null); setJobId(null); setJob(null);
       setExcludedDefaults(new Set()); setManageMode(false); setNewUrl(""); setNewLabel("");
-      setPickedCandidate({}); setResolvingId(null); setRescanning(false);
+      setPickedCandidate({}); setResolvingId(null); setRescanning(false); setAutoImport(false);
     }
   }, [open]);
 
@@ -105,7 +126,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     return Array.from(new Set([...fromDefaults, ...fromExtra]));
   };
 
-  async function handleAnalyze() {
+  async function handleAnalyze(opts?: { autoImport?: boolean }) {
     const urls = parseUrls();
     if (!urls.length) {
       toast.error("No hay enlaces para analizar");
@@ -113,6 +134,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     }
     setAnalyzing(true);
     setAnalysis(null);
+    setAutoImport(!!opts?.autoImport);
     try {
       const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
         body: { action: "analyze", folderUrls: urls },
@@ -120,16 +142,33 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       if (error) throw error;
       if (data?.error) throw new Error(data.message || data.error);
       setAnalysis(data);
+
+      if (opts?.autoImport) {
+        const toImport = data?.summary?.to_import ?? 0;
+        const needsReview = data?.summary?.needs_review ?? 0;
+        const notFound = data?.summary?.not_found ?? 0;
+        if (toImport === 0 && needsReview === 0 && notFound === 0) {
+          toast.success("Todo está al día — no hay fotos nuevas");
+          setAutoImport(false);
+          return;
+        }
+        if (needsReview === 0 && notFound === 0 && toImport > 0) {
+          // Continuar directo a importar
+          await runImport(data, urls);
+          return;
+        }
+        // Hay algo que revisar: detener y mostrar resumen
+        setAutoImport(false);
+      }
     } catch (e: any) {
       toast.error(e.message || "Error al analizar la carpeta");
+      setAutoImport(false);
     } finally {
       setAnalyzing(false);
     }
   }
 
-  async function handleImport() {
-    if (!analysis) return;
-    const urls = parseUrls();
+  async function runImport(currentAnalysis: AnalyzeResult, urls: string[]) {
     setStarting(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -140,7 +179,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           user_id: user.id,
           status: "pending",
           folder_urls: urls,
-          total: analysis.summary.total,
+          total: currentAnalysis.summary.total,
         })
         .select("id")
         .single();
@@ -169,6 +208,12 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       setStarting(false);
     }
   }
+
+  async function handleImport() {
+    if (!analysis) return;
+    await runImport(analysis, parseUrls());
+  }
+
 
   async function handleAssign(item: ReviewItem) {
     const disfrazId = pickedCandidate[item.fileId] ?? item.candidates[0]?.disfrazId;
@@ -280,9 +325,10 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           <DialogDescription>
             {manageMode
               ? "Estas carpetas se cargan automáticamente cada vez que sincronizas."
-              : "El sistema asigna automáticamente cuando hay alta confianza. Cuando el nombre es parecido pero no exacto, te pide que confirmes el disfraz correcto antes de subir la foto."}
+              : "Importa fotos desde Google Drive y las asigna automáticamente a cada disfraz por nombre y talla."}
           </DialogDescription>
         </DialogHeader>
+
 
         {manageMode && (
           <div className="space-y-4">
@@ -324,8 +370,15 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
 
         {!manageMode && !jobId && (
           <div className="space-y-4">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground rounded-md border bg-muted/20 px-3 py-2">
+              <Clock className="h-3.5 w-3.5" />
+              {lastSync
+                ? <>Última sincronización: <strong className="text-foreground">hace {formatDistanceToNow(new Date(lastSync.finished_at), { locale: es })}</strong> — {lastSync.matched} fotos importadas</>
+                : <>Aún no se ha sincronizado.</>}
+            </div>
             {activeDefaults.length > 0 && (
               <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+
                 <div className="flex items-center justify-between">
                   <Label className="text-xs">Carpetas predeterminadas ({activeDefaults.length})</Label>
                   {isAdmin && (
@@ -385,10 +438,11 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
               <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                   <Stat label="Total" value={analysis.summary.total} />
-                  <Stat label="Auto-importar" value={analysis.summary.to_import} variant="primary" />
-                  <Stat label="A revisar" value={analysis.summary.needs_review ?? 0} variant="warn" />
+                  <Stat label="Listas para subir" value={analysis.summary.to_import} variant="primary" />
+                  <Stat label="Por confirmar" value={analysis.summary.needs_review ?? 0} variant="warn" />
                   <Stat label="Ya con foto" value={analysis.summary.has_photo} variant="muted" />
-                  <Stat label="Sin match" value={analysis.summary.not_found} variant="warn" />
+                  <Stat label="No encontradas" value={analysis.summary.not_found} variant="warn" />
+
                 </div>
                 {(analysis.summary.not_found > 0 || analysis.summary.ambiguous > 0) && (
                   <Button size="sm" variant="outline" onClick={downloadReport} className="w-full">
@@ -422,9 +476,10 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
               <Stat label="Importadas" value={job.matched} variant="primary" />
-              <Stat label="A revisar" value={reviewItems.length} variant="warn" />
+              <Stat label="Por confirmar" value={reviewItems.length} variant="warn" />
               <Stat label="Ya con foto" value={job.skipped_has_photo} variant="muted" />
-              <Stat label="Sin match" value={job.not_found} variant={job.not_found > 0 ? "warn" : "muted"} />
+              <Stat label="No encontradas" value={job.not_found} variant={job.not_found > 0 ? "warn" : "muted"} />
+
               <Stat label="Errores" value={job.errors} variant={job.errors > 0 ? "warn" : "muted"} />
             </div>
 
@@ -467,11 +522,13 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
                           <div className="flex gap-1">
                             <Button size="sm" className="h-8" onClick={() => handleAssign(item)} disabled={busy}>
                               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                              <span className="ml-1">Asignar</span>
+                              <span className="ml-1">Confirmar</span>
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-8" onClick={() => handleDiscard(item)} disabled={busy}>
+                            <Button size="sm" variant="ghost" className="h-8" onClick={() => handleDiscard(item)} disabled={busy} title="No subir esta foto">
                               <X className="h-3.5 w-3.5" />
+                              <span className="ml-1">Descartar</span>
                             </Button>
+
                           </div>
                         </div>
                       </div>
@@ -484,8 +541,9 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
             {isDone && (
               <Button variant="outline" size="sm" onClick={handleRescan} disabled={rescanning} className="w-full">
                 {rescanning ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
-                Reintentar coincidencias (re-escanear contra inventario actual)
+                Volver a buscar coincidencias
               </Button>
+
             )}
 
             {job.errors > 0 && job.log.filter((l) => l.status === "error").length > 0 && (
@@ -503,31 +561,44 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
             <Button onClick={() => setManageMode(false)}>Listo</Button>
           ) : !jobId ? (
             <>
-              <Button variant="outline" onClick={onClose} disabled={analyzing}>Cancelar</Button>
+              <Button variant="outline" onClick={onClose} disabled={analyzing || starting}>Cancelar</Button>
               {!analysis && (
-                <Button onClick={handleAnalyze} disabled={analyzing || totalSelectedUrls === 0}>
-                  {analyzing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Analizar {totalSelectedUrls > 0 ? `(${totalSelectedUrls})` : ""}
-                </Button>
-              )}
-              {analysis && (
                 <>
-                  <Button variant="outline" onClick={() => setAnalysis(null)}>Re-analizar</Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleAnalyze()}
+                    disabled={analyzing || starting || totalSelectedUrls === 0}
+                  >
+                    Solo analizar (vista previa)
+                  </Button>
+                  <Button
+                    onClick={() => handleAnalyze({ autoImport: true })}
+                    disabled={analyzing || starting || totalSelectedUrls === 0}
+                  >
+                    {(analyzing || starting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Sincronizar ahora {totalSelectedUrls > 0 ? `(${totalSelectedUrls})` : ""}
+                  </Button>
+                </>
+              )}
+              {analysis && !autoImport && (
+                <>
+                  <Button variant="outline" onClick={() => setAnalysis(null)}>Volver a analizar</Button>
                   <Button
                     onClick={handleImport}
                     disabled={starting || (analysis.summary.to_import === 0 && (analysis.summary.needs_review ?? 0) === 0)}
                   >
                     {starting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Importar
+                    Continuar e importar
                   </Button>
                 </>
               )}
             </>
           ) : (
             <Button onClick={onClose} variant={isDone ? "default" : "outline"}>
-              {isDone ? "Cerrar" : "Cerrar (continúa en segundo plano)"}
+              {isDone ? "Cerrar" : "Cerrar (sigue en segundo plano)"}
             </Button>
           )}
+
         </DialogFooter>
       </DialogContent>
     </Dialog>

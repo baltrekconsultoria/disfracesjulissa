@@ -165,6 +165,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     !!form.fecha_devuelve &&
     form.garantia_tipos.length > 0 &&
     garantiaMonto > 0 &&
+    !!form.medio_pago &&
     aCuenta <= total;
 
   if (!isFinalize && !almacenOperativoId) {

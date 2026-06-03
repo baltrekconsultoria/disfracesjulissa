@@ -363,6 +363,20 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
+        // Registrar feedback de sugerencias (no bloquea el flujo si falla)
+        if (!isEditing && sugeridasMostradas.current.size > 0) {
+          const sugeridas = Array.from(sugeridasMostradas.current);
+          const aceptadas = sugeridas.filter((v) => form.subcategorias.includes(v));
+          supabase.from("subcategoria_suggestions_feedback").insert({
+            nombre: form.nombre,
+            categoria: form.categoria === "vestuario" ? "subcategoria_vestuario" : "subcategoria_muneco",
+            sugeridas,
+            aceptadas,
+            user_id: profile?.id ?? null,
+          } as any).then(() => {});
+        }
+
+
         // Guardar ubicación en recientes del usuario
         if (form.ubicacion_id && form.ubicacion_path) {
           pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });

@@ -1,50 +1,57 @@
-# Plan: Auto-sincronizar lo que claramente coincide
+## Objetivo
 
-## Problema
+Lograr que archivos como `Shera.png`, `Batichica.png`, `Catrina.png` se sincronicen automáticamente cuando el nombre coincide exactamente con el `nombre` de uno o varios disfraces activos, sin obligar a que el archivo incluya la talla.
 
-De los 53 archivos en "revisión manual", la mayoría **sí coinciden perfectamente** con disfraces del inventario, pero el algoritmo los manda a revisión por dos razones técnicas:
+## Cambios en `supabase/functions/drive-sync-fotos/index.ts`
 
-- Hay disfraces que existen **duplicados como unidades físicas distintas** (ej. `BATICHICA CORSET TALLA S` está como DJ-000701 y DJ-000702). Cuando un archivo coincide al 100% con ambos, el sistema no sabe a cuál asignar y los manda a revisión.
-- Cuando hay **un único candidato** con coincidencia "buena pero no perfecta" (ej. `Kill bill.png` con score 0.72), el sistema lo manda a revisión en vez de aceptarlo.
+### 1. Nuevo índice por nombre (sin talla)
 
-El usuario quiere que estos casos se resuelvan automáticamente y **solo lleguen a revisión los que realmente no coinciden** (ej. `Ladybug talla niña 14` vs `LADYBUG TALLA M` — talla distinta, requiere ojo humano).
+En `loadDisfracesIndex`, agregar un segundo mapa:
 
-## Cambios propuestos
+```text
+byNombreOnly: Map<normalizeStrong(nombre), DisfrazIdx[]>
+```
 
-### 1. Mejorar el algoritmo de matching (`drive-sync-fotos/index.ts`)
+Agrupa todos los disfraces que comparten el mismo nombre, sin importar la talla.
 
-**Regla A — Empate entre unidades del mismo modelo (mismo nombre+talla):**
-- Si todos los candidatos top empatados son del **mismo nombre+talla** (= misma foto física aplica a todas las unidades), se asigna **la misma foto a todas las unidades del grupo que aún no tengan foto**.
-- Esto resuelve los casos como Batichica/Gatubela donde existen N unidades replicadas del mismo modelo.
+### 2. Nueva regla de match (antes del fuzzy)
 
-**Regla B — Candidato único con score medio-alto:**
-- Si después del scoring hay **un único candidato** sin ambigüedad (no hay un "segundo" cercano), bajar el umbral de auto-match de 0.85 → **0.70**.
-- Esto resuelve casos como `Kill bill.png` (score 0.72 único) o `Shera.png` (0.55 único, este queda en revisión todavía).
+En `resolveOne`, después del lookup exacto `byName` (con talla) y antes del fuzzy scoring:
 
-**Regla C — Mejorar la normalización del exact-match:**
-- Usar `normalizeStrong` (que quita tildes, paréntesis, puntuación) también en el byName-lookup, no solo en fuzzy. Hoy `normalize` deja tildes y paréntesis y por eso muchos archivos con nombre idéntico caen al fuzzy en vez del match directo.
+```text
+Regla "Nombre exacto sin talla":
+- Si el archivo NO contiene ningún token de talla (XS, S, M, L, XL, número),
+  y normalizeStrong(filename) coincide exactamente con una clave de byNombreOnly:
+    -> auto-match a TODAS las réplicas sin foto de ese nombre
+    -> si hay varias tallas distintas, todas reciben la misma foto
+      (es el caso real: una sola foto del modelo aplica a todas sus tallas)
+```
 
-**Regla D — Penalización fuerte cuando la talla del archivo no aparece en el disfraz:**
-- Hoy es ±0.10/-0.15. Subir penalización a **-0.30** cuando el archivo tiene token de talla explícito (`talla 14`, `S`, `M`) que **no aparece** en el disfraz. Esto evita falsos positivos como `Ladybug talla 14` → `LADYBUG TALLA M`.
+Esto resuelve `Shera.png` → ambos `SHERA S` reciben la foto.
 
-### 2. Re-ejecutar la sincronización
+### 3. Ajuste defensivo en Regla A (réplicas del mismo modelo)
 
-Después de actualizar la edge function, el usuario aprieta otra vez **Inventario → Sincronizar fotos Drive**. El sync detecta los disfraces sin foto y solo procesa esos (728 archivos pero solo descarga los que falten).
+Bajar el umbral de la Regla A de `AUTO_MATCH_MIN_SCORE` (0.85) a `AUTO_MATCH_MIN_SCORE_UNIQUE` (0.70) cuando todos los empatados del top pertenecen al mismo modelo. Si son el mismo modelo, el empate por sí mismo es señal fuerte.
 
-### 3. Resultado esperado
+### 4. Anti–falsos positivos
 
-De los ~53 items que hoy van a revisión:
-- ~40 se auto-resolverán (empates por unidades duplicadas + candidatos únicos con score 0.70-0.85).
-- ~13 quedarán en revisión real (talla distinta, abreviaciones ambiguas, nombres que no existen en inventario).
+La nueva regla solo dispara cuando:
+- El nombre del archivo (sin tildes/puntuación/extensión) coincide **carácter a carácter** con el nombre normalizado del disfraz.
+- El archivo no menciona explícitamente una talla distinta.
 
-## Detalles técnicos
+Si el archivo dice `Shera M.png` y solo existen `SHERA S`, sigue la lógica fuzzy actual con penalización por talla — evita asignar mal.
 
-Archivos modificados:
-- `supabase/functions/drive-sync-fotos/index.ts` — funciones `resolveOne`, `scoreMatch`, `loadDisfracesIndex` (cambiar `byName` para usar `normalizeStrong`).
+## Impacto esperado
 
-Constantes nuevas:
-- `AUTO_MATCH_MIN_SCORE_UNIQUE = 0.70` (cuando solo hay 1 candidato).
-- `AUTO_MATCH_MIN_SCORE = 0.85` (se mantiene cuando hay ambigüedad).
-- `SIZE_MISMATCH_PENALTY = -0.30` (sube de -0.15).
+De los 53 archivos en "revisión manual", se espera que ~30–40 se resuelvan automáticamente (todos los casos tipo `Shera.png`, `Catrina.png`, `Maléfica.png` donde el nombre del archivo es solo el nombre del modelo). El resto seguirá yendo a revisión solo cuando haya ambigüedad real entre nombres distintos.
 
-No requiere cambios en la base de datos ni en el frontend. La UI de revisión manual (`SyncDriveDialog`) sigue igual para los casos restantes.
+## Verificación
+
+1. Volver a correr **Inventario → Sincronizar fotos Drive → Analizar**.
+2. Confirmar que `Shera.png` aparece como auto‑match (no en revisión).
+3. Importar y validar que las 2 unidades `SHERA S` reciben la misma foto.
+4. Revisar el conteo final de `needs_review` (debería bajar significativamente).
+
+## Archivos afectados
+
+- `supabase/functions/drive-sync-fotos/index.ts` (única edición, sin migraciones ni cambios de UI).

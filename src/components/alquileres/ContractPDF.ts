@@ -795,6 +795,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
       dni: a.clientes?.dni ?? null,
     },
     garantia_tipo: a.garantia_tipo ?? null,
+    medio_pago: a.medio_pago ?? null,
     garantia_doc: a.garantia_doc ?? null,
     garantia_monto: a.garantia ?? null,
     fecha: a.created_at ? new Date(a.created_at) : new Date(),

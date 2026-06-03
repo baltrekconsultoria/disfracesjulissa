@@ -64,6 +64,24 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
   const [pickedCandidate, setPickedCandidate] = useState<Record<string, string>>({});
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
+  const [autoImport, setAutoImport] = useState(false);
+  const [lastSync, setLastSync] = useState<{ finished_at: string; matched: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      const { data } = await supabase
+        .from("drive_sync_jobs")
+        .select("finished_at, matched")
+        .eq("status", "done")
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data?.finished_at) setLastSync(data as any);
+      else setLastSync(null);
+    })();
+  }, [open]);
+
 
   useEffect(() => {
     if (!open) {

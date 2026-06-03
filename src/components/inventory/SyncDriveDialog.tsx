@@ -476,9 +476,10 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
               <Stat label="Importadas" value={job.matched} variant="primary" />
-              <Stat label="A revisar" value={reviewItems.length} variant="warn" />
+              <Stat label="Por confirmar" value={reviewItems.length} variant="warn" />
               <Stat label="Ya con foto" value={job.skipped_has_photo} variant="muted" />
-              <Stat label="Sin match" value={job.not_found} variant={job.not_found > 0 ? "warn" : "muted"} />
+              <Stat label="No encontradas" value={job.not_found} variant={job.not_found > 0 ? "warn" : "muted"} />
+
               <Stat label="Errores" value={job.errors} variant={job.errors > 0 ? "warn" : "muted"} />
             </div>
 

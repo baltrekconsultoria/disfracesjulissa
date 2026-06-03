@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS public_read_disfraz_fotos ON storage.objects;

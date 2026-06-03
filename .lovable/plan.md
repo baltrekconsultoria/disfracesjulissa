@@ -1,49 +1,41 @@
-## Por qué demora (y se queda colgado)
+# Plan: Carpetas de Drive fijas + extensibles
 
-La función `drive-sync-fotos` está procesando los 586 archivos en **una sola invocación** que corre en background con `EdgeRuntime.waitUntil`. Los edge functions de Lovable Cloud tienen un límite estricto de **CPU time** (no de wall-clock). Descargar de Drive + subir a Storage + insertar en DB para cientos de archivos supera ese límite y el runtime mata el worker.
+## Objetivo
+Evitar pegar manualmente los 2 enlaces de Drive cada vez que se sincroniza. Quedan precargados, y se pueden añadir/quitar carpetas extra puntualmente.
 
-Evidencia en los logs de la función:
-```
-"CPU Time exceeded"   level: error
-```
-Y por eso el progreso se quedó en 110/586: el worker murió y el `drive_sync_jobs` ya no se actualiza más, aunque el diálogo siga diciendo "continúa en segundo plano".
+## Enfoque
+Guardar los enlaces fijos en la base de datos (no hardcodeados), para que el admin pueda editarlos sin tocar código. El diálogo los precarga automáticamente al abrirse, y el usuario puede sumar enlaces adicionales en el textarea como hoy.
 
-Concurrencia=4 ayuda al wall-clock pero **empeora el consumo de CPU por invocación**, acelerando que se golpee el límite.
+## Cambios
 
-## Plan: importación por lotes reanudable
+### 1. Base de datos (migración)
+Crear tabla `drive_folders_default`:
+- `id`, `url` (text, único), `label` (text, opcional), `orden` (int), `activo` (bool), `created_at`, `updated_at`
+- RLS: lectura para todos los autenticados; insert/update/delete solo admin
+- GRANTs estándar (authenticated + service_role)
+- Seed con los 2 enlaces actuales que ya usa el equipo
 
-Reescribir el flujo de `import` para que **cada invocación procese un lote pequeño** (p. ej. 25 archivos) y el cliente vuelva a invocar la función hasta que el job termine. Así ninguna invocación se acerca al límite de CPU y el progreso es real.
+### 2. UI — `SyncDriveDialog.tsx`
+- Al abrir el diálogo, cargar las carpetas activas de `drive_folders_default` y precargarlas en el textarea
+- Mostrar arriba una pequeña lista con chips "Carpetas predeterminadas" (las del admin), con checkbox para incluir/excluir cada una
+- El textarea queda solo para enlaces adicionales/extra
+- Al hacer "Analizar", combina: carpetas predeterminadas marcadas + las del textarea
 
-### Cambios
+### 3. UI — gestión (admin)
+Pequeño botón "Gestionar carpetas predeterminadas" dentro del mismo diálogo, visible solo para admin. Abre un sub-panel para:
+- Añadir nueva carpeta (URL + label)
+- Editar/desactivar/eliminar
+- Reordenar (opcional)
 
-**1. Tabla `drive_sync_jobs` (migración)**
-- Añadir columna `pending_files jsonb` (array de `{id, name, disfrazId, sku}` pendientes de importar).
-- Al crear el job en el primer `import`, se llena con todos los matches y se vacía a medida que se procesan.
+Así no se necesita una página nueva.
 
-**2. Edge function `drive-sync-fotos`**
-- `action: "import"` (primera llamada): hace el `analyze`, guarda `pending_files` en el job y procesa el **primer lote** (25 archivos, concurrencia 3). Devuelve `{ done: false, remaining: N }`.
-- `action: "import_next"` (nueva): lee `pending_files` del job, procesa el siguiente lote, actualiza el job. Devuelve `{ done, remaining }`.
-- Quitar `EdgeRuntime.waitUntil` — todo síncrono dentro del lote.
-- Mantener `analyze` igual.
+## Fuera de alcance
+- No se cambia la lógica del edge function `drive-sync-fotos` (sigue recibiendo `folderUrls` como array)
+- No se toca el matching ni el procesamiento por lotes
 
-**3. Cliente `SyncDriveDialog.tsx`**
-- Tras iniciar el import, en lugar de solo hacer polling de la tabla, llamar `import_next` en bucle hasta `done: true`.
-- El polling de la tabla `drive_sync_jobs` sigue para mostrar progreso en tiempo real.
-- Si el usuario cierra el diálogo, mostrar aviso de que debe dejarlo abierto para continuar (o reabrirlo retoma desde `pending_files`).
+## Detalles técnicos
+- Tabla `drive_folders_default` en `public` con RLS por `has_role(auth.uid(),'admin')` para escritura y `true` para lectura autenticada
+- Hook nuevo `useDriveFolders()` (React Query) para list/insert/update/delete
+- En `SyncDriveDialog`, estado: `defaultFolders[]` + `selectedDefaults: Set<id>` + `extraText` (textarea). `parseUrls()` devuelve el merge
 
-### Detalles técnicos
-
-```text
-LOTE = 25 archivos por invocación
-CONCURRENCIA = 3 descargas/subidas en paralelo dentro del lote
-```
-
-Esto deja cada invocación muy por debajo del límite de CPU. 586 archivos ≈ 24 invocaciones de ~10–20 s cada una.
-
-### Para el job actual atascado en 110/586
-
-Una vez aplicado el cambio: cerrar el diálogo, marcar el job actual como `failed` (o dejarlo) y volver a ejecutar **Sincronizar Drive** con las mismas carpetas. La lógica `has_photo` saltará los 110 ya importados, así que solo procesará los ~476 restantes.
-
-### Fuera de alcance
-- No se toca la lógica de matching (nombre exacto + SKU override).
-- No se toca el almacenamiento ni la tabla `disfraz_fotos`.
+¿Procedo con esta estructura? Si prefieres los enlaces hardcodeados en el código (más simple pero requiere redeploy para cambiarlos), dímelo y simplifico.

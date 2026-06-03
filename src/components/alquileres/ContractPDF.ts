@@ -599,6 +599,14 @@ function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string
     doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
   }
 
+  // Fecha y hora exacta del firmado del cliente (debajo del DNI, lado izquierdo)
+  if (opts?.firmaClienteAt && opts?.firmaClienteDataUrl) {
+    setText(doc, SOFT);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.text(`Firmado: ${fmtFechaHora(opts.firmaClienteAt)}`, leftCx, y + 17, { align: "center" });
+  }
+
   // Footer
   setText(doc, RED);
   doc.setFont("helvetica", "italic");

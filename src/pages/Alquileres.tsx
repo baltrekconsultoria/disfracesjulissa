@@ -41,7 +41,8 @@ export default function Alquileres() {
     return (
       a.numero_contrato.toLowerCase().includes(s) ||
       a.disfraces?.sku.toLowerCase().includes(s) ||
-      a.clientes?.nombre.toLowerCase().includes(s)
+      a.clientes?.nombre.toLowerCase().includes(s) ||
+      a.clientes?.dni?.toLowerCase().includes(s)
     );
   });
 

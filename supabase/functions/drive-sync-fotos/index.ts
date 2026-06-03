@@ -477,9 +477,17 @@ Deno.serve(async (req) => {
       if (!folderUrls.length) return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
       const { resolved, summary } = await analyzeFolders(admin, folderUrls);
-      const pending: PendingFile[] = resolved
-        .filter((r) => r.status === "match")
-        .map((r) => ({ id: r.file.id, name: r.file.name, disfrazId: r.disfrazId!, sku: r.sku! }));
+      // Aplanar matches[]: una réplica del modelo = un PendingFile (mismo drive id, distinto disfraz/sku)
+      const pending: PendingFile[] = [];
+      for (const r of resolved) {
+        if (r.status !== "match") continue;
+        const targets = r.matches && r.matches.length > 0
+          ? r.matches
+          : [{ id: r.disfrazId!, sku: r.sku! }];
+        for (const t of targets) {
+          pending.push({ id: r.file.id, name: r.file.name, disfrazId: t.id, sku: t.sku });
+        }
+      }
       const reviewItems: ReviewItem[] = resolved
         .filter((r) => r.status === "needs_review")
         .map((r) => ({ fileId: r.file.id, fileName: r.file.name, candidates: r.candidates! }));

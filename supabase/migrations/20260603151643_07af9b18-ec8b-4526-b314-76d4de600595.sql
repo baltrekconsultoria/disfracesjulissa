@@ -1,0 +1,1 @@
+ALTER TABLE public.drive_sync_jobs ADD COLUMN IF NOT EXISTS review_items jsonb NOT NULL DEFAULT '[]'::jsonb;

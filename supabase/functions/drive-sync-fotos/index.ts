@@ -88,8 +88,11 @@ function scoreMatch(
   if (fileSizes.size && disfrazSizes.size) {
     let sizeMatch = false;
     for (const s of fileSizes) if (disfrazSizes.has(s)) { sizeMatch = true; break; }
-    if (sizeMatch) score += 0.10;
-    else score -= 0.15;
+    if (sizeMatch) score += SIZE_MATCH_BONUS;
+    else score += SIZE_MISMATCH_PENALTY;
+  } else if (fileSizes.size && !disfrazSizes.size) {
+    // archivo tiene talla explícita pero el disfraz no — penalización leve
+    score -= 0.05;
   }
   if (disfrazNorm.length >= 4 && fileNorm.includes(disfrazNorm)) score += 0.10;
   else if (fileNorm.length >= 4 && disfrazNorm.includes(fileNorm)) score += 0.05;

@@ -227,8 +227,8 @@ export default function Recepcion() {
                         }
                         setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
                         setSearchSKU("");
-                      } else if (resultados && resultados.length === 1) {
-                        handleSelectAlquiler(resultados[0]);
+                      } else if (resultados && resultados.activos.length === 1) {
+                        handleSelectAlquiler(resultados.activos[0]);
                       }
                     }}
                     className="pl-10"

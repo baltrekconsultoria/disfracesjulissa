@@ -43,7 +43,7 @@ const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
   vencido: "Vencido",
 };
 
-// Search active rentals by SKU
+// Search active rentals by SKU. If none found, also return latest closed rental + disfraz info.
 function useAlquilerActivoPorSKU(sku: string) {
   return useQuery({
     queryKey: ["alquiler-activo-sku", sku],
@@ -51,11 +51,11 @@ function useAlquilerActivoPorSKU(sku: string) {
     queryFn: async () => {
       const { data: disfraces } = await supabase
         .from("disfraces")
-        .select("id, sku, nombre, talla, categoria")
+        .select("id, sku, nombre, talla, categoria, estado_alquiler")
         .ilike("sku", `%${sku}%`)
         .limit(10);
 
-      if (!disfraces || disfraces.length === 0) return [];
+      if (!disfraces || disfraces.length === 0) return { activos: [], inactivos: [] };
 
       const ids = disfraces.map((d) => d.id);
 
@@ -65,15 +65,43 @@ function useAlquilerActivoPorSKU(sku: string) {
         .in("disfraz_id", ids)
         .in("estado", ["activo", "reservado"]);
 
-      if (!alquileres) return [];
-
-      return alquileres.map((a) => {
+      const activos = (alquileres ?? []).map((a) => {
         const disfraz = disfraces.find((d) => d.id === a.disfraz_id);
         return { ...a, disfraz };
       });
+
+      const idsConActivo = new Set(activos.map((a) => a.disfraz_id));
+      const disfracesSinActivo = disfraces.filter((d) => !idsConActivo.has(d.id));
+
+      let inactivos: any[] = [];
+      if (disfracesSinActivo.length > 0) {
+        const { data: ultimos } = await supabase
+          .from("alquileres")
+          .select("*, clientes(nombre, dni, telefono)")
+          .in("disfraz_id", disfracesSinActivo.map((d) => d.id))
+          .order("updated_at", { ascending: false });
+
+        const map = new Map<string, any>();
+        (ultimos ?? []).forEach((a: any) => {
+          if (!map.has(a.disfraz_id)) map.set(a.disfraz_id, a);
+        });
+        inactivos = disfracesSinActivo.map((d) => ({
+          disfraz: d,
+          ultimoAlquiler: map.get(d.id) || null,
+        }));
+      }
+
+      return { activos, inactivos };
     },
   });
 }
+
+const ESTADO_INACTIVO_MENSAJE: Record<string, (fecha: string) => string> = {
+  observado: (f) => `Devuelto con observaciones el ${f}. Pendiente de inspección.`,
+  devuelto: (f) => `Devuelto el ${f}. En proceso de Lavandería.`,
+  perdido: (f) => `Marcado como perdido el ${f}.`,
+  vencido: (f) => `Alquiler vencido (${f}).`,
+};
 
 export default function Recepcion() {
   const { hasPermission } = usePermissions();

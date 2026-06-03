@@ -339,7 +339,9 @@ async function analyzeFolders(
   const resolved = allFiles.map((f) => resolveOne(f, idx));
   const summary = {
     total: resolved.length,
-    to_import: resolved.filter((r) => r.status === "match").length,
+    to_import: resolved
+      .filter((r) => r.status === "match")
+      .reduce((acc, r) => acc + (r.matches?.length ?? 1), 0),
     needs_review: resolved.filter((r) => r.status === "needs_review").length,
     ambiguous: resolved.filter((r) => r.status === "ambiguous").length,
     has_photo: resolved.filter((r) => r.status === "has_photo").length,

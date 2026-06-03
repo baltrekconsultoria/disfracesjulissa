@@ -765,6 +765,7 @@ export interface AlquilerForPDF {
   detalles?: string|null;
   created_at?: string;
   firma_cliente?: string|null;
+  firma_cliente_at?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }

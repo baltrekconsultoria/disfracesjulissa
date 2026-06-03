@@ -1,55 +1,51 @@
 
-## Plan: 2 hallazgos de seguridad (nivel warn)
+## Decisiones confirmadas
 
-### 1. PII de clientes (DNI, email, teléfono) expuesta a todo staff con permiso
+- **Conector**: Google Drive de Lovable (OAuth de tu cuenta).
+- **Match**: por **nombre del disfraz** (archivo sin extensión = `disfraces.nombre`, comparado en MAYÚSCULAS y sin espacios dobles).
+- **Principal**: la foto importada se marca como **principal** si el disfraz aún no tiene foto.
+- **Estructura**: **dos carpetas planas** (dos enlaces de Drive). El diálogo acepta uno o varios enlaces y los procesa en orden.
+- **Una sola foto por disfraz**: si el disfraz ya tiene cualquier foto, se **omite** (no se sobrescribe ni se agregan secundarias).
 
-**Situación actual**: la policy `clientes_select_staff` deja leer **todas las columnas** a cualquier usuario con `inventario:read/write` o `recepcion:read/write`. Eso incluye `dni`, `email`, `telefono`, `direccion`, `notas`.
+## Manejo de duplicados de nombre
 
-**Propuesta** — minimización por columnas usando una vista pública + revocar SELECT directo a no-admins:
+Como puede haber varios disfraces con el mismo nombre (distinta categoría/talla), si un archivo hace match con **más de un disfraz**, se marca como **ambiguo** y se omite. Aparecerá en el reporte CSV final para que decidas manualmente (o renombres el archivo agregando SKU, ej. `BRUJA VERDE [DJ-000458].jpg` — el parser detecta el SKU entre corchetes y prioriza ese match).
 
-a. Crear vista `public.clientes_publico` (security invoker) que expone solo: `id, nombre, activo, created_at, updated_at` (sin PII).
+## Flujo del usuario
 
-b. Crear función `public.can_view_cliente_pii()` que devuelva true si el usuario es admin **o** tiene permiso `alquileres:write` (los que generan contratos y necesitan datos de contacto). Inventario y Recepción se quedan solo con datos no-sensibles vía la vista.
+1. En **Inventario**, botón nuevo **"Sincronizar Google Drive"** (solo `inventario:write`).
+2. Diálogo:
+   - Textarea para pegar **uno o varios enlaces** de carpetas de Drive (uno por línea).
+   - Botón **"Analizar"** → lista archivos, calcula matches/ambiguos/ya-con-foto/no-encontrados.
+   - Tabla de previsualización con conteos y muestra de los primeros 20 archivos por categoría.
+   - Botón **"Importar X disfraces"** → corre el job.
+3. Progreso en vivo (X de Y) leyendo la tabla `drive_sync_jobs`.
+4. Al terminar: resumen + descarga de CSV con los **no emparejados** y **ambiguos** para que renombres y vuelvas a correr.
 
-c. Reemplazar la policy `clientes_select_staff` por una más estricta: SELECT sobre `clientes` solo para admin + `alquileres:write`. El resto del staff usa la vista.
+## Entregables
 
-d. Adaptar el frontend:
-- `ClientePicker` y flujos de **Alquileres** siguen usando `clientes` (necesitan teléfono/DNI para el contrato) — no cambia nada visible.
-- Cualquier listado que solo muestre nombre (si lo hubiera en Inventario/Recepción) pasa a `clientes_publico`. Revisaré `useClientes` y sus consumidores para confirmar; si todos los usos actuales requieren PII, basta con ajustar el módulo de permisos: quien hoy ve clientes ya está en flujos de alquiler.
+1. **Conector Google Drive** habilitado (usaré `standard_connectors--connect` al implementar).
+2. **Migración**: tabla `drive_sync_jobs` (id, user_id, status, total, processed, matched, skipped_ambiguous, skipped_has_photo, not_found, errors jsonb, log jsonb, created_at, finished_at) con RLS para `inventario:write` (solo ve sus propios jobs; admin ve todos).
+3. **Edge function** `drive-sync-fotos`:
+   - Input: `{ folderUrls: string[], jobId: string }`.
+   - Por cada carpeta: lista archivos `image/*` paginando.
+   - Por cada archivo:
+     - Normaliza nombre (sin extensión, UPPERCASE, trim, colapsa espacios).
+     - Si detecta `[DJ-XXXXXX]` → resuelve por SKU directo.
+     - Si no, busca `disfraces` por nombre exacto normalizado y `activo = true`.
+     - Si 0 matches → `not_found`. Si >1 → `skipped_ambiguous`.
+     - Si el disfraz ya tiene fila en `disfraz_fotos` → `skipped_has_photo`.
+     - Descarga (`?alt=media`), sube a bucket `disfraz-fotos` en `{sku}/drive-{driveFileId}.{ext}`, inserta `disfraz_fotos` con `origen='drive'`, `drive_file_id`, `es_principal=true`.
+   - Actualiza `drive_sync_jobs` cada N archivos.
+4. **Frontend** `SyncDriveDialog.tsx` + botón en `InventoryList.tsx`. Polling de `drive_sync_jobs` cada 2s mientras `status='running'`. Genera CSV en cliente al final.
 
-**Decisión a confirmar**: ¿Restringimos PII a **admin + alquileres:write** únicamente, o también incluyes a `recepcion:write` (porque en devoluciones a veces se llama al cliente)?
+## Detalles técnicos
 
-### 2. Realtime sin políticas en `realtime.messages`
+- **Sin compresión adicional**: las fotos de Drive se suben tal cual (la compresión actual es para uploads manuales del navegador; en backend mantenemos el binario original para no perder calidad).
+- **Idempotente**: si una corrida falla a la mitad, re-correrla salta los disfraces que ya tienen foto.
+- **Performance**: procesado secuencial con concurrencia limitada (5 paralelos) para no saturar memoria de la edge function. Para 40k fotos, una corrida puede tomar varios minutos — por eso el job vive en DB y la UI hace polling.
+- **Seguridad**: la edge function valida JWT, verifica `has_permission(user, 'inventario', 'write')` antes de iniciar, y solo el owner del job (o admin) puede leerlo.
 
-**Situación**: cualquier usuario autenticado puede suscribirse a cualquier canal Postgres Changes / Broadcast.
+## Lo que NO se cambia
 
-**Propuesta**: agregar RLS sobre `realtime.messages` que limite las suscripciones a usuarios con permiso en el módulo correspondiente:
-
-```sql
-ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "realtime_authenticated_scoped"
-ON realtime.messages FOR SELECT TO authenticated
-USING (
-  has_role(auth.uid(), 'admin')
-  OR (topic LIKE 'movimientos%'        AND has_permission(auth.uid(), 'inventario', 'read'))
-  OR (topic LIKE 'alquileres%'         AND has_permission(auth.uid(), 'alquileres', 'read'))
-  OR (topic LIKE 'ordenes_lavanderia%' AND has_permission(auth.uid(), 'lavanderia', 'read'))
-  OR (topic LIKE 'ordenes_taller%'     AND has_permission(auth.uid(), 'taller', 'read'))
-  OR (topic LIKE 'traslados%'          AND has_permission(auth.uid(), 'traslados', 'read'))
-  OR (topic LIKE 'recepcion%'          AND has_permission(auth.uid(), 'recepcion', 'read'))
-);
-```
-
-Si el proyecto **no usa Realtime actualmente** (no veo `.channel(...)` activos en la revisión rápida), aplicamos la policy igual como defensa preventiva sin impacto funcional.
-
-### Entregables
-
-- **Migración 1**: vista `clientes_publico` + nueva policy SELECT estricta en `clientes`.
-- **Migración 2**: RLS en `realtime.messages` con scoping por topic.
-- Marcar ambos hallazgos como resueltos y actualizar `security-memory`.
-
-### Preguntas antes de implementar
-
-1. **PII clientes**: ¿qué roles operacionalmente necesitan ver DNI/email/teléfono? Mi recomendación: **admin + alquileres:write** (los que firman contratos). ¿Lo dejo así o agrego también recepción?
-2. ¿Confirmas que el frontend actual de Inventario/Recepción **no** muestra datos de contacto del cliente fuera del módulo de Alquileres? (Reviso al implementar.)
+- `DisfrazGallery`, `useDisfrazFotos`, bucket `disfraz-fotos`, ni el flujo manual de subida.

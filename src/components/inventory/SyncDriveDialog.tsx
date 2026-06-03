@@ -118,15 +118,26 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       if (jErr) throw jErr;
       const id = jobRow.id;
       setJobId(id);
+      // Primer lote: el edge function prepara la cola y queda en estado "running"
       const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
         body: { action: "import", folderUrls: urls, jobId: id },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.message || data.error);
       toast.success("Importación iniciada");
+
+      // Procesar lotes restantes uno por uno hasta terminar
+      let done = data?.done === true;
+      while (!done) {
+        const { data: nextData, error: nextErr } = await supabase.functions.invoke("drive-sync-fotos", {
+          body: { action: "import_next", jobId: id },
+        });
+        if (nextErr) throw nextErr;
+        if (nextData?.error) throw new Error(nextData.message || nextData.error);
+        done = nextData?.done === true;
+      }
     } catch (e: any) {
       toast.error(e.message || "Error al iniciar la importación");
-      setJobId(null);
     } finally {
       setStarting(false);
     }

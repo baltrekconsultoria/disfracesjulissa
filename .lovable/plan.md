@@ -1,51 +1,49 @@
+## Por qué demora (y se queda colgado)
 
-## Decisiones confirmadas
+La función `drive-sync-fotos` está procesando los 586 archivos en **una sola invocación** que corre en background con `EdgeRuntime.waitUntil`. Los edge functions de Lovable Cloud tienen un límite estricto de **CPU time** (no de wall-clock). Descargar de Drive + subir a Storage + insertar en DB para cientos de archivos supera ese límite y el runtime mata el worker.
 
-- **Conector**: Google Drive de Lovable (OAuth de tu cuenta).
-- **Match**: por **nombre del disfraz** (archivo sin extensión = `disfraces.nombre`, comparado en MAYÚSCULAS y sin espacios dobles).
-- **Principal**: la foto importada se marca como **principal** si el disfraz aún no tiene foto.
-- **Estructura**: **dos carpetas planas** (dos enlaces de Drive). El diálogo acepta uno o varios enlaces y los procesa en orden.
-- **Una sola foto por disfraz**: si el disfraz ya tiene cualquier foto, se **omite** (no se sobrescribe ni se agregan secundarias).
+Evidencia en los logs de la función:
+```
+"CPU Time exceeded"   level: error
+```
+Y por eso el progreso se quedó en 110/586: el worker murió y el `drive_sync_jobs` ya no se actualiza más, aunque el diálogo siga diciendo "continúa en segundo plano".
 
-## Manejo de duplicados de nombre
+Concurrencia=4 ayuda al wall-clock pero **empeora el consumo de CPU por invocación**, acelerando que se golpee el límite.
 
-Como puede haber varios disfraces con el mismo nombre (distinta categoría/talla), si un archivo hace match con **más de un disfraz**, se marca como **ambiguo** y se omite. Aparecerá en el reporte CSV final para que decidas manualmente (o renombres el archivo agregando SKU, ej. `BRUJA VERDE [DJ-000458].jpg` — el parser detecta el SKU entre corchetes y prioriza ese match).
+## Plan: importación por lotes reanudable
 
-## Flujo del usuario
+Reescribir el flujo de `import` para que **cada invocación procese un lote pequeño** (p. ej. 25 archivos) y el cliente vuelva a invocar la función hasta que el job termine. Así ninguna invocación se acerca al límite de CPU y el progreso es real.
 
-1. En **Inventario**, botón nuevo **"Sincronizar Google Drive"** (solo `inventario:write`).
-2. Diálogo:
-   - Textarea para pegar **uno o varios enlaces** de carpetas de Drive (uno por línea).
-   - Botón **"Analizar"** → lista archivos, calcula matches/ambiguos/ya-con-foto/no-encontrados.
-   - Tabla de previsualización con conteos y muestra de los primeros 20 archivos por categoría.
-   - Botón **"Importar X disfraces"** → corre el job.
-3. Progreso en vivo (X de Y) leyendo la tabla `drive_sync_jobs`.
-4. Al terminar: resumen + descarga de CSV con los **no emparejados** y **ambiguos** para que renombres y vuelvas a correr.
+### Cambios
 
-## Entregables
+**1. Tabla `drive_sync_jobs` (migración)**
+- Añadir columna `pending_files jsonb` (array de `{id, name, disfrazId, sku}` pendientes de importar).
+- Al crear el job en el primer `import`, se llena con todos los matches y se vacía a medida que se procesan.
 
-1. **Conector Google Drive** habilitado (usaré `standard_connectors--connect` al implementar).
-2. **Migración**: tabla `drive_sync_jobs` (id, user_id, status, total, processed, matched, skipped_ambiguous, skipped_has_photo, not_found, errors jsonb, log jsonb, created_at, finished_at) con RLS para `inventario:write` (solo ve sus propios jobs; admin ve todos).
-3. **Edge function** `drive-sync-fotos`:
-   - Input: `{ folderUrls: string[], jobId: string }`.
-   - Por cada carpeta: lista archivos `image/*` paginando.
-   - Por cada archivo:
-     - Normaliza nombre (sin extensión, UPPERCASE, trim, colapsa espacios).
-     - Si detecta `[DJ-XXXXXX]` → resuelve por SKU directo.
-     - Si no, busca `disfraces` por nombre exacto normalizado y `activo = true`.
-     - Si 0 matches → `not_found`. Si >1 → `skipped_ambiguous`.
-     - Si el disfraz ya tiene fila en `disfraz_fotos` → `skipped_has_photo`.
-     - Descarga (`?alt=media`), sube a bucket `disfraz-fotos` en `{sku}/drive-{driveFileId}.{ext}`, inserta `disfraz_fotos` con `origen='drive'`, `drive_file_id`, `es_principal=true`.
-   - Actualiza `drive_sync_jobs` cada N archivos.
-4. **Frontend** `SyncDriveDialog.tsx` + botón en `InventoryList.tsx`. Polling de `drive_sync_jobs` cada 2s mientras `status='running'`. Genera CSV en cliente al final.
+**2. Edge function `drive-sync-fotos`**
+- `action: "import"` (primera llamada): hace el `analyze`, guarda `pending_files` en el job y procesa el **primer lote** (25 archivos, concurrencia 3). Devuelve `{ done: false, remaining: N }`.
+- `action: "import_next"` (nueva): lee `pending_files` del job, procesa el siguiente lote, actualiza el job. Devuelve `{ done, remaining }`.
+- Quitar `EdgeRuntime.waitUntil` — todo síncrono dentro del lote.
+- Mantener `analyze` igual.
 
-## Detalles técnicos
+**3. Cliente `SyncDriveDialog.tsx`**
+- Tras iniciar el import, en lugar de solo hacer polling de la tabla, llamar `import_next` en bucle hasta `done: true`.
+- El polling de la tabla `drive_sync_jobs` sigue para mostrar progreso en tiempo real.
+- Si el usuario cierra el diálogo, mostrar aviso de que debe dejarlo abierto para continuar (o reabrirlo retoma desde `pending_files`).
 
-- **Sin compresión adicional**: las fotos de Drive se suben tal cual (la compresión actual es para uploads manuales del navegador; en backend mantenemos el binario original para no perder calidad).
-- **Idempotente**: si una corrida falla a la mitad, re-correrla salta los disfraces que ya tienen foto.
-- **Performance**: procesado secuencial con concurrencia limitada (5 paralelos) para no saturar memoria de la edge function. Para 40k fotos, una corrida puede tomar varios minutos — por eso el job vive en DB y la UI hace polling.
-- **Seguridad**: la edge function valida JWT, verifica `has_permission(user, 'inventario', 'write')` antes de iniciar, y solo el owner del job (o admin) puede leerlo.
+### Detalles técnicos
 
-## Lo que NO se cambia
+```text
+LOTE = 25 archivos por invocación
+CONCURRENCIA = 3 descargas/subidas en paralelo dentro del lote
+```
 
-- `DisfrazGallery`, `useDisfrazFotos`, bucket `disfraz-fotos`, ni el flujo manual de subida.
+Esto deja cada invocación muy por debajo del límite de CPU. 586 archivos ≈ 24 invocaciones de ~10–20 s cada una.
+
+### Para el job actual atascado en 110/586
+
+Una vez aplicado el cambio: cerrar el diálogo, marcar el job actual como `failed` (o dejarlo) y volver a ejecutar **Sincronizar Drive** con las mismas carpetas. La lógica `has_photo` saltará los 110 ya importados, así que solo procesará los ~476 restantes.
+
+### Fuera de alcance
+- No se toca la lógica de matching (nombre exacto + SKU override).
+- No se toca el almacenamiento ni la tabla `disfraz_fotos`.

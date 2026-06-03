@@ -126,7 +126,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     return Array.from(new Set([...fromDefaults, ...fromExtra]));
   };
 
-  async function handleAnalyze() {
+  async function handleAnalyze(opts?: { autoImport?: boolean }) {
     const urls = parseUrls();
     if (!urls.length) {
       toast.error("No hay enlaces para analizar");
@@ -134,6 +134,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     }
     setAnalyzing(true);
     setAnalysis(null);
+    setAutoImport(!!opts?.autoImport);
     try {
       const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
         body: { action: "analyze", folderUrls: urls },
@@ -141,16 +142,33 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       if (error) throw error;
       if (data?.error) throw new Error(data.message || data.error);
       setAnalysis(data);
+
+      if (opts?.autoImport) {
+        const toImport = data?.summary?.to_import ?? 0;
+        const needsReview = data?.summary?.needs_review ?? 0;
+        const notFound = data?.summary?.not_found ?? 0;
+        if (toImport === 0 && needsReview === 0 && notFound === 0) {
+          toast.success("Todo está al día — no hay fotos nuevas");
+          setAutoImport(false);
+          return;
+        }
+        if (needsReview === 0 && notFound === 0 && toImport > 0) {
+          // Continuar directo a importar
+          await runImport(data, urls);
+          return;
+        }
+        // Hay algo que revisar: detener y mostrar resumen
+        setAutoImport(false);
+      }
     } catch (e: any) {
       toast.error(e.message || "Error al analizar la carpeta");
+      setAutoImport(false);
     } finally {
       setAnalyzing(false);
     }
   }
 
-  async function handleImport() {
-    if (!analysis) return;
-    const urls = parseUrls();
+  async function runImport(currentAnalysis: AnalyzeResult, urls: string[]) {
     setStarting(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -161,7 +179,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           user_id: user.id,
           status: "pending",
           folder_urls: urls,
-          total: analysis.summary.total,
+          total: currentAnalysis.summary.total,
         })
         .select("id")
         .single();
@@ -190,6 +208,12 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       setStarting(false);
     }
   }
+
+  async function handleImport() {
+    if (!analysis) return;
+    await runImport(analysis, parseUrls());
+  }
+
 
   async function handleAssign(item: ReviewItem) {
     const disfrazId = pickedCandidate[item.fileId] ?? item.candidates[0]?.disfrazId;

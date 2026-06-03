@@ -87,7 +87,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     if (!open) {
       setExtraUrlsText(""); setAnalysis(null); setJobId(null); setJob(null);
       setExcludedDefaults(new Set()); setManageMode(false); setNewUrl(""); setNewLabel("");
-      setPickedCandidate({}); setResolvingId(null); setRescanning(false);
+      setPickedCandidate({}); setResolvingId(null); setRescanning(false); setAutoImport(false);
     }
   }, [open]);
 

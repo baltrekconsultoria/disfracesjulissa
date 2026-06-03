@@ -663,6 +663,14 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   y = drawDetallesBox(doc, y, c.piezas, jacket);
   y += 3;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto);
+  if (c.medio_pago) {
+    const W = doc.internal.pageSize.getWidth();
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`MEDIO DE PAGO: ${c.medio_pago}`, W - 12, y + 4, { align: "right" });
+    y += 5;
+  }
   y += 3;
   y = drawFechasRow(doc, y, c.actividad, c.fecha_recoge, c.fecha_devuelve);
   y += 5;

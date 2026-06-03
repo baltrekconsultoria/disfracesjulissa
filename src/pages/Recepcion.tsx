@@ -411,7 +411,7 @@ export default function Recepcion() {
                 )}
 
                 {resultados && resultados.activos.length === 0 && resultados.inactivos.length === 0 && searchSKU.length >= 2 && (
-                  <p className="text-sm text-muted-foreground mt-2">No se encontró ningún disfraz con ese SKU.</p>
+                  <p className="text-sm text-muted-foreground mt-2">No se encontraron disfraces ni alquileres para ese SKU o DNI.</p>
                 )}
               </div>
             ) : (

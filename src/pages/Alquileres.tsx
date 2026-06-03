@@ -71,7 +71,7 @@ export default function Alquileres() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="N° contrato, SKU, cliente…"
+                placeholder="N° contrato, SKU, cliente, DNI…"
                 className="pl-8"
               />
             </div>

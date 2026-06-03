@@ -80,6 +80,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [createdDisfraz, setCreatedDisfraz] = useState<{ id: string; sku: string; nombre: string } | null>(null);
   const [createdBatch, setCreatedBatch] = useState<Array<{ id: string; sku: string }> | null>(null);
+  const sugeridasMostradas = useRef<Set<string>>(new Set());
   const [originalPiezaIds, setOriginalPiezaIds] = useState<Set<string>>(new Set());
   const [clienteSearch, setClienteSearch] = useState("");
   const debouncedClienteSearch = useDebounce(clienteSearch, 300);

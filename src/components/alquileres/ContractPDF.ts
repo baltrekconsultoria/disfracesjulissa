@@ -430,7 +430,7 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
     { label: "TOTAL", value: money(total) },
     { label: "A CUENTA", value: money(aCuenta) },
     { label: "RESTA", value: money((total ?? 0) - (aCuenta ?? 0)) },
-    { label: "SALDO", sublabel: "(Garantía)", value: money(garantia) },
+    { label: "GARANTÍA", value: money(garantia) },
   ];
 
   cols.forEach((c, i) => {

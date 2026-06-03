@@ -541,8 +541,9 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
             {isDone && (
               <Button variant="outline" size="sm" onClick={handleRescan} disabled={rescanning} className="w-full">
                 {rescanning ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
-                Reintentar coincidencias (re-escanear contra inventario actual)
+                Volver a buscar coincidencias
               </Button>
+
             )}
 
             {job.errors > 0 && job.log.filter((l) => l.status === "error").length > 0 && (

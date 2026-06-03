@@ -522,11 +522,13 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
                           <div className="flex gap-1">
                             <Button size="sm" className="h-8" onClick={() => handleAssign(item)} disabled={busy}>
                               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                              <span className="ml-1">Asignar</span>
+                              <span className="ml-1">Confirmar</span>
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-8" onClick={() => handleDiscard(item)} disabled={busy}>
+                            <Button size="sm" variant="ghost" className="h-8" onClick={() => handleDiscard(item)} disabled={busy} title="No subir esta foto">
                               <X className="h-3.5 w-3.5" />
+                              <span className="ml-1">Descartar</span>
                             </Button>
+
                           </div>
                         </div>
                       </div>

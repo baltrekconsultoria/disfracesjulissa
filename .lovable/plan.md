@@ -1,54 +1,55 @@
-## Diagnóstico de DJ-000458
 
-El alquiler de DJ-000458 ya fue **devuelto con daños** (estado `observado`, contrato N° 000123, el 20/05/2026). Por eso Recepción dice "No se encontraron alquileres activos".
+## Plan: 2 hallazgos de seguridad (nivel warn)
 
-Pero el disfraz quedó marcado en inventario como **Alquilado** — hay una desincronización.
+### 1. PII de clientes (DNI, email, teléfono) expuesta a todo staff con permiso
 
-### Causa raíz
+**Situación actual**: la policy `clientes_select_staff` deja leer **todas las columnas** a cualquier usuario con `inventario:read/write` o `recepcion:read/write`. Eso incluye `dni`, `email`, `telefono`, `direccion`, `notas`.
 
-El trigger `sync_alquiler_to_disfraz` libera el disfraz solo cuando el alquiler pasa a (`devuelto`, `perdido`, `vencido`), pero **no contempla `observado`**. Resultado: cualquier devolución con daños deja al disfraz "colgado" como Alquilado.
+**Propuesta** — minimización por columnas usando una vista pública + revocar SELECT directo a no-admins:
 
-Además, en `useDevolucionAlquiler` (hook) y otros flujos parecidos, no se actualiza explícitamente el estado del disfraz cuando el alquiler se cierra con `observado` o `perdido`.
+a. Crear vista `public.clientes_publico` (security invoker) que expone solo: `id, nombre, activo, created_at, updated_at` (sin PII).
 
-## Plan
+b. Crear función `public.can_view_cliente_pii()` que devuelva true si el usuario es admin **o** tiene permiso `alquileres:write` (los que generan contratos y necesitan datos de contacto). Inventario y Recepción se quedan solo con datos no-sensibles vía la vista.
 
-### 1. Arreglar el trigger `sync_alquiler_to_disfraz`
-Incluir `observado` y `perdido` en la rama de cierre:
-- `observado` → disfraz pasa a `observado` (requiere inspección).
-- `perdido` → disfraz pasa a `perdido`.
-- `devuelto` → disfraz pasa a `lavanderia` (ya se crea orden automática) en vez de `disponible`, así respeta el ciclo obligatorio Recepción → Lavandería → Inventario.
-- `vencido` → mantiene comportamiento actual.
+c. Reemplazar la policy `clientes_select_staff` por una más estricta: SELECT sobre `clientes` solo para admin + `alquileres:write`. El resto del staff usa la vista.
 
-### 2. Corrección masiva de datos históricos
-Detectar y arreglar TODOS los disfraces con desincronización similar (un solo sweep idempotente):
+d. Adaptar el frontend:
+- `ClientePicker` y flujos de **Alquileres** siguen usando `clientes` (necesitan teléfono/DNI para el contrato) — no cambia nada visible.
+- Cualquier listado que solo muestre nombre (si lo hubiera en Inventario/Recepción) pasa a `clientes_publico`. Revisaré `useClientes` y sus consumidores para confirmar; si todos los usos actuales requieren PII, basta con ajustar el módulo de permisos: quien hoy ve clientes ya está en flujos de alquiler.
 
-- Disfraz en `alquilado`/`reservado` cuyo último alquiler esté en `observado` → disfraz pasa a `observado`.
-- Disfraz en `alquilado`/`reservado` cuyo último alquiler esté en `perdido` → disfraz pasa a `perdido`.
-- Disfraz en `alquilado`/`reservado` cuyo último alquiler esté en `devuelto` y no tenga orden de lavandería/taller activa → disfraz pasa a `disponible`; si tiene orden activa, pasa al estado que corresponda (`lavanderia` o `mantenimiento`).
-- Disfraz en `alquilado` SIN ningún alquiler vigente ni cerrado reciente → pasa a `disponible`.
+**Decisión a confirmar**: ¿Restringimos PII a **admin + alquileres:write** únicamente, o también incluyes a `recepcion:write` (porque en devoluciones a veces se llama al cliente)?
 
-Se registra cada corrección en `movimientos` con motivo "Corrección automática de estado" para trazabilidad.
+### 2. Realtime sin políticas en `realtime.messages`
 
-### 3. Mejorar UX en Recepción (`src/pages/Recepcion.tsx`)
-Ampliar la búsqueda por SKU para detectar el **último alquiler no-activo** cuando no hay activos, y mostrar mensaje informativo en vez del genérico "No se encontraron alquileres activos":
+**Situación**: cualquier usuario autenticado puede suscribirse a cualquier canal Postgres Changes / Broadcast.
 
-- Si el último alquiler está en `observado`: "Este disfraz ya fue devuelto el dd/mm/yyyy con observaciones. Está pendiente de inspección."
-- Si está en `devuelto`: "Este disfraz ya fue devuelto el dd/mm/yyyy. Está en Lavandería."
-- Si está en `perdido`: "Este disfraz fue marcado como perdido el dd/mm/yyyy."
-- Si nunca tuvo alquiler: "Este disfraz no tiene alquiler activo ni historial reciente."
+**Propuesta**: agregar RLS sobre `realtime.messages` que limite las suscripciones a usuarios con permiso en el módulo correspondiente:
 
-También mostrar la tarjeta de info del disfraz (SKU, nombre, estado, ubicación, último cliente) aunque no haya alquiler activo, igual que cuando sí lo hay.
+```sql
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
 
-### 4. Arreglar `useDevolucionAlquiler` (hook)
-Pequeño ajuste defensivo: aunque el trigger ya cubrirá el caso, dejar explícito en el hook que tras una devolución con daños el flujo refresca el cache del disfraz (`disfraces`, `disfraz`) para que la UI lo refleje al instante.
+CREATE POLICY "realtime_authenticated_scoped"
+ON realtime.messages FOR SELECT TO authenticated
+USING (
+  has_role(auth.uid(), 'admin')
+  OR (topic LIKE 'movimientos%'        AND has_permission(auth.uid(), 'inventario', 'read'))
+  OR (topic LIKE 'alquileres%'         AND has_permission(auth.uid(), 'alquileres', 'read'))
+  OR (topic LIKE 'ordenes_lavanderia%' AND has_permission(auth.uid(), 'lavanderia', 'read'))
+  OR (topic LIKE 'ordenes_taller%'     AND has_permission(auth.uid(), 'taller', 'read'))
+  OR (topic LIKE 'traslados%'          AND has_permission(auth.uid(), 'traslados', 'read'))
+  OR (topic LIKE 'recepcion%'          AND has_permission(auth.uid(), 'recepcion', 'read'))
+);
+```
 
-## Detalles técnicos
+Si el proyecto **no usa Realtime actualmente** (no veo `.channel(...)` activos en la revisión rápida), aplicamos la policy igual como defensa preventiva sin impacto funcional.
 
-- **Migración 1**: `CREATE OR REPLACE FUNCTION sync_alquiler_to_disfraz` con la nueva lógica para `observado`/`perdido`/`devuelto→lavanderia`.
-- **Migración 2 (data fix)**: UPDATE masivo + inserts en `movimientos` (idempotente, seguro de re-ejecutar).
-- **Código**: `src/pages/Recepcion.tsx` (query ampliada + render diferenciado) y `src/hooks/useAlquileres.ts` (invalidaciones extra).
+### Entregables
 
-## Preguntas antes de implementar
+- **Migración 1**: vista `clientes_publico` + nueva policy SELECT estricta en `clientes`.
+- **Migración 2**: RLS en `realtime.messages` con scoping por topic.
+- Marcar ambos hallazgos como resueltos y actualizar `security-memory`.
 
-1. Cuando un alquiler se cierra como **`devuelto` sin daños**, ¿el disfraz debe quedar en **`lavanderia`** (ciclo obligatorio que ya tienen documentado) o seguir cayendo directo a **`disponible`** como hoy?
-2. Para la corrección histórica masiva: ¿la aplico a **todos** los disfraces afectados, o prefieres que primero te muestre un listado en pantalla para revisar antes de tocar?
+### Preguntas antes de implementar
+
+1. **PII clientes**: ¿qué roles operacionalmente necesitan ver DNI/email/teléfono? Mi recomendación: **admin + alquileres:write** (los que firman contratos). ¿Lo dejo así o agrego también recepción?
+2. ¿Confirmas que el frontend actual de Inventario/Recepción **no** muestra datos de contacto del cliente fuera del módulo de Alquileres? (Reviso al implementar.)

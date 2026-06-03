@@ -672,6 +672,7 @@ export default function InventoryList() {
           setDetailLoading(false);
         }}
       />
+      <SyncDriveDialog open={syncDriveOpen} onClose={() => setSyncDriveOpen(false)} />
     </div>
   );
 }

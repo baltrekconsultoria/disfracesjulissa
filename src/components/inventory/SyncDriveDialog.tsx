@@ -370,8 +370,15 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
 
         {!manageMode && !jobId && (
           <div className="space-y-4">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground rounded-md border bg-muted/20 px-3 py-2">
+              <Clock className="h-3.5 w-3.5" />
+              {lastSync
+                ? <>Última sincronización: <strong className="text-foreground">hace {formatDistanceToNow(new Date(lastSync.finished_at), { locale: es })}</strong> — {lastSync.matched} fotos importadas</>
+                : <>Aún no se ha sincronizado.</>}
+            </div>
             {activeDefaults.length > 0 && (
               <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+
                 <div className="flex items-center justify-between">
                   <Label className="text-xs">Carpetas predeterminadas ({activeDefaults.length})</Label>
                   {isAdmin && (

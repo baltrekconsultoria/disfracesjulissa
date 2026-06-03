@@ -53,6 +53,17 @@ async function loadAsset(url: string): Promise<string> {
 // ============ Helpers ============
 const fmt = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+// Para fechas seleccionadas en inputs type="date" (formato YYYY-MM-DD almacenado como ISO UTC 00:00:00).
+// Extrae la parte de fecha directamente del ISO para evitar el shift de zona horaria que muestra el día anterior.
+const fmtFechaSeleccionada = (d: string | null | undefined) => {
+  if (!d) return "—";
+  const s = String(d);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return fmt(d);
+};
+const fmtFechaHora = (d: string | Date | null | undefined) =>
+  d ? new Date(d).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 const money = (v: number | null | undefined) =>
   v == null || isNaN(Number(v)) ? "____________" : `S/. ${Number(v).toFixed(2)}`;
 

@@ -1,23 +1,28 @@
-## Objetivo
-Permitir que la búsqueda en los módulos de Alquileres y Recepción filtre/encuentre registros también por el número de DNI del cliente, no solo por contrato, SKU o nombre.
+## Cambios al PDF del contrato (`src/components/alquileres/ContractPDF.ts`)
 
-## Cambios necesarios
+### 1. Etiqueta del recuadro superior del cliente
+- En `drawClienteBox`, reemplazar el texto del tab navy "GARANTÍA" por **"DATOS DEL CLIENTE"**.
+- Ampliar el ancho del tab (de 56mm a ~70mm) para acomodar el texto más largo, manteniéndolo alineado al borde derecho del recuadro (mismo lado actual).
 
-### 1. Módulo Alquileres (`src/pages/Alquileres.tsx`)
-- **Filtro de tabla** (client-side): En la función de filtrado `rows` (líneas 38-46), agregar `a.clientes?.dni?.toLowerCase().includes(s)` como condición adicional.
-- **Placeholder del input**: Cambiar de "N° contrato, SKU, cliente…" a "N° contrato, SKU, cliente, DNI…".
+### 2. Fila inferior de montos
+- En `drawMontosRow`, reemplazar la cuarta columna:
+  - Label actual: `"SALDO"` + sublabel `"(Garantía)"`
+  - Nuevo: solo `"GARANTÍA"` (sin sublabel), centrado igual que TOTAL / A CUENTA / RESTA.
 
-### 2. Módulo Recepción (`src/pages/Recepcion.tsx`)
-- **Hook `useAlquilerActivoPorSKU`** (líneas 47-96): Renombrar a `useAlquilerActivoPorBusqueda` o similar. Modificar para que, además de buscar disfraces por SKU, también busque clientes por DNI y combine ambos resultados:
-  1. Buscar disfraces cuyo SKU coincida (como ahora).
-  2. Buscar clientes cuyo DNI coincida con el texto ingresado.
-  3. Obtener alquileres activos/reservados para los disfraces encontrados **y** para los clientes encontrados.
-  4. Unir ambos conjuntos de resultados sin duplicados.
-  5. Para los inactivos (sin alquiler activo): aplicar la misma lógica de unión.
-- **Placeholder del input**: Cambiar de "Escanee QR o ingrese SKU..." a "Escanee QR, SKU o DNI del cliente...".
-- **Mensaje sin resultados**: Actualizar el mensaje "No se encontró ningún disfraz con ese SKU" para reflejar la búsqueda más amplia.
+### 3. Fechas de recoge / devuelve incorrectas (bug de zona horaria)
+**Causa:** el wizard guarda las fechas con `new Date("YYYY-MM-DD").toISOString()`, lo que las interpreta como UTC medianoche. Al formatear con `toLocaleDateString("es-PE")` (UTC-5), Perú las muestra como el día anterior.
 
-## Criterios de éxito
-- En Alquileres: escribir un DNI en el campo de búsqueda filtra correctamente los contratos del cliente con ese DNI.
-- En Recepción: escribir un DNI en el campo de búsqueda muestra los alquileres activos del cliente con ese DNI en la lista desplegable.
-- No se rompen las búsquedas existentes por SKU, nombre de cliente o número de contrato.
+**Fix:** crear un helper `fmtFechaSeleccionada` que extraiga directamente la parte `YYYY-MM-DD` del ISO (sin conversión de TZ) y la renderice como `dd/MM/yyyy`. Usarlo en `drawFechasRow` para RECOGE y DEVUELVE. La fecha del recuadro de cliente (`drawClienteBox`) sigue usando `fmt` actual ya que viene de `created_at` con hora real.
+
+### 4. Fecha y hora de firma del cliente bajo la firma
+- Extender `ContractData` con campo opcional `firma_cliente_at?: string | null`.
+- Extender `AlquilerForPDF` con `firma_cliente_at?: string | null` y propagarlo en `baseFromAlquiler`.
+- En `drawFirmas`, recibir `firmaClienteAt`. Si existe **y** hay imagen de firma, dibujar bajo la línea izquierda ("Aceptado"), debajo del DNI, una línea en gris pequeña:
+  - `"Firmado: dd/MM/yyyy HH:mm"` (formato es-PE 24h, hora local Perú).
+- No afecta a la proforma (no tiene firma).
+
+### Criterios de éxito
+- El tab del recuadro superior dice "DATOS DEL CLIENTE".
+- La cuarta columna de la fila de montos dice "GARANTÍA".
+- Las fechas RECOGE y DEVUELVE coinciden exactamente con las seleccionadas en el wizard.
+- Bajo la firma del cliente aparece la fecha y hora exacta del firmado.

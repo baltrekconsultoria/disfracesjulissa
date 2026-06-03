@@ -422,6 +422,7 @@ export type Database = {
           not_found: number
           pending_files: Json
           processed: number
+          review_items: Json
           skipped_ambiguous: number
           skipped_has_photo: number
           status: string
@@ -441,6 +442,7 @@ export type Database = {
           not_found?: number
           pending_files?: Json
           processed?: number
+          review_items?: Json
           skipped_ambiguous?: number
           skipped_has_photo?: number
           status?: string
@@ -460,6 +462,7 @@ export type Database = {
           not_found?: number
           pending_files?: Json
           processed?: number
+          review_items?: Json
           skipped_ambiguous?: number
           skipped_has_photo?: number
           status?: string

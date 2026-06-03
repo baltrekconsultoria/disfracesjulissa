@@ -869,6 +869,87 @@ export type Database = {
         }
         Relationships: []
       }
+      subcategoria_suggestions_cache: {
+        Row: {
+          categoria: string
+          created_at: string
+          hash: string
+          payload: Json
+        }
+        Insert: {
+          categoria: string
+          created_at?: string
+          hash: string
+          payload: Json
+        }
+        Update: {
+          categoria?: string
+          created_at?: string
+          hash?: string
+          payload?: Json
+        }
+        Relationships: []
+      }
+      subcategoria_suggestions_feedback: {
+        Row: {
+          aceptadas: string[]
+          categoria: string
+          created_at: string
+          id: string
+          nombre: string
+          sugeridas: string[]
+          user_id: string | null
+        }
+        Insert: {
+          aceptadas?: string[]
+          categoria: string
+          created_at?: string
+          id?: string
+          nombre: string
+          sugeridas?: string[]
+          user_id?: string | null
+        }
+        Update: {
+          aceptadas?: string[]
+          categoria?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          sugeridas?: string[]
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      taxonomia_keywords: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          keyword: string
+          peso: number
+          tipo: string
+          valor: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword: string
+          peso?: number
+          tipo: string
+          valor: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword?: string
+          peso?: number
+          tipo?: string
+          valor?: string
+        }
+        Relationships: []
+      }
       taxonomias: {
         Row: {
           activo: boolean

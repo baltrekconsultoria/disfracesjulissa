@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -29,6 +29,7 @@ import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
 import QRLabelPrint, { type BatchItem } from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
+import SubcategoriaSuggestions from "./SubcategoriaSuggestions";
 
 const FORM_STEPS = [
   { key: "identificacion", label: "Identificación" },
@@ -79,6 +80,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [createdDisfraz, setCreatedDisfraz] = useState<{ id: string; sku: string; nombre: string } | null>(null);
   const [createdBatch, setCreatedBatch] = useState<Array<{ id: string; sku: string }> | null>(null);
+  const sugeridasMostradas = useRef<Set<string>>(new Set());
   const [originalPiezaIds, setOriginalPiezaIds] = useState<Set<string>>(new Set());
   const [clienteSearch, setClienteSearch] = useState("");
   const debouncedClienteSearch = useDebounce(clienteSearch, 300);
@@ -361,6 +363,20 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
+        // Registrar feedback de sugerencias (no bloquea el flujo si falla)
+        if (!isEditing && sugeridasMostradas.current.size > 0) {
+          const sugeridas = Array.from(sugeridasMostradas.current);
+          const aceptadas = sugeridas.filter((v) => form.subcategorias.includes(v));
+          supabase.from("subcategoria_suggestions_feedback").insert({
+            nombre: form.nombre,
+            categoria: form.categoria === "vestuario" ? "subcategoria_vestuario" : "subcategoria_muneco",
+            sugeridas,
+            aceptadas,
+            user_id: profile?.id ?? null,
+          } as any).then(() => {});
+        }
+
+
         // Guardar ubicación en recientes del usuario
         if (form.ubicacion_id && form.ubicacion_path) {
           pushReciente(profile?.dni, { id: form.ubicacion_id, path: form.ubicacion_path });
@@ -540,6 +556,19 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                           ))}
                         </div>
                       )}
+                      <SubcategoriaSuggestions
+                        nombre={form.nombre}
+                        categoria={form.categoria}
+                        seleccionadas={form.subcategorias}
+                        catalog={subOptions}
+                        onAdd={(v) => {
+                          sugeridasMostradas.current.add(v);
+                          if (!form.subcategorias.includes(v)) {
+                            set("subcategorias", [...form.subcategorias, v]);
+                          }
+                        }}
+                        onShown={(vals) => vals.forEach((v) => sugeridasMostradas.current.add(v))}
+                      />
                     </div>
                   </div>
                 );

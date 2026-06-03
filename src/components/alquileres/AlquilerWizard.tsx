@@ -251,6 +251,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia: garantiaMonto || null,
         garantia_tipo: garantiaTipoStr || null,
         garantia_doc: null,
+        medio_pago: form.medio_pago || null,
         actividad: form.actividad,
         detalles: form.detalles,
         created_at: new Date().toISOString(),

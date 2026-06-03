@@ -1,0 +1,1 @@
+ALTER TABLE public.alquileres ADD COLUMN IF NOT EXISTS medio_pago text;

@@ -25,6 +25,7 @@ export interface Alquiler {
   garantia: number | null;
   garantia_tipo: string | null;
   garantia_doc: string | null;
+  medio_pago: string | null;
   actividad: string | null;
   detalles: string | null;
   almacen_origen_id: string | null;
@@ -51,6 +52,7 @@ export interface AlquilerInsert {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;
   almacen_origen_id?: string | null;
@@ -344,6 +346,7 @@ export interface GenerarContratoPayload {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;
   notas?: string | null;
@@ -380,7 +383,7 @@ export function useGenerarContrato() {
       if (!p.keep_timestamp) update.contrato_generado_at = new Date().toISOString();
       const fields: (keyof GenerarContratoPayload)[] = [
         "fecha_recoge", "fecha_devuelve", "total", "a_cuenta", "garantia",
-        "garantia_tipo", "garantia_doc", "actividad", "detalles", "notas",
+        "garantia_tipo", "garantia_doc", "medio_pago", "actividad", "detalles", "notas",
       ];
       fields.forEach((f) => {
         if (p[f] !== undefined) update[f] = p[f];

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, FileText, Lock } from "lucide-react";
@@ -65,10 +66,14 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     fecha_devuelve: "",
     total: "",
     a_cuenta: "",
+    medio_pago: "",
     garantia_tipos: [] as string[],
     garantia_monto: "",
     notas: "",
   });
+
+  const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
+
 
   const GARANTIA_LABEL: Record<string, string> = {
     dni: "DNI",
@@ -121,6 +126,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
+      medio_pago: (alquiler as any).medio_pago ?? "",
       garantia_tipos: (alquiler.garantia_tipo ?? "")
         .split(/[,;\/]/)
         .map((s) => s.trim().toLowerCase())
@@ -143,7 +149,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       actividad: "", detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", garantia_tipos: [], garantia_monto: "", notas: "",
+      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_monto: "", notas: "",
     });
   };
 
@@ -160,6 +166,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     !!form.fecha_devuelve &&
     form.garantia_tipos.length > 0 &&
     garantiaMonto > 0 &&
+    !!form.medio_pago &&
     aCuenta <= total;
 
   if (!isFinalize && !almacenOperativoId) {
@@ -212,6 +219,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia_tipo: garantiaTipoStr || null,
         garantia: garantiaMonto || null,
         garantia_doc: null,
+        medio_pago: form.medio_pago || null,
         actividad: form.actividad.toUpperCase() || null,
         detalles: form.detalles.toUpperCase() || null,
         almacen_origen_id: disfraz.almacen_id,
@@ -244,6 +252,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia: garantiaMonto || null,
         garantia_tipo: garantiaTipoStr || null,
         garantia_doc: null,
+        medio_pago: form.medio_pago || null,
         actividad: form.actividad,
         detalles: form.detalles,
         created_at: new Date().toISOString(),
@@ -292,6 +301,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia_tipo: garantiaTipoStr || null,
         garantia: garantiaMonto || null,
         garantia_doc: null,
+        medio_pago: form.medio_pago || null,
         actividad: form.actividad.toUpperCase() || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
@@ -472,6 +482,19 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <Label>A cuenta (S/)</Label>
                 <Input type="number" step="0.01" value={form.a_cuenta} onChange={(e) => setForm({ ...form, a_cuenta: e.target.value })} />
               </div>
+              <div className="sm:col-span-2">
+                <Label>Medio de pago *</Label>
+                <Select value={form.medio_pago} onValueChange={(v) => setForm({ ...form, medio_pago: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar medio de pago…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MEDIOS_PAGO.map((m) => (
+                      <SelectItem key={m} value={m}>{m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="sm:col-span-2 rounded-md bg-muted/40 p-2 text-sm">
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
@@ -519,6 +542,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>
+              <p><b>Medio de pago:</b> {form.medio_pago || "—"}</p>
               {!isFinalize && disfraz.requiere_traslado && (
                 <p className="text-warning"><b>⚠ Traslado interno</b> desde {disfraz.almacen_nombre} → {almacenOperativo?.nombre}</p>
               )}

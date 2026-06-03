@@ -621,6 +621,7 @@ export interface ContractData {
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;
+  medio_pago?: string|null;
   fecha: Date;
   sku: string;
   nombre_disfraz: string;
@@ -662,6 +663,14 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   y = drawDetallesBox(doc, y, c.piezas, jacket);
   y += 3;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto);
+  if (c.medio_pago) {
+    const W = doc.internal.pageSize.getWidth();
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`MEDIO DE PAGO: ${c.medio_pago}`, W - 12, y + 4, { align: "right" });
+    y += 5;
+  }
   y += 3;
   y = drawFechasRow(doc, y, c.actividad, c.fecha_recoge, c.fecha_devuelve);
   y += 5;
@@ -723,6 +732,14 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
   y = drawDetallesBox(doc, y, p.piezas, jacket);
   y += 3;
   y = drawMontosRow(doc, y, p.total, p.a_cuenta, p.garantia_monto);
+  if (p.medio_pago) {
+    const Wp = doc.internal.pageSize.getWidth();
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`MEDIO DE PAGO: ${p.medio_pago}`, Wp - 12, y + 4, { align: "right" });
+    y += 5;
+  }
   y += 3;
   y = drawFechasRow(doc, y, p.actividad, p.fecha_recoge, p.fecha_devuelve);
   y += 4;
@@ -761,6 +778,7 @@ export interface AlquilerForPDF {
   garantia?: number|null;
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
+  medio_pago?: string|null;
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
@@ -793,6 +811,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
       dni: a.clientes?.dni ?? null,
     },
     garantia_tipo: a.garantia_tipo ?? null,
+    medio_pago: a.medio_pago ?? null,
     garantia_doc: a.garantia_doc ?? null,
     garantia_monto: a.garantia ?? null,
     fecha: a.created_at ? new Date(a.created_at) : new Date(),

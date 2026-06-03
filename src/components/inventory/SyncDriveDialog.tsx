@@ -438,10 +438,11 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
               <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                   <Stat label="Total" value={analysis.summary.total} />
-                  <Stat label="Auto-importar" value={analysis.summary.to_import} variant="primary" />
-                  <Stat label="A revisar" value={analysis.summary.needs_review ?? 0} variant="warn" />
+                  <Stat label="Listas para subir" value={analysis.summary.to_import} variant="primary" />
+                  <Stat label="Por confirmar" value={analysis.summary.needs_review ?? 0} variant="warn" />
                   <Stat label="Ya con foto" value={analysis.summary.has_photo} variant="muted" />
-                  <Stat label="Sin match" value={analysis.summary.not_found} variant="warn" />
+                  <Stat label="No encontradas" value={analysis.summary.not_found} variant="warn" />
+
                 </div>
                 {(analysis.summary.not_found > 0 || analysis.summary.ambiguous > 0) && (
                   <Button size="sm" variant="outline" onClick={downloadReport} className="w-full">

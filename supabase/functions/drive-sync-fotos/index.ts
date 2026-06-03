@@ -153,6 +153,9 @@ async function downloadFile(fileId: string): Promise<Uint8Array> {
 type Resolved = {
   file: DriveFile;
   status: "match" | "ambiguous" | "has_photo" | "needs_review" | "not_found";
+  // Para "match": puede tener 1..N disfraces destino (replicas del mismo modelo
+  // sin foto reciben la misma imagen). Para "has_photo": el primer hit informativo.
+  matches?: Array<{ disfrazId: string; sku: string }>;
   disfrazId?: string;
   sku?: string;
   candidates?: Candidate[];
@@ -163,6 +166,11 @@ type DisfrazIdx = {
   norm: string; toks: string[]; sizes: Set<string>;
 };
 
+// Key compartida entre "modelo": misma nombre+talla normalizados (sin tildes / puntuación).
+function modelKey(nombre: string | null | undefined, talla: string | null | undefined): string {
+  return normalizeStrong(`${nombre ?? ""} ${talla ?? ""}`);
+}
+
 async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
   const { data: disfraces, error: dErr } = await admin
     .from("disfraces")
@@ -170,19 +178,20 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
     .eq("activo", true);
   if (dErr) throw dErr;
 
+  // byName ahora usa normalizeStrong + incluye talla, para que el lookup directo
+  // tolere tildes, paréntesis y puntuación.
   const byName = new Map<string, { id: string; sku: string }[]>();
   const bySku = new Map<string, { id: string; sku: string }>();
   const all: DisfrazIdx[] = [];
   for (const d of (disfraces ?? []) as any[]) {
-    const nombreUpper = normalize(d.nombre ?? "");
-    if (nombreUpper) {
-      const arr = byName.get(nombreUpper) ?? [];
+    const key = modelKey(d.nombre, d.talla);
+    if (key) {
+      const arr = byName.get(key) ?? [];
       arr.push({ id: d.id, sku: d.sku });
-      byName.set(nombreUpper, arr);
+      byName.set(key, arr);
     }
     if (d.sku) bySku.set(d.sku.toUpperCase(), { id: d.id, sku: d.sku });
-    const fullText = `${d.nombre ?? ""} ${d.talla ?? ""}`;
-    const norm = normalizeStrong(fullText);
+    const norm = key;
     const toks = tokenize(norm);
     all.push({
       id: d.id, sku: d.sku, nombre: d.nombre, talla: d.talla,
@@ -193,39 +202,63 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
   const { data: fotos } = await admin.from("disfraz_fotos").select("disfraz_id");
   const hasPhoto = new Set<string>(((fotos ?? []) as any[]).map((f) => f.disfraz_id));
 
-  return { all, byName, bySku, hasPhoto };
+  // Mapa modelo → lista de disfraces, para resolver empates entre réplicas.
+  const byModel = new Map<string, Array<{ id: string; sku: string }>>();
+  for (const d of all) {
+    const k = d.norm;
+    const arr = byModel.get(k) ?? [];
+    arr.push({ id: d.id, sku: d.sku });
+    byModel.set(k, arr);
+  }
+
+  return { all, byName, bySku, hasPhoto, byModel };
 }
 
-function resolveOne(
-  f: DriveFile,
-  idx: { all: DisfrazIdx[]; byName: Map<string, { id: string; sku: string }[]>; bySku: Map<string, { id: string; sku: string }>; hasPhoto: Set<string> },
-): Resolved {
+type Idx = Awaited<ReturnType<typeof loadDisfracesIndex>>;
+
+// Dado un conjunto de hits que comparten el mismo modelo (mismo nombre+talla),
+// devuelve los que aún no tienen foto. Si todos tienen, devuelve [].
+function pickUnphotographed(hits: Array<{ id: string; sku: string }>, idx: Idx) {
+  return hits.filter((h) => !idx.hasPhoto.has(h.id));
+}
+
+function resolveOne(f: DriveFile, idx: Idx): Resolved {
   const raw = stripExt(f.name);
 
+  // 1) SKU explícito en el nombre
   const skuMatch = raw.match(/\[(DJ-\d{4,6})\]/i);
   if (skuMatch) {
     const hit = idx.bySku.get(skuMatch[1].toUpperCase());
     if (!hit) return { file: f, status: "not_found" };
     if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit] };
   }
   const skuOnly = raw.toUpperCase().match(/^DJ-\d{4,6}$/);
   if (skuOnly) {
     const hit = idx.bySku.get(skuOnly[0]);
     if (!hit) return { file: f, status: "not_found" };
     if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit] };
   }
 
-  const cleaned = normalize(raw.replace(/\[.*?\]/g, ""));
-  const exactHits = idx.byName.get(cleaned) ?? [];
-  if (exactHits.length === 1) {
-    const hit = exactHits[0];
-    if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+  // 2) Lookup directo por nombre normalizado fuerte (con talla)
+  const fileKey = normalizeStrong(raw.replace(/\[.*?\]/g, ""));
+  const exactHits = idx.byName.get(fileKey) ?? [];
+  if (exactHits.length >= 1) {
+    const unphoto = pickUnphotographed(exactHits, idx);
+    if (unphoto.length === 0) {
+      return { file: f, status: "has_photo", disfrazId: exactHits[0].id, sku: exactHits[0].sku };
+    }
+    // Asignar la misma foto a TODAS las réplicas sin foto del mismo modelo.
+    return {
+      file: f, status: "match",
+      disfrazId: unphoto[0].id, sku: unphoto[0].sku,
+      matches: unphoto,
+    };
   }
 
-  const fileNorm = normalizeStrong(raw);
+  // 3) Fuzzy scoring
+  const fileNorm = fileKey;
   const fileToks = tokenize(fileNorm);
   if (fileToks.length === 0) return { file: f, status: "not_found" };
   const fileSizes = sizeTokensIn(fileToks);
@@ -238,20 +271,59 @@ function resolveOne(
     }
   }
   scored.sort((a, b) => b.score - a.score);
-
   if (scored.length === 0) return { file: f, status: "not_found" };
 
   const top = scored[0];
   const second = scored[1];
-  if (top.score >= AUTO_MATCH_MIN_SCORE && (!second || top.score - second.score >= 0.15)) {
-    if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
-    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku };
+
+  // Agrupar los empatados con el top score (tolerancia 0.001)
+  const topTied = scored.filter((c) => Math.abs(c.score - top.score) < 0.001);
+
+  // Verificar si todos los empatados son del mismo modelo (misma foto sirve a todos)
+  const topDisfraces = topTied.map((c) => {
+    const d = idx.all.find((x) => x.id === c.disfrazId)!;
+    return d;
+  });
+  const sameModel = topDisfraces.every((d) => d.norm === topDisfraces[0].norm);
+
+  // Regla A: empates por réplicas del mismo modelo con score alto → auto-match a todas las sin foto
+  if (sameModel && top.score >= AUTO_MATCH_MIN_SCORE) {
+    const unphoto = pickUnphotographed(
+      topTied.map((c) => ({ id: c.disfrazId, sku: c.sku })),
+      idx,
+    );
+    if (unphoto.length === 0) {
+      return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+    }
+    return {
+      file: f, status: "match",
+      disfrazId: unphoto[0].id, sku: unphoto[0].sku,
+      matches: unphoto,
+    };
   }
 
+  // Regla auto-match estándar: top único con buena ventaja sobre el segundo
+  if (top.score >= AUTO_MATCH_MIN_SCORE && (!second || top.score - second.score >= 0.15)) {
+    if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }] };
+  }
+
+  // Regla B: candidato único en todo el scoring con score medio-alto
+  if (scored.length === 1 && top.score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
+    if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }] };
+  }
+
+  // Caso: top con score medio-alto, único candidato sin foto disponible
   const usable = scored.filter((c) => !idx.hasPhoto.has(c.disfrazId)).slice(0, MAX_CANDIDATES);
   if (usable.length === 0) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+  if (usable.length === 1 && usable[0].score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
+    return { file: f, status: "match", disfrazId: usable[0].disfrazId, sku: usable[0].sku, matches: [{ id: usable[0].disfrazId, sku: usable[0].sku }] };
+  }
   return { file: f, status: "needs_review", candidates: usable };
 }
+
+
 
 async function analyzeFolders(
   admin: ReturnType<typeof createClient>,

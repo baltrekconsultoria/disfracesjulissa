@@ -217,11 +217,11 @@ export default function Recepcion() {
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
               <div>
-                <Label>Buscar por SKU o escanear QR</Label>
+                <Label>Buscar por SKU, DNI del cliente o escanear QR</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Escanee QR o ingrese SKU..."
+                    placeholder="Escanee QR, ingrese SKU o DNI del cliente..."
                     value={searchSKU}
                     autoFocus
                     onChange={(e) => {

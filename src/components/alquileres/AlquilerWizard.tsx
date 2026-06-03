@@ -499,7 +499,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
               <div>
-                <Label>Garantía — Tipo * (puede marcar varios)</Label>
+                <Label>Garantía — Tipo (puede marcar varios)</Label>
                 <MultiSelect
                   options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
                   value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
@@ -515,7 +515,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 />
               </div>
               <div>
-                <Label>Garantía — Monto (S/) *</Label>
+                <Label>Garantía — Monto (S/)</Label>
                 <Input
                   type="number"
                   step="0.01"

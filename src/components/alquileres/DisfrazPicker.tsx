@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { findAlmacenRoot } from "@/lib/almacenes";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { toast } from "sonner";
 import EstadoBadge from "@/components/inventory/EstadoBadge";
 import { Search, Package, MapPin, AlertTriangle, CheckCircle2, Ban } from "lucide-react";
 

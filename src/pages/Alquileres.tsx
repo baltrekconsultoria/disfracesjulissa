@@ -10,6 +10,9 @@ import { Eye, FileSignature, FileText, Plus, Search, Truck } from "lucide-react"
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
+import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 import { format } from "date-fns";
 

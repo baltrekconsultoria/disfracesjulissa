@@ -38,6 +38,7 @@ export type Database = {
           garantia_doc: string | null
           garantia_tipo: string | null
           id: string
+          medio_pago: string | null
           monto: number | null
           notas: string | null
           numero_contrato: string
@@ -70,6 +71,7 @@ export type Database = {
           garantia_doc?: string | null
           garantia_tipo?: string | null
           id?: string
+          medio_pago?: string | null
           monto?: number | null
           notas?: string | null
           numero_contrato?: string
@@ -102,6 +104,7 @@ export type Database = {
           garantia_doc?: string | null
           garantia_tipo?: string | null
           id?: string
+          medio_pago?: string | null
           monto?: number | null
           notas?: string | null
           numero_contrato?: string

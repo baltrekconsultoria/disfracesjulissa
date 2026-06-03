@@ -312,9 +312,9 @@ export default function Recepcion() {
                   </div>
                 )}
 
-                {resultados && resultados.length > 0 && searchSKU && (
+                {resultados && resultados.activos.length > 0 && searchSKU && (
                   <div className="border rounded-md mt-2 max-h-48 overflow-y-auto divide-y">
-                    {resultados.map((r: any) => (
+                    {resultados.activos.map((r: any) => (
                       <button
                         key={r.id}
                         className="w-full text-left px-4 py-3 hover:bg-muted transition-colors"
@@ -337,12 +337,50 @@ export default function Recepcion() {
                     ))}
                   </div>
                 )}
-                {resultados && resultados.length === 0 && searchSKU.length >= 2 && (
-                  <p className="text-sm text-muted-foreground mt-2">No se encontraron alquileres activos para este SKU.</p>
+
+                {resultados && resultados.activos.length === 0 && resultados.inactivos.length > 0 && searchSKU.length >= 2 && (
+                  <div className="border border-info/30 bg-info/5 rounded-lg mt-2 p-3 space-y-3">
+                    <div className="flex items-center gap-2 text-info">
+                      <Info className="h-4 w-4" />
+                      <span className="font-medium text-sm">Sin alquiler activo · disfraz encontrado</span>
+                    </div>
+                    {resultados.inactivos.map((item: any) => {
+                      const u = item.ultimoAlquiler;
+                      const fecha = u?.fecha_devolucion_real
+                        ? format(new Date(u.fecha_devolucion_real), "dd/MM/yyyy", { locale: es })
+                        : u?.fecha_salida
+                          ? format(new Date(u.fecha_salida), "dd/MM/yyyy", { locale: es })
+                          : "";
+                      const msg = u && ESTADO_INACTIVO_MENSAJE[u.estado]
+                        ? ESTADO_INACTIVO_MENSAJE[u.estado](fecha)
+                        : "Este disfraz no tiene historial de alquileres.";
+                      return (
+                        <div key={item.disfraz.id} className="space-y-1 border-t border-info/20 pt-2 first:border-t-0 first:pt-0">
+                          <p className="font-semibold text-sm">
+                            {item.disfraz.sku} — {item.disfraz.nombre}
+                          </p>
+                          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                            {item.disfraz.talla && <span>Talla: {item.disfraz.talla}</span>}
+                            {item.disfraz.categoria && <span>· {item.disfraz.categoria}</span>}
+                            <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[item.disfraz.estado_alquiler] || item.disfraz.estado_alquiler}</span></span>
+                          </div>
+                          <p className="text-xs text-foreground/80">{msg}</p>
+                          {u?.clientes?.nombre && (
+                            <p className="text-xs text-muted-foreground">Último cliente: {u.clientes.nombre}{u.clientes.telefono ? ` · Tel: ${u.clientes.telefono}` : ""}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {resultados && resultados.activos.length === 0 && resultados.inactivos.length === 0 && searchSKU.length >= 2 && (
+                  <p className="text-sm text-muted-foreground mt-2">No se encontró ningún disfraz con ese SKU.</p>
                 )}
               </div>
             ) : (
               <div className="space-y-4">
+
                 {/* Selected rental card */}
                 <div className="bg-muted/50 rounded-lg p-4 border space-y-2">
                   <div className="flex justify-between items-start">

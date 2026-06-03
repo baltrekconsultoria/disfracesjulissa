@@ -26,9 +26,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import { toast } from "sonner";
 import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
-import { ChevronLeft, ChevronRight, Loader2, Save, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Save, Search, Sparkles, X } from "lucide-react";
 import QRLabelPrint, { type BatchItem } from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useSubcategoriaSuggestions } from "@/hooks/useSubcategoriaSuggestions";
 
 const FORM_STEPS = [
   { key: "identificacion", label: "Identificación" },

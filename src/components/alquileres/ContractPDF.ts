@@ -438,15 +438,7 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
     setText(doc, NAVY);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    if (c.sublabel) {
-      doc.text(c.label, cx - 6, y + 6, { align: "center" });
-      setText(doc, SOFT);
-      doc.setFontSize(7);
-      doc.setFont("helvetica", "normal");
-      doc.text(c.sublabel, cx + 6, y + 6, { align: "center" });
-    } else {
-      doc.text(c.label, cx, y + 6, { align: "center" });
-    }
+    doc.text(c.label, cx, y + 6, { align: "center" });
     setText(doc, RED);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);

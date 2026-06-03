@@ -387,6 +387,7 @@ export type Database = {
           log: Json
           matched: number
           not_found: number
+          pending_files: Json
           processed: number
           skipped_ambiguous: number
           skipped_has_photo: number
@@ -405,6 +406,7 @@ export type Database = {
           log?: Json
           matched?: number
           not_found?: number
+          pending_files?: Json
           processed?: number
           skipped_ambiguous?: number
           skipped_has_photo?: number
@@ -423,6 +425,7 @@ export type Database = {
           log?: Json
           matched?: number
           not_found?: number
+          pending_files?: Json
           processed?: number
           skipped_ambiguous?: number
           skipped_has_photo?: number

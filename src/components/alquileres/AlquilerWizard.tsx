@@ -542,6 +542,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>
+              <p><b>Medio de pago:</b> {form.medio_pago || "—"}</p>
               {!isFinalize && disfraz.requiere_traslado && (
                 <p className="text-warning"><b>⚠ Traslado interno</b> desde {disfraz.almacen_nombre} → {almacenOperativo?.nombre}</p>
               )}

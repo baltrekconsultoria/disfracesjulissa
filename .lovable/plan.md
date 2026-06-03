@@ -1,41 +1,52 @@
-# Plan: Carpetas de Drive fijas + extensibles
+## Causa raíz
 
-## Objetivo
-Evitar pegar manualmente los 2 enlaces de Drive cada vez que se sincroniza. Quedan precargados, y se pueden añadir/quitar carpetas extra puntualmente.
+El error `duplicate key value violates unique constraint "ux_alquiler_activo_disfraz"` lo lanza el índice único parcial que impide tener **más de un alquiler activo/reservado por disfraz**.
 
-## Enfoque
-Guardar los enlaces fijos en la base de datos (no hardcodeados), para que el admin pueda editarlos sin tocar código. El diálogo los precarga automáticamente al abrirse, y el usuario puede sumar enlaces adicionales en el textarea como hoy.
+Verifiqué en BD que el disfraz `DJ-000601 — PRUEBAS 001` ya tiene el alquiler `#000188` en estado `activo`, pero su columna `disfraces.estado_alquiler` figura como `disponible`. Por eso el `DisfrazPicker` lo mostró como alquilable, el wizard intentó crear un segundo alquiler y el índice lo rechazó con el mensaje técnico.
 
-## Cambios
+No es un caso aislado: hay **14 disfraces desincronizados** (alquiler activo pero `estado_alquiler` = disponible / nuevo / devuelto). Casos visibles: DJ-000314, DJ-000126, DJ-000261, DJ-000049, DJ-000506, DJ-000030, DJ-000195, DJ-000659, DJ-000604, DJ-000601, DJ-000036, DJ-000179, DJ-000576, DJ-000553.
 
-### 1. Base de datos (migración)
-Crear tabla `drive_folders_default`:
-- `id`, `url` (text, único), `label` (text, opcional), `orden` (int), `activo` (bool), `created_at`, `updated_at`
-- RLS: lectura para todos los autenticados; insert/update/delete solo admin
-- GRANTs estándar (authenticated + service_role)
-- Seed con los 2 enlaces actuales que ya usa el equipo
+El origen más probable es la edición inline de estado en Inventario (ui/inventory-inline-editing), que permite forzar `disponible` aunque exista un alquiler vigente.
 
-### 2. UI — `SyncDriveDialog.tsx`
-- Al abrir el diálogo, cargar las carpetas activas de `drive_folders_default` y precargarlas en el textarea
-- Mostrar arriba una pequeña lista con chips "Carpetas predeterminadas" (las del admin), con checkbox para incluir/excluir cada una
-- El textarea queda solo para enlaces adicionales/extra
-- Al hacer "Analizar", combina: carpetas predeterminadas marcadas + las del textarea
+## Plan
 
-### 3. UI — gestión (admin)
-Pequeño botón "Gestionar carpetas predeterminadas" dentro del mismo diálogo, visible solo para admin. Abre un sub-panel para:
-- Añadir nueva carpeta (URL + label)
-- Editar/desactivar/eliminar
-- Reordenar (opcional)
+### 1. Migración SQL (correcciones de datos + reglas)
 
-Así no se necesita una página nueva.
+**a) Reconciliar los 14 desync existentes**
+- Si `alquileres.estado = 'activo'` y `contrato_generado_at IS NOT NULL` → `disfraces.estado_alquiler = 'alquilado'`.
+- Si `activo` sin contrato sellado o `reservado` → `'reservado'`.
 
-## Fuera de alcance
-- No se cambia la lógica del edge function `drive-sync-fotos` (sigue recibiendo `folderUrls` como array)
-- No se toca el matching ni el procesamiento por lotes
+**b) Mejorar `fn_validate_alquiler_disponible` (BEFORE INSERT)**
+Antes del chequeo de `estado_alquiler`, añadir:
+```sql
+IF EXISTS (SELECT 1 FROM alquileres
+           WHERE disfraz_id = NEW.disfraz_id
+             AND estado IN ('activo','reservado')) THEN
+  RAISE EXCEPTION 'El disfraz ya tiene un alquiler vigente (contrato en curso). 
+                   Cierra o devuelve el contrato actual antes de generar uno nuevo.';
+END IF;
+```
+Así, en lugar del error críptico de índice único, el usuario verá un mensaje claro en español.
 
-## Detalles técnicos
-- Tabla `drive_folders_default` en `public` con RLS por `has_role(auth.uid(),'admin')` para escritura y `true` para lectura autenticada
-- Hook nuevo `useDriveFolders()` (React Query) para list/insert/update/delete
-- En `SyncDriveDialog`, estado: `defaultFolders[]` + `selectedDefaults: Set<id>` + `extraText` (textarea). `parseUrls()` devuelve el merge
+**c) Nuevo trigger `fn_protect_disfraz_estado` (BEFORE UPDATE en `disfraces`)**
+Impide bajar `estado_alquiler` a `disponible` / `nuevo` cuando aún existe un alquiler `activo`/`reservado` para ese disfraz. Mensaje:
+> "No se puede marcar como disponible: existe el contrato N° XXXXXX vigente."
 
-¿Procedo con esta estructura? Si prefieres los enlaces hardcodeados en el código (más simple pero requiere redeploy para cambiarlos), dímelo y simplifico.
+### 2. Frontend — sin cambios de lógica de negocio
+
+- `useCreateAlquiler` ya muestra el mensaje de error del backend vía toast → con la mejora del trigger el usuario verá el mensaje claro automáticamente.
+- Opcional: en `AlquilerWizard` (paso 4, antes del submit) consultar `alquileres` por `disfraz_id` con `estado in ('activo','reservado')` y mostrar advertencia inline antes de intentar la inserción. **Recomiendo no añadirlo** porque el trigger ya cubre el caso y evitamos una consulta extra; basta con el toast.
+
+### 3. Verificación post-migración
+
+- Repetir la consulta de desincronización → debe devolver 0 filas.
+- Intentar crear un alquiler para DJ-000601 → debe rechazarse con el mensaje en español.
+- Intentar editar inline en Inventario el estado de un disfraz con alquiler vigente a "disponible" → debe rechazarse.
+
+## Detalles técnicos (resumen para revisión)
+
+- Archivos: solo una migración SQL nueva. Sin cambios en código React.
+- Sin cambios en RLS ni en GRANTs (las tablas ya existen).
+- El índice único `ux_alquiler_activo_disfraz` se mantiene como red de seguridad de último recurso.
+
+¿Procedo con la migración?

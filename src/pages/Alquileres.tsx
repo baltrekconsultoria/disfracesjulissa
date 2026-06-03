@@ -74,7 +74,26 @@ export default function Alquileres() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="N° contrato, SKU, cliente, DNI…"
+                onKeyDown={async (e) => {
+                  if (e.key !== "Enter" && e.key !== "Tab") return;
+                  const raw = (e.target as HTMLInputElement).value;
+                  const id = extractDisfrazIdFromScan(raw);
+                  if (!id) return;
+                  e.preventDefault();
+                  const { data, error } = await supabase
+                    .from("disfraces")
+                    .select("sku, nombre")
+                    .eq("id", id)
+                    .maybeSingle();
+                  if (error || !data) {
+                    toast.error("Disfraz no encontrado");
+                    return;
+                  }
+                  setSearch(data.sku);
+                  setPage(0);
+                  toast.success(`Filtrando por ${data.sku}`);
+                }}
+                placeholder="N° contrato, SKU, cliente, DNI o escanear QR…"
                 className="pl-8"
               />
             </div>

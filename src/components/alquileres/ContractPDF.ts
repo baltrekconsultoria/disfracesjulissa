@@ -457,8 +457,8 @@ function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, 
   const innerPad = 3;
 
   const actLines = wrapLines(doc, actividad ?? "", colW - innerPad * 2, 9);
-  const recLines = [fmt(recoge)];
-  const devLines = [fmt(devuelve)];
+  const recLines = [fmtFechaSeleccionada(recoge)];
+  const devLines = [fmtFechaSeleccionada(devuelve)];
   const maxLines = Math.max(actLines.length, recLines.length, devLines.length);
 
   const H = 8 + maxLines * lineH + 4;

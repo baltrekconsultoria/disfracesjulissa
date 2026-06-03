@@ -14,9 +14,12 @@ const DRIVE_GATEWAY = "https://connector-gateway.lovable.dev/google_drive/drive/
 
 const BATCH_SIZE = 20;
 const CONCURRENCY = 3;
-const AUTO_MATCH_MIN_SCORE = 0.85;
+const AUTO_MATCH_MIN_SCORE = 0.85;          // top vs second
+const AUTO_MATCH_MIN_SCORE_UNIQUE = 0.70;   // único candidato
 const REVIEW_MIN_SCORE = 0.50;
 const MAX_CANDIDATES = 5;
+const SIZE_MISMATCH_PENALTY = -0.30;
+const SIZE_MATCH_BONUS = 0.10;
 
 type DriveFile = { id: string; name: string; mimeType: string };
 type PendingFile = { id: string; name: string; disfrazId: string; sku: string };

@@ -481,6 +481,19 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <Label>A cuenta (S/)</Label>
                 <Input type="number" step="0.01" value={form.a_cuenta} onChange={(e) => setForm({ ...form, a_cuenta: e.target.value })} />
               </div>
+              <div className="sm:col-span-2">
+                <Label>Medio de pago *</Label>
+                <Select value={form.medio_pago} onValueChange={(v) => setForm({ ...form, medio_pago: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar medio de pago…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MEDIOS_PAGO.map((m) => (
+                      <SelectItem key={m} value={m}>{m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="sm:col-span-2 rounded-md bg-muted/40 p-2 text-sm">
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>

@@ -325,9 +325,10 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           <DialogDescription>
             {manageMode
               ? "Estas carpetas se cargan automáticamente cada vez que sincronizas."
-              : "El sistema asigna automáticamente cuando hay alta confianza. Cuando el nombre es parecido pero no exacto, te pide que confirmes el disfraz correcto antes de subir la foto."}
+              : "Importa fotos desde Google Drive y las asigna automáticamente a cada disfraz por nombre y talla."}
           </DialogDescription>
         </DialogHeader>
+
 
         {manageMode && (
           <div className="space-y-4">

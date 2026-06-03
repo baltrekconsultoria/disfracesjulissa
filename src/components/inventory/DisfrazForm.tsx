@@ -29,7 +29,7 @@ import PiezasBuilder, { type PiezaDraft } from "./alta/PiezasBuilder";
 import { ChevronLeft, ChevronRight, Loader2, Save, Search, Sparkles, X } from "lucide-react";
 import QRLabelPrint, { type BatchItem } from "./QRLabelPrint";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useSubcategoriaSuggestions } from "@/hooks/useSubcategoriaSuggestions";
+import SubcategoriaSuggestions from "./SubcategoriaSuggestions";
 
 const FORM_STEPS = [
   { key: "identificacion", label: "Identificación" },

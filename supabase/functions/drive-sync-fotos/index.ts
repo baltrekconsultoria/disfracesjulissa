@@ -267,6 +267,27 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
     };
   }
 
+  // 2.b) Nombre exacto SIN talla: archivo "Shera.png" → todos los SHERA (cualquier talla)
+  // Solo se aplica si el archivo NO trae token de talla y el nombre coincide carácter a carácter.
+  const fileToksForSize = tokenize(fileKey);
+  const fileHasSize = sizeTokensIn(fileToksForSize).size > 0;
+  if (!fileHasSize) {
+    const nameHits = idx.byNombreOnly.get(fileKey) ?? [];
+    if (nameHits.length >= 1) {
+      const unphoto = pickUnphotographed(nameHits, idx);
+      if (unphoto.length === 0) {
+        return { file: f, status: "has_photo", disfrazId: nameHits[0].id, sku: nameHits[0].sku };
+      }
+      return {
+        file: f, status: "match",
+        disfrazId: unphoto[0].id, sku: unphoto[0].sku,
+        matches: unphoto,
+      };
+    }
+  }
+
+
+
   // 3) Fuzzy scoring
   const fileNorm = fileKey;
   const fileToks = tokenize(fileNorm);

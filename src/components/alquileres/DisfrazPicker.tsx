@@ -56,9 +56,42 @@ export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           autoFocus
-          placeholder="Buscar por SKU o nombre…"
+          placeholder="Buscar por SKU, nombre o escanear QR…"
           value={search}
           onChange={(e) => setSearch(e.target.value.toUpperCase())}
+          onKeyDown={async (e) => {
+            if (e.key !== "Enter" && e.key !== "Tab") return;
+            const raw = (e.target as HTMLInputElement).value;
+            const id = extractDisfrazIdFromScan(raw);
+            if (!id) return;
+            e.preventDefault();
+            const { data, error } = await supabase
+              .from("disfraces")
+              .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, precio_alquiler, activo")
+              .eq("id", id)
+              .maybeSingle();
+            if (error || !data) {
+              toast.error("Disfraz no encontrado");
+              return;
+            }
+            if (!data.activo || !ALQUILABLE.has(data.estado_alquiler)) {
+              toast.error(`Disfraz no alquilable (${data.estado_alquiler})`);
+              return;
+            }
+            const almacen = findAlmacenRoot(ubicaciones, data.ubicacion_id);
+            const requiereTraslado = almacenOperativoId !== null && almacen && almacen.id !== almacenOperativoId;
+            onSelect({
+              id: data.id,
+              sku: data.sku,
+              nombre: data.nombre,
+              talla: data.talla,
+              ubicacion_id: data.ubicacion_id,
+              almacen_id: almacen?.id ?? null,
+              almacen_nombre: almacen?.nombre ?? null,
+              requiere_traslado: !!requiereTraslado,
+              precio_alquiler: data.precio_alquiler != null ? Number(data.precio_alquiler) : null,
+            });
+          }}
           className="pl-9"
         />
       </div>

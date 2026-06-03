@@ -134,6 +134,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "alquileres_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "alquileres_disfraz_id_fkey"
             columns: ["disfraz_id"]
             isOneToOne: false
@@ -1041,7 +1048,30 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      clientes_publico: {
+        Row: {
+          activo: boolean | null
+          created_at: string | null
+          id: string | null
+          nombre: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          activo?: boolean | null
+          created_at?: string | null
+          id?: string | null
+          nombre?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          activo?: boolean | null
+          created_at?: string | null
+          id?: string | null
+          nombre?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }

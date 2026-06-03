@@ -732,6 +732,14 @@ async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
   y = drawDetallesBox(doc, y, p.piezas, jacket);
   y += 3;
   y = drawMontosRow(doc, y, p.total, p.a_cuenta, p.garantia_monto);
+  if (p.medio_pago) {
+    const Wp = doc.internal.pageSize.getWidth();
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`MEDIO DE PAGO: ${p.medio_pago}`, Wp - 12, y + 4, { align: "right" });
+    y += 5;
+  }
   y += 3;
   y = drawFechasRow(doc, y, p.actividad, p.fecha_recoge, p.fecha_devuelve);
   y += 4;

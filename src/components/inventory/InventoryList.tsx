@@ -343,9 +343,14 @@ export default function InventoryList() {
           </div>
         </div>
         {canWrite && (
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setSyncDriveOpen(true)}>
+              <Cloud className="mr-2 h-4 w-4" /> Sincronizar Drive
+            </Button>
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
+            </Button>
+          </div>
         )}
       </div>
 

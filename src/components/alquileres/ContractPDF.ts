@@ -621,6 +621,7 @@ export interface ContractData {
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;
+  medio_pago?: string|null;
   fecha: Date;
   sku: string;
   nombre_disfraz: string;

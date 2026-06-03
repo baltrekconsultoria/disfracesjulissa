@@ -376,6 +376,39 @@ export type Database = {
           },
         ]
       }
+      drive_folders_default: {
+        Row: {
+          activo: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string | null
+          orden: number
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          orden?: number
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          orden?: number
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
       drive_sync_jobs: {
         Row: {
           created_at: string

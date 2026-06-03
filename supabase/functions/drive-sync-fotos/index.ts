@@ -1,5 +1,8 @@
 // Edge function: sincroniza fotos desde carpetas de Google Drive a disfraz_fotos.
 // Procesa por lotes pequeños y reanudables para no exceder el límite de CPU del runtime.
+// Matching: exacto por SKU > nombre normalizado exacto > fuzzy con score.
+//   - score alto + único top => match automático
+//   - score medio => va a review_items para que el usuario confirme manualmente
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -9,13 +12,16 @@ const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
 const GOOGLE_DRIVE_API_KEY = Deno.env.get("GOOGLE_DRIVE_API_KEY");
 const DRIVE_GATEWAY = "https://connector-gateway.lovable.dev/google_drive/drive/v3";
 
-// Tamaño de lote y concurrencia conservadores para mantenernos por debajo
-// del límite de CPU de cada invocación del edge function.
 const BATCH_SIZE = 20;
 const CONCURRENCY = 3;
+const AUTO_MATCH_MIN_SCORE = 0.85;
+const REVIEW_MIN_SCORE = 0.50;
+const MAX_CANDIDATES = 5;
 
 type DriveFile = { id: string; name: string; mimeType: string };
 type PendingFile = { id: string; name: string; disfrazId: string; sku: string };
+type Candidate = { disfrazId: string; sku: string; nombre: string; score: number };
+type ReviewItem = { fileId: string; fileName: string; candidates: Candidate[] };
 
 function extractFolderId(url: string): string | null {
   const u = url.trim();
@@ -34,6 +40,57 @@ function normalize(s: string): string {
 function stripExt(name: string): string {
   const i = name.lastIndexOf(".");
   return i > 0 ? name.slice(0, i) : name;
+}
+
+// Normalización fuerte para fuzzy: minúsculas, sin tildes, sin paréntesis ni
+// puntuación, sin sufijos numéricos sueltos (ej. "1, 2 y 3", "(1)"), espacios colapsados.
+function normalizeStrong(s: string): string {
+  let x = stripExt(s).toLowerCase();
+  x = x.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  x = x.replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " ");
+  x = x.replace(/[\s,]+(\d+\s*(,\s*\d+\s*)*(y\s*\d+)?)\s*$/i, " ");
+  x = x.replace(/[._\-,;:!¡¿?"'`/\\|]+/g, " ");
+  x = x.replace(/\s+/g, " ").trim();
+  return x;
+}
+
+const SIZE_TOKENS = new Set([
+  "xs","s","m","l","xl","xxl",
+  "0","2","4","6","8","10","12","14","16","18",
+]);
+const STOP_TOKENS = new Set([
+  "talla","de","del","la","el","con","sin","y","o","para","en","un","una",
+  "the","of",
+]);
+
+function tokenize(normalized: string): string[] {
+  return normalized.split(" ").filter((t) => t && !STOP_TOKENS.has(t));
+}
+
+function sizeTokensIn(tokens: string[]): Set<string> {
+  return new Set(tokens.filter((t) => SIZE_TOKENS.has(t)));
+}
+
+function scoreMatch(
+  fileNorm: string, fileToks: string[], fileSizes: Set<string>,
+  disfrazNorm: string, disfrazToks: string[], disfrazSizes: Set<string>,
+): number {
+  if (!fileToks.length || !disfrazToks.length) return 0;
+  const a = new Set(fileToks);
+  const b = new Set(disfrazToks);
+  let inter = 0;
+  for (const t of a) if (b.has(t)) inter++;
+  const union = a.size + b.size - inter;
+  let score = union > 0 ? inter / union : 0;
+  if (fileSizes.size && disfrazSizes.size) {
+    let sizeMatch = false;
+    for (const s of fileSizes) if (disfrazSizes.has(s)) { sizeMatch = true; break; }
+    if (sizeMatch) score += 0.10;
+    else score -= 0.15;
+  }
+  if (disfrazNorm.length >= 4 && fileNorm.includes(disfrazNorm)) score += 0.10;
+  else if (fileNorm.length >= 4 && disfrazNorm.includes(fileNorm)) score += 0.05;
+  return Math.max(0, Math.min(1, score));
 }
 
 function extToContentType(name: string): { ext: string; ct: string } {
@@ -89,10 +146,106 @@ async function downloadFile(fileId: string): Promise<Uint8Array> {
 
 type Resolved = {
   file: DriveFile;
-  status: "match" | "ambiguous" | "has_photo" | "not_found";
+  status: "match" | "ambiguous" | "has_photo" | "needs_review" | "not_found";
   disfrazId?: string;
   sku?: string;
+  candidates?: Candidate[];
 };
+
+type DisfrazIdx = {
+  id: string; sku: string; nombre: string; talla: string | null;
+  norm: string; toks: string[]; sizes: Set<string>;
+};
+
+async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
+  const { data: disfraces, error: dErr } = await admin
+    .from("disfraces")
+    .select("id, sku, nombre, talla, activo")
+    .eq("activo", true);
+  if (dErr) throw dErr;
+
+  const byName = new Map<string, { id: string; sku: string }[]>();
+  const bySku = new Map<string, { id: string; sku: string }>();
+  const all: DisfrazIdx[] = [];
+  for (const d of (disfraces ?? []) as any[]) {
+    const nombreUpper = normalize(d.nombre ?? "");
+    if (nombreUpper) {
+      const arr = byName.get(nombreUpper) ?? [];
+      arr.push({ id: d.id, sku: d.sku });
+      byName.set(nombreUpper, arr);
+    }
+    if (d.sku) bySku.set(d.sku.toUpperCase(), { id: d.id, sku: d.sku });
+    const fullText = `${d.nombre ?? ""} ${d.talla ?? ""}`;
+    const norm = normalizeStrong(fullText);
+    const toks = tokenize(norm);
+    all.push({
+      id: d.id, sku: d.sku, nombre: d.nombre, talla: d.talla,
+      norm, toks, sizes: sizeTokensIn(toks),
+    });
+  }
+
+  const { data: fotos } = await admin.from("disfraz_fotos").select("disfraz_id");
+  const hasPhoto = new Set<string>(((fotos ?? []) as any[]).map((f) => f.disfraz_id));
+
+  return { all, byName, bySku, hasPhoto };
+}
+
+function resolveOne(
+  f: DriveFile,
+  idx: { all: DisfrazIdx[]; byName: Map<string, { id: string; sku: string }[]>; bySku: Map<string, { id: string; sku: string }>; hasPhoto: Set<string> },
+): Resolved {
+  const raw = stripExt(f.name);
+
+  const skuMatch = raw.match(/\[(DJ-\d{4,6})\]/i);
+  if (skuMatch) {
+    const hit = idx.bySku.get(skuMatch[1].toUpperCase());
+    if (!hit) return { file: f, status: "not_found" };
+    if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+  }
+  const skuOnly = raw.toUpperCase().match(/^DJ-\d{4,6}$/);
+  if (skuOnly) {
+    const hit = idx.bySku.get(skuOnly[0]);
+    if (!hit) return { file: f, status: "not_found" };
+    if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+  }
+
+  const cleaned = normalize(raw.replace(/\[.*?\]/g, ""));
+  const exactHits = idx.byName.get(cleaned) ?? [];
+  if (exactHits.length === 1) {
+    const hit = exactHits[0];
+    if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
+  }
+
+  const fileNorm = normalizeStrong(raw);
+  const fileToks = tokenize(fileNorm);
+  if (fileToks.length === 0) return { file: f, status: "not_found" };
+  const fileSizes = sizeTokensIn(fileToks);
+
+  const scored: Candidate[] = [];
+  for (const d of idx.all) {
+    const s = scoreMatch(fileNorm, fileToks, fileSizes, d.norm, d.toks, d.sizes);
+    if (s >= REVIEW_MIN_SCORE) {
+      scored.push({ disfrazId: d.id, sku: d.sku, nombre: d.nombre, score: Math.round(s * 100) / 100 });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  if (scored.length === 0) return { file: f, status: "not_found" };
+
+  const top = scored[0];
+  const second = scored[1];
+  if (top.score >= AUTO_MATCH_MIN_SCORE && (!second || top.score - second.score >= 0.15)) {
+    if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku };
+  }
+
+  const usable = scored.filter((c) => !idx.hasPhoto.has(c.disfrazId)).slice(0, MAX_CANDIDATES);
+  if (usable.length === 0) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
+  return { file: f, status: "needs_review", candidates: usable };
+}
 
 async function analyzeFolders(
   admin: ReturnType<typeof createClient>,
@@ -104,61 +257,16 @@ async function analyzeFolders(
     const files = await listFolderImages(fid);
     allFiles.push(...files);
   }
-
-  const { data: disfraces, error: dErr } = await admin
-    .from("disfraces")
-    .select("id, sku, nombre, activo")
-    .eq("activo", true);
-  if (dErr) throw dErr;
-
-  const byName = new Map<string, { id: string; sku: string }[]>();
-  const bySku = new Map<string, { id: string; sku: string }>();
-  for (const d of (disfraces ?? []) as any[]) {
-    const key = normalize(d.nombre ?? "");
-    if (key) {
-      const arr = byName.get(key) ?? [];
-      arr.push({ id: d.id, sku: d.sku });
-      byName.set(key, arr);
-    }
-    if (d.sku) bySku.set(d.sku.toUpperCase(), { id: d.id, sku: d.sku });
-  }
-
-  const { data: fotos } = await admin.from("disfraz_fotos").select("disfraz_id");
-  const hasPhoto = new Set<string>(((fotos ?? []) as any[]).map((f) => f.disfraz_id));
-
-  const resolved: Resolved[] = allFiles.map((f) => {
-    const raw = stripExt(f.name);
-    const skuMatch = raw.match(/\[(DJ-\d{4,6})\]/i);
-    if (skuMatch) {
-      const hit = bySku.get(skuMatch[1].toUpperCase());
-      if (!hit) return { file: f, status: "not_found" };
-      if (hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-      return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
-    }
-    const skuOnly = raw.toUpperCase().match(/^DJ-\d{4,6}$/);
-    if (skuOnly) {
-      const hit = bySku.get(skuOnly[0]);
-      if (!hit) return { file: f, status: "not_found" };
-      if (hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-      return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
-    }
-    const cleaned = normalize(raw.replace(/\[.*?\]/g, ""));
-    const hits = byName.get(cleaned) ?? [];
-    if (hits.length === 0) return { file: f, status: "not_found" };
-    if (hits.length > 1) return { file: f, status: "ambiguous" };
-    const hit = hits[0];
-    if (hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku };
-  });
-
+  const idx = await loadDisfracesIndex(admin);
+  const resolved = allFiles.map((f) => resolveOne(f, idx));
   const summary = {
     total: resolved.length,
     to_import: resolved.filter((r) => r.status === "match").length,
+    needs_review: resolved.filter((r) => r.status === "needs_review").length,
     ambiguous: resolved.filter((r) => r.status === "ambiguous").length,
     has_photo: resolved.filter((r) => r.status === "has_photo").length,
     not_found: resolved.filter((r) => r.status === "not_found").length,
   };
-
   return { resolved, summary };
 }
 
@@ -208,6 +316,33 @@ async function processBatch(
   return { matched, errors, log };
 }
 
+async function uploadSingle(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  file: { id: string; name: string; disfrazId: string; sku: string },
+) {
+  const bytes = await downloadFile(file.id);
+  const { ext, ct } = extToContentType(file.name);
+  const path = `${file.sku}/drive-${file.id}.${ext}`;
+  const { error: upErr } = await admin.storage
+    .from("disfraz-fotos")
+    .upload(path, bytes, { contentType: ct, upsert: true });
+  if (upErr) throw upErr;
+  const { data: pub } = admin.storage.from("disfraz-fotos").getPublicUrl(path);
+  const { error: insErr } = await admin.from("disfraz_fotos").insert({
+    disfraz_id: file.disfrazId,
+    url: pub.publicUrl,
+    storage_path: path,
+    orden: 0,
+    es_principal: true,
+    origen: "drive",
+    drive_file_id: file.id,
+    size_bytes: bytes.byteLength,
+    uploaded_by: userId,
+  });
+  if (insErr) throw insErr;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -238,11 +373,10 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const action: "analyze" | "import" | "import_next" = body.action;
+    const action: string = body.action;
     const folderUrls: string[] = body.folderUrls ?? [];
     const jobId: string | undefined = body.jobId;
 
-    // ============= ANALYZE =============
     if (action === "analyze") {
       if (!folderUrls.length) {
         return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -253,26 +387,26 @@ Deno.serve(async (req) => {
           ok: true,
           summary,
           preview: resolved.slice(0, 50).map((r) => ({ name: r.file.name, status: r.status, sku: r.sku })),
-          not_found_sample: resolved.filter((r) => r.status === "not_found").slice(0, 200).map((r) => r.file.name),
+          not_found_sample: resolved.filter((r) => r.status === "not_found").slice(0, 500).map((r) => r.file.name),
           ambiguous_sample: resolved.filter((r) => r.status === "ambiguous").slice(0, 200).map((r) => r.file.name),
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // ============= IMPORT (primer lote) =============
     if (action === "import") {
-      if (!jobId) {
-        return new Response(JSON.stringify({ error: "missing_job_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-      if (!folderUrls.length) {
-        return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
+      if (!jobId) return new Response(JSON.stringify({ error: "missing_job_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!folderUrls.length) return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
       const { resolved, summary } = await analyzeFolders(admin, folderUrls);
       const pending: PendingFile[] = resolved
         .filter((r) => r.status === "match")
         .map((r) => ({ id: r.file.id, name: r.file.name, disfrazId: r.disfrazId!, sku: r.sku! }));
+      const reviewItems: ReviewItem[] = resolved
+        .filter((r) => r.status === "needs_review")
+        .map((r) => ({ fileId: r.file.id, fileName: r.file.name, candidates: r.candidates! }));
+      const notFoundLog = resolved.filter((r) => r.status === "not_found")
+        .map((r) => ({ name: r.file.name, status: "not_found" as const }));
 
       await admin.from("drive_sync_jobs").update({
         status: pending.length === 0 ? "done" : "running",
@@ -284,39 +418,30 @@ Deno.serve(async (req) => {
         skipped_has_photo: summary.has_photo,
         not_found: summary.not_found,
         pending_files: pending,
-        log: [],
+        review_items: reviewItems,
+        log: notFoundLog.slice(0, 500),
         finished_at: pending.length === 0 ? new Date().toISOString() : null,
       }).eq("id", jobId);
 
       return new Response(JSON.stringify({
-        ok: true,
-        jobId,
-        summary,
+        ok: true, jobId, summary,
         to_import: pending.length,
+        needs_review: reviewItems.length,
         done: pending.length === 0,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // ============= IMPORT NEXT (siguiente lote) =============
     if (action === "import_next") {
-      if (!jobId) {
-        return new Response(JSON.stringify({ error: "missing_job_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
+      if (!jobId) return new Response(JSON.stringify({ error: "missing_job_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
       const { data: job, error: jErr } = await admin
-        .from("drive_sync_jobs")
-        .select("*")
-        .eq("id", jobId)
-        .maybeSingle();
-      if (jErr || !job) {
-        return new Response(JSON.stringify({ error: "job_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
+        .from("drive_sync_jobs").select("*").eq("id", jobId).maybeSingle();
+      if (jErr || !job) return new Response(JSON.stringify({ error: "job_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
       const pending: PendingFile[] = Array.isArray(job.pending_files) ? job.pending_files as PendingFile[] : [];
       if (pending.length === 0) {
         await admin.from("drive_sync_jobs").update({
-          status: "done",
-          finished_at: new Date().toISOString(),
+          status: "done", finished_at: new Date().toISOString(),
         }).eq("id", jobId);
         return new Response(JSON.stringify({ ok: true, done: true, remaining: 0 }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -325,14 +450,13 @@ Deno.serve(async (req) => {
 
       const batch = pending.slice(0, BATCH_SIZE);
       const rest = pending.slice(batch.length);
-
       const { matched, errors, log } = await processBatch(admin, user.id, batch);
 
       const newProcessed = (job.processed ?? 0) + batch.length;
       const newMatched = (job.matched ?? 0) + matched;
       const newErrors = (job.errors ?? 0) + errors;
       const prevLog: any[] = Array.isArray(job.log) ? job.log : [];
-      const newLog = prevLog.concat(log).slice(-200);
+      const newLog = prevLog.concat(log).slice(-500);
       const done = rest.length === 0;
 
       await admin.from("drive_sync_jobs").update({
@@ -346,13 +470,84 @@ Deno.serve(async (req) => {
       }).eq("id", jobId);
 
       return new Response(JSON.stringify({
-        ok: true,
-        done,
-        remaining: rest.length,
-        batch_processed: batch.length,
-        batch_matched: matched,
-        batch_errors: errors,
+        ok: true, done, remaining: rest.length,
+        batch_processed: batch.length, batch_matched: matched, batch_errors: errors,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "resolve_review") {
+      const fileId: string = body.fileId;
+      const disfrazId: string = body.disfrazId;
+      if (!jobId || !fileId || !disfrazId) {
+        return new Response(JSON.stringify({ error: "missing_params" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: job } = await admin.from("drive_sync_jobs").select("*").eq("id", jobId).maybeSingle();
+      if (!job) return new Response(JSON.stringify({ error: "job_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const reviewItems: ReviewItem[] = Array.isArray(job.review_items) ? job.review_items as ReviewItem[] : [];
+      const item = reviewItems.find((r) => r.fileId === fileId);
+      if (!item) return new Response(JSON.stringify({ error: "review_item_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const cand = item.candidates.find((c) => c.disfrazId === disfrazId);
+      if (!cand) return new Response(JSON.stringify({ error: "candidate_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      try {
+        await uploadSingle(admin, user.id, { id: fileId, name: item.fileName, disfrazId, sku: cand.sku });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: "upload_failed", message: String(e?.message ?? e) }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const newReview = reviewItems.filter((r) => r.fileId !== fileId);
+      await admin.from("drive_sync_jobs").update({
+        review_items: newReview,
+        matched: (job.matched ?? 0) + 1,
+      }).eq("id", jobId);
+
+      return new Response(JSON.stringify({ ok: true, remaining_review: newReview.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "discard_review") {
+      const fileId: string = body.fileId;
+      if (!jobId || !fileId) {
+        return new Response(JSON.stringify({ error: "missing_params" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: job } = await admin.from("drive_sync_jobs").select("review_items").eq("id", jobId).maybeSingle();
+      if (!job) return new Response(JSON.stringify({ error: "job_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const reviewItems: ReviewItem[] = Array.isArray(job.review_items) ? job.review_items as ReviewItem[] : [];
+      const newReview = reviewItems.filter((r) => r.fileId !== fileId);
+      await admin.from("drive_sync_jobs").update({ review_items: newReview }).eq("id", jobId);
+      return new Response(JSON.stringify({ ok: true, remaining_review: newReview.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "rescan_not_found") {
+      if (!jobId) return new Response(JSON.stringify({ error: "missing_job_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: job } = await admin.from("drive_sync_jobs").select("folder_urls").eq("id", jobId).maybeSingle();
+      if (!job) return new Response(JSON.stringify({ error: "job_not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const urls: string[] = (job.folder_urls as any) ?? [];
+      if (!urls.length) return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const { resolved, summary } = await analyzeFolders(admin, urls);
+      const reviewItems: ReviewItem[] = resolved
+        .filter((r) => r.status === "needs_review")
+        .map((r) => ({ fileId: r.file.id, fileName: r.file.name, candidates: r.candidates! }));
+      const notFoundLog = resolved.filter((r) => r.status === "not_found")
+        .map((r) => ({ name: r.file.name, status: "not_found" as const }));
+
+      await admin.from("drive_sync_jobs").update({
+        review_items: reviewItems,
+        not_found: summary.not_found,
+        skipped_has_photo: summary.has_photo,
+        skipped_ambiguous: summary.ambiguous,
+        log: notFoundLog.slice(0, 500),
+      }).eq("id", jobId);
+
+      return new Response(JSON.stringify({ ok: true, summary, needs_review: reviewItems.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     return new Response(JSON.stringify({ error: "invalid_action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });

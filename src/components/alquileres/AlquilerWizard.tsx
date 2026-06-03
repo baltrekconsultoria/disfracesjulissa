@@ -125,6 +125,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
+      medio_pago: (alquiler as any).medio_pago ?? "",
       garantia_tipos: (alquiler.garantia_tipo ?? "")
         .split(/[,;\/]/)
         .map((s) => s.trim().toLowerCase())

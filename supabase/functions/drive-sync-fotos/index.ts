@@ -318,7 +318,7 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
   const sameModel = topDisfraces.every((d) => d.norm === topDisfraces[0].norm);
 
   // Regla A: empates por réplicas del mismo modelo con score alto → auto-match a todas las sin foto
-  if (sameModel && top.score >= AUTO_MATCH_MIN_SCORE) {
+  if (sameModel && top.score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
     const unphoto = pickUnphotographed(
       topTied.map((c) => ({ id: c.disfrazId, sku: c.sku })),
       idx,

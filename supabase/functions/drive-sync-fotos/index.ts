@@ -181,6 +181,9 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
   // byName ahora usa normalizeStrong + incluye talla, para que el lookup directo
   // tolere tildes, paréntesis y puntuación.
   const byName = new Map<string, { id: string; sku: string }[]>();
+  // byNombreOnly: agrupa por nombre normalizado SIN talla — permite que un archivo
+  // "Shera.png" se asigne a todas las réplicas SHERA sin importar su talla.
+  const byNombreOnly = new Map<string, { id: string; sku: string }[]>();
   const bySku = new Map<string, { id: string; sku: string }>();
   const all: DisfrazIdx[] = [];
   for (const d of (disfraces ?? []) as any[]) {
@@ -189,6 +192,12 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
       const arr = byName.get(key) ?? [];
       arr.push({ id: d.id, sku: d.sku });
       byName.set(key, arr);
+    }
+    const nameKey = normalizeStrong(d.nombre ?? "");
+    if (nameKey) {
+      const arr = byNombreOnly.get(nameKey) ?? [];
+      arr.push({ id: d.id, sku: d.sku });
+      byNombreOnly.set(nameKey, arr);
     }
     if (d.sku) bySku.set(d.sku.toUpperCase(), { id: d.id, sku: d.sku });
     const norm = key;
@@ -211,8 +220,9 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
     byModel.set(k, arr);
   }
 
-  return { all, byName, bySku, hasPhoto, byModel };
+  return { all, byName, byNombreOnly, bySku, hasPhoto, byModel };
 }
+
 
 type Idx = Awaited<ReturnType<typeof loadDisfracesIndex>>;
 

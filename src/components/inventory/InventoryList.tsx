@@ -2,8 +2,9 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
-  AlertTriangle, ImageIcon,
+  AlertTriangle, ImageIcon, Cloud,
 } from "lucide-react";
+import SyncDriveDialog from "./SyncDriveDialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,7 @@ export default function InventoryList() {
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [syncDriveOpen, setSyncDriveOpen] = useState(false);
 
   // === SCANNER ARCHITECTURE ===
   // The scanner input uses an UNCONTROLLED input + ref buffer.
@@ -341,9 +343,14 @@ export default function InventoryList() {
           </div>
         </div>
         {canWrite && (
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setSyncDriveOpen(true)}>
+              <Cloud className="mr-2 h-4 w-4" /> Sincronizar Drive
+            </Button>
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
+            </Button>
+          </div>
         )}
       </div>
 
@@ -665,6 +672,7 @@ export default function InventoryList() {
           setDetailLoading(false);
         }}
       />
+      <SyncDriveDialog open={syncDriveOpen} onClose={() => setSyncDriveOpen(false)} />
     </div>
   );
 }

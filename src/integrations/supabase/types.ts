@@ -376,6 +376,63 @@ export type Database = {
           },
         ]
       }
+      drive_sync_jobs: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          errors: number
+          finished_at: string | null
+          folder_urls: string[]
+          id: string
+          log: Json
+          matched: number
+          not_found: number
+          processed: number
+          skipped_ambiguous: number
+          skipped_has_photo: number
+          status: string
+          total: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          errors?: number
+          finished_at?: string | null
+          folder_urls?: string[]
+          id?: string
+          log?: Json
+          matched?: number
+          not_found?: number
+          processed?: number
+          skipped_ambiguous?: number
+          skipped_has_photo?: number
+          status?: string
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          errors?: number
+          finished_at?: string | null
+          folder_urls?: string[]
+          id?: string
+          log?: Json
+          matched?: number
+          not_found?: number
+          processed?: number
+          skipped_ambiguous?: number
+          skipped_has_photo?: number
+          status?: string
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       movimientos: {
         Row: {
           created_at: string

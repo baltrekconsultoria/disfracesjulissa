@@ -65,10 +65,14 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     fecha_devuelve: "",
     total: "",
     a_cuenta: "",
+    medio_pago: "",
     garantia_tipos: [] as string[],
     garantia_monto: "",
     notas: "",
   });
+
+  const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
+
 
   const GARANTIA_LABEL: Record<string, string> = {
     dni: "DNI",

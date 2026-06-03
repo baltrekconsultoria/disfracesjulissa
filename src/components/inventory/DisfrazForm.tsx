@@ -542,6 +542,19 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                           ))}
                         </div>
                       )}
+                      <SubcategoriaSuggestions
+                        nombre={form.nombre}
+                        categoria={form.categoria}
+                        seleccionadas={form.subcategorias}
+                        catalog={subOptions}
+                        onAdd={(v) => {
+                          sugeridasMostradas.current.add(v);
+                          if (!form.subcategorias.includes(v)) {
+                            set("subcategorias", [...form.subcategorias, v]);
+                          }
+                        }}
+                        onShown={(vals) => vals.forEach((v) => sugeridasMostradas.current.add(v))}
+                      />
                     </div>
                   </div>
                 );

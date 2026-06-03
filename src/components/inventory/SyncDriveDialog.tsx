@@ -1,14 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { useDriveFolders, type DriveFolder } from "@/hooks/useDriveFolders";
 
 interface Props {
   open: boolean;
@@ -38,20 +41,26 @@ type Job = {
 
 export default function SyncDriveDialog({ open, onClose }: Props) {
   const qc = useQueryClient();
-  const [folderUrlsText, setFolderUrlsText] = useState("");
+  const { isAdmin } = useAuth();
+  const { data: defaultFolders = [], create, update, remove } = useDriveFolders();
+  const [extraUrlsText, setExtraUrlsText] = useState("");
+  const [excludedDefaults, setExcludedDefaults] = useState<Set<string>>(new Set());
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [starting, setStarting] = useState(false);
+  const [manageMode, setManageMode] = useState(false);
+  const [newUrl, setNewUrl] = useState("");
+  const [newLabel, setNewLabel] = useState("");
 
   useEffect(() => {
     if (!open) {
-      setFolderUrlsText(""); setAnalysis(null); setJobId(null); setJob(null);
+      setExtraUrlsText(""); setAnalysis(null); setJobId(null); setJob(null);
+      setExcludedDefaults(new Set()); setManageMode(false); setNewUrl(""); setNewLabel("");
     }
   }, [open]);
 
-  // Polling del job
   useEffect(() => {
     if (!jobId) return;
     let alive = true;
@@ -73,13 +82,24 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     return () => { alive = false; };
   }, [jobId, qc]);
 
-  const parseUrls = () =>
-    folderUrlsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const activeDefaults = useMemo(
+    () => defaultFolders.filter((f) => f.activo),
+    [defaultFolders]
+  );
+
+  const parseUrls = () => {
+    const fromDefaults = activeDefaults
+      .filter((f) => !excludedDefaults.has(f.id))
+      .map((f) => f.url.trim())
+      .filter(Boolean);
+    const fromExtra = extraUrlsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    return Array.from(new Set([...fromDefaults, ...fromExtra]));
+  };
 
   async function handleAnalyze() {
     const urls = parseUrls();
     if (!urls.length) {
-      toast.error("Pega al menos un enlace de carpeta de Drive");
+      toast.error("No hay enlaces para analizar");
       return;
     }
     setAnalyzing(true);
@@ -118,7 +138,6 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       if (jErr) throw jErr;
       const id = jobRow.id;
       setJobId(id);
-      // Primer lote: el edge function prepara la cola y queda en estado "running"
       const { data, error } = await supabase.functions.invoke("drive-sync-fotos", {
         body: { action: "import", folderUrls: urls, jobId: id },
       });
@@ -126,7 +145,6 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
       if (data?.error) throw new Error(data.message || data.error);
       toast.success("Importación iniciada");
 
-      // Procesar lotes restantes uno por uno hasta terminar
       let done = data?.done === true;
       while (!done) {
         const { data: nextData, error: nextErr } = await supabase.functions.invoke("drive-sync-fotos", {
@@ -160,34 +178,131 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
     URL.revokeObjectURL(url);
   }
 
+  async function handleAddFolder() {
+    const u = newUrl.trim();
+    if (!u) { toast.error("Pega un enlace"); return; }
+    try {
+      await create.mutateAsync({ url: u, label: newLabel.trim() || null });
+      setNewUrl(""); setNewLabel("");
+      toast.success("Carpeta agregada");
+    } catch (e: any) {
+      toast.error(e.message || "No se pudo agregar");
+    }
+  }
+
   const isRunning = job && job.status === "running";
   const isDone = job && (job.status === "done" || job.status === "failed");
   const progressPct = job && job.total > 0 ? Math.round((job.processed / Math.max(1, analysis?.summary.to_import ?? job.total)) * 100) : 0;
+  const totalSelectedUrls = parseUrls().length;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Cloud className="h-5 w-5 text-primary" /> Sincronizar fotos desde Google Drive
+            {manageMode && (
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setManageMode(false)}>
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            )}
+            <Cloud className="h-5 w-5 text-primary" />
+            {manageMode ? "Gestionar carpetas predeterminadas" : "Sincronizar fotos desde Google Drive"}
           </DialogTitle>
           <DialogDescription>
-            Pega uno o varios enlaces de carpetas de Drive (uno por línea). Las imágenes se asignarán al disfraz cuyo
-            <span className="font-medium"> nombre exacto</span> coincida con el nombre del archivo (sin extensión).
-            Solo se importa si el disfraz aún no tiene foto.
+            {manageMode
+              ? "Estas carpetas se cargan automáticamente cada vez que sincronizas."
+              : "Las imágenes se asignarán al disfraz cuyo nombre exacto coincida con el nombre del archivo (sin extensión). Solo se importa si el disfraz aún no tiene foto."}
           </DialogDescription>
         </DialogHeader>
 
-        {!jobId && (
+        {manageMode && (
           <div className="space-y-4">
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+              <Label className="text-xs">Agregar nueva carpeta</Label>
+              <Input
+                placeholder="https://drive.google.com/drive/folders/..."
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                className="font-mono text-xs"
+              />
+              <Input
+                placeholder="Etiqueta (opcional) — ej. Almacén Breña"
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
+              />
+              <Button size="sm" onClick={handleAddFolder} disabled={create.isPending} className="w-full">
+                {create.isPending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-2 h-3.5 w-3.5" />}
+                Agregar
+              </Button>
+            </div>
+            <div className="space-y-2">
+              {defaultFolders.length === 0 && (
+                <p className="text-xs text-muted-foreground text-center py-4">Sin carpetas predeterminadas.</p>
+              )}
+              {defaultFolders.map((f) => (
+                <FolderRow
+                  key={f.id}
+                  folder={f}
+                  onToggle={(activo) => update.mutate({ id: f.id, patch: { activo } })}
+                  onDelete={() => {
+                    if (confirm("¿Eliminar esta carpeta predeterminada?")) remove.mutate(f.id);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!manageMode && !jobId && (
+          <div className="space-y-4">
+            {activeDefaults.length > 0 && (
+              <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">Carpetas predeterminadas ({activeDefaults.length})</Label>
+                  {isAdmin && (
+                    <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setManageMode(true)}>
+                      <Settings className="mr-1 h-3 w-3" /> Gestionar
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  {activeDefaults.map((f) => (
+                    <label key={f.id} className="flex items-start gap-2 text-xs cursor-pointer hover:bg-muted/40 rounded p-1">
+                      <Checkbox
+                        checked={!excludedDefaults.has(f.id)}
+                        onCheckedChange={(c) => {
+                          setExcludedDefaults((prev) => {
+                            const next = new Set(prev);
+                            if (c) next.delete(f.id); else next.add(f.id);
+                            return next;
+                          });
+                        }}
+                        className="mt-0.5"
+                      />
+                      <div className="flex-1 min-w-0">
+                        {f.label && <div className="font-medium truncate">{f.label}</div>}
+                        <div className="font-mono text-[10px] text-muted-foreground truncate">{f.url}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeDefaults.length === 0 && isAdmin && (
+              <Button variant="outline" size="sm" onClick={() => setManageMode(true)} className="w-full">
+                <Plus className="mr-2 h-3.5 w-3.5" /> Configurar carpetas predeterminadas
+              </Button>
+            )}
+
             <div>
-              <Label htmlFor="urls">Enlaces de carpeta</Label>
+              <Label htmlFor="urls" className="text-xs">Enlaces adicionales (opcional)</Label>
               <Textarea
                 id="urls"
-                value={folderUrlsText}
-                onChange={(e) => setFolderUrlsText(e.target.value)}
-                placeholder={"https://drive.google.com/drive/folders/XXXXXXXX\nhttps://drive.google.com/drive/folders/YYYYYYYY"}
-                rows={4}
+                value={extraUrlsText}
+                onChange={(e) => setExtraUrlsText(e.target.value)}
+                placeholder={"https://drive.google.com/drive/folders/XXXXXXXX"}
+                rows={3}
                 className="font-mono text-xs"
                 disabled={analyzing}
               />
@@ -216,7 +331,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
           </div>
         )}
 
-        {jobId && job && (
+        {!manageMode && jobId && job && (
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
@@ -254,13 +369,15 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
         )}
 
         <DialogFooter>
-          {!jobId && (
+          {manageMode ? (
+            <Button onClick={() => setManageMode(false)}>Listo</Button>
+          ) : !jobId ? (
             <>
               <Button variant="outline" onClick={onClose} disabled={analyzing}>Cancelar</Button>
               {!analysis && (
-                <Button onClick={handleAnalyze} disabled={analyzing || !folderUrlsText.trim()}>
+                <Button onClick={handleAnalyze} disabled={analyzing || totalSelectedUrls === 0}>
                   {analyzing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Analizar carpeta
+                  Analizar {totalSelectedUrls > 0 ? `(${totalSelectedUrls})` : ""}
                 </Button>
               )}
               {analysis && (
@@ -276,8 +393,7 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
                 </>
               )}
             </>
-          )}
-          {jobId && (
+          ) : (
             <Button onClick={onClose} variant={isDone ? "default" : "outline"}>
               {isDone ? "Cerrar" : "Cerrar (continúa en segundo plano)"}
             </Button>
@@ -285,6 +401,29 @@ export default function SyncDriveDialog({ open, onClose }: Props) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FolderRow({
+  folder,
+  onToggle,
+  onDelete,
+}: {
+  folder: DriveFolder;
+  onToggle: (activo: boolean) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 rounded border p-2">
+      <Checkbox checked={folder.activo} onCheckedChange={(c) => onToggle(!!c)} />
+      <div className="flex-1 min-w-0">
+        {folder.label && <div className="text-sm font-medium truncate">{folder.label}</div>}
+        <div className="font-mono text-[10px] text-muted-foreground truncate">{folder.url}</div>
+      </div>
+      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
+    </div>
   );
 }
 

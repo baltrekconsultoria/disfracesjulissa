@@ -43,19 +43,55 @@ const ESTADO_DISFRAZ_LABELS: Record<string, string> = {
   vencido: "Vencido",
 };
 
-// Search active rentals by SKU. If none found, also return latest closed rental + disfraz info.
-function useAlquilerActivoPorSKU(sku: string) {
+// Search active rentals by SKU or by client DNI.
+// If none found, also return latest closed rental + disfraz info.
+function useAlquilerActivoPorSKU(termino: string) {
   return useQuery({
-    queryKey: ["alquiler-activo-sku", sku],
-    enabled: sku.length >= 2,
+    queryKey: ["alquiler-activo-busqueda", termino],
+    enabled: termino.length >= 2,
     queryFn: async () => {
-      const { data: disfraces } = await supabase
+      // 1. Buscar disfraces por SKU
+      const { data: disfracesPorSku } = await supabase
         .from("disfraces")
         .select("id, sku, nombre, talla, categoria, estado_alquiler")
-        .ilike("sku", `%${sku}%`)
+        .ilike("sku", `%${termino}%`)
         .limit(10);
 
-      if (!disfraces || disfraces.length === 0) return { activos: [], inactivos: [] };
+      // 2. Buscar clientes por DNI (solo dígitos)
+      const esNumerico = /^\d+$/.test(termino);
+      let disfrazIdsPorCliente: string[] = [];
+      if (esNumerico) {
+        const { data: clientes } = await supabase
+          .from("clientes")
+          .select("id")
+          .ilike("dni", `%${termino}%`)
+          .limit(20);
+        const clienteIds = (clientes ?? []).map((c) => c.id);
+        if (clienteIds.length > 0) {
+          const { data: alqDeClientes } = await supabase
+            .from("alquileres")
+            .select("disfraz_id")
+            .in("cliente_id", clienteIds);
+          disfrazIdsPorCliente = Array.from(
+            new Set((alqDeClientes ?? []).map((a: any) => a.disfraz_id).filter(Boolean))
+          );
+        }
+      }
+
+      // 3. Cargar disfraces de clientes coincidentes (si no estaban ya)
+      const idsConocidos = new Set((disfracesPorSku ?? []).map((d) => d.id));
+      const idsFaltantes = disfrazIdsPorCliente.filter((id) => !idsConocidos.has(id));
+      let disfracesPorCliente: any[] = [];
+      if (idsFaltantes.length > 0) {
+        const { data: extra } = await supabase
+          .from("disfraces")
+          .select("id, sku, nombre, talla, categoria, estado_alquiler")
+          .in("id", idsFaltantes);
+        disfracesPorCliente = extra ?? [];
+      }
+
+      const disfraces = [...(disfracesPorSku ?? []), ...disfracesPorCliente];
+      if (disfraces.length === 0) return { activos: [], inactivos: [] };
 
       const ids = disfraces.map((d) => d.id);
 
@@ -181,11 +217,11 @@ export default function Recepcion() {
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
               <div>
-                <Label>Buscar por SKU o escanear QR</Label>
+                <Label>Buscar por SKU, DNI del cliente o escanear QR</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Escanee QR o ingrese SKU..."
+                    placeholder="Escanee QR, ingrese SKU o DNI del cliente..."
                     value={searchSKU}
                     autoFocus
                     onChange={(e) => {
@@ -375,7 +411,7 @@ export default function Recepcion() {
                 )}
 
                 {resultados && resultados.activos.length === 0 && resultados.inactivos.length === 0 && searchSKU.length >= 2 && (
-                  <p className="text-sm text-muted-foreground mt-2">No se encontró ningún disfraz con ese SKU.</p>
+                  <p className="text-sm text-muted-foreground mt-2">No se encontraron disfraces ni alquileres para ese SKU o DNI.</p>
                 )}
               </div>
             ) : (

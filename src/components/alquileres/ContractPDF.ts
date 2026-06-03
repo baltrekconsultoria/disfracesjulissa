@@ -247,14 +247,15 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
 
   roundedBox(doc, M, y, W - 2 * M, H);
 
-  // GARANTÍA tab (navy, top-right)
+  // DATOS DEL CLIENTE tab (navy, top-right)
+  const tabW = 70;
   setFill(doc, NAVY);
-  doc.rect(W - M - 56, y - 4, 56, 6, "F");
-  doc.triangle(W - M - 56, y - 4, W - M - 60, y - 4, W - M - 56, y + 2, "F");
+  doc.rect(W - M - tabW, y - 4, tabW, 6, "F");
+  doc.triangle(W - M - tabW, y - 4, W - M - tabW - 4, y - 4, W - M - tabW, y + 2, "F");
   setText(doc, [255, 255, 255]);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("GARANTÍA", W - M - 28, y, { align: "center" });
+  doc.text("DATOS DEL CLIENTE", W - M - tabW / 2, y, { align: "center" });
 
   const labelX = M + 4;
   let yy = y + 7;

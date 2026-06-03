@@ -7,12 +7,15 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft, RefreshCw, Check, X } from "lucide-react";
+import { Loader2, Cloud, Download, AlertTriangle, CheckCircle2, Settings, Trash2, Plus, ArrowLeft, RefreshCw, Check, X, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useDriveFolders, type DriveFolder } from "@/hooks/useDriveFolders";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
+
 
 interface Props {
   open: boolean;

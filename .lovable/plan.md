@@ -1,57 +1,93 @@
 ## Objetivo
 
-Lograr que archivos como `Shera.png`, `Batichica.png`, `Catrina.png` se sincronicen automáticamente cuando el nombre coincide exactamente con el `nombre` de uno o varios disfraces activos, sin obligar a que el archivo incluya la talla.
+Simplificar el diálogo "Sincronizar fotos Drive" del módulo Inventario: menos clics, nombres de botones claros, y mostrar la fecha de la última sincronización.
 
-## Cambios en `supabase/functions/drive-sync-fotos/index.ts`
+## Problemas actuales
 
-### 1. Nuevo índice por nombre (sin talla)
+1. Flujo de 2 pasos obligatorio: el usuario debe hacer clic en **Analizar**, esperar, leer un resumen y luego hacer clic en **Importar**. Para el caso común (carpetas predeterminadas, todo confiado al sistema) son demasiados clics.
+2. Nombres ambiguos en los botones:
+   - "Analizar" → no comunica que solo es una previsualización.
+   - "Importar" → suena destructivo.
+   - "Re-analizar" → confunde con "reintentar".
+   - "Reintentar coincidencias (re-escanear contra inventario actual)" → texto largo y técnico.
+3. No se muestra **cuándo fue la última sincronización exitosa**, así que el usuario no sabe si vale la pena volver a correrla.
+4. El texto de la descripción es largo y técnico.
 
-En `loadDisfracesIndex`, agregar un segundo mapa:
+## Cambios propuestos (solo `src/components/inventory/SyncDriveDialog.tsx`)
+
+### 1. Mostrar última sincronización
+
+Al abrir el diálogo, consultar la última fila de `drive_sync_jobs` con `status = 'done'` del usuario actual:
 
 ```text
-byNombreOnly: Map<normalizeStrong(nombre), DisfrazIdx[]>
+SELECT finished_at, matched, total
+FROM drive_sync_jobs
+WHERE status = 'done'
+ORDER BY finished_at DESC
+LIMIT 1
 ```
 
-Agrupa todos los disfraces que comparten el mismo nombre, sin importar la talla.
-
-### 2. Nueva regla de match (antes del fuzzy)
-
-En `resolveOne`, después del lookup exacto `byName` (con talla) y antes del fuzzy scoring:
+Renderizar en la parte superior del paso inicial:
 
 ```text
-Regla "Nombre exacto sin talla":
-- Si el archivo NO contiene ningún token de talla (XS, S, M, L, XL, número),
-  y normalizeStrong(filename) coincide exactamente con una clave de byNombreOnly:
-    -> auto-match a TODAS las réplicas sin foto de ese nombre
-    -> si hay varias tallas distintas, todas reciben la misma foto
-      (es el caso real: una sola foto del modelo aplica a todas sus tallas)
+Última sincronización: hace 2 horas — 142 fotos importadas
 ```
 
-Esto resuelve `Shera.png` → ambos `SHERA S` reciben la foto.
+Formato relativo ("hace X minutos / horas / días") con `date-fns` (ya está en el proyecto). Si nunca se sincronizó: "Aún no has sincronizado".
 
-### 3. Ajuste defensivo en Regla A (réplicas del mismo modelo)
+### 2. Acción primaria de un solo clic: "Sincronizar ahora"
 
-Bajar el umbral de la Regla A de `AUTO_MATCH_MIN_SCORE` (0.85) a `AUTO_MATCH_MIN_SCORE_UNIQUE` (0.70) cuando todos los empatados del top pertenecen al mismo modelo. Si son el mismo modelo, el empate por sí mismo es señal fuerte.
+Reemplazar el flujo Analizar → revisar → Importar por un botón único **"Sincronizar ahora"** que:
 
-### 4. Anti–falsos positivos
+1. Llama internamente a `analyze` (silencioso, con spinner).
+2. Si `to_import > 0` y `needs_review === 0` y `not_found === 0` → continúa directo a `import` sin pedir confirmación.
+3. Si hay `needs_review > 0` o `not_found > 0` → muestra el resumen + un botón **"Continuar e importar"** para que el usuario decida.
+4. Si `to_import === 0` y no hay nada que revisar → toast "Todo está al día" y cierra el flujo.
 
-La nueva regla solo dispara cuando:
-- El nombre del archivo (sin tildes/puntuación/extensión) coincide **carácter a carácter** con el nombre normalizado del disfraz.
-- El archivo no menciona explícitamente una talla distinta.
+Mantener un enlace secundario **"Solo analizar (vista previa)"** para usuarios que prefieren ver antes de importar — es el flujo actual conservado para casos especiales.
 
-Si el archivo dice `Shera M.png` y solo existen `SHERA S`, sigue la lógica fuzzy actual con penalización por talla — evita asignar mal.
+### 3. Renombrar botones a lenguaje claro
 
-## Impacto esperado
+| Antes | Después |
+|---|---|
+| `Analizar` | `Sincronizar ahora` (acción primaria) |
+| `Re-analizar` | `Volver a analizar` |
+| `Importar` | `Continuar e importar` (cuando hay revisión pendiente) |
+| `Reintentar coincidencias (re-escanear contra inventario actual)` | `Volver a buscar coincidencias` |
+| `Asignar` | `Confirmar` |
+| Botón `X` (sin tooltip) | `Descartar` (con tooltip "No subir esta foto") |
+| `Cerrar (continúa en segundo plano)` | `Cerrar (sigue en segundo plano)` |
 
-De los 53 archivos en "revisión manual", se espera que ~30–40 se resuelvan automáticamente (todos los casos tipo `Shera.png`, `Catrina.png`, `Maléfica.png` donde el nombre del archivo es solo el nombre del modelo). El resto seguirá yendo a revisión solo cuando haya ambigüedad real entre nombres distintos.
+### 4. Descripción del diálogo más corta
 
-## Verificación
+Reemplazar la descripción técnica por:
 
-1. Volver a correr **Inventario → Sincronizar fotos Drive → Analizar**.
-2. Confirmar que `Shera.png` aparece como auto‑match (no en revisión).
-3. Importar y validar que las 2 unidades `SHERA S` reciben la misma foto.
-4. Revisar el conteo final de `needs_review` (debería bajar significativamente).
+```text
+Importa fotos desde Google Drive y las asigna automáticamente
+a cada disfraz por nombre y talla.
+```
+
+### 5. Microcopy de los Stats
+
+Mantener los chips, pero los nombres ya son cortos. Solo cambiar:
+- `Auto-importar` → `Listas para subir`
+- `A revisar` → `Por confirmar`
+- `Sin match` → `No encontradas`
+
+## Lo que NO cambia
+
+- Lógica del edge function `drive-sync-fotos` (sin tocar backend).
+- Estructura de `drive_sync_jobs`, índices ni RLS.
+- Vista de gestión de carpetas predeterminadas.
+- Flujo de resolución manual (panel de revisión).
 
 ## Archivos afectados
 
-- `supabase/functions/drive-sync-fotos/index.ts` (única edición, sin migraciones ni cambios de UI).
+- `src/components/inventory/SyncDriveDialog.tsx` (única edición).
+
+## Verificación
+
+1. Abrir Inventario → Sincronizar fotos Drive: debe aparecer "Última sincronización: …".
+2. Clic en **Sincronizar ahora** con carpetas limpias → debe ir directo a importar sin pasos intermedios.
+3. Si hay archivos por revisar → debe mostrar el resumen y pedir confirmación con **Continuar e importar**.
+4. **Solo analizar** sigue mostrando el flujo de vista previa.

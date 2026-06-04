@@ -65,6 +65,11 @@ export default function Alquileres() {
           </div>
           <Button onClick={() => setWizardOpen(true)}>
             <Plus className="h-4 w-4 mr-2" /> Nuevo contrato
+            {hasDraft && (
+              <Badge variant="outline" className="ml-2 bg-warning/10 text-warning border-warning/30">
+                borrador
+              </Badge>
+            )}
           </Button>
         </div>
 

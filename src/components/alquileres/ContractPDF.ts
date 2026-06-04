@@ -853,3 +853,61 @@ export function generarProformaPDFFromAlquiler(
     });
   })();
 }
+
+/**
+ * PDF multi-disfraz: una página por disfraz, todas compartiendo el mismo numero_contrato.
+ * Mantiene 100% del layout existente — cada hoja es un contrato completo del disfraz N de M.
+ */
+export function generarContratoPDFFromAlquileres(
+  rows: AlquilerForPDF[],
+  extra?: { notas_traslado?: string|null }
+): void {
+  if (!rows.length) return;
+  if (rows.length === 1) {
+    generarContratoPDFFromAlquiler(rows[0], extra);
+    return;
+  }
+  void (async () => {
+    const bases = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
+    const [logo, jacket, whatsapp] = await Promise.all([
+      loadAsset(logoUrl),
+      loadAsset(jacketUrl),
+      loadAsset(whatsappUrl),
+    ]);
+    const qrs = await Promise.all(bases.map((b) => makeQRDataUrl(b.disfraz_id)));
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const numero = bases[0].numero_contrato;
+
+    bases.forEach((c, idx) => {
+      if (idx > 0) doc.addPage();
+      drawHeader(doc, "CONTRATO", `${numero}  (Disfraz ${idx + 1} de ${bases.length})`, logo, whatsapp);
+      let y = 42;
+      y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
+      y += 3;
+      y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrs[idx]);
+      y += 3;
+      y = drawDetallesBox(doc, y, c.piezas, jacket);
+      y += 3;
+      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto);
+      if (c.medio_pago) {
+        const W = doc.internal.pageSize.getWidth();
+        setText(doc, NAVY);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(`MEDIO DE PAGO: ${c.medio_pago}`, W - 12, y + 4, { align: "right" });
+        y += 5;
+      }
+      y += 3;
+      y = drawFechasRow(doc, y, c.actividad, c.fecha_recoge, c.fecha_devuelve);
+      y += 5;
+      y = drawCondiciones(doc, y);
+      drawFirmas(doc, Math.max(y + 4, 268), {
+        firmaClienteDataUrl: c.firma_cliente ?? null,
+        clienteDni: c.cliente.dni ?? null,
+        firmaClienteAt: c.firma_cliente_at ?? null,
+      });
+    });
+
+    doc.save(`Contrato-${numero}.pdf`);
+  })();
+}

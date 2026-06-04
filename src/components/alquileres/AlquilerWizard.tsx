@@ -78,6 +78,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     notas: "",
   });
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
+  const [totalEditadoManual, setTotalEditadoManual] = useState(false);
 
   // Compatibilidad: primer disfraz (en finalize es el único).
   const disfraz = disfraces[0] ?? null;
@@ -161,7 +162,21 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
       total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_monto: "", notas: "",
     });
+    setTotalEditadoManual(false);
   };
+
+  // Auto-suma de "total" en base a precio_alquiler de los disfraces seleccionados,
+  // mientras el usuario no haya editado el total manualmente.
+  useEffect(() => {
+    if (isFinalize || totalEditadoManual) return;
+    if (disfraces.length === 0) {
+      setForm((f) => (f.total === "" ? f : { ...f, total: "" }));
+      return;
+    }
+    const suma = disfraces.reduce((acc, d) => acc + (d.precio_alquiler ?? 0), 0);
+    const nuevo = suma > 0 ? String(suma) : "";
+    setForm((f) => (f.total === nuevo ? f : { ...f, total: nuevo }));
+  }, [disfraces, isFinalize, totalEditadoManual]);
 
   const userId = (profile as any)?.id ?? null;
 
@@ -235,7 +250,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
     else if (draft.disfraz) setDisfraces([draft.disfraz as DisfrazSel]);
     if (draft.cliente) setCliente(draft.cliente);
-    if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
+    if (draft.form) {
+      setForm((f) => ({ ...f, ...draft.form }));
+      // Si el draft trae total guardado, respetarlo y no recalcular auto.
+      if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
+    }
     if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
     setDraftMeta({ savedAt: draft.savedAt, hasPending: false });
   };
@@ -519,18 +538,84 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         {step === 1 && !isFinalize && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Selecciona un disfraz disponible. Tu almacén operativo es <b>{almacenOperativo?.nombre ?? "—"}</b>.
+              Escanea o busca disfraces. Puedes agregar varios al mismo contrato. Tu almacén operativo es <b>{almacenOperativo?.nombre ?? "—"}</b>.
             </p>
+
+            {disfraces.length > 0 && (
+              <div className="rounded-md border bg-muted/30">
+                <div className="flex items-center justify-between px-3 py-2 border-b">
+                  <span className="text-sm font-medium flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    {disfraces.length} disfraz{disfraces.length === 1 ? "" : "es"} en este contrato
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    Total ref: <b className="text-foreground">S/ {disfraces.reduce((a, d) => a + (d.precio_alquiler ?? 0), 0).toFixed(2)}</b>
+                  </span>
+                </div>
+                <ul className="max-h-48 overflow-y-auto divide-y">
+                  {disfraces.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-muted-foreground">{d.sku}</span>
+                          <span className="font-medium truncate">{d.nombre}</span>
+                          {d.talla && <Badge variant="outline" className="text-xs">Talla {d.talla}</Badge>}
+                          {d.requiere_traslado && (
+                            <Badge variant="outline" className="border-warning text-warning text-xs">Traslado</Badge>
+                          )}
+                        </div>
+                        {d.almacen_nombre && (
+                          <p className="text-xs text-muted-foreground truncate">{d.almacen_nombre}</p>
+                        )}
+                      </div>
+                      <span className="text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                        {d.precio_alquiler != null ? `S/ ${d.precio_alquiler.toFixed(2)}` : "—"}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 shrink-0"
+                        onClick={() => setDisfraces((prev) => prev.filter((x) => x.id !== d.id))}
+                        title="Quitar"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <DisfrazPicker
               almacenOperativoId={almacenOperativoId}
               onSelect={(d) => {
-                setDisfraces((prev) => (prev.some((x) => x.id === d.id) ? prev : [...prev, d]));
-                setForm((f) => (!f.total && d.precio_alquiler != null ? { ...f, total: String(d.precio_alquiler) } : f));
-                setStep(2);
+                setDisfraces((prev) => {
+                  if (prev.some((x) => x.id === d.id)) {
+                    toast.warning(`Ya está en el contrato: ${d.sku}`);
+                    return prev;
+                  }
+                  toast.success(`Agregado: ${d.sku} — ${d.nombre}`, { duration: 1500 });
+                  return [...prev, d];
+                });
               }}
             />
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-muted-foreground">
+                {disfraces.length === 0
+                  ? "Escanea o busca el primer disfraz para comenzar."
+                  : "Sigue escaneando o presiona Continuar cuando termines."}
+              </p>
+              <Button
+                onClick={() => setStep(2)}
+                disabled={disfraces.length === 0}
+              >
+                Continuar con cliente →
+              </Button>
+            </div>
           </div>
         )}
+
 
         {step === 2 && (
           <div className="space-y-3">
@@ -619,7 +704,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               </div>
               <div>
                 <Label>Total (S/)</Label>
-                <Input type="number" step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
+                <Input type="number" step="0.01" value={form.total} onChange={(e) => { setTotalEditadoManual(true); setForm({ ...form, total: e.target.value }); }} />
               </div>
               <div>
                 <Label>A cuenta (S/)</Label>

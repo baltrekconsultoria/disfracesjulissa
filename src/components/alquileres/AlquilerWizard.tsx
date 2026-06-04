@@ -327,6 +327,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         generarContratoPDFFromAlquiler(alquilerForPDF, { notas_traslado: null });
       }
 
+      clearAlquilerDraft(userId);
+      emitDraftChanged();
+      reset();
       handleClose();
     } catch { /* toast handled in hook */ }
   };

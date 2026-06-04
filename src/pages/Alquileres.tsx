@@ -58,6 +58,19 @@ export default function Alquileres() {
     );
   });
 
+  // Auto-discard draft when a contract for the same disfraz already exists (by current user)
+  useEffect(() => {
+    if (!resumen?.disfraz_id || !userId) return;
+    const mine = (data?.data ?? []).find(
+      (a) => a.disfraz_id === resumen.disfraz_id && a.user_id === userId && ["activo", "reservado"].includes(a.estado)
+    );
+    if (mine) {
+      clearAlquilerDraft(userId);
+      toast.info(`Borrador descartado: ya generaste el contrato N° ${mine.numero_contrato}.`);
+    }
+  }, [data, resumen?.disfraz_id, userId]);
+
+
   return (
     <AppLayout>
       <div className="p-6 space-y-6">

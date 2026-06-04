@@ -103,4 +103,14 @@
   h1, h2, h3 {
     font-family: 'Playfair Display', serif;
   }
+
+  /* Ocultar flechas (spin buttons) en inputs numéricos para evitar errores al digitar */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
 }

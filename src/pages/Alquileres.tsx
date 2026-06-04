@@ -13,6 +13,8 @@ import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useHasAlquilerDraft } from "@/hooks/useAlquilerDraft";
+import { useAuth } from "@/hooks/useAuth";
 
 import { format } from "date-fns";
 
@@ -33,6 +35,8 @@ export default function Alquileres() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
+  const { profile } = useAuth();
+  const { has: hasDraft } = useHasAlquilerDraft((profile as any)?.id ?? null);
 
 
 

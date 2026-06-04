@@ -87,7 +87,7 @@ function Stepper({ vista }: { vista: VistaEstado }) {
 /** Query directo que agrupa los estados DB bajo la vista solicitada. */
 function useTrasladosVista(vista: VistaEstado) {
   return useQuery({
-    queryKey: ["traslados-vista", vista],
+    queryKey: ["traslados", "vista", vista],
     queryFn: async () => {
       const dbStates = VISTA_DB_STATES[vista];
       const { data, error } = await supabase

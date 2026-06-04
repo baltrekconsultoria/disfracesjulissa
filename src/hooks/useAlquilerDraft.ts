@@ -67,21 +67,28 @@ function buildResumen(disfraces: any[], cliente: any | null): DraftResumen {
   };
 }
 
+function normalizeDisfraces(parsed: any): any[] {
+  if (Array.isArray(parsed.disfraces) && parsed.disfraces.length) return parsed.disfraces;
+  if (parsed.disfraz) return [parsed.disfraz];
+  return [];
+}
+
 export function readAlquilerDraft(userId: string | null | undefined): AlquilerDraft | null {
   try {
     let raw = localStorage.getItem(keyFor(userId));
     if (!raw) {
-      // migrate v1 → v2 silently
       const legacy = localStorage.getItem(legacyKeyFor(userId));
       if (legacy) {
         try {
           const parsed = JSON.parse(legacy);
+          const list = normalizeDisfraces(parsed);
           const migrated: AlquilerDraft = {
             step: parsed.step ?? 1,
-            disfraz: parsed.disfraz ?? null,
+            disfraz: list[0] ?? null,
+            disfraces: list,
             cliente: parsed.cliente ?? null,
             form: parsed.form ?? {},
-            resumen: buildResumen(parsed.disfraz ?? null, parsed.cliente ?? null),
+            resumen: buildResumen(list, parsed.cliente ?? null),
             savedAt: parsed.savedAt ?? new Date().toISOString(),
           };
           localStorage.setItem(keyFor(userId), JSON.stringify(migrated));
@@ -91,9 +98,18 @@ export function readAlquilerDraft(userId: string | null | undefined): AlquilerDr
       }
     }
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as AlquilerDraft;
-    if (!parsed.resumen) parsed.resumen = buildResumen(parsed.disfraz ?? null, parsed.cliente ?? null);
-    return parsed;
+    const parsed = JSON.parse(raw) as any;
+    const list = normalizeDisfraces(parsed);
+    const draft: AlquilerDraft = {
+      step: parsed.step ?? 1,
+      disfraz: list[0] ?? null,
+      disfraces: list,
+      cliente: parsed.cliente ?? null,
+      form: parsed.form ?? {},
+      resumen: parsed.resumen?.disfraces ? parsed.resumen : buildResumen(list, parsed.cliente ?? null),
+      savedAt: parsed.savedAt ?? new Date().toISOString(),
+    };
+    return draft;
   } catch {
     return null;
   }
@@ -109,15 +125,17 @@ export function clearAlquilerDraft(userId: string | null | undefined) {
 
 export function saveAlquilerDraft(
   userId: string | null | undefined,
-  draft: Omit<AlquilerDraft, "savedAt" | "resumen"> & { resumen?: DraftResumen }
+  draft: { step: number; disfraces: any[]; cliente: any | null; form: Record<string, any>; resumen?: DraftResumen }
 ) {
   try {
+    const list = draft.disfraces ?? [];
     const payload: AlquilerDraft = {
       step: draft.step,
-      disfraz: draft.disfraz,
+      disfraz: list[0] ?? null,
+      disfraces: list,
       cliente: draft.cliente,
       form: draft.form,
-      resumen: draft.resumen ?? buildResumen(draft.disfraz, draft.cliente),
+      resumen: draft.resumen ?? buildResumen(list, draft.cliente),
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem(keyFor(userId), JSON.stringify(payload));
@@ -129,29 +147,37 @@ export function emitDraftChanged() {
   try { window.dispatchEvent(new Event("alquiler-draft-changed")); } catch { /* ignore */ }
 }
 
-/** Validate a draft against current server state. */
+/** Valida el draft contra el servidor. Si hay varios disfraces, devuelve el primer conflicto encontrado. */
 export async function validateDraftAgainstServer(
   draft: AlquilerDraft | null,
   currentUserId: string | null | undefined
 ): Promise<DraftConflict> {
-  if (!draft?.disfraz?.id) return { ok: true };
-  const disfrazId = draft.disfraz.id as string;
+  const list = draft?.disfraces ?? [];
+  if (!list.length) return { ok: true };
 
+  for (const d of list) {
+    const result = await validateDisfrazAgainstServer(d.id, d.sku ?? null, currentUserId);
+    if (result.ok === false) return result;
+  }
+  return { ok: true };
+}
+
+async function validateDisfrazAgainstServer(
+  disfrazId: string,
+  fallbackSku: string | null,
+  currentUserId: string | null | undefined
+): Promise<DraftConflict> {
+  if (!disfrazId) return { ok: true };
   const { data: d } = await supabase
     .from("disfraces")
     .select("estado_alquiler, activo, sku")
     .eq("id", disfrazId)
     .maybeSingle();
-
   if (!d || d.activo === false) {
-    return { ok: false, reason: "not_available", estado: d?.estado_alquiler ?? "baja" };
+    return { ok: false, reason: "not_available", estado: d?.estado_alquiler ?? "baja", sku: d?.sku ?? fallbackSku };
   }
+  if (d.estado_alquiler === "disponible" || d.estado_alquiler === "nuevo") return { ok: true };
 
-  if (d.estado_alquiler === "disponible" || d.estado_alquiler === "nuevo") {
-    return { ok: true };
-  }
-
-  // Disfraz no disponible — ¿lo tomó el propio usuario?
   if (currentUserId) {
     const { data: mine } = await supabase
       .from("alquileres")
@@ -163,15 +189,13 @@ export async function validateDraftAgainstServer(
       .limit(1)
       .maybeSingle();
     if (mine?.numero_contrato) {
-      return { ok: false, reason: "already_contracted_by_me", numero_contrato: mine.numero_contrato };
+      return { ok: false, reason: "already_contracted_by_me", numero_contrato: mine.numero_contrato, sku: d.sku };
     }
   }
-
   if (d.estado_alquiler === "reservado" || d.estado_alquiler === "alquilado") {
     return { ok: false, reason: "taken_by_other", sku: d.sku };
   }
-
-  return { ok: false, reason: "not_available", estado: d.estado_alquiler };
+  return { ok: false, reason: "not_available", estado: d.estado_alquiler, sku: d.sku };
 }
 
 /** Reactive flag — true when a draft exists. */

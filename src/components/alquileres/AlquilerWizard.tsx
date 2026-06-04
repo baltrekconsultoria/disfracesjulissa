@@ -691,6 +691,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
             </Button>
           )}
+          </div>
         </DialogFooter>
       </DialogContent>
 

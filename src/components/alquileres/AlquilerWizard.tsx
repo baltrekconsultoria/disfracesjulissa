@@ -160,21 +160,41 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
   const userId = (profile as any)?.id ?? null;
 
-  // Hydrate draft on open (creation mode only)
+  // Hydrate draft on open (creation mode only) + validate against server
   useEffect(() => {
     if (!open || isFinalize) return;
     const draft = readAlquilerDraft(userId);
-    if (draft) {
-      setDraftMeta({ savedAt: draft.savedAt, hasPending: true });
-    } else {
+    if (!draft) {
       setDraftMeta({ savedAt: null, hasPending: false });
+      return;
     }
+    setDraftMeta({ savedAt: draft.savedAt, hasPending: true });
+    // Validate in background
+    void validateDraftAgainstServer(draft, userId).then((result) => {
+      if (result.ok) return;
+      if (result.reason === "already_contracted_by_me") {
+        toast.info(
+          `Borrador descartado: ya generaste el contrato N° ${result.numero_contrato ?? "—"} para ese disfraz.`
+        );
+        clearAlquilerDraft(userId);
+        setDraftMeta({ savedAt: null, hasPending: false });
+        reset();
+      } else if (result.reason === "taken_by_other") {
+        toast.warning(`Otro usuario tomó el disfraz ${result.sku ?? ""}. Se descartó tu borrador.`);
+        clearAlquilerDraft(userId);
+        setDraftMeta({ savedAt: null, hasPending: false });
+        reset();
+      } else if (result.reason === "not_available") {
+        toast.warning(
+          `El disfraz del borrador ya no está disponible (estado: ${result.estado ?? "—"}). Cámbialo o descártalo.`
+        );
+      }
+    });
   }, [open, isFinalize, userId]);
 
-  // Auto-save draft on changes (creation mode only) with light debounce
+  // Auto-save draft on changes (creation mode only) — no se bloquea por el alert
   useEffect(() => {
     if (!open || isFinalize) return;
-    if (draftMeta.hasPending) return; // waiting for user to choose continue/discard
     const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
       Array.isArray(v) ? v.length > 0 : !!v
     );
@@ -182,9 +202,27 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     const t = setTimeout(() => {
       saveAlquilerDraft(userId, { step, disfraz, cliente, form });
       setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
-    }, 500);
+    }, 250);
     return () => clearTimeout(t);
-  }, [open, isFinalize, step, disfraz, cliente, form, userId, draftMeta.hasPending]);
+  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
+
+  // Flush on tab close / hide
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    const flush = () => {
+      const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+        Array.isArray(v) ? v.length > 0 : !!v
+      );
+      if (hasSomething) saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+    };
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
 
   const handleContinueDraft = () => {
     const draft = readAlquilerDraft(userId);
@@ -198,6 +236,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
   const handleDiscardDraft = () => {
     clearAlquilerDraft(userId);
+    reset();
     setDraftMeta({ savedAt: null, hasPending: false });
   };
 

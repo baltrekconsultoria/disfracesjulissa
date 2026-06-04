@@ -55,13 +55,14 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
-  const createAlquiler = useCreateAlquiler();
+  const createGrupo = useCreateAlquilerGrupo();
   const generarContrato = useGenerarContrato();
 
   const isFinalize = !!alquiler;
 
   const [step, setStep] = useState<Step>(1);
-  const [disfraz, setDisfraz] = useState<DisfrazSel | null>(null);
+  /** Multi-disfraz: lista de disfraces seleccionados (en modo finalize siempre tiene 1). */
+  const [disfraces, setDisfraces] = useState<DisfrazSel[]>([]);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
@@ -77,6 +78,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     notas: "",
   });
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
+
+  // Compatibilidad: primer disfraz (en finalize es el único).
+  const disfraz = disfraces[0] ?? null;
+  const anyRequiereTraslado = disfraces.some((d) => d.requiere_traslado);
 
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
 
@@ -101,7 +106,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   useEffect(() => {
     if (!open || !alquiler) return;
     const d = alquiler.disfraces;
-    setDisfraz({
+    setDisfraces([{
       id: alquiler.disfraz_id,
       sku: d?.sku ?? "",
       nombre: d?.nombre ?? "",
@@ -111,7 +116,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       almacen_nombre: null,
       requiere_traslado: alquiler.requiere_traslado,
       precio_alquiler: d?.precio_alquiler ?? null,
-    });
+    }]);
     setCliente({
       id: alquiler.cliente_id,
       nombre: alquiler.clientes?.nombre ?? "",
@@ -144,13 +149,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
   const minFechaRecoge = useMemo(() => {
     const d = new Date();
-    if (!isFinalize && disfraz?.requiere_traslado) d.setDate(d.getDate() + bufferDias);
+    if (!isFinalize && anyRequiereTraslado) d.setDate(d.getDate() + bufferDias);
     return d.toISOString().slice(0, 10);
-  }, [disfraz, bufferDias, isFinalize]);
+  }, [anyRequiereTraslado, bufferDias, isFinalize]);
 
   const reset = () => {
     setStep(1);
-    setDisfraz(null);
+    setDisfraces([]);
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",

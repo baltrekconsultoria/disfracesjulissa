@@ -538,18 +538,84 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         {step === 1 && !isFinalize && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Selecciona un disfraz disponible. Tu almacén operativo es <b>{almacenOperativo?.nombre ?? "—"}</b>.
+              Escanea o busca disfraces. Puedes agregar varios al mismo contrato. Tu almacén operativo es <b>{almacenOperativo?.nombre ?? "—"}</b>.
             </p>
+
+            {disfraces.length > 0 && (
+              <div className="rounded-md border bg-muted/30">
+                <div className="flex items-center justify-between px-3 py-2 border-b">
+                  <span className="text-sm font-medium flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    {disfraces.length} disfraz{disfraces.length === 1 ? "" : "es"} en este contrato
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    Total ref: <b className="text-foreground">S/ {disfraces.reduce((a, d) => a + (d.precio_alquiler ?? 0), 0).toFixed(2)}</b>
+                  </span>
+                </div>
+                <ul className="max-h-48 overflow-y-auto divide-y">
+                  {disfraces.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-muted-foreground">{d.sku}</span>
+                          <span className="font-medium truncate">{d.nombre}</span>
+                          {d.talla && <Badge variant="outline" className="text-xs">Talla {d.talla}</Badge>}
+                          {d.requiere_traslado && (
+                            <Badge variant="outline" className="border-warning text-warning text-xs">Traslado</Badge>
+                          )}
+                        </div>
+                        {d.almacen_nombre && (
+                          <p className="text-xs text-muted-foreground truncate">{d.almacen_nombre}</p>
+                        )}
+                      </div>
+                      <span className="text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                        {d.precio_alquiler != null ? `S/ ${d.precio_alquiler.toFixed(2)}` : "—"}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 shrink-0"
+                        onClick={() => setDisfraces((prev) => prev.filter((x) => x.id !== d.id))}
+                        title="Quitar"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <DisfrazPicker
               almacenOperativoId={almacenOperativoId}
               onSelect={(d) => {
-                setDisfraces((prev) => (prev.some((x) => x.id === d.id) ? prev : [...prev, d]));
-                setForm((f) => (!f.total && d.precio_alquiler != null ? { ...f, total: String(d.precio_alquiler) } : f));
-                setStep(2);
+                setDisfraces((prev) => {
+                  if (prev.some((x) => x.id === d.id)) {
+                    toast.warning(`Ya está en el contrato: ${d.sku}`);
+                    return prev;
+                  }
+                  toast.success(`Agregado: ${d.sku} — ${d.nombre}`, { duration: 1500 });
+                  return [...prev, d];
+                });
               }}
             />
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-muted-foreground">
+                {disfraces.length === 0
+                  ? "Escanea o busca el primer disfraz para comenzar."
+                  : "Sigue escaneando o presiona Continuar cuando termines."}
+              </p>
+              <Button
+                onClick={() => setStep(2)}
+                disabled={disfraces.length === 0}
+              >
+                Continuar con cliente →
+              </Button>
+            </div>
           </div>
         )}
+
 
         {step === 2 && (
           <div className="space-y-3">

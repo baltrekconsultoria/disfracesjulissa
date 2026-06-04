@@ -39,7 +39,9 @@ export default function Alquileres() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
-  const { has: hasDraft } = useHasAlquilerDraft((profile as any)?.id ?? null);
+  const userId = (profile as any)?.id ?? null;
+  const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
+  const hasDraft = !!resumen?.disfraz_id || !!resumen?.cliente_id || !!savedAt;
 
 
 

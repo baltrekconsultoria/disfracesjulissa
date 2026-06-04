@@ -250,7 +250,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
     else if (draft.disfraz) setDisfraces([draft.disfraz as DisfrazSel]);
     if (draft.cliente) setCliente(draft.cliente);
-    if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
+    if (draft.form) {
+      setForm((f) => ({ ...f, ...draft.form }));
+      // Si el draft trae total guardado, respetarlo y no recalcular auto.
+      if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
+    }
     if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
     setDraftMeta({ savedAt: draft.savedAt, hasPending: false });
   };

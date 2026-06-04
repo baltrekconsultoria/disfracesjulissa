@@ -197,28 +197,28 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     });
   }, [open, isFinalize, userId]);
 
-  // Auto-save draft on changes (creation mode only) — no se bloquea por el alert
+  // Auto-save draft on changes (creation mode only)
   useEffect(() => {
     if (!open || isFinalize) return;
-    const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+    const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
       Array.isArray(v) ? v.length > 0 : !!v
     );
     if (!hasSomething) return;
     const t = setTimeout(() => {
-      saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+      saveAlquilerDraft(userId, { step, disfraces, cliente, form });
       setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
     }, 250);
     return () => clearTimeout(t);
-  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
+  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
 
   // Flush on tab close / hide
   useEffect(() => {
     if (!open || isFinalize) return;
     const flush = () => {
-      const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+      const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
         Array.isArray(v) ? v.length > 0 : !!v
       );
-      if (hasSomething) saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+      if (hasSomething) saveAlquilerDraft(userId, { step, disfraces, cliente, form });
     };
     const onVis = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("beforeunload", flush);
@@ -227,12 +227,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
+  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
 
   const handleContinueDraft = () => {
     const draft = readAlquilerDraft(userId);
     if (!draft) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
-    if (draft.disfraz) setDisfraz(draft.disfraz);
+    if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
+    else if (draft.disfraz) setDisfraces([draft.disfraz as DisfrazSel]);
     if (draft.cliente) setCliente(draft.cliente);
     if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
     if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);

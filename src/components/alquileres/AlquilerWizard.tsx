@@ -21,7 +21,8 @@ import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
 import {
-  readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft, emitDraftChanged,
+  readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft,
+  validateDraftAgainstServer,
 } from "@/hooks/useAlquilerDraft";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";

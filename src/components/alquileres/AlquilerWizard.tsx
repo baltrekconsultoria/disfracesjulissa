@@ -503,7 +503,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Este disfraz está en <b>{disfraz.almacen_nombre}</b>. Requiere traslado interno
-                  de <b>{bufferDias} día(s)</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
+                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
                 </AlertDescription>
               </Alert>
             )}

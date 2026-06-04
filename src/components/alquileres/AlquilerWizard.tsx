@@ -458,7 +458,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     }
   };
 
-  const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
+  const isPending = isFinalize ? generarContrato.isPending : createGrupo.isPending;
 
   const title = isEdit
     ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`

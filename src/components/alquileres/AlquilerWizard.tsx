@@ -704,7 +704,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               </div>
               <div>
                 <Label>Total (S/)</Label>
-                <Input type="number" step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
+                <Input type="number" step="0.01" value={form.total} onChange={(e) => { setTotalEditadoManual(true); setForm({ ...form, total: e.target.value }); }} />
               </div>
               <div>
                 <Label>A cuenta (S/)</Label>

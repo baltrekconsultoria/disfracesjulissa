@@ -422,6 +422,27 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           </Alert>
         )}
 
+        {!isFinalize && draftMeta.hasPending && draftMeta.savedAt && (
+          <Alert>
+            <FileText className="h-4 w-4" />
+            <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-sm">
+                Hay un borrador guardado{" "}
+                <b>
+                  {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
+                </b>
+                . ¿Continuar donde lo dejaste?
+              </span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar nuevo</Button>
+                <Button size="sm" onClick={handleContinueDraft}>Continuar borrador</Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
+
+
+
 
         {step === 1 && !isFinalize && (
           <div className="space-y-3">

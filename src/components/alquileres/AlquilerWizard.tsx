@@ -665,7 +665,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           </div>
         )}
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-2 sm:justify-between">
+          {!isFinalize && draftMeta.savedAt ? (
+            <span className="text-[11px] text-muted-foreground">
+              ✓ Borrador guardado {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
+            </span>
+          ) : <span />}
+          <div className="flex gap-2">
           {step > (isFinalize ? 2 : 1) && (
             <Button variant="outline" onClick={() => setStep((step - 1) as Step)}>Atrás</Button>
           )}

@@ -244,6 +244,149 @@ export function useCreateAlquiler() {
   });
 }
 
+// ============ Multi-disfraz: 1 contrato compartiendo numero_contrato ============
+export interface AlquilerGrupoItem {
+  disfraz_id: string;
+  almacen_origen_id: string | null;
+  requiere_traslado: boolean;
+  /** Solo si requiere_traslado=true */
+  traslado?: { fecha_limite: string; prioridad?: "alta" | "media" | "baja"; motivo?: string };
+}
+
+export interface AlquilerGrupoInsert {
+  items: AlquilerGrupoItem[];
+  cliente_id: string;
+  almacen_destino_id: string | null;
+  fecha_recoge?: string | null;
+  fecha_devuelve?: string | null;
+  total?: number | null;
+  a_cuenta?: number | null;
+  garantia?: number | null;
+  garantia_tipo?: string | null;
+  garantia_doc?: string | null;
+  medio_pago?: string | null;
+  detalles?: string | null;
+  notas?: string | null;
+}
+
+/** Crea N alquileres compartiendo numero_contrato; cada disfraz que requiere traslado obtiene su propio registro en traslados. */
+export function useCreateAlquilerGrupo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: AlquilerGrupoInsert) => {
+      if (!payload.items.length) throw new Error("Debes incluir al menos un disfraz");
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id ?? null;
+
+      const baseCommon: any = {
+        cliente_id: payload.cliente_id,
+        almacen_destino_id: payload.almacen_destino_id,
+        fecha_recoge: payload.fecha_recoge ?? null,
+        fecha_devuelve: payload.fecha_devuelve ?? null,
+        total: payload.total ?? null,
+        a_cuenta: payload.a_cuenta ?? null,
+        garantia: payload.garantia ?? null,
+        garantia_tipo: payload.garantia_tipo ?? null,
+        garantia_doc: payload.garantia_doc ?? null,
+        medio_pago: payload.medio_pago ?? null,
+        detalles: payload.detalles ?? null,
+        notas: payload.notas ?? null,
+      };
+
+      // 1. Insertar primer alquiler — la DB asigna numero_contrato vía default
+      const first = payload.items[0];
+      const firstEstado = first.requiere_traslado ? "reservado" : "activo";
+      const { data: firstRow, error: firstErr } = await supabase
+        .from("alquileres")
+        .insert({
+          ...baseCommon,
+          disfraz_id: first.disfraz_id,
+          almacen_origen_id: first.almacen_origen_id,
+          requiere_traslado: first.requiere_traslado,
+          estado: firstEstado,
+        })
+        .select()
+        .single();
+      if (firstErr) throw firstErr;
+
+      const numeroContrato = (firstRow as any).numero_contrato as string;
+      const created: any[] = [firstRow];
+      const createdIds: string[] = [firstRow.id];
+      const failures: { disfraz_id: string; error: string }[] = [];
+
+      // 2. Insertar el resto compartiendo numero_contrato
+      for (let i = 1; i < payload.items.length; i++) {
+        const it = payload.items[i];
+        const estado = it.requiere_traslado ? "reservado" : "activo";
+        const { data: row, error } = await supabase
+          .from("alquileres")
+          .insert({
+            ...baseCommon,
+            disfraz_id: it.disfraz_id,
+            almacen_origen_id: it.almacen_origen_id,
+            requiere_traslado: it.requiere_traslado,
+            estado,
+            numero_contrato: numeroContrato,
+          })
+          .select()
+          .single();
+        if (error) {
+          failures.push({ disfraz_id: it.disfraz_id, error: error.message });
+          continue;
+        }
+        created.push(row);
+        createdIds.push(row.id);
+      }
+
+      // 3. Para cada item creado con traslado → crear traslado + linkear
+      for (const row of created) {
+        const it = payload.items.find((x) => x.disfraz_id === row.disfraz_id);
+        if (!it) continue;
+        if (it.requiere_traslado && it.traslado && it.almacen_origen_id && payload.almacen_destino_id) {
+          const { data: tr, error: trErr } = await supabase
+            .from("traslados")
+            .insert({
+              disfraz_id: it.disfraz_id,
+              alquiler_id: row.id,
+              almacen_origen_id: it.almacen_origen_id,
+              almacen_destino_id: payload.almacen_destino_id,
+              fecha_limite: it.traslado.fecha_limite,
+              prioridad: it.traslado.prioridad ?? "alta",
+              motivo: it.traslado.motivo ?? `Contrato ${numeroContrato}`,
+              solicitado_por: uid,
+            } as any)
+            .select()
+            .single();
+          if (!trErr && tr) {
+            await supabase.from("alquileres").update({ traslado_id: tr.id } as any).eq("id", row.id);
+          }
+        } else {
+          await supabase.from("movimientos").insert({
+            disfraz_id: it.disfraz_id,
+            tipo: "salida",
+            motivo: `Contrato N° ${numeroContrato}`,
+          } as any);
+        }
+      }
+
+      return { numero_contrato: numeroContrato, rows: created as Alquiler[], failures };
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["movimientos"] });
+      qc.invalidateQueries({ queryKey: ["traslados"] });
+      qc.invalidateQueries({ queryKey: ["traslados-pendientes-count"] });
+      if (res.failures.length === 0) {
+        toast.success(`Contrato N° ${res.numero_contrato} generado (${res.rows.length} disfraz${res.rows.length === 1 ? "" : "es"})`);
+      } else {
+        toast.warning(`Contrato N° ${res.numero_contrato}: ${res.rows.length} OK · ${res.failures.length} fallaron`);
+      }
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
 export function useDevolucionAlquiler() {
   const qc = useQueryClient();
   return useMutation({

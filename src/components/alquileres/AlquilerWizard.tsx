@@ -8,15 +8,15 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Plus, Trash2, Package } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquiler, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquilerGrupo, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
-import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquileres, generarProformaPDFFromAlquiler, generarContratoPDFFromAlquiler } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
@@ -55,13 +55,14 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
-  const createAlquiler = useCreateAlquiler();
+  const createGrupo = useCreateAlquilerGrupo();
   const generarContrato = useGenerarContrato();
 
   const isFinalize = !!alquiler;
 
   const [step, setStep] = useState<Step>(1);
-  const [disfraz, setDisfraz] = useState<DisfrazSel | null>(null);
+  /** Multi-disfraz: lista de disfraces seleccionados (en modo finalize siempre tiene 1). */
+  const [disfraces, setDisfraces] = useState<DisfrazSel[]>([]);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
@@ -77,6 +78,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     notas: "",
   });
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
+
+  // Compatibilidad: primer disfraz (en finalize es el único).
+  const disfraz = disfraces[0] ?? null;
+  const anyRequiereTraslado = disfraces.some((d) => d.requiere_traslado);
 
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
 
@@ -101,7 +106,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   useEffect(() => {
     if (!open || !alquiler) return;
     const d = alquiler.disfraces;
-    setDisfraz({
+    setDisfraces([{
       id: alquiler.disfraz_id,
       sku: d?.sku ?? "",
       nombre: d?.nombre ?? "",
@@ -111,7 +116,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       almacen_nombre: null,
       requiere_traslado: alquiler.requiere_traslado,
       precio_alquiler: d?.precio_alquiler ?? null,
-    });
+    }]);
     setCliente({
       id: alquiler.cliente_id,
       nombre: alquiler.clientes?.nombre ?? "",
@@ -144,13 +149,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
   const minFechaRecoge = useMemo(() => {
     const d = new Date();
-    if (!isFinalize && disfraz?.requiere_traslado) d.setDate(d.getDate() + bufferDias);
+    if (!isFinalize && anyRequiereTraslado) d.setDate(d.getDate() + bufferDias);
     return d.toISOString().slice(0, 10);
-  }, [disfraz, bufferDias, isFinalize]);
+  }, [anyRequiereTraslado, bufferDias, isFinalize]);
 
   const reset = () => {
     setStep(1);
-    setDisfraz(null);
+    setDisfraces([]);
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
@@ -192,28 +197,28 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     });
   }, [open, isFinalize, userId]);
 
-  // Auto-save draft on changes (creation mode only) — no se bloquea por el alert
+  // Auto-save draft on changes (creation mode only)
   useEffect(() => {
     if (!open || isFinalize) return;
-    const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+    const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
       Array.isArray(v) ? v.length > 0 : !!v
     );
     if (!hasSomething) return;
     const t = setTimeout(() => {
-      saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+      saveAlquilerDraft(userId, { step, disfraces, cliente, form });
       setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
     }, 250);
     return () => clearTimeout(t);
-  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
+  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
 
   // Flush on tab close / hide
   useEffect(() => {
     if (!open || isFinalize) return;
     const flush = () => {
-      const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+      const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
         Array.isArray(v) ? v.length > 0 : !!v
       );
-      if (hasSomething) saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+      if (hasSomething) saveAlquilerDraft(userId, { step, disfraces, cliente, form });
     };
     const onVis = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("beforeunload", flush);
@@ -222,12 +227,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [open, isFinalize, step, disfraz, cliente, form, userId]);
+  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
 
   const handleContinueDraft = () => {
     const draft = readAlquilerDraft(userId);
     if (!draft) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
-    if (draft.disfraz) setDisfraz(draft.disfraz);
+    if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
+    else if (draft.disfraz) setDisfraces([draft.disfraz as DisfrazSel]);
     if (draft.cliente) setCliente(draft.cliente);
     if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
     if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
@@ -282,25 +288,30 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const requiresFirma = isFinalize ? !isEdit : !disfraz?.requiere_traslado;
 
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
-    if (!disfraz || !cliente) return;
+    if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
 
-    const trasladoPayload = disfraz.requiere_traslado
-      ? {
-          fecha_limite: new Date(
-            new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000
-          ).toISOString(),
-          prioridad: "alta" as const,
-        }
-      : undefined;
+    const trasladoFechaLimite = new Date(
+      new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000
+    ).toISOString();
+
+    const items = disfraces.map((d) => ({
+      disfraz_id: d.id,
+      almacen_origen_id: d.almacen_id,
+      requiere_traslado: d.requiere_traslado,
+      traslado: d.requiere_traslado
+        ? { fecha_limite: trasladoFechaLimite, prioridad: "alta" as const }
+        : undefined,
+    }));
 
     try {
-      const created = await createAlquiler.mutateAsync({
-        disfraz_id: disfraz.id,
+      const res = await createGrupo.mutateAsync({
+        items,
         cliente_id: cliente.id,
+        almacen_destino_id: almacenOperativoId,
         fecha_recoge: fechaRecogeIso,
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
@@ -309,60 +320,84 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia: garantiaMonto || null,
         garantia_doc: null,
         medio_pago: form.medio_pago || null,
-        actividad: null,
         detalles: form.detalles.toUpperCase() || null,
-        almacen_origen_id: disfraz.almacen_id,
-        almacen_destino_id: almacenOperativoId,
-        requiere_traslado: disfraz.requiere_traslado,
         notas: form.notas || null,
-        traslado: trasladoPayload,
       });
 
-      // Persistir firma si corresponde (solo contrato directo, no proforma)
-      if (firmaDataUrl && !disfraz.requiere_traslado) {
+      // Persistir firma en filas SIN traslado (contrato directo)
+      if (firmaDataUrl) {
         const { data: auth } = await supabase.auth.getUser();
-        await supabase
-          .from("alquileres")
-          .update({
-            firma_cliente: firmaDataUrl,
-            firma_cliente_at: new Date().toISOString(),
-            firma_cliente_by: auth.user?.id ?? null,
-          } as any)
-          .eq("id", created.id);
+        const directIds = res.rows.filter((r) => !r.requiere_traslado).map((r) => r.id);
+        if (directIds.length) {
+          await supabase
+            .from("alquileres")
+            .update({
+              firma_cliente: firmaDataUrl,
+              firma_cliente_at: new Date().toISOString(),
+              firma_cliente_by: auth.user?.id ?? null,
+            } as any)
+            .in("id", directIds);
+        }
       }
 
-      const alquilerForPDF = {
-        numero_contrato: created.numero_contrato,
-        disfraz_id: disfraz.id,
-        fecha_recoge: fechaRecogeIso,
-        fecha_devuelve: fechaDevuelveIso,
-        total,
-        a_cuenta: aCuenta,
-        garantia: garantiaMonto || null,
-        garantia_tipo: garantiaTipoStr || null,
-        garantia_doc: null,
-        medio_pago: form.medio_pago || null,
-        actividad: "",
-        detalles: form.detalles,
-        created_at: new Date().toISOString(),
-        firma_cliente: firmaDataUrl ?? null,
-        disfraces: { sku: disfraz.sku, nombre: disfraz.nombre, talla: disfraz.talla },
-        clientes: {
-          nombre: cliente.nombre,
-          dni: cliente.dni,
-          telefono: cliente.telefono,
-          direccion: cliente.direccion,
-        },
+      const clienteForPDF = {
+        nombre: cliente.nombre,
+        dni: cliente.dni,
+        telefono: cliente.telefono,
+        direccion: cliente.direccion,
       };
 
-      if (disfraz.requiere_traslado && trasladoPayload) {
-        generarProformaPDFFromAlquiler(alquilerForPDF, {
-          almacen_origen: disfraz.almacen_nombre,
-          almacen_destino: almacenOperativo?.nombre ?? null,
-          fecha_limite_traslado: trasladoPayload.fecha_limite,
+      // Generar PDFs: agrupar por tipo (proforma vs contrato).
+      const directRows = res.rows.filter((r) => !r.requiere_traslado);
+      const trasladoRows = res.rows.filter((r) => r.requiere_traslado);
+
+      if (directRows.length) {
+        const pdfRows = directRows.map((r) => {
+          const d = disfraces.find((x) => x.id === r.disfraz_id)!;
+          return {
+            numero_contrato: res.numero_contrato,
+            disfraz_id: d.id,
+            fecha_recoge: fechaRecogeIso,
+            fecha_devuelve: fechaDevuelveIso,
+            total, a_cuenta: aCuenta,
+            garantia: garantiaMonto || null,
+            garantia_tipo: garantiaTipoStr || null,
+            garantia_doc: null,
+            medio_pago: form.medio_pago || null,
+            actividad: "",
+            detalles: form.detalles,
+            created_at: new Date().toISOString(),
+            firma_cliente: firmaDataUrl ?? null,
+            disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
+            clientes: clienteForPDF,
+          };
         });
-      } else {
-        generarContratoPDFFromAlquiler(alquilerForPDF, { notas_traslado: null });
+        generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: null });
+      }
+
+      for (const r of trasladoRows) {
+        const d = disfraces.find((x) => x.id === r.disfraz_id)!;
+        generarProformaPDFFromAlquiler({
+          numero_contrato: res.numero_contrato,
+          disfraz_id: d.id,
+          fecha_recoge: fechaRecogeIso,
+          fecha_devuelve: fechaDevuelveIso,
+          total, a_cuenta: aCuenta,
+          garantia: garantiaMonto || null,
+          garantia_tipo: garantiaTipoStr || null,
+          garantia_doc: null,
+          medio_pago: form.medio_pago || null,
+          actividad: "",
+          detalles: form.detalles,
+          created_at: new Date().toISOString(),
+          firma_cliente: null,
+          disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
+          clientes: clienteForPDF,
+        }, {
+          almacen_origen: d.almacen_nombre,
+          almacen_destino: almacenOperativo?.nombre ?? null,
+          fecha_limite_traslado: trasladoFechaLimite,
+        });
       }
 
       clearAlquilerDraft(userId);
@@ -423,7 +458,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     }
   };
 
-  const isPending = isFinalize ? generarContrato.isPending : createAlquiler.isPending;
+  const isPending = isFinalize ? generarContrato.isPending : createGrupo.isPending;
 
   const title = isEdit
     ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`

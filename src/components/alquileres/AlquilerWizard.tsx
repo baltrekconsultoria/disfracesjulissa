@@ -182,7 +182,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     const t = setTimeout(() => {
       saveAlquilerDraft(userId, { step, disfraz, cliente, form });
       setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
-      emitDraftChanged();
     }, 500);
     return () => clearTimeout(t);
   }, [open, isFinalize, step, disfraz, cliente, form, userId, draftMeta.hasPending]);
@@ -199,7 +198,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
   const handleDiscardDraft = () => {
     clearAlquilerDraft(userId);
-    emitDraftChanged();
     setDraftMeta({ savedAt: null, hasPending: false });
   };
 
@@ -329,7 +327,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       }
 
       clearAlquilerDraft(userId);
-      emitDraftChanged();
       reset();
       handleClose();
     } catch { /* toast handled in hook */ }

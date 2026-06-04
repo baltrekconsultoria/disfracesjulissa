@@ -205,9 +205,11 @@ export function useAlquilerDraftSummary(userId: string | null | undefined) {
       lastValidatedFor.current = current.disfraz.id;
       setConflict(result);
       // Auto-clean on self-contracted / taken_by_other
-      if (!result.ok && (result.reason === "already_contracted_by_me" || result.reason === "taken_by_other")) {
-        clearAlquilerDraft(userId);
-        setDraft(null);
+      if (result.ok === false) {
+        if (result.reason === "already_contracted_by_me" || result.reason === "taken_by_other") {
+          clearAlquilerDraft(userId);
+          setDraft(null);
+        }
       }
       return result;
     } finally {

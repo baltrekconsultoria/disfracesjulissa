@@ -162,7 +162,21 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
       total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_monto: "", notas: "",
     });
+    setTotalEditadoManual(false);
   };
+
+  // Auto-suma de "total" en base a precio_alquiler de los disfraces seleccionados,
+  // mientras el usuario no haya editado el total manualmente.
+  useEffect(() => {
+    if (isFinalize || totalEditadoManual) return;
+    if (disfraces.length === 0) {
+      setForm((f) => (f.total === "" ? f : { ...f, total: "" }));
+      return;
+    }
+    const suma = disfraces.reduce((acc, d) => acc + (d.precio_alquiler ?? 0), 0);
+    const nuevo = suma > 0 ? String(suma) : "";
+    setForm((f) => (f.total === nuevo ? f : { ...f, total: nuevo }));
+  }, [disfraces, isFinalize, totalEditadoManual]);
 
   const userId = (profile as any)?.id ?? null;
 

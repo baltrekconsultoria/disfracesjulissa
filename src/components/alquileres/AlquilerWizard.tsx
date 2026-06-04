@@ -20,6 +20,11 @@ import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
+import {
+  readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft, emitDraftChanged,
+} from "@/hooks/useAlquilerDraft";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 
 interface Props {
   open: boolean;
@@ -48,7 +53,7 @@ const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(
 export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
-  const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 2);
+  const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
   const createAlquiler = useCreateAlquiler();
   const generarContrato = useGenerarContrato();
 
@@ -60,7 +65,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [form, setForm] = useState({
-    actividad: "",
     detalles: "",
     fecha_recoge: "",
     fecha_devuelve: "",
@@ -71,6 +75,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     garantia_monto: "",
     notas: "",
   });
+  const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
 
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
 

@@ -4,18 +4,31 @@ import { supabase } from "@/integrations/supabase/client";
 const STORAGE_PREFIX_V2 = "alquiler_draft_v2_";
 const STORAGE_PREFIX_V1 = "alquiler_draft_v1_";
 
+export interface DraftDisfrazResumen {
+  id: string;
+  sku: string | null;
+  nombre: string | null;
+  talla: string | null;
+}
+
 export interface DraftResumen {
+  /** @deprecated mantener compatibilidad con drafts 1-disfraz; espejea el primer item de disfraces[] */
   disfraz_id: string | null;
   sku: string | null;
   nombre: string | null;
   talla: string | null;
   cliente_id: string | null;
   cliente_nombre: string | null;
+  /** Lista completa de disfraces seleccionados (multi-disfraz) */
+  disfraces: DraftDisfrazResumen[];
 }
 
 export interface AlquilerDraft {
   step: number;
+  /** @deprecated, mantenido por compat; nuevo storage usa disfraces[] */
   disfraz: any | null;
+  /** Lista nueva multi-disfraz */
+  disfraces: any[];
   cliente: any | null;
   form: Record<string, any>;
   resumen: DraftResumen;
@@ -24,9 +37,9 @@ export interface AlquilerDraft {
 
 export type DraftConflict =
   | { ok: true }
-  | { ok: false; reason: "already_contracted_by_me"; numero_contrato?: string }
+  | { ok: false; reason: "already_contracted_by_me"; numero_contrato?: string; sku?: string | null }
   | { ok: false; reason: "taken_by_other"; sku?: string | null }
-  | { ok: false; reason: "not_available"; estado?: string };
+  | { ok: false; reason: "not_available"; estado?: string; sku?: string | null };
 
 function keyFor(userId: string | null | undefined) {
   return `${STORAGE_PREFIX_V2}${userId ?? "anon"}`;
@@ -35,14 +48,22 @@ function legacyKeyFor(userId: string | null | undefined) {
   return `${STORAGE_PREFIX_V1}${userId ?? "anon"}`;
 }
 
-function buildResumen(disfraz: any | null, cliente: any | null): DraftResumen {
+function buildResumen(disfraces: any[], cliente: any | null): DraftResumen {
+  const list: DraftDisfrazResumen[] = (disfraces ?? []).filter(Boolean).map((d) => ({
+    id: d.id,
+    sku: d.sku ?? null,
+    nombre: d.nombre ?? null,
+    talla: d.talla ?? null,
+  }));
+  const first = list[0] ?? null;
   return {
-    disfraz_id: disfraz?.id ?? null,
-    sku: disfraz?.sku ?? null,
-    nombre: disfraz?.nombre ?? null,
-    talla: disfraz?.talla ?? null,
+    disfraz_id: first?.id ?? null,
+    sku: first?.sku ?? null,
+    nombre: first?.nombre ?? null,
+    talla: first?.talla ?? null,
     cliente_id: cliente?.id ?? null,
     cliente_nombre: cliente?.nombre ?? null,
+    disfraces: list,
   };
 }
 

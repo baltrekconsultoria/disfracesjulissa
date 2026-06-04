@@ -171,7 +171,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setDraftMeta({ savedAt: draft.savedAt, hasPending: true });
     // Validate in background
     void validateDraftAgainstServer(draft, userId).then((result) => {
-      if (result.ok) return;
+      if (result.ok !== false) return;
       if (result.reason === "already_contracted_by_me") {
         toast.info(
           `Borrador descartado: ya generaste el contrato N° ${result.numero_contrato ?? "—"} para ese disfraz.`

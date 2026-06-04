@@ -78,6 +78,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     notas: "",
   });
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
+  const [totalEditadoManual, setTotalEditadoManual] = useState(false);
 
   // Compatibilidad: primer disfraz (en finalize es el único).
   const disfraz = disfraces[0] ?? null;

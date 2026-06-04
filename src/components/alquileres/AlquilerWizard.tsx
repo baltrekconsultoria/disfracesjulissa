@@ -20,6 +20,11 @@ import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
+import {
+  readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft, emitDraftChanged,
+} from "@/hooks/useAlquilerDraft";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 
 interface Props {
   open: boolean;
@@ -48,7 +53,7 @@ const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(
 export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
-  const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 2);
+  const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
   const createAlquiler = useCreateAlquiler();
   const generarContrato = useGenerarContrato();
 
@@ -60,7 +65,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [form, setForm] = useState({
-    actividad: "",
     detalles: "",
     fecha_recoge: "",
     fecha_devuelve: "",
@@ -71,6 +75,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     garantia_monto: "",
     notas: "",
   });
+  const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
 
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
 
@@ -120,7 +125,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     });
 
     setForm({
-      actividad: alquiler.actividad ?? "",
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
       fecha_devuelve: toInputDate(alquiler.fecha_devuelve),
@@ -148,12 +152,61 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setDisfraz(null);
     setCliente(null);
     setForm({
-      actividad: "", detalles: "", fecha_recoge: "", fecha_devuelve: "",
+      detalles: "", fecha_recoge: "", fecha_devuelve: "",
       total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_monto: "", notas: "",
     });
   };
 
-  const handleClose = () => { reset(); onClose(); };
+  const userId = (profile as any)?.id ?? null;
+
+  // Hydrate draft on open (creation mode only)
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    const draft = readAlquilerDraft(userId);
+    if (draft) {
+      setDraftMeta({ savedAt: draft.savedAt, hasPending: true });
+    } else {
+      setDraftMeta({ savedAt: null, hasPending: false });
+    }
+  }, [open, isFinalize, userId]);
+
+  // Auto-save draft on changes (creation mode only) with light debounce
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    if (draftMeta.hasPending) return; // waiting for user to choose continue/discard
+    const hasSomething = !!disfraz || !!cliente || Object.values(form).some((v) =>
+      Array.isArray(v) ? v.length > 0 : !!v
+    );
+    if (!hasSomething) return;
+    const t = setTimeout(() => {
+      saveAlquilerDraft(userId, { step, disfraz, cliente, form });
+      setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+      emitDraftChanged();
+    }, 500);
+    return () => clearTimeout(t);
+  }, [open, isFinalize, step, disfraz, cliente, form, userId, draftMeta.hasPending]);
+
+  const handleContinueDraft = () => {
+    const draft = readAlquilerDraft(userId);
+    if (!draft) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
+    if (draft.disfraz) setDisfraz(draft.disfraz);
+    if (draft.cliente) setCliente(draft.cliente);
+    if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
+    if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
+    setDraftMeta({ savedAt: draft.savedAt, hasPending: false });
+  };
+
+  const handleDiscardDraft = () => {
+    clearAlquilerDraft(userId);
+    emitDraftChanged();
+    setDraftMeta({ savedAt: null, hasPending: false });
+  };
+
+  const handleClose = () => {
+    // En modo creación NO reseteamos: preservamos el draft para reanudar luego.
+    if (isFinalize) reset();
+    onClose();
+  };
 
   const total = Number(form.total) || 0;
   const aCuenta = Number(form.a_cuenta) || 0;
@@ -164,8 +217,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     canStep3 &&
     !!form.fecha_recoge &&
     !!form.fecha_devuelve &&
-    form.garantia_tipos.length > 0 &&
-    garantiaMonto > 0 &&
     !!form.medio_pago &&
     aCuenta <= total;
 
@@ -220,7 +271,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia: garantiaMonto || null,
         garantia_doc: null,
         medio_pago: form.medio_pago || null,
-        actividad: form.actividad.toUpperCase() || null,
+        actividad: null,
         detalles: form.detalles.toUpperCase() || null,
         almacen_origen_id: disfraz.almacen_id,
         almacen_destino_id: almacenOperativoId,
@@ -253,7 +304,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia_tipo: garantiaTipoStr || null,
         garantia_doc: null,
         medio_pago: form.medio_pago || null,
-        actividad: form.actividad,
+        actividad: "",
         detalles: form.detalles,
         created_at: new Date().toISOString(),
         firma_cliente: firmaDataUrl ?? null,
@@ -276,6 +327,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         generarContratoPDFFromAlquiler(alquilerForPDF, { notas_traslado: null });
       }
 
+      clearAlquilerDraft(userId);
+      emitDraftChanged();
+      reset();
       handleClose();
     } catch { /* toast handled in hook */ }
   };
@@ -302,7 +356,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia: garantiaMonto || null,
         garantia_doc: null,
         medio_pago: form.medio_pago || null,
-        actividad: form.actividad.toUpperCase() || null,
+        actividad: null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
         firma_cliente: firmaDataUrl ?? undefined,
@@ -368,6 +422,27 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           </Alert>
         )}
 
+        {!isFinalize && draftMeta.hasPending && draftMeta.savedAt && (
+          <Alert>
+            <FileText className="h-4 w-4" />
+            <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-sm">
+                Hay un borrador guardado{" "}
+                <b>
+                  {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
+                </b>
+                . ¿Continuar donde lo dejaste?
+              </span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar nuevo</Button>
+                <Button size="sm" onClick={handleContinueDraft}>Continuar borrador</Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
+
+
+
 
         {step === 1 && !isFinalize && (
           <div className="space-y-3">
@@ -428,7 +503,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Este disfraz está en <b>{disfraz.almacen_nombre}</b>. Requiere traslado interno
-                  de <b>{bufferDias} día(s)</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
+                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
                 </AlertDescription>
               </Alert>
             )}
@@ -458,10 +533,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Label>Actividad</Label>
-                <Input value={form.actividad} onChange={(e) => setForm({ ...form, actividad: e.target.value.toUpperCase() })} />
-              </div>
               <div className="sm:col-span-2">
                 <Label>Detalles del disfraz</Label>
                 <Textarea rows={2} value={form.detalles} onChange={(e) => setForm({ ...form, detalles: e.target.value.toUpperCase() })} />
@@ -499,7 +570,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
               <div>
-                <Label>Garantía — Tipo (puede marcar varios)</Label>
+                <Label>Garantía — Tipo (opcional)</Label>
                 <MultiSelect
                   options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
                   value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
@@ -515,7 +586,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 />
               </div>
               <div>
-                <Label>Garantía — Monto (S/)</Label>
+                <Label>Garantía — Monto (S/) (opcional)</Label>
                 <Input
                   type="number"
                   step="0.01"

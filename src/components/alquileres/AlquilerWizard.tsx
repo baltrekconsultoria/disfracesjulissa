@@ -510,10 +510,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <Label>Actividad</Label>
-                <Input value={form.actividad} onChange={(e) => setForm({ ...form, actividad: e.target.value.toUpperCase() })} />
-              </div>
-              <div className="sm:col-span-2">
                 <Label>Detalles del disfraz</Label>
                 <Textarea rows={2} value={form.detalles} onChange={(e) => setForm({ ...form, detalles: e.target.value.toUpperCase() })} />
               </div>

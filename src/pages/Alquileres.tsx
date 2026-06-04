@@ -68,14 +68,77 @@ export default function Alquileres() {
             </h1>
             <p className="text-sm text-muted-foreground">Gestión de contratos y reservas.</p>
           </div>
-          <Button onClick={() => setWizardOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" /> Nuevo contrato
+          <div className="flex items-center gap-2 flex-wrap">
             {hasDraft && (
-              <Badge variant="outline" className="ml-2 bg-warning/10 text-warning border-warning/30">
-                borrador
-              </Badge>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning hover:bg-warning/20 transition-colors max-w-[280px]"
+                    title="Borrador en curso"
+                  >
+                    <Package className="h-3.5 w-3.5 shrink-0" />
+                    <span className="flex flex-col items-start min-w-0">
+                      <span className="font-mono font-semibold truncate w-full">
+                        {resumen?.sku ?? "Borrador"}
+                      </span>
+                      <span className="truncate w-full opacity-80">
+                        {resumen?.nombre ?? "Sin disfraz"}
+                        {resumen?.talla ? ` · T ${resumen.talla}` : ""}
+                      </span>
+                    </span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Borrador en curso</p>
+                      <p className="text-sm font-semibold">{resumen?.nombre ?? "Sin disfraz seleccionado"}</p>
+                      {resumen?.sku && (
+                        <p className="text-xs font-mono text-muted-foreground">
+                          {resumen.sku}{resumen.talla ? ` · Talla ${resumen.talla}` : ""}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {resumen?.cliente_nombre && (
+                    <p className="text-xs">
+                      <span className="text-muted-foreground">Cliente:</span>{" "}
+                      <b>{resumen.cliente_nombre}</b>
+                    </p>
+                  )}
+                  {savedAt && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Guardado {formatDistanceToNow(new Date(savedAt), { addSuffix: true, locale: es })}
+                    </p>
+                  )}
+                  {conflict.ok === false && conflict.reason === "not_available" && (
+                    <p className="text-[11px] text-destructive">
+                      Disfraz no disponible (estado: {conflict.estado ?? "—"}).
+                    </p>
+                  )}
+                  <div className="flex gap-2 pt-1">
+                    <Button size="sm" className="flex-1" onClick={() => setWizardOpen(true)}>
+                      Reanudar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        clearAlquilerDraft(userId);
+                        toast.success("Borrador descartado");
+                      }}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
-          </Button>
+            <Button onClick={() => setWizardOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" /> Nuevo contrato
+            </Button>
+          </div>
         </div>
 
         <Card>

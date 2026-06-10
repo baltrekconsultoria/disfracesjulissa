@@ -247,10 +247,13 @@ export default function Alquileres() {
                       <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          {!a.contrato_generado_at &&
-                            (!a.requiere_traslado || (a as any).traslado?.estado === "recepcionado") ? (
+                          {!a.contrato_generado_at ? (
                             <Badge variant="outline" className="bg-info/10 text-info border-info/20">
-                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
+                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente ACEPTADO
+                            </Badge>
+                          ) : !(a as any).firma_recibi ? (
+                            <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
+                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente RECIBÍ
                             </Badge>
                           ) : (
                             <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{ALQUILER_ESTADOS.find(e => e.value === a.estado)?.label ?? a.estado}</Badge>

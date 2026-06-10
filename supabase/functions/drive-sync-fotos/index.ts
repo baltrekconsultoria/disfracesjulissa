@@ -45,6 +45,16 @@ function stripExt(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
+// Detecta si el nombre del archivo tiene un sufijo numérico (típico de fotos
+// duplicadas: "JEDY 1.jpg", "JEDY (2).jpg", "JEDY-3.jpg", "JEDY 1, 2 y 3.jpg").
+// Si lo tiene, asumimos que es una foto secundaria del mismo disfraz.
+function hasNumericDuplicateSuffix(rawName: string): boolean {
+  const base = stripExt(rawName);
+  if (/[\(\[]\s*\d+\s*[\)\]]\s*$/.test(base)) return true;
+  if (/[\s\-_,]+\d+(\s*,\s*\d+)*(\s*y\s*\d+)?\s*$/i.test(base)) return true;
+  return false;
+}
+
 // Normalización fuerte para fuzzy: minúsculas, sin tildes, sin paréntesis ni
 // puntuación, sin sufijos numéricos sueltos (ej. "1, 2 y 3", "(1)"), espacios colapsados.
 function normalizeStrong(s: string): string {
@@ -89,10 +99,10 @@ function scoreMatch(
     let sizeMatch = false;
     for (const s of fileSizes) if (disfrazSizes.has(s)) { sizeMatch = true; break; }
     if (sizeMatch) score += SIZE_MATCH_BONUS;
-    else score += SIZE_MISMATCH_PENALTY;
+    else return 0; // STRICT: si archivo trae talla explícita y no coincide, descarta.
   } else if (fileSizes.size && !disfrazSizes.size) {
-    // archivo tiene talla explícita pero el disfraz no — penalización leve
-    score -= 0.05;
+    // archivo tiene talla pero el disfraz no la tiene registrada → descarta (estricto)
+    return 0;
   }
   if (disfrazNorm.length >= 4 && fileNorm.includes(disfrazNorm)) score += 0.10;
   else if (fileNorm.length >= 4 && disfrazNorm.includes(fileNorm)) score += 0.05;
@@ -359,7 +369,7 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
 async function analyzeFolders(
   admin: ReturnType<typeof createClient>,
   folderUrls: string[],
-): Promise<{ resolved: Resolved[]; summary: any }> {
+): Promise<{ resolved: Resolved[]; summary: any; duplicates: Array<{ disfrazId: string; sku: string; kept: string; discarded: string[] }> }> {
   const folderIds = folderUrls.map(extractFolderId).filter((x): x is string => !!x);
   const allFiles: DriveFile[] = [];
   for (const fid of folderIds) {
@@ -368,6 +378,60 @@ async function analyzeFolders(
   }
   const idx = await loadDisfracesIndex(admin);
   const resolved = allFiles.map((f) => resolveOne(f, idx));
+
+  // POST-DEDUP: agrupa todas las asignaciones por disfrazId y deja UNA sola foto
+  // por disfraz. Prioridad: archivo SIN sufijo numérico > nombre más corto.
+  // Las demás se descartan y se reportan como duplicados.
+  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean };
+  const byDisfraz = new Map<string, Assign[]>();
+  resolved.forEach((r, ri) => {
+    if (r.status !== "match" || !r.matches) return;
+    r.matches.forEach((m, mi) => {
+      const arr = byDisfraz.get(m.id) ?? [];
+      arr.push({
+        resolvedIdx: ri, matchIdx: mi, fileName: r.file.name,
+        secondary: hasNumericDuplicateSuffix(r.file.name),
+      });
+      byDisfraz.set(m.id, arr);
+    });
+  });
+
+  const duplicates: Array<{ disfrazId: string; sku: string; kept: string; discarded: string[] }> = [];
+  const keepSet = new Set<string>(); // key = `${resolvedIdx}:${matchIdx}`
+
+  for (const [disfrazId, assigns] of byDisfraz.entries()) {
+    assigns.sort((a, b) => {
+      if (a.secondary !== b.secondary) return a.secondary ? 1 : -1;
+      return a.fileName.length - b.fileName.length;
+    });
+    const winner = assigns[0];
+    keepSet.add(`${winner.resolvedIdx}:${winner.matchIdx}`);
+    if (assigns.length > 1) {
+      const sku = resolved[winner.resolvedIdx].matches![winner.matchIdx].sku;
+      duplicates.push({
+        disfrazId, sku,
+        kept: winner.fileName,
+        discarded: assigns.slice(1).map((a) => a.fileName),
+      });
+    }
+  }
+
+  // Reconstruir matches[] de cada Resolved filtrando los que NO quedaron como ganadores.
+  resolved.forEach((r, ri) => {
+    if (r.status !== "match" || !r.matches) return;
+    const kept = r.matches.filter((_m, mi) => keepSet.has(`${ri}:${mi}`));
+    if (kept.length === 0) {
+      // todos sus matches fueron descartados por duplicidad → marca el archivo como "has_photo"
+      // (otro archivo se quedó con ese disfraz)
+      r.status = "has_photo";
+      r.matches = undefined;
+    } else {
+      r.matches = kept;
+      r.disfrazId = kept[0].id;
+      r.sku = kept[0].sku;
+    }
+  });
+
   const summary = {
     total: resolved.length,
     to_import: resolved
@@ -377,9 +441,11 @@ async function analyzeFolders(
     ambiguous: resolved.filter((r) => r.status === "ambiguous").length,
     has_photo: resolved.filter((r) => r.status === "has_photo").length,
     not_found: resolved.filter((r) => r.status === "not_found").length,
+    duplicates: duplicates.length,
   };
-  return { resolved, summary };
+  return { resolved, summary, duplicates };
 }
+
 
 async function processBatch(
   admin: ReturnType<typeof createClient>,
@@ -396,6 +462,17 @@ async function processBatch(
       const i = idx++;
       const r = batch[i];
       try {
+        // RUNTIME GUARD: si el disfraz ya tiene foto en BD, salta sin descargar.
+        const { data: existing } = await admin
+          .from("disfraz_fotos")
+          .select("id")
+          .eq("disfraz_id", r.disfrazId)
+          .limit(1);
+        if (existing && existing.length > 0) {
+          log.push({ name: r.name, status: "skipped_already_has_photo" });
+          continue;
+        }
+
         const bytes = await downloadFile(r.id);
         const { ext, ct } = extToContentType(r.name);
         const path = `${r.sku}/drive-${r.id}.${ext}`;
@@ -432,6 +509,15 @@ async function uploadSingle(
   userId: string,
   file: { id: string; name: string; disfrazId: string; sku: string },
 ) {
+  // RUNTIME GUARD
+  const { data: existing } = await admin
+    .from("disfraz_fotos")
+    .select("id")
+    .eq("disfraz_id", file.disfrazId)
+    .limit(1);
+  if (existing && existing.length > 0) {
+    throw new Error("El disfraz ya tiene una foto registrada.");
+  }
   const bytes = await downloadFile(file.id);
   const { ext, ct } = extToContentType(file.name);
   const path = `${file.sku}/drive-${file.id}.${ext}`;
@@ -492,7 +578,7 @@ Deno.serve(async (req) => {
       if (!folderUrls.length) {
         return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      const { resolved, summary } = await analyzeFolders(admin, folderUrls);
+      const { resolved, summary, duplicates } = await analyzeFolders(admin, folderUrls);
       return new Response(
         JSON.stringify({
           ok: true,
@@ -500,6 +586,7 @@ Deno.serve(async (req) => {
           preview: resolved.slice(0, 50).map((r) => ({ name: r.file.name, status: r.status, sku: r.sku })),
           not_found_sample: resolved.filter((r) => r.status === "not_found").slice(0, 500).map((r) => r.file.name),
           ambiguous_sample: resolved.filter((r) => r.status === "ambiguous").slice(0, 200).map((r) => r.file.name),
+          duplicates_sample: duplicates.slice(0, 200),
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );

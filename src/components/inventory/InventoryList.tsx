@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EstadoBadge, { EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazDetail from "./DisfrazDetail";
@@ -129,6 +130,7 @@ export default function InventoryList() {
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncDriveOpen, setSyncDriveOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{ url: string; sku: string; nombre: string } | null>(null);
 
   // === SCANNER ARCHITECTURE ===
   // The scanner input uses an UNCONTROLLED input + ref buffer.
@@ -515,21 +517,32 @@ export default function InventoryList() {
                         !d.activo && "opacity-60"
                       )}
                     >
-                      {/* Thumbnail */}
+                      {/* Thumbnail (click to preview image) */}
                       <TableCell className="pr-0">
                         {d.imagen_url ? (
-                          <img
-                            src={d.imagen_url}
-                            alt={d.nombre}
-                            className="h-8 w-8 rounded object-cover bg-muted"
-                            loading="lazy"
-                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewImage({ url: d.imagen_url!, sku: d.sku, nombre: d.nombre });
+                            }}
+                            className="block h-8 w-8 rounded overflow-hidden bg-muted hover:ring-2 hover:ring-primary/40 transition-all"
+                            title="Ver imagen"
+                          >
+                            <img
+                              src={d.imagen_url}
+                              alt={d.nombre}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                          </button>
                         ) : (
                           <div className="h-8 w-8 rounded bg-muted/60 flex items-center justify-center">
                             <ImageIcon className="h-3.5 w-3.5 text-muted-foreground/40" />
                           </div>
                         )}
                       </TableCell>
+
 
                       <TableCell className="font-mono text-xs">{d.sku}</TableCell>
 
@@ -673,6 +686,27 @@ export default function InventoryList() {
         }}
       />
       <SyncDriveDialog open={syncDriveOpen} onClose={() => setSyncDriveOpen(false)} />
+
+      {/* Quick image preview from thumbnail click */}
+      <Dialog open={!!previewImage} onOpenChange={(o) => !o && setPreviewImage(null)}>
+        <DialogContent className="max-w-2xl p-4">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-mono">
+              {previewImage?.sku}
+              <span className="text-muted-foreground font-sans font-normal ml-2">{previewImage?.nombre}</span>
+            </DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <div className="flex items-center justify-center bg-muted/30 rounded-md overflow-hidden">
+              <img
+                src={previewImage.url}
+                alt={previewImage.nombre}
+                className="max-h-[70vh] w-auto object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

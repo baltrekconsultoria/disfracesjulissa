@@ -129,6 +129,7 @@ export default function InventoryList() {
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [syncDriveOpen, setSyncDriveOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{ url: string; sku: string; nombre: string } | null>(null);
 
   // === SCANNER ARCHITECTURE ===
   // The scanner input uses an UNCONTROLLED input + ref buffer.

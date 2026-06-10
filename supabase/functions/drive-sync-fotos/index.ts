@@ -378,7 +378,7 @@ async function analyzeFolders(
   // POST-DEDUP: agrupa todas las asignaciones por disfrazId y deja UNA sola foto
   // por disfraz. Prioridad: archivo SIN sufijo numérico > nombre más corto.
   // Las demás se descartan y se reportan como duplicados.
-  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean };
+  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean; quality: number };
   const byDisfraz = new Map<string, Assign[]>();
   resolved.forEach((r, ri) => {
     if (r.status !== "match" || !r.matches) return;
@@ -387,6 +387,7 @@ async function analyzeFolders(
       arr.push({
         resolvedIdx: ri, matchIdx: mi, fileName: r.file.name,
         secondary: hasNumericDuplicateSuffix(r.file.name),
+        quality: r.matchQuality ?? 4,
       });
       byDisfraz.set(m.id, arr);
     });
@@ -397,7 +398,11 @@ async function analyzeFolders(
 
   for (const [disfrazId, assigns] of byDisfraz.entries()) {
     assigns.sort((a, b) => {
+      // 1) Mejor calidad de match (1=SKU, 2=nombre+talla, 3=solo nombre, 4=fuzzy)
+      if (a.quality !== b.quality) return a.quality - b.quality;
+      // 2) Archivo no marcado como duplicado (sin sufijo "(2)" o lista "1,2 y 3")
       if (a.secondary !== b.secondary) return a.secondary ? 1 : -1;
+      // 3) Nombre de archivo más corto
       return a.fileName.length - b.fileName.length;
     });
     const winner = assigns[0];

@@ -1,18 +1,17 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Plus, Trash2, Package } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquilerGrupo, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
@@ -74,14 +73,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     total: "",
     a_cuenta: "",
     medio_pago: "",
-    garantia_tipos: [] as GarantiaTipo[],
-    garantia_doc: "",
-    garantia_monto: "",
-    garantia_es_tercero: false,
-    garantia_titular_nombre: "",
-    garantia_titular_doc_tipo: "DNI",
-    garantia_titular_doc_numero: "",
-    garantia_titular_relacion: "",
     notas: "",
   });
 
@@ -93,23 +84,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const anyRequiereTraslado = disfraces.some((d) => d.requiere_traslado);
 
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
-
-
-  const GARANTIA_LABEL: Record<string, string> = {
-    dni: "DNI",
-    brevete: "BREVETE",
-    pasaporte: "PASAPORTE",
-    efectivo: "EFECTIVO",
-    otro: "OTRO",
-  };
-  const garantiaTipoCsv = form.garantia_tipos.join(",");
-  const garantiaTipoLabels = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(" + ");
-  const garantiaDocInputRef = useRef<HTMLInputElement>(null);
-  const garantiaMontoInputRef = useRef<HTMLInputElement>(null);
-  const hasDocumento = form.garantia_tipos.some((t) => t !== "efectivo");
-  const hasEfectivo = form.garantia_tipos.includes("efectivo" as GarantiaTipo);
-  const docTipoLabel = form.garantia_tipos.find((t) => t !== "efectivo");
-  const garantiaMonto = Number(form.garantia_monto) || 0;
 
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
@@ -146,12 +120,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       updated_at: "",
     });
 
-    const aTitNombre = (alquiler as any).garantia_titular_nombre ?? "";
-    const aTitRel = (alquiler as any).garantia_titular_relacion ?? "";
-    const aTitDocTipo = (alquiler as any).garantia_titular_doc_tipo ?? "DNI";
-    const aTitDocNum = (alquiler as any).garantia_titular_doc_numero ?? "";
-    const esTercero = !!aTitNombre && aTitRel.toUpperCase() !== "TITULAR";
-
     setForm({
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
@@ -159,19 +127,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
-      garantia_tipos: ((alquiler.garantia_tipo ?? "")
-        .split(/[,;\/]/)
-        .map((s) => s.trim().toLowerCase())
-        .filter((s) => GARANTIA_TIPOS.includes(s as any))
-        .slice(0, 2)) as GarantiaTipo[],
-
-      garantia_doc: alquiler.garantia_doc ?? "",
-      garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
-      garantia_es_tercero: esTercero,
-      garantia_titular_nombre: esTercero ? aTitNombre : "",
-      garantia_titular_doc_tipo: aTitDocTipo || "DNI",
-      garantia_titular_doc_numero: esTercero ? aTitDocNum : "",
-      garantia_titular_relacion: esTercero ? aTitRel : "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker
@@ -189,9 +144,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "",
-      garantia_es_tercero: false, garantia_titular_nombre: "", garantia_titular_doc_tipo: "DNI",
-      garantia_titular_doc_numero: "", garantia_titular_relacion: "",
+      total: "", a_cuenta: "", medio_pago: "",
       notas: "",
     });
     setTotalEditadoManual(false);
@@ -338,46 +291,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   /** Siempre se requiere firma ACEPTADO al crear o sellar; sólo se omite en re-ediciones. */
   const requiresFirma = isFinalize ? !isEdit : true;
 
-  // Si la garantía es de un tercero, validar campos y sobrescribir garantia_doc con su número
-  const validarTercero = (): boolean => {
-    if (!form.garantia_es_tercero) return true;
-    if (!hasDocumento) {
-      toast.error("Selecciona un tipo de documento de garantía (DNI/Brevete/Pasaporte/Otro)");
-      return false;
-    }
-    if (!form.garantia_titular_nombre.trim()) {
-      toast.error("Falta el nombre del titular del documento de garantía");
-      return false;
-    }
-    if (!form.garantia_titular_doc_numero.trim()) {
-      toast.error("Falta el N° del documento del titular de la garantía");
-      return false;
-    }
-    return true;
-  };
+  // La garantía (tipo, monto, N° doc, titular tercero) se captura al firmar RECIBÍ, no aquí.
 
-  const garantiaDocFinal = (form.garantia_es_tercero && form.garantia_titular_doc_numero.trim())
-    ? form.garantia_titular_doc_numero.trim().toUpperCase()
-    : (form.garantia_doc.trim() || null);
 
-  const garantiaTerceroPayload = form.garantia_es_tercero
-    ? {
-        garantia_titular_nombre: form.garantia_titular_nombre.trim().toUpperCase(),
-        garantia_titular_relacion: (form.garantia_titular_relacion.trim() || "TERCERO").toUpperCase(),
-        garantia_titular_doc_tipo: form.garantia_titular_doc_tipo,
-        garantia_titular_doc_numero: form.garantia_titular_doc_numero.trim().toUpperCase(),
-      }
-    : {
-        garantia_titular_nombre: null,
-        garantia_titular_relacion: null,
-        garantia_titular_doc_tipo: null,
-        garantia_titular_doc_numero: null,
-      };
 
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
-    if (!validarTercero()) return;
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
@@ -404,15 +324,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoCsv || null,
-
-        garantia: garantiaMonto || null,
-        garantia_doc: garantiaDocFinal,
-        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
       });
+
 
       // Persistir firma ACEPTADO en TODAS las filas creadas (directas y con traslado)
       if (firmaDataUrl) {
@@ -448,11 +364,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           fecha_recoge: fechaRecogeIso,
           fecha_devuelve: fechaDevuelveIso,
           total, a_cuenta: aCuenta,
-          garantia: garantiaMonto || null,
-          garantia_tipo: garantiaTipoCsv || null,
-
-          garantia_doc: garantiaDocFinal,
-          ...garantiaTerceroPayload,
+          garantia: null,
+          garantia_tipo: null,
+          garantia_doc: null,
+          garantia_titular_nombre: null,
+          garantia_titular_relacion: null,
+          garantia_titular_doc_tipo: null,
+          garantia_titular_doc_numero: null,
           medio_pago: form.medio_pago || null,
           actividad: "",
           detalles: form.detalles,
@@ -478,7 +396,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
-    if (!validarTercero()) return;
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,
@@ -494,10 +411,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoCsv || null,
-        garantia: garantiaMonto || null,
-        garantia_doc: garantiaDocFinal,
-        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         actividad: null,
         detalles: form.detalles.toUpperCase() || null,
@@ -508,6 +421,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       handleClose();
     } catch { /* toast handled in hook */ }
   };
+
 
   const handleConfirm = () => {
     if (requiresFirma) {
@@ -778,185 +692,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <div className="sm:col-span-2 rounded-md bg-muted/40 p-2 text-sm">
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
-              <div className="sm:col-span-2 space-y-2">
-                <Label>Garantía <span className="text-xs text-muted-foreground font-normal">(máx. 2 — ej: documento + efectivo)</span></Label>
-                <ToggleGroup
-                  type="multiple"
-                  value={form.garantia_tipos}
-                  onValueChange={(vals) => {
-                    let arr = (vals as GarantiaTipo[]).filter((v) => GARANTIA_TIPOS.includes(v));
-                    if (arr.length > 2) {
-                      toast.warning("Máximo 2 garantías permitidas");
-                      arr = arr.slice(-2);
-                    }
-                    // Solo un tipo documental (DNI/Brevete/Pasaporte/Otro) puede estar a la vez,
-                    // ya que sólo se captura un N° de documento.
-                    const docTypes = arr.filter((t) => t !== "efectivo");
-                    if (docTypes.length > 1) {
-                      toast.warning("Sólo un tipo de documento. Combina con Efectivo si dejó ambos.");
-                      const efectivo = arr.includes("efectivo" as GarantiaTipo) ? ["efectivo" as GarantiaTipo] : [];
-                      arr = [docTypes[docTypes.length - 1], ...efectivo];
-                    }
-                    setForm((f) => {
-                      let nextDoc = f.garantia_doc;
-                      const newDocType = arr.find((t) => t !== "efectivo");
-                      // Prefill DNI cliente si recién marca DNI y no había nada
-                      if (newDocType === "dni" && !f.garantia_doc && cliente?.dni) {
-                        nextDoc = String(cliente.dni).toUpperCase();
-                      }
-                      // Si ya no hay tipo documental, limpiar N° doc
-                      if (!newDocType) nextDoc = "";
-                      let nextMonto = f.garantia_monto;
-                      if (!arr.includes("efectivo" as GarantiaTipo)) nextMonto = "";
-                      return { ...f, garantia_tipos: arr, garantia_doc: nextDoc, garantia_monto: nextMonto };
-                    });
-                    setTimeout(() => {
-                      const hasNewDoc = arr.some((t) => t !== "efectivo");
-                      if (hasNewDoc) garantiaDocInputRef.current?.focus();
-                      else if (arr.includes("efectivo" as GarantiaTipo)) garantiaMontoInputRef.current?.focus();
-                    }, 0);
-                  }}
-                  className="justify-start flex-wrap"
-                >
-                  {GARANTIA_TIPOS.map((t) => (
-                    <ToggleGroupItem key={t} value={t} aria-label={GARANTIA_LABEL[t]} className="px-3">
-                      {GARANTIA_LABEL[t]}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-              <div>
-                <Label>N° documento {hasDocumento && docTipoLabel ? `(${GARANTIA_LABEL[docTipoLabel]})` : ""}</Label>
-                <Input
-                  ref={garantiaDocInputRef}
-                  value={form.garantia_doc}
-                  disabled={!hasDocumento}
-                  onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      garantiaMontoInputRef.current?.focus();
-                    }
-                  }}
-                  placeholder={
-                    docTipoLabel === "dni" ? "Ej: 12345678"
-                    : docTipoLabel === "brevete" ? "Ej: Q12345678"
-                    : docTipoLabel === "pasaporte" ? "Ej: 123456789"
-                    : docTipoLabel === "otro" ? "Detalle del documento"
-                    : "—"
-                  }
-                />
-                {hasDocumento && !form.garantia_doc && (
-                  <p className="text-[11px] text-muted-foreground mt-1">Recomendado para imprimir contrato.</p>
-                )}
-              </div>
-              <div>
-                <Label>Monto efectivo S/ {hasEfectivo ? "*" : "(opcional)"}</Label>
-                <Input
-                  ref={garantiaMontoInputRef}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.garantia_monto}
-                  disabled={!hasEfectivo}
-                  onChange={(e) => setForm({ ...form, garantia_monto: e.target.value })}
-                  placeholder="0.00"
-                />
+              <div className="sm:col-span-2 rounded-md border border-dashed bg-muted/30 p-3 text-xs text-muted-foreground flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 mt-0.5 text-warning shrink-0" />
+                <span>
+                  La <b>garantía</b> (tipo, N° de documento y monto en efectivo) se registra al momento de
+                  firmar <b>RECIBÍ</b>, cuando el cliente entrega físicamente los documentos o el efectivo.
+                  El contrato preliminar imprimirá <b>"PENDIENTE DE ENTREGA"</b> en la sección de garantía.
+                </span>
               </div>
 
-              {/* ¿El documento de garantía es de otra persona? */}
-              {hasDocumento && (
-                <div className="sm:col-span-2 rounded-md border bg-muted/30 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                      ¿El documento de garantía es de otra persona?
-                    </Label>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={!form.garantia_es_tercero ? "default" : "outline"}
-                        onClick={() => setForm((f) => ({
-                          ...f,
-                          garantia_es_tercero: false,
-                          garantia_titular_nombre: "",
-                          garantia_titular_doc_numero: "",
-                          garantia_titular_relacion: "",
-                          // restaurar DNI del cliente si aplica
-                          garantia_doc: docTipoLabel === "dni" && cliente?.dni ? String(cliente.dni).toUpperCase() : f.garantia_doc,
-                        }))}
-                      >
-                        No, es del titular
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={form.garantia_es_tercero ? "default" : "outline"}
-                        onClick={() => setForm((f) => ({
-                          ...f,
-                          garantia_es_tercero: true,
-                          garantia_titular_doc_tipo: docTipoLabel ? GARANTIA_LABEL[docTipoLabel] : "DNI",
-                          // limpiar garantia_doc auto-rellenado con DNI del cliente para no confundir
-                          garantia_doc: cliente?.dni && f.garantia_doc === String(cliente.dni).toUpperCase() ? "" : f.garantia_doc,
-                        }))}
-                      >
-                        Sí, de otra persona
-                      </Button>
-                    </div>
-                  </div>
-
-                  {form.garantia_es_tercero && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="sm:col-span-2">
-                        <Label className="text-xs">Nombre completo del titular del documento *</Label>
-                        <Input
-                          value={form.garantia_titular_nombre}
-                          onChange={(e) => setForm({ ...form, garantia_titular_nombre: e.target.value.toUpperCase() })}
-                          placeholder="NOMBRES Y APELLIDOS"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Tipo de documento *</Label>
-                        <Select
-                          value={form.garantia_titular_doc_tipo}
-                          onValueChange={(v) => setForm({ ...form, garantia_titular_doc_tipo: v })}
-                        >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {["DNI", "CE", "PASAPORTE", "BREVETE"].map((d) => (
-                              <SelectItem key={d} value={d}>{d}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label className="text-xs">N° de documento *</Label>
-                        <Input
-                          value={form.garantia_titular_doc_numero}
-                          onChange={(e) => setForm({
-                            ...form,
-                            garantia_titular_doc_numero: e.target.value.toUpperCase(),
-                            garantia_doc: e.target.value.toUpperCase(),
-                          })}
-                          placeholder="N° de documento del tercero"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <Label className="text-xs">Relación con el cliente (opcional)</Label>
-                        <Input
-                          value={form.garantia_titular_relacion}
-                          onChange={(e) => setForm({ ...form, garantia_titular_relacion: e.target.value.toUpperCase() })}
-                          placeholder="P. EJ. PADRE, AMIGO, MENSAJERO"
-                        />
-                      </div>
-                      <p className="sm:col-span-2 text-[11px] text-warning flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" />
-                        Se imprimirá en la sección RECIBÍ del contrato para identificar a quién devolver el documento.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
 
 
 
@@ -974,7 +718,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             <h3 className="font-medium">Resumen del contrato</h3>
             <div className="rounded-md border p-3 space-y-1">
               <p><b>Cliente:</b> {cliente.nombre}</p>
-              <p><b>Garantía:</b> {garantiaTipoLabels || "—"}{form.garantia_doc ? ` · N° ${form.garantia_doc}` : ""}{garantiaMonto > 0 ? ` · S/ ${garantiaMonto.toFixed(2)}` : ""}</p>
+              <p><b>Garantía:</b> <span className="text-warning">PENDIENTE</span> — se registrará al firmar RECIBÍ</p>
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>

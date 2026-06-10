@@ -449,6 +449,10 @@ function drawMontosRow(
 
   const buildLines = (): Array<{ tipo: string; detalle: string }> => {
     if (tipos.length === 0) {
+      // Nada capturado todavía → contrato preliminar (garantía se registra al RECIBÍ)
+      const noData = (garantia == null || Number(garantia) === 0)
+        && !(garantiaDoc && String(garantiaDoc).trim());
+      if (noData) return [{ tipo: "PENDIENTE", detalle: "DE ENTREGA" }];
       return [{ tipo: "—", detalle: money(garantia) }];
     }
     return tipos.map((t) => {

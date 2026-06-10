@@ -605,6 +605,10 @@ export interface FirmarRecibiPayload {
   garantia_titular_doc_numero?: string | null;
   /** Si se envía, sobrescribe garantia_doc para que el PDF reimpreso quede consistente. */
   garantia_doc?: string | null;
+  /** Tipo(s) de garantía recibida en la entrega (CSV: dni,efectivo, etc.) */
+  garantia_tipo?: string | null;
+  /** Monto en efectivo si dejó efectivo como garantía */
+  garantia?: number | null;
 }
 
 export function useFirmarRecibi() {
@@ -630,6 +634,12 @@ export function useFirmarRecibi() {
       };
       if (p.garantia_doc !== undefined) {
         update.garantia_doc = p.garantia_doc ? p.garantia_doc.toUpperCase() : null;
+      }
+      if (p.garantia_tipo !== undefined) {
+        update.garantia_tipo = p.garantia_tipo ?? null;
+      }
+      if (p.garantia !== undefined) {
+        update.garantia = p.garantia ?? null;
       }
 
       const { data: row, error } = await supabase

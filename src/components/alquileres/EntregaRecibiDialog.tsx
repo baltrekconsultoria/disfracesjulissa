@@ -18,7 +18,7 @@ interface Props {
 }
 
 type RecogeMode = "titular" | "otro";
-type GarantiaTitular = "titular" | "quien_recoge" | "tercero";
+
 
 const DOC_TIPOS = ["DNI", "CE", "PASAPORTE", "BREVETE"] as const;
 const RELACIONES = ["FAMILIAR", "AMIGO", "MENSAJERO", "PAREJA", "OTRO"] as const;
@@ -51,11 +51,13 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const docTipoLabel = garantiaTipos.find((t) => t !== "efectivo");
   const esEfectivoSolo = hasEfectivo && !hasDocumento;
 
-  const [garantiaTitular, setGarantiaTitular] = useState<GarantiaTitular>("titular");
+  // Override: la garantía la deja una persona DISTINTA al titular del contrato y de quien recoge
+  const [garantiaOtraPersona, setGarantiaOtraPersona] = useState(false);
   const [terceroNombre, setTerceroNombre] = useState("");
   const [terceroDocTipo, setTerceroDocTipo] = useState<string>("DNI");
   const [terceroDocNumero, setTerceroDocNumero] = useState("");
   const [terceroRelacion, setTerceroRelacion] = useState("");
+
 
   const [firmaEmpty, setFirmaEmpty] = useState(true);
 
@@ -75,7 +77,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setGarantiaTipos([]);
     setGarantiaDoc("");
     setGarantiaMonto("");
-    setGarantiaTitular("titular");
+    setGarantiaOtraPersona(false);
     setTerceroNombre("");
     setTerceroDocTipo("DNI");
     setTerceroDocNumero("");
@@ -95,7 +97,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setGarantiaDoc(alquiler.garantia_doc ?? "");
     setGarantiaMonto(alquiler.garantia != null ? String(alquiler.garantia) : "");
     if (alquiler.garantia_titular_nombre) {
-      setGarantiaTitular("tercero");
+      setGarantiaOtraPersona(true);
       setTerceroNombre(alquiler.garantia_titular_nombre ?? "");
       setTerceroDocTipo(alquiler.garantia_titular_doc_tipo ?? "DNI");
       setTerceroDocNumero(alquiler.garantia_titular_doc_numero ?? "");
@@ -120,8 +122,13 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     }
     setGarantiaTipos(arr);
     const newDocType = arr.find((t) => t !== "efectivo");
-    if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
-      setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+    // Auto-prellena el N° doc según contexto, sólo si no se ha activado "otra persona distinta"
+    if (newDocType && !garantiaOtraPersona) {
+      if (recogeMode === "otro" && recogeDocNumero.trim()) {
+        setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
+      } else if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
+        setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+      }
     }
     if (!newDocType) setGarantiaDoc("");
     if (!arr.includes("efectivo" as GarantiaTipo)) setGarantiaMonto("");
@@ -154,7 +161,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       toast.error("Falta el monto en efectivo de la garantía");
       return;
     }
-    if (!esEfectivoSolo && garantiaTitular === "tercero") {
+    if (!esEfectivoSolo && garantiaOtraPersona) {
       if (!terceroNombre.trim()) { toast.error("Falta el nombre del titular de la garantía"); return; }
       if (!terceroDocNumero.trim()) { toast.error("Falta el N° de documento del titular de la garantía"); return; }
     }
@@ -172,7 +179,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           relacion: recogeRelacion,
         };
 
-    // Resolve garantia_titular_*
+    // Resolve garantia_titular_* por inferencia desde el contexto
     let gtNombre: string | null = null;
     let gtRelacion: string | null = null;
     let gtDocTipo: string | null = null;
@@ -180,25 +187,24 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     let docFinal = garantiaDoc.trim() || null;
 
     if (!esEfectivoSolo) {
-      if (garantiaTitular === "titular") {
-        gtNombre = null;
-        gtRelacion = null;
-      } else if (garantiaTitular === "quien_recoge") {
-        gtNombre = recogeMode === "otro" ? recogeNombre.trim() : (alquiler.clientes?.nombre ?? null);
-        gtRelacion = "QUIEN_RECOGE";
-        if (recogeMode === "otro") {
-          gtDocTipo = recogeDocTipo;
-          gtDocNumero = recogeDocNumero.trim().toUpperCase();
-          docFinal = gtDocNumero;
-        }
-      } else {
+      if (garantiaOtraPersona) {
+        // Override explícito: tercero distinto al titular y a quien recoge
         gtNombre = terceroNombre.trim();
         gtRelacion = terceroRelacion.trim() || "TERCERO";
         gtDocTipo = terceroDocTipo;
         gtDocNumero = terceroDocNumero.trim().toUpperCase();
         docFinal = gtDocNumero;
+      } else if (recogeMode === "otro") {
+        // La deja quien recoge (que ya no es el titular del contrato)
+        gtNombre = recogeNombre.trim();
+        gtRelacion = "QUIEN_RECOGE";
+        gtDocTipo = recogeDocTipo;
+        gtDocNumero = recogeDocNumero.trim().toUpperCase();
+        docFinal = gtDocNumero;
       }
+      // recogeMode === "titular" y sin override → la deja el titular del contrato, gt* = null
     }
+
 
     const updated = await firmar.mutateAsync({
       id: alquiler.id,
@@ -343,23 +349,45 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             </div>
           </section>
 
-          {/* Garantía a nombre de */}
+          {/* Override: la garantía la deja una persona distinta */}
           {!esEfectivoSolo && hasDocumento && (
             <section className="space-y-2">
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Garantía a nombre de</Label>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant={garantiaTitular === "titular" ? "default" : "outline"} onClick={() => setGarantiaTitular("titular")}>
-                  Titular del contrato
-                </Button>
-                <Button type="button" size="sm" variant={garantiaTitular === "quien_recoge" ? "default" : "outline"} onClick={() => setGarantiaTitular("quien_recoge")} disabled={recogeMode !== "otro"}>
-                  Quien recoge
-                </Button>
-                <Button type="button" size="sm" variant={garantiaTitular === "tercero" ? "default" : "outline"} onClick={() => setGarantiaTitular("tercero")}>
-                  Tercero
-                </Button>
-              </div>
-              {garantiaTitular === "tercero" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+              <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-primary"
+                  checked={garantiaOtraPersona}
+                  onChange={(e) => {
+                    const v = e.target.checked;
+                    setGarantiaOtraPersona(v);
+                    if (v) {
+                      // Limpia el N° auto-prellenado para forzar el dato del tercero
+                      setGarantiaDoc("");
+                    } else {
+                      // Re-prellena desde el contexto (recoge o titular)
+                      const docType = garantiaTipos.find((t) => t !== "efectivo");
+                      if (docType) {
+                        if (recogeMode === "otro" && recogeDocNumero.trim()) {
+                          setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
+                        } else if (docType === "dni" && alquiler?.clientes?.dni) {
+                          setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+                        } else {
+                          setGarantiaDoc("");
+                        }
+                      }
+                      setTerceroNombre("");
+                      setTerceroDocNumero("");
+                      setTerceroRelacion("");
+                    }
+                  }}
+                />
+                <span className="text-muted-foreground">
+                  ¿La garantía es de <b>otra persona distinta</b> (ni el titular ni quien recoge)?
+                </span>
+              </label>
+
+              {garantiaOtraPersona && (
+                <div className="rounded-md border border-warning/40 bg-warning/5 p-3 grid grid-cols-1 md:grid-cols-2 gap-2">
                   <div className="md:col-span-2">
                     <Label className="text-xs">Nombre del titular de la garantía *</Label>
                     <Input value={terceroNombre} onChange={(e) => setTerceroNombre(e.target.value.toUpperCase())} placeholder="NOMBRES Y APELLIDOS" />
@@ -381,16 +409,16 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
                     <Label className="text-xs">Relación con el cliente</Label>
                     <Input value={terceroRelacion} onChange={(e) => setTerceroRelacion(e.target.value.toUpperCase())} placeholder="P.EJ. PADRE, AMIGO, MENSAJERO" />
                   </div>
+                  <p className="md:col-span-2 text-[11px] text-warning flex items-start gap-1">
+                    <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
+                    Este N° de documento reemplazará al de arriba en el contrato impreso.
+                  </p>
                 </div>
-              )}
-              {garantiaTitular !== "titular" && (
-                <p className="text-[11px] text-muted-foreground flex items-start gap-1">
-                  <AlertTriangle className="h-3 w-3 mt-0.5" />
-                  La garantía no la deja el titular — quedará registrado en el contrato.
-                </p>
               )}
             </section>
           )}
+
+
 
           {/* Firma */}
           <section className="space-y-2">

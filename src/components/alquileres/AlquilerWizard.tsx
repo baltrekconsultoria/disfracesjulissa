@@ -864,6 +864,103 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 />
               </div>
 
+              {/* ¿El documento de garantía es de otra persona? */}
+              {hasDocumento && (
+                <div className="sm:col-span-2 rounded-md border bg-muted/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                      ¿El documento de garantía es de otra persona?
+                    </Label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!form.garantia_es_tercero ? "default" : "outline"}
+                        onClick={() => setForm((f) => ({
+                          ...f,
+                          garantia_es_tercero: false,
+                          garantia_titular_nombre: "",
+                          garantia_titular_doc_numero: "",
+                          garantia_titular_relacion: "",
+                          // restaurar DNI del cliente si aplica
+                          garantia_doc: docTipoLabel === "dni" && cliente?.dni ? String(cliente.dni).toUpperCase() : f.garantia_doc,
+                        }))}
+                      >
+                        No, es del titular
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.garantia_es_tercero ? "default" : "outline"}
+                        onClick={() => setForm((f) => ({
+                          ...f,
+                          garantia_es_tercero: true,
+                          garantia_titular_doc_tipo: docTipoLabel ? GARANTIA_LABEL[docTipoLabel] : "DNI",
+                          // limpiar garantia_doc auto-rellenado con DNI del cliente para no confundir
+                          garantia_doc: cliente?.dni && f.garantia_doc === String(cliente.dni).toUpperCase() ? "" : f.garantia_doc,
+                        }))}
+                      >
+                        Sí, de otra persona
+                      </Button>
+                    </div>
+                  </div>
+
+                  {form.garantia_es_tercero && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="sm:col-span-2">
+                        <Label className="text-xs">Nombre completo del titular del documento *</Label>
+                        <Input
+                          value={form.garantia_titular_nombre}
+                          onChange={(e) => setForm({ ...form, garantia_titular_nombre: e.target.value.toUpperCase() })}
+                          placeholder="NOMBRES Y APELLIDOS"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Tipo de documento *</Label>
+                        <Select
+                          value={form.garantia_titular_doc_tipo}
+                          onValueChange={(v) => setForm({ ...form, garantia_titular_doc_tipo: v })}
+                        >
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {["DNI", "CE", "PASAPORTE", "BREVETE"].map((d) => (
+                              <SelectItem key={d} value={d}>{d}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">N° de documento *</Label>
+                        <Input
+                          value={form.garantia_titular_doc_numero}
+                          onChange={(e) => setForm({
+                            ...f0 => f0,
+                            ...form,
+                            garantia_titular_doc_numero: e.target.value.toUpperCase(),
+                            garantia_doc: e.target.value.toUpperCase(),
+                          })}
+                          placeholder="N° de documento del tercero"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Label className="text-xs">Relación con el cliente (opcional)</Label>
+                        <Input
+                          value={form.garantia_titular_relacion}
+                          onChange={(e) => setForm({ ...form, garantia_titular_relacion: e.target.value.toUpperCase() })}
+                          placeholder="P. EJ. PADRE, AMIGO, MENSAJERO"
+                        />
+                      </div>
+                      <p className="sm:col-span-2 text-[11px] text-warning flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" />
+                        Se imprimirá en la sección RECIBÍ del contrato para identificar a quién devolver el documento.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+
+
 
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>

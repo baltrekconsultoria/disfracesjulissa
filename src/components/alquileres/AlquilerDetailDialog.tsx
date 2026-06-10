@@ -49,13 +49,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
     [alquiler, traslado, ubicaciones]
   );
 
-  const handleProforma = () => {
+  const handleContratoReserva = () => {
     if (!alquiler) return;
-    generarProformaPDFFromAlquiler(alquiler as any, {
-      almacen_origen: almacenOrigen,
-      almacen_destino: almacenDestino,
-      fecha_limite_traslado: traslado?.fecha_limite ?? null,
-    });
+    generarContratoPDFFromAlquiler(alquiler as any);
   };
 
   const handleContrato = () => {

@@ -39,6 +39,7 @@ export default function Alquileres() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
+  const [entregarAlquiler, setEntregarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);

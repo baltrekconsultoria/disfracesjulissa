@@ -344,7 +344,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         a_cuenta: aCuenta || null,
         garantia_tipo: garantiaTipoStr || null,
         garantia: garantiaMonto || null,
-        garantia_doc: null,
+        garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,

@@ -73,14 +73,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     total: "",
     a_cuenta: "",
     medio_pago: "",
-    garantia_tipos: [] as GarantiaTipo[],
-    garantia_doc: "",
-    garantia_monto: "",
-    garantia_es_tercero: false,
-    garantia_titular_nombre: "",
-    garantia_titular_doc_tipo: "DNI",
-    garantia_titular_doc_numero: "",
-    garantia_titular_relacion: "",
     notas: "",
   });
 

@@ -144,9 +144,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "",
-      garantia_es_tercero: false, garantia_titular_nombre: "", garantia_titular_doc_tipo: "DNI",
-      garantia_titular_doc_numero: "", garantia_titular_relacion: "",
+      total: "", a_cuenta: "", medio_pago: "",
       notas: "",
     });
     setTotalEditadoManual(false);

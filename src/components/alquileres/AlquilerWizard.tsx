@@ -77,6 +77,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     garantia_tipos: [] as GarantiaTipo[],
     garantia_doc: "",
     garantia_monto: "",
+    garantia_es_tercero: false,
+    garantia_titular_nombre: "",
+    garantia_titular_doc_tipo: "DNI",
+    garantia_titular_doc_numero: "",
+    garantia_titular_relacion: "",
     notas: "",
   });
 
@@ -141,6 +146,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       updated_at: "",
     });
 
+    const aTitNombre = (alquiler as any).garantia_titular_nombre ?? "";
+    const aTitRel = (alquiler as any).garantia_titular_relacion ?? "";
+    const aTitDocTipo = (alquiler as any).garantia_titular_doc_tipo ?? "DNI";
+    const aTitDocNum = (alquiler as any).garantia_titular_doc_numero ?? "";
+    const esTercero = !!aTitNombre && aTitRel.toUpperCase() !== "TITULAR";
+
     setForm({
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
@@ -156,6 +167,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
 
       garantia_doc: alquiler.garantia_doc ?? "",
       garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
+      garantia_es_tercero: esTercero,
+      garantia_titular_nombre: esTercero ? aTitNombre : "",
+      garantia_titular_doc_tipo: aTitDocTipo || "DNI",
+      garantia_titular_doc_numero: esTercero ? aTitDocNum : "",
+      garantia_titular_relacion: esTercero ? aTitRel : "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker
@@ -173,7 +189,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "", notas: "",
+      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "",
+      garantia_es_tercero: false, garantia_titular_nombre: "", garantia_titular_doc_tipo: "DNI",
+      garantia_titular_doc_numero: "", garantia_titular_relacion: "",
+      notas: "",
     });
     setTotalEditadoManual(false);
   };
@@ -319,9 +338,46 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   /** Siempre se requiere firma ACEPTADO al crear o sellar; sólo se omite en re-ediciones. */
   const requiresFirma = isFinalize ? !isEdit : true;
 
+  // Si la garantía es de un tercero, validar campos y sobrescribir garantia_doc con su número
+  const validarTercero = (): boolean => {
+    if (!form.garantia_es_tercero) return true;
+    if (!hasDocumento) {
+      toast.error("Selecciona un tipo de documento de garantía (DNI/Brevete/Pasaporte/Otro)");
+      return false;
+    }
+    if (!form.garantia_titular_nombre.trim()) {
+      toast.error("Falta el nombre del titular del documento de garantía");
+      return false;
+    }
+    if (!form.garantia_titular_doc_numero.trim()) {
+      toast.error("Falta el N° del documento del titular de la garantía");
+      return false;
+    }
+    return true;
+  };
+
+  const garantiaDocFinal = (form.garantia_es_tercero && form.garantia_titular_doc_numero.trim())
+    ? form.garantia_titular_doc_numero.trim().toUpperCase()
+    : (form.garantia_doc.trim() || null);
+
+  const garantiaTerceroPayload = form.garantia_es_tercero
+    ? {
+        garantia_titular_nombre: form.garantia_titular_nombre.trim().toUpperCase(),
+        garantia_titular_relacion: (form.garantia_titular_relacion.trim() || "TERCERO").toUpperCase(),
+        garantia_titular_doc_tipo: form.garantia_titular_doc_tipo,
+        garantia_titular_doc_numero: form.garantia_titular_doc_numero.trim().toUpperCase(),
+      }
+    : {
+        garantia_titular_nombre: null,
+        garantia_titular_relacion: null,
+        garantia_titular_doc_tipo: null,
+        garantia_titular_doc_numero: null,
+      };
+
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    if (!validarTercero()) return;
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
@@ -351,7 +407,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         garantia_tipo: garantiaTipoCsv || null,
 
         garantia: garantiaMonto || null,
-        garantia_doc: form.garantia_doc.trim() || null,
+        garantia_doc: garantiaDocFinal,
+        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
@@ -394,7 +451,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           garantia: garantiaMonto || null,
           garantia_tipo: garantiaTipoCsv || null,
 
-          garantia_doc: form.garantia_doc.trim() || null,
+          garantia_doc: garantiaDocFinal,
+          ...garantiaTerceroPayload,
           medio_pago: form.medio_pago || null,
           actividad: "",
           detalles: form.detalles,
@@ -420,6 +478,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    if (!validarTercero()) return;
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,
@@ -437,7 +496,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         a_cuenta: aCuenta || null,
         garantia_tipo: garantiaTipoCsv || null,
         garantia: garantiaMonto || null,
-        garantia_doc: form.garantia_doc.trim() || null,
+        garantia_doc: garantiaDocFinal,
+        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         actividad: null,
         detalles: form.detalles.toUpperCase() || null,
@@ -803,6 +863,102 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   placeholder="0.00"
                 />
               </div>
+
+              {/* ¿El documento de garantía es de otra persona? */}
+              {hasDocumento && (
+                <div className="sm:col-span-2 rounded-md border bg-muted/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                      ¿El documento de garantía es de otra persona?
+                    </Label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!form.garantia_es_tercero ? "default" : "outline"}
+                        onClick={() => setForm((f) => ({
+                          ...f,
+                          garantia_es_tercero: false,
+                          garantia_titular_nombre: "",
+                          garantia_titular_doc_numero: "",
+                          garantia_titular_relacion: "",
+                          // restaurar DNI del cliente si aplica
+                          garantia_doc: docTipoLabel === "dni" && cliente?.dni ? String(cliente.dni).toUpperCase() : f.garantia_doc,
+                        }))}
+                      >
+                        No, es del titular
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.garantia_es_tercero ? "default" : "outline"}
+                        onClick={() => setForm((f) => ({
+                          ...f,
+                          garantia_es_tercero: true,
+                          garantia_titular_doc_tipo: docTipoLabel ? GARANTIA_LABEL[docTipoLabel] : "DNI",
+                          // limpiar garantia_doc auto-rellenado con DNI del cliente para no confundir
+                          garantia_doc: cliente?.dni && f.garantia_doc === String(cliente.dni).toUpperCase() ? "" : f.garantia_doc,
+                        }))}
+                      >
+                        Sí, de otra persona
+                      </Button>
+                    </div>
+                  </div>
+
+                  {form.garantia_es_tercero && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="sm:col-span-2">
+                        <Label className="text-xs">Nombre completo del titular del documento *</Label>
+                        <Input
+                          value={form.garantia_titular_nombre}
+                          onChange={(e) => setForm({ ...form, garantia_titular_nombre: e.target.value.toUpperCase() })}
+                          placeholder="NOMBRES Y APELLIDOS"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Tipo de documento *</Label>
+                        <Select
+                          value={form.garantia_titular_doc_tipo}
+                          onValueChange={(v) => setForm({ ...form, garantia_titular_doc_tipo: v })}
+                        >
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {["DNI", "CE", "PASAPORTE", "BREVETE"].map((d) => (
+                              <SelectItem key={d} value={d}>{d}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">N° de documento *</Label>
+                        <Input
+                          value={form.garantia_titular_doc_numero}
+                          onChange={(e) => setForm({
+                            ...form,
+                            garantia_titular_doc_numero: e.target.value.toUpperCase(),
+                            garantia_doc: e.target.value.toUpperCase(),
+                          })}
+                          placeholder="N° de documento del tercero"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Label className="text-xs">Relación con el cliente (opcional)</Label>
+                        <Input
+                          value={form.garantia_titular_relacion}
+                          onChange={(e) => setForm({ ...form, garantia_titular_relacion: e.target.value.toUpperCase() })}
+                          placeholder="P. EJ. PADRE, AMIGO, MENSAJERO"
+                        />
+                      </div>
+                      <p className="sm:col-span-2 text-[11px] text-warning flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" />
+                        Se imprimirá en la sección RECIBÍ del contrato para identificar a quién devolver el documento.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+
 
 
               <div className="sm:col-span-2">

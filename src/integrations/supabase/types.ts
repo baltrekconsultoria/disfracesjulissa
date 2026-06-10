@@ -40,6 +40,8 @@ export type Database = {
           garantia: number | null
           garantia_doc: string | null
           garantia_tipo: string | null
+          garantia_titular_doc_numero: string | null
+          garantia_titular_doc_tipo: string | null
           garantia_titular_nombre: string | null
           garantia_titular_relacion: string | null
           id: string
@@ -82,6 +84,8 @@ export type Database = {
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null
+          garantia_titular_doc_numero?: string | null
+          garantia_titular_doc_tipo?: string | null
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string
@@ -124,6 +128,8 @@ export type Database = {
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null
+          garantia_titular_doc_numero?: string | null
+          garantia_titular_doc_tipo?: string | null
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string

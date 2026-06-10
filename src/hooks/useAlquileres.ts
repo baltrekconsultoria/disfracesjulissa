@@ -27,6 +27,8 @@ export interface Alquiler {
   garantia_doc: string | null;
   garantia_titular_nombre: string | null;
   garantia_titular_relacion: string | null;
+  garantia_titular_doc_tipo: string | null;
+  garantia_titular_doc_numero: string | null;
   firma_recibi: string | null;
   firma_recibi_at: string | null;
   firma_recibi_by: string | null;
@@ -63,6 +65,8 @@ export interface AlquilerInsert {
   garantia_doc?: string | null;
   garantia_titular_nombre?: string | null;
   garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;
@@ -275,6 +279,10 @@ export interface AlquilerGrupoInsert {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
   detalles?: string | null;
   notas?: string | null;
@@ -299,6 +307,10 @@ export function useCreateAlquilerGrupo() {
         garantia: payload.garantia ?? null,
         garantia_tipo: payload.garantia_tipo ?? null,
         garantia_doc: payload.garantia_doc ?? null,
+        garantia_titular_nombre: payload.garantia_titular_nombre ?? null,
+        garantia_titular_relacion: payload.garantia_titular_relacion ?? null,
+        garantia_titular_doc_tipo: payload.garantia_titular_doc_tipo ?? null,
+        garantia_titular_doc_numero: payload.garantia_titular_doc_numero ?? null,
         medio_pago: payload.medio_pago ?? null,
         detalles: payload.detalles ?? null,
         notas: payload.notas ?? null,
@@ -500,6 +512,10 @@ export interface GenerarContratoPayload {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;
@@ -537,7 +553,10 @@ export function useGenerarContrato() {
       if (!p.keep_timestamp) update.contrato_generado_at = new Date().toISOString();
       const fields: (keyof GenerarContratoPayload)[] = [
         "fecha_recoge", "fecha_devuelve", "total", "a_cuenta", "garantia",
-        "garantia_tipo", "garantia_doc", "medio_pago", "actividad", "detalles", "notas",
+        "garantia_tipo", "garantia_doc",
+        "garantia_titular_nombre", "garantia_titular_relacion",
+        "garantia_titular_doc_tipo", "garantia_titular_doc_numero",
+        "medio_pago", "actividad", "detalles", "notas",
       ];
       fields.forEach((f) => {
         if (p[f] !== undefined) update[f] = p[f];
@@ -582,6 +601,10 @@ export interface FirmarRecibiPayload {
   recoge_relacion?: string | null;
   garantia_titular_nombre?: string | null;
   garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
+  /** Si se envía, sobrescribe garantia_doc para que el PDF reimpreso quede consistente. */
+  garantia_doc?: string | null;
 }
 
 export function useFirmarRecibi() {
@@ -602,7 +625,12 @@ export function useFirmarRecibi() {
         recoge_relacion: p.recoge_relacion ? p.recoge_relacion.toUpperCase() : null,
         garantia_titular_nombre: p.garantia_titular_nombre ? p.garantia_titular_nombre.toUpperCase() : null,
         garantia_titular_relacion: p.garantia_titular_relacion ? p.garantia_titular_relacion.toUpperCase() : null,
+        garantia_titular_doc_tipo: p.garantia_titular_doc_tipo ?? null,
+        garantia_titular_doc_numero: p.garantia_titular_doc_numero ? p.garantia_titular_doc_numero.toUpperCase() : null,
       };
+      if (p.garantia_doc !== undefined) {
+        update.garantia_doc = p.garantia_doc ? p.garantia_doc.toUpperCase() : null;
+      }
 
       const { data: row, error } = await supabase
         .from("alquileres")

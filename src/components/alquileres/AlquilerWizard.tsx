@@ -348,7 +348,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoStr || null,
+        garantia_tipo: garantiaTipoCsv || null,
+
         garantia: garantiaMonto || null,
         garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
@@ -391,7 +392,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           fecha_devuelve: fechaDevuelveIso,
           total, a_cuenta: aCuenta,
           garantia: garantiaMonto || null,
-          garantia_tipo: garantiaTipoStr || null,
+          garantia_tipo: garantiaTipoCsv || null,
+
           garantia_doc: form.garantia_doc.trim() || null,
           medio_pago: form.medio_pago || null,
           actividad: "",
@@ -433,7 +435,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoStr || null,
+        garantia_tipo: garantiaTipoCsv || null,
         garantia: garantiaMonto || null,
         garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,

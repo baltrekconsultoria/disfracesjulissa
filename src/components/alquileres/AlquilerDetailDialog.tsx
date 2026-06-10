@@ -103,9 +103,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Nombre:</b> {alquiler.clientes?.nombre ?? "—"}</p>
                 <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
                 <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
-                <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}</p>
+                {alquiler.garantia_tipo ? (
+                  <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}{alquiler.garantia_doc ? ` · N° ${alquiler.garantia_doc}` : ""}</p>
+                ) : (
+                  <p><b>Garantía:</b> <span className="text-warning">PENDIENTE</span> — se registra al firmar RECIBÍ</p>
+                )}
                 {alquiler.garantia_titular_nombre && (
-                  <p><b>Garantía a nombre de:</b> {alquiler.garantia_titular_nombre} {alquiler.garantia_titular_relacion ? `(${alquiler.garantia_titular_relacion})` : ""}</p>
+                  <p><b>Garantía a nombre de:</b> {alquiler.garantia_titular_nombre} {alquiler.garantia_titular_doc_tipo && alquiler.garantia_titular_doc_numero ? `· ${alquiler.garantia_titular_doc_tipo} N° ${alquiler.garantia_titular_doc_numero}` : ""} {alquiler.garantia_titular_relacion ? `(${alquiler.garantia_titular_relacion})` : ""}</p>
                 )}
                 <p><b>Medio de pago:</b> {((alquiler as any).medio_pago ?? "—")}</p>
               </div>

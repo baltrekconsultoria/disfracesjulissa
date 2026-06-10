@@ -1,77 +1,70 @@
-# Plan aprobado: Contrato único con doble firma (ACEPTADO + RECIBÍ) — eliminar PROFORMA
+## Estado actual
+Implementación parcial. La base (DB, PDF con dos firmas + timestamps, wizard con ACEPTADO obligatorio) ya está. Falta cerrar el flujo de **entrega + RECIBÍ** y limpiar el último resto de "proforma".
 
-Objetivo: un solo documento (**Contrato**), firmado en **dos momentos**:
-1. **ACEPTADO** al reservar / aceptar condiciones (lo que hoy hace la proforma).
-2. **RECIBÍ** al recoger físicamente el disfraz.
+## Casos de negocio cubiertos
+El modelo soporta los 3 que diste **y los adicionales reales del rubro**:
 
-Capturar siempre **fecha y hora exacta** de cada firma e imprimirlas en el PDF.
+| # | ACEPTA | RECOGE | GARANTÍA (DNI/objeto a nombre de) |
+|---|--------|--------|-----------------------------------|
+| 1 | Cliente 1 | Cliente 1 | Cliente 1 (titular) |
+| 2 | Cliente 1 | Cliente 2 (familiar) | Cliente 1 (titular) |
+| 3 | Cliente 1 | Cliente 2 | Tercero (DNI 3) |
+| 4 | Cliente 1 | Cliente 2 | Cliente 2 (quien recoge) |
+| 5 | Cliente 1 acepta, **no recoge nunca** | — | titular (queda pendiente / cancelado) |
+| 6 | Cliente 1 | mensajero/delivery sin DNI propio | Cliente 1 (relación = MENSAJERO) |
+| 7 | Cliente 1 acepta varios disfraces, recoge **parte hoy y parte mañana** | distinto por ítem | titular (RECIBÍ por ítem o por grupo) |
+| 8 | Cliente 1 acepta, **garantía en efectivo** (sin DNI físico retenido) | cualquiera | "EFECTIVO" → no requiere titular |
 
----
+Por eso el dialog de RECIBÍ debe permitir: **quien recoge** (libre) + **a nombre de quién está la garantía** (Titular / Quien recoge / Tercero, con nombre y relación).
 
-## Casuísticas que se cubren
+## Cambios pendientes
 
-| # | Acepta (reserva) | Recoge | Documento de garantía | Comentario |
-|---|---|---|---|---|
-| 1 | Cliente 1 | Cliente 1 | DNI Cliente 1 | Caso ideal |
-| 2 | Cliente 1 | Cliente 2 (familiar) | DNI Cliente 1 | Titular deja su doc aunque no recoja |
-| 3 | Cliente 1 | Cliente 2 | DNI de un tercero | El que recoge trae doc de respaldo de otra persona |
-| 4 | Cliente 1 | Cliente 2 | DNI/Brevete/Pasaporte de Cliente 2 | El que recoge deja su propio doc |
-| 5 | — (sin reserva previa) | Cliente 1 | DNI Cliente 1 | Walk-in: acepta y recoge en el mismo acto |
-| 6 | Cliente 1 | Cliente 1 | EFECTIVO | Garantía monetaria, sin doc |
-| 7 | Cliente 1 | Representante de empresa | DNI representante o RUC | Recojo institucional |
-| 8 | Cliente 1 (firmó ACEPTADO) | Cancela, nunca recoge | — | Contrato anulable, disfraz vuelve a disponible |
-| 9 | Cliente 1 | Cliente 2 sin documento válido | — | Sistema **bloquea RECIBÍ** sin garantía |
-| 10 | Cliente 1 acepta con DNI, llega y deja Brevete | Cliente 1 | Brevete | Permite actualizar tipo/n° al momento de RECIBÍ |
+### 1. `src/hooks/useAlquileres.ts` — agregar `useFirmarRecibi`
+Mutación que para cada alquiler del grupo:
+- Update `firma_recibi`, `firma_recibi_at = now()`, `firma_recibi_by = auth.uid()`, `recoge_nombre`, `recoge_doc_tipo`, `recoge_doc_numero`, `recoge_relacion`, `garantia_titular_nombre`, `garantia_titular_relacion`.
+- Si no había movimiento de `salida` para el disfraz en este alquiler, insertarlo.
+- Re-llamar `generarContratoPDFFromAlquiler` con ambas firmas para imprimir copia definitiva.
+- Invalidar queries `alquileres`, `alquiler`, `disfraces`.
 
----
+### 2. `src/components/alquileres/EntregaRecibiDialog.tsx` (NUEVO)
+Dialog enfocado, mínimo clicks, pensado para ejecutarse frente al cliente:
+- Cabecera: N° contrato, cliente titular, disfraz(es).
+- Chip group **¿Quién recoge?** → `[Mismo titular] [Otra persona]`.
+  - Si "Otra persona": inputs `nombre`, `tipo doc` (DNI/CE/Pasaporte), `número`, `relación` (FAMILIAR/AMIGO/MENSAJERO/OTRO).
+- Chip group **Garantía a nombre de** → `[Titular del contrato] [Quien recoge] [Tercero]`.
+  - Si "Tercero": input `nombre`, input `relación`.
+  - Si `medio_pago = EFECTIVO`: ocultar (no aplica).
+- `SignaturePad` RECIBÍ (obligatorio).
+- Validaciones: si tenía traslado → `traslado.estado === 'recepcionado'`; garantía registrada (excepto efectivo); firma no vacía.
+- Submit → `useFirmarRecibi` → toast → cerrar → abrir PDF.
 
-## Cambios
+### 3. `src/components/alquileres/AlquilerDetailDialog.tsx` — limpiar "proforma"
+Reemplazar el cálculo de `modo`:
+```ts
+const modo = !contratoGenerado
+  ? "pendiente_aceptado"
+  : !alquiler.firma_recibi
+    ? "pendiente_recibi"
+    : "completo";
+```
+Footer:
+- `pendiente_aceptado` → botón "Generar contrato (firma ACEPTADO)" → `onFinalizar`.
+- `pendiente_recibi` → botón "Entregar y firmar RECIBÍ" → emite `onEntregar(alquiler)`; secundario "Reimprimir reserva".
+- `completo` → "Reimprimir contrato" + "Editar".
+Mostrar en el panel: fechas/horas de `firma_cliente_at` y `firma_recibi_at`, nombre de quien recogió y a nombre de quién está la garantía. Eliminar referencia a `proforma` del texto explicativo.
 
-### 1) Base de datos — ya aplicada
-Nuevas columnas en `alquileres`:
-- `firma_recibi`, `firma_recibi_at`, `firma_recibi_by`
-- `recoge_nombre`, `recoge_doc_tipo`, `recoge_doc_numero`, `recoge_relacion`
-- `garantia_titular_nombre`, `garantia_titular_relacion`
+### 4. `src/pages/Alquileres.tsx` — wiring
+- Estado `entregarAlquiler: Alquiler | null`.
+- Pasar `onEntregar={(a) => { setDetailId(null); setEntregarAlquiler(a); }}` al `AlquilerDetailDialog`.
+- Render `<EntregaRecibiDialog open={!!entregarAlquiler} alquiler={entregarAlquiler} onClose={...} />`.
+- En la columna Estado, badge extra **"Pendiente RECIBÍ"** (info) cuando `contrato_generado_at && !firma_recibi`.
 
-### 2) `ContractPDF.ts`
-- Eliminar `ProformaData`, `generarProformaPDFAsync`, `generarProformaPDF`, `generarProformaPDFFromAlquiler`.
-- `drawFirmas`: rediseñar para mostrar **bajo cada línea** nombre + tipo+N° de doc + relación (solo en RECIBÍ si ≠ TITULAR) + `Firmado/Recibido: dd/mm/yyyy HH:MM` exacto.
-- `ContractData` y `AlquilerForPDF` extienden firma_recibi, recoge_*, garantia_titular_*.
-- En la zona de **MONTOS / GARANTÍA**, si `garantia_titular_relacion = TERCERO` o `QUIEN_RECOGE`, agregar una línea: *"Garantía a nombre de: NOMBRE — TIPO N° XXXX — Relación: TERCERO"*.
-
-### 3) `useAlquileres.ts`
-- Extender `Alquiler`, `AlquilerInsert`, `AlquilerGrupoInsert`, `GenerarContratoPayload` con los nuevos campos.
-- Nuevo hook `useFirmarRecibi`: actualiza `firma_recibi*`, `recoge_*`, `garantia_*` (si cambian al recoger), inserta movimiento `salida` si no existe, y descarga PDF reimpreso con ambas firmas.
-
-### 4) `AlquilerWizard.tsx`
-- Quitar import y uso de `generarProformaPDFFromAlquiler`.
-- `requiresFirma = true` siempre (también para reservas con traslado): el cliente firma **ACEPTADO** al crear.
-- En Step 3 (Garantía): añadir selector "A nombre de quién está la garantía" con 3 chips: `Titular del contrato` / `Quien recoge` / `Tercero`. Si "Tercero", aparece input `Nombre del titular`. Si tipo = Efectivo, se oculta.
-- Generar Contrato (no proforma) tanto para directos como para reservas con traslado; persistir `firma_cliente*` en **todas** las filas creadas.
-- Textos del Step 4 y botón: *"Generar contrato y firmar ACEPTADO"* / *"Generar reserva y firmar ACEPTADO"*.
-
-### 5) `AlquilerDetailDialog.tsx`
-- Eliminar modo `proforma` y `handleProforma`.
-- 3 estados visibles según firmas:
-  - **Pendiente ACEPTADO** (no `contrato_generado_at`) → botón *"Generar contrato (firma ACEPTADO)"*.
-  - **Pendiente RECIBÍ** (`contrato_generado_at` y no `firma_recibi`) → botón *"Entregar y firmar RECIBÍ"*.
-  - **Completo** → *"Reimprimir contrato"* + *"Editar"*.
-- Indicar visualmente fechas y horas de cada firma.
-
-### 6) `EntregaRecibiDialog.tsx` (nuevo)
-Diálogo rápido para el RECIBÍ:
-1. Chips: `Es el mismo titular` / `Otra persona`. Si "Otra persona": nombre, tipo doc, n° doc, relación (FAMILIAR / TERCERO / REPRESENTANTE).
-2. Confirmar/actualizar garantía (tipo, n°, titular).
-3. SignaturePad → Confirmar entrega.
-4. Validaciones: requiere garantía registrada; requiere disfraz recepcionado si tenía traslado.
-5. Al confirmar: `useFirmarRecibi` + reimprime PDF.
-
-### 7) `Alquileres.tsx`
-- Cablear botón "Entregar y firmar RECIBÍ" para abrir el nuevo diálogo.
-
----
+### 5. Verificación
+- Crear contrato → firma ACEPTADO → PDF muestra solo bloque izquierdo con timestamp.
+- Click "Entregar y firmar RECIBÍ" → llenar otra persona + garantía tercero → firma → PDF re-emitido con ambos bloques y ambos timestamps.
+- Caso efectivo: el selector de garantía no aparece y se permite RECIBÍ sin titular.
 
 ## Fuera de alcance
-- Devolución / Recepción (eso es a la entrega de retorno, no a RECIBÍ).
-- Crear automáticamente al "tercero" o "quien recoge" como Cliente; se guarda como texto.
-- Las dos firmas son a nivel de número de contrato; el flujo multi-disfraz no cambia.
+- Cambios visuales del PDF (ya está como se acordó).
+- Schema (ya migrado).
+- Lógica de traslados (sin cambios).

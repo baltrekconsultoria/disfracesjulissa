@@ -1,73 +1,83 @@
-# Plan — Garantía múltiple + ajustes PDF de contrato
+## Objetivo
 
-## 1. Garantía con selección múltiple (máx. 2)
+Aligerar la vista `/traslados` (actualmente las tarjetas se ven muy cargadas y repetitivas) y agregar **filtros por rango de fecha** + **contadores** de cuántos se enviaron / están en tránsito / se recibieron en ese rango.
 
-**Regla de negocio:** el cliente puede dejar UNA o DOS garantías combinables. Caso típico: **Documento (DNI/Brevete/Pasaporte/Otro) + Efectivo**. No tiene sentido combinar dos documentos del mismo tipo, así que la regla será: máximo 2 tipos distintos.
+Solo cambios de UI/presentación en `src/pages/Traslados.tsx` (más un pequeño helper). No se toca DB, hooks de mutación, ni el flujo de negocio.
 
-**Almacenamiento (sin migración de BD):** se reutilizan las columnas existentes de `alquileres`:
-- `garantia_tipo` (text) → almacena CSV con hasta 2 valores, ej. `"dni,efectivo"` o solo `"dni"`.
-- `garantia_doc` (text) → número del documento dejado (si aplica DNI/Brevete/Pasaporte/Otro).
-- `garantia` (numeric) → monto en S/. del efectivo dejado (si aplica Efectivo).
+---
 
-Esto evita migraciones y mantiene compatibilidad con contratos antiguos (un solo tipo se sigue leyendo igual).
+## 1. Barra superior nueva (KPIs + filtros)
 
-## 2. UI — Paso "Garantía" del Wizard
+Encima de los tabs, una fila compacta con:
 
-En `AlquilerWizard.tsx` (paso garantía):
-- Reemplazar el `Select` único por un grupo de **toggles/checkboxes** con los 5 tipos (DNI, Brevete, Pasaporte, Efectivo, Otro).
-- Validación: mínimo 1, máximo 2 seleccionados (si intenta marcar un 3°, mostrar toast "Máximo 2 garantías").
-- Si está marcado un tipo de **documento** → mostrar input "N° de documento" (obligatorio, mayúsculas).
-- Si está marcado **Efectivo** → mostrar input "Monto S/." (obligatorio, > 0).
-- Al guardar: `garantia_tipo = tiposSeleccionados.join(",")`, `garantia_doc` y `garantia` según corresponda.
-- Al cargar un alquiler en modo edición: parsear el CSV para hidratar los toggles.
+- **3 KPI chips** (clicables → cambian el tab activo):
+  - `Pendientes: N`
+  - `En tránsito: N`
+  - `Recepcionados: N`
+- **Filtro de rango de fecha** (popover con dos `Calendar` o presets: Hoy / 7d / 30d / Mes actual / Personalizado). Por defecto: **últimos 30 días**.
+- **Buscador rápido** (SKU, nombre, contrato, cliente) — input pequeño a la derecha.
+- Botón **"Limpiar filtros"**.
 
-## 3. UI — `EntregaRecibiDialog.tsx`
+Los contadores se calculan sobre el rango seleccionado (campo de fecha: `fecha_solicitud` para pendientes/tránsito, `fecha_recepcion` para recepcionados — o un solo `created_at` para mantener simple; ver sección técnica).
 
-Actualizar la detección `esEfectivo` para considerar CSV:
-```ts
-const tipos = (alquiler?.garantia_tipo ?? "").toLowerCase().split(",").map(s => s.trim());
-const esEfectivo = tipos.includes("efectivo");
-const tieneDocumento = tipos.some(t => ["dni","brevete","pasaporte","otro"].includes(t));
+## 2. Tarjeta más limpia (`TrasladoCard`)
+
+Reducir densidad visual:
+
+```text
+┌───────────────────────────────────────────┐
+│ DJ-000602  PRUEBAS PRUEBAS 01   [Recep.]  │  ← línea 1: SKU + nombre + badge
+│ Breña → Lince · Contrato 169 · K. RAMOS   │  ← línea 2: ruta + contrato (1 línea)
+│ ▓▓▓▓▓▓▓▓▓▓░░░░  Límite 27/05 (vencido)    │  ← stepper inline + fecha
+│                              [Ver] [···]  │  ← acciones colapsadas
+└───────────────────────────────────────────┘
 ```
-La lógica de "titular de garantía" sigue aplicando solo cuando hay un documento físico de por medio.
 
-## 4. PDF — `ContractPDF.ts`
+Cambios concretos:
+- **Quitar** el bloque de 3 líneas "Solicitó / Transportó / Recepcionó" del frente — se muestran solo en el detalle (al hacer clic en "Ver"), o en un `HoverCard`/tooltip sobre un avatar pequeño.
+- **Combinar** ruta + contrato + cliente en una sola línea con separadores `·`.
+- **Stepper y fecha límite** en la misma fila (stepper a la izquierda, fecha a la derecha).
+- **Acciones**: el botón principal según estado (Iniciar / Recepcionar) queda visible; "Ver disfraz" y "Cancelar" se mueven a un menú `···` (dropdown). En tab "Recepcionados" solo queda "Ver".
+- Reducir `p-4` → `p-3`, `space-y-2` → `space-y-1.5`, tipografías un punto más chicas.
+- Mantener el `border-l-4` de urgencia (es información útil y barata visualmente).
 
-### 4a. Celda GARANTÍA (drawMontosRow)
-Renderizar hasta dos líneas dentro de la celda:
-```
-GARANTÍA
-DNI            S/. 100.00
-N° 7894561
-```
-- Si solo hay 1 tipo: comportamiento actual (etiqueta + detalle).
-- Si hay 2 tipos: dos bloques pequeños apilados, con tipografía reducida para que entren en el alto actual de la celda. Formato:
-  - Documento → `"<TIPO>  N° <garantia_doc>"`
-  - Efectivo → `"EFECTIVO  S/. <garantia>"`
+## 3. Grid
 
-### 4b. Quitar columna ACTIVIDAD / EVENTO
-En `drawFechasRow`:
-- Eliminar la columna "ACTIVIDAD / EVENTO".
-- La fila queda con **2 columnas**: RECOGE (Fecha y Hora) y DEVUELVE (Fecha y Hora), cada una al 50% del ancho.
-- Se mantiene el dato `actividad` en BD y en el detalle UI (solo se elimina del PDF). La firma de la función pierde el parámetro `actividad`.
+- Pasar a `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` para aprovechar mejor monitores anchos ahora que las tarjetas son más bajas.
+- `gap-3` → `gap-2`.
 
-### 4c. MEDIO DE PAGO dentro del recuadro
-Actualmente el texto `MEDIO DE PAGO: VISA` se imprime **fuera** del recuadro de montos (flotando alineado a la derecha bajo la caja). Cambio:
-- Eliminar el `doc.text(...)` externo.
-- Dibujar el medio de pago **dentro** de la caja de montos como una franja inferior delgada (full-width, alto ~6mm) separada por una línea horizontal, con texto centrado o alineado a la izquierda: `MEDIO DE PAGO: VISA`.
-- Ajustar la altura total del recuadro `drawMontosRow` para incluir esta franja sin desplazar el resto del layout más de lo necesario; recalcular el `y` de retorno.
+## 4. Estado vacío y header
 
-## 5. Detalle del Alquiler (`AlquilerDetailDialog.tsx`)
+- El subtítulo largo ("Flujo simplificado: Pendiente → En tránsito → …") se mueve a un tooltip sobre el ícono de info junto al título — el header queda en una sola línea.
 
-Mostrar la garantía parseando el CSV: una línea por tipo con su detalle (documento N° o monto). Sin cambios funcionales adicionales.
+---
 
-## Archivos a modificar
-- `src/components/alquileres/AlquilerWizard.tsx` — UI multi-select garantía + validaciones + persistencia CSV.
-- `src/components/alquileres/ContractPDF.ts` — `drawMontosRow` (garantía multi + medio de pago interno), `drawFechasRow` (quitar actividad), llamada en `generarContrato`.
-- `src/components/alquileres/EntregaRecibiDialog.tsx` — detección `esEfectivo` sobre CSV.
-- `src/components/alquileres/AlquilerDetailDialog.tsx` — render de garantía multi.
+## Detalles técnicos
+
+**Archivo principal:** `src/pages/Traslados.tsx` (reescritura parcial — header, filtros, tarjeta, grid).
+
+**Nuevos helpers internos** dentro del mismo archivo (sin nuevos archivos):
+- `useTrasladosRange(range)` — un solo query que trae **todos los estados** dentro del rango `[from, to]` filtrando por:
+  - `fecha_solicitud` ≥ from para pendientes/en_tránsito
+  - `fecha_recepcion` entre from y to para recepcionados
+  - se hace en una sola llamada con `or(...)` o se mantienen 3 queries en paralelo con `useQueries`. Voto por **3 queries en paralelo** (más simple, mismo cache key pattern).
+- Counts = `data.length` de cada query.
+
+**Filtros de fecha** — usar `react-day-picker` (ya viene con `Calendar` de shadcn) dentro de un `Popover`. Presets como botones rápidos.
+
+**Búsqueda** — filtrado client-side sobre los resultados ya traídos (no toca el query).
+
+**Menú de acciones** — `DropdownMenu` de shadcn (ya en el proyecto).
+
+**Sin cambios en:**
+- `useTraslados.ts` (hooks de mutación intactos)
+- `CompletarTrasladoDialog.tsx`, `TrasladoDetailDialog.tsx`, `ComentarioPromptDialog.tsx`
+- Schema, RLS, edge functions
+
+---
 
 ## Fuera de alcance
-- Migraciones de BD.
-- Cambios en el campo `actividad` a nivel de datos (sigue editable y visible en la UI; solo se omite en el PDF).
-- Cambios en flujo de firmas ACEPTADO/RECIBÍ.
+
+- Cambios en el flujo de negocio (transiciones, permisos, validaciones).
+- Exportar a Excel/PDF (puede ser una iteración posterior).
+- Filtros por almacén/usuario (se pueden agregar después si lo pides).

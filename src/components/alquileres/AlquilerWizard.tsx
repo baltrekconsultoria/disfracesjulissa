@@ -934,7 +934,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                         <Input
                           value={form.garantia_titular_doc_numero}
                           onChange={(e) => setForm({
-                            ...f0 => f0,
                             ...form,
                             garantia_titular_doc_numero: e.target.value.toUpperCase(),
                             garantia_doc: e.target.value.toUpperCase(),

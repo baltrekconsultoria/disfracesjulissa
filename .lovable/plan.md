@@ -1,97 +1,112 @@
-## Objetivo
+## Problema
 
-Arreglar que la sincronización con Drive asigne la foto correcta cuando el nombre del disfraz **termina en un número** (caso JEDY 1…JEDY 8). Hoy ese número se borra al normalizar y la foto se asigna a un JEDY cualquiera. Adicionalmente, limpiar las fotos ya importadas incorrectamente para que la próxima sincronización las reasigne bien.
+Hoy en el módulo de Alquileres, cuando un cliente deja como garantía un documento que NO es suyo (DNI del hermano, del mensajero, de un amigo, etc.), el sistema solo guarda el **N° de documento** en `garantia_doc` y asume que es del titular. Existe el campo "Garantía a nombre de" (titular / quien recoge / tercero) en la pantalla de firma RECIBÍ, pero **no guarda el N° de documento real del tercero** ni su tipo de documento. Resultado: en el contrato queda un número de DNI que aparenta ser del cliente, cuando en realidad es de otra persona, y no hay trazabilidad de a quién devolverle ese documento.
 
-Solo se toca la edge function `drive-sync-fotos` y un script SQL de limpieza puntual. Sin cambios de UI ni de esquema.
+## Alcance
+
+Capturar y persistir, cuando aplique, **nombre completo + tipo de documento + N° de documento del titular real de la garantía**, en dos momentos:
+
+1. **Wizard de Nuevo contrato — paso "Garantía"**: registrar desde el inicio si el documento es de otra persona.
+2. **Diálogo RECIBÍ (entrega del disfraz)**: permitir confirmar o corregir si cambió a último momento (ej. al final lo dejó el mensajero).
+
+Se imprime en el contrato **solo en la sección de firma RECIBÍ** (no en la cabecera).
 
 ---
 
-## 1. Fix de normalización (raíz del bug)
+## 1. Base de datos
 
-Archivo: `supabase/functions/drive-sync-fotos/index.ts`
+Agregar columnas a `public.alquileres` (todas opcionales, NULL = la garantía es del titular):
 
-**Problema:** `normalizeStrong()` (línea 60-68) borra el número final del nombre. Pensado para "JEDY 1, 2 y 3.png" (un solo archivo que cubre varios), pero también destruye "JEDY 8.png" (donde el 8 es parte del nombre real).
+- `garantia_titular_doc_tipo TEXT` — DNI / CE / PASAPORTE / BREVETE.
+- `garantia_titular_doc_numero TEXT` — N° de documento del tercero.
 
-**Cambio:** estrechar la regla para que SOLO borre el sufijo cuando es claramente un marcador de duplicado, no cuando es parte del nombre.
+Las columnas `garantia_titular_nombre` y `garantia_titular_relacion` ya existen y se siguen usando.
 
-Nueva regla — el número final solo se elimina si:
-- Está dentro de paréntesis o corchetes: `JEDY (2).png`, `JEDY [3].jpg` ✅ (esto ya funciona)
-- Es una lista con comas o "y": `JEDY 1, 2 y 3.png` ✅ (mantener)
-- **NO** se elimina cuando es un único número suelto tras un espacio: `Jedy 8.png` → conservar como `"jedy 8"` ✅ (este es el cambio)
+Regla de uso (sin trigger, solo convención aplicada por la UI):
+- Si los 4 campos `garantia_titular_*` están vacíos → la garantía es del titular del contrato y el documento es `garantia_doc` (que pertenece al cliente).
+- Si están llenos → `garantia_doc` representa el **mismo** N° que `garantia_titular_doc_numero` y debe coincidir (la UI los mantiene sincronizados).
 
-Implementación: reemplazar la línea 64 por una versión que solo aplique cuando haya comas o "y" (lista) o cuando el número ya esté pegado a algo entre paréntesis. El caso "espacio + un solo número al final" deja de ser eliminado.
+Migración vía herramienta de migración Supabase.
 
-**Impacto en `hasNumericDuplicateSuffix()` (línea 51-56):** también detecta "Jedy 8" como sufijo duplicado y lo marca como `secondary` en el dedup. Hay que alinearla a la misma regla — solo paréntesis/corchetes o listas con coma/"y" cuentan como sufijo de duplicado. Un número suelto al final ya no se considera duplicado.
+---
 
-**Resultado esperado tras el fix:**
-- `Jedy 8.png` → normaliza a `"jedy 8"` → match exacto por `byName` contra disfraz `JEDY 8` (talla S) → foto correcta.
-- `Jedy (1).png`, `Jedy 1, 2 y 3.png` siguen funcionando como duplicado/lista (sin regresión).
-- Archivos como `Shera.png` siguen llegando a todas las réplicas SHERA vía `byNombreOnly` (sin regresión, porque no tienen número final).
+## 2. Wizard de Nuevo contrato — paso Garantía
 
-## 2. Tie-break por calidad del match en el dedup
+Archivo: `src/components/alquileres/AlquilerWizard.tsx`.
 
-Mejora menor pero importante para evitar reincidencias: en `analyzeFolders()` (línea 369+), cuando un mismo disfraz recibe varios archivos candidatos, hoy el ganador se elige por `secondary` + longitud de nombre. Vamos a añadir un tercer criterio **arriba de esos**:
+Justo debajo de los campos actuales **N° de documento + Monto** del paso de Garantía, agregar:
 
-- **Prioridad 1:** match por SKU explícito (`[DJ-000796]`)
-- **Prioridad 2:** match exacto por `nombre+talla` (`byName`)
-- **Prioridad 3:** match por nombre sin talla (`byNombreOnly`)
-- **Prioridad 4:** fuzzy
-- Solo si empatan en prioridad, se usa `secondary` y longitud.
+- Toggle: **"¿El documento es de otra persona?"** (Sí / No, default No).
+- Cuando es **Sí**, mostrar tres campos en grilla:
+  - **Nombre completo del titular del documento** (uppercase, requerido).
+  - **Tipo de documento** (Select: DNI / CE / PASAPORTE / BREVETE; default DNI).
+  - **N° de documento del titular** (uppercase, requerido). Este valor se sincroniza con `garantia_doc` (sobrescribe el del cliente para no imprimir el DNI equivocado).
+- Validación: si el toggle está en Sí, los tres campos son obligatorios antes de avanzar al paso siguiente / confirmar.
+- Quitar el auto-relleno actual de `garantia_doc` con `cliente.dni` cuando el toggle está en Sí (línea 744 del wizard).
 
-Esto garantiza que si llega tanto `Jedy 8.png` (match exacto) como `Jedy.png` (match por nombre solo) al disfraz JEDY 8, gana el exacto siempre.
+El estado del form agrega: `garantia_es_tercero`, `garantia_titular_nombre`, `garantia_titular_doc_tipo`, `garantia_titular_doc_numero` (con `garantia_titular_relacion` opcional, que ya existe).
 
-Para lograrlo, `resolveOne()` devolverá también un campo `matchQuality: 1 | 2 | 3 | 4` por cada match, y el dedup lo ordena primero por ese campo.
+En `submit` (crear y editar) se mandan los nuevos campos al hook `useAlquileres`.
 
-## 3. Limpieza de fotos mal asignadas (one-shot)
+## 3. Diálogo RECIBÍ — Entrega
 
-Las fotos ya importadas a los disfraces JEDY 1…JEDY 8 están casi seguro cruzadas. Como no hay forma 100% confiable de saber cuál era la correcta sin re-mirar Drive, lo más limpio es:
+Archivo: `src/components/alquileres/EntregaRecibiDialog.tsx`.
 
-1. **Borrar todas las fotos `origen='drive'` de los 8 disfraces JEDY 1…JEDY 8** (DJ-000789 a DJ-000796).
-2. También borrar los archivos en Storage asociados (para no dejar basura).
-3. Volver a correr "Sincronizar Drive" desde el módulo Inventario. Con el fix de pasos 1 y 2, cada `Jedy N.png` irá a su JEDY N correcto.
+La sección **"Garantía a nombre de"** ya existe (Titular / Quien recoge / Tercero). Cambios:
 
-Esto se ejecuta como migración SQL one-shot que:
-- Toma `storage_path` de las filas afectadas, las borra de `disfraz_fotos`.
-- Devuelve la lista de paths para que el sandbox los borre del bucket vía `supabase.storage.remove([...])`.
+- **Pre-cargar** desde el alquiler: si en el wizard se marcó tercero, abrir el diálogo con `garantiaTitular = "tercero"` y los campos del tercero pre-llenados.
+- Cuando se selecciona **Tercero** o **Quien recoge**, mostrar adicionalmente:
+  - **Tipo de documento** (DNI/CE/PASAPORTE/BREVETE).
+  - **N° de documento del titular de la garantía** (uppercase, requerido si no es efectivo).
+- Si selecciona **Quien recoge**: auto-llenar nombre/tipo/N° con los datos ya capturados en "¿Quién recoge?" (sección de arriba), permitiendo edición.
+- Validación: si la garantía no es efectivo y el titular no es el cliente, el N° de documento del tercero es obligatorio.
+- Al guardar, también actualiza `garantia_doc` con el N° del tercero para que el PDF reimpreso sea consistente.
 
-**Alternativa más conservadora** si prefieres revisar antes de borrar: te dejo un `SELECT` que liste qué se borraría y tú decides; recién después aplico el `DELETE`.
+## 4. Tipos y hooks
 
-## 4. ¿Hay otros disfraces con nombre que termine en número?
+Archivo: `src/hooks/useAlquileres.ts`.
 
-Sí, son varios (por ejemplo `JEDY CON ESCARPINES NIÑO TALLA 8`, `JEDY NIÑO TALLA 4`, etc.). Pero esos casos **no se rompían** porque incluyen palabras intermedias como "TALLA" antes del número y nombres de archivo distintos. Aun así, con el fix de normalización quedan también más robustos.
+- Añadir `garantia_titular_doc_tipo` y `garantia_titular_doc_numero` al tipo `Alquiler`, al payload de crear, al payload de actualizar y al hook `useFirmarRecibi`.
+- Sin cambios de lógica; solo pasar los campos.
+
+## 5. Contrato PDF
+
+Archivo: `src/components/alquileres/ContractPDF.ts`.
+
+- En la cabecera del contrato (`drawMontosRow`) **no se cambia**: sigue mostrando GARANTÍA con el N° actual (que ahora es el del tercero si aplica).
+- En la sección final de firma **RECIBÍ**, agregar una línea visible cuando exista titular tercero:
+  - `Garantía a nombre de: NOMBRE — DNI N° XXXX (RELACIÓN)`.
+- Si la garantía es del titular del contrato, no se imprime esa línea (igual que hoy).
+
+## 6. Detalle de alquiler
+
+Archivo: `src/components/alquileres/AlquilerDetailDialog.tsx`.
+
+Ampliar la línea actual "Garantía a nombre de" para incluir tipo y N° de documento del tercero cuando existan, para que cualquier operador pueda verlo sin abrir el PDF.
 
 ---
 
 ## Detalles técnicos
 
 **Archivos modificados:**
-- `supabase/functions/drive-sync-fotos/index.ts` — funciones `normalizeStrong`, `hasNumericDuplicateSuffix`, `resolveOne`, `analyzeFolders` (campo `matchQuality` en `Resolved.matches`).
-
-**Migración SQL:** una para listar/borrar `disfraz_fotos` de los 8 JEDY (opción confirmar antes).
+- `supabase/migrations/...sql` — añadir 2 columnas a `alquileres`.
+- `src/hooks/useAlquileres.ts` — tipos + payloads + `useFirmarRecibi`.
+- `src/components/alquileres/AlquilerWizard.tsx` — toggle + 3 campos en el paso Garantía + validaciones + envío.
+- `src/components/alquileres/EntregaRecibiDialog.tsx` — campos doc del tercero, pre-carga desde wizard, sincronización con "Quien recoge", validación.
+- `src/components/alquileres/ContractPDF.ts` — línea en sección RECIBÍ cuando el titular de garantía no es el cliente.
+- `src/components/alquileres/AlquilerDetailDialog.tsx` — mostrar doc del tercero en el detalle.
 
 **Sin cambios en:**
-- UI (`InventoryList`, `SyncDriveDialog`, `DisfrazDetail`, etc.).
-- Esquema, RLS, otros edge functions.
-- Lógica de duplicado por paréntesis (sigue funcionando para `Jedy (2).png`).
+- Inventario, Recepción, Lavandería, Taller, Traslados.
+- Esquema de `clientes` (no se crea cliente para el tercero; es solo un dato del contrato).
+- RLS ni edge functions.
 
-**Sin riesgo conocido:** el cambio en `normalizeStrong` es estrictamente menos agresivo (preserva más caracteres), así que nada que hoy matchea va a dejar de hacerlo; lo único es que casos como "Jedy 8" ahora pueden matchear exacto donde antes caían a fuzzy/nombre-solo.
+**Sin riesgo conocido:** los nuevos campos son nullables y opcionales; alquileres existentes y nuevos sin tercero siguen funcionando idénticamente.
 
 ---
 
 ## Fuera de alcance
 
-- Renombrar archivos en Drive.
-- Cambiar el formato de subida (`es_principal`, orden, storage path).
-- Reescribir la UI del diálogo de sincronización.
-
----
-
-## Pregunta para ti
-
-Para el paso 3 (limpieza), ¿prefieres:
-
-**A) Modo agresivo:** borro directo las 8 fotos cruzadas y re-sincronizas. Rápido pero asume que todas están mal.
-
-**B) Modo cauteloso:** te muestro primero qué foto tiene cada JEDY 1…8 (URL + nombre archivo origen) y tú confirmas cuáles borrar.
-
-Por defecto, recomiendo **B** porque puede que alguna esté bien por casualidad.
+- Crear un mini-registro de "terceros" reutilizable (hoy se guarda solo en el contrato; si en el futuro un mismo tercero aparece seguido, se evalúa).
+- Capturar foto del documento del tercero.
+- Validación de formato del DNI (8 dígitos) — se respeta tal cual lo escribe el operador, en uppercase.

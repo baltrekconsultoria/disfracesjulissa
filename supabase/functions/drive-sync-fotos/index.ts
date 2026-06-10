@@ -45,23 +45,29 @@ function stripExt(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
-// Detecta si el nombre del archivo tiene un sufijo numérico (típico de fotos
-// duplicadas: "JEDY 1.jpg", "JEDY (2).jpg", "JEDY-3.jpg", "JEDY 1, 2 y 3.jpg").
-// Si lo tiene, asumimos que es una foto secundaria del mismo disfraz.
+// Detecta si el nombre del archivo tiene un sufijo CLARO de duplicado:
+//   - Número entre paréntesis/corchetes: "JEDY (2).jpg", "JEDY [3].png"
+//   - Lista de números separados por comas o "y": "JEDY 1, 2 y 3.jpg"
+// Un número solo al final ("JEDY 8.jpg") NO es sufijo de duplicado: puede ser
+// parte legítima del nombre (caso disfraces "JEDY 1".."JEDY 8").
 function hasNumericDuplicateSuffix(rawName: string): boolean {
   const base = stripExt(rawName);
   if (/[\(\[]\s*\d+\s*[\)\]]\s*$/.test(base)) return true;
-  if (/[\s\-_,]+\d+(\s*,\s*\d+)*(\s*y\s*\d+)?\s*$/i.test(base)) return true;
+  if (/\d+\s*(,\s*\d+\s*)+(y\s*\d+\s*)?$/i.test(base)) return true;
+  if (/\d+\s+y\s+\d+\s*$/i.test(base)) return true;
   return false;
 }
 
 // Normalización fuerte para fuzzy: minúsculas, sin tildes, sin paréntesis ni
-// puntuación, sin sufijos numéricos sueltos (ej. "1, 2 y 3", "(1)"), espacios colapsados.
+// puntuación. SOLO se elimina el sufijo numérico cuando es claramente una lista
+// de duplicados (con comas o "y"). Un número suelto al final SE CONSERVA porque
+// puede ser parte del nombre real del disfraz (ej. "JEDY 8").
 function normalizeStrong(s: string): string {
   let x = stripExt(s).toLowerCase();
   x = x.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   x = x.replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " ");
-  x = x.replace(/[\s,]+(\d+\s*(,\s*\d+\s*)*(y\s*\d+)?)\s*$/i, " ");
+  x = x.replace(/[\s,]+\d+\s*(,\s*\d+\s*)+(y\s*\d+\s*)?$/i, " ");
+  x = x.replace(/[\s,]+\d+\s+y\s+\d+\s*$/i, " ");
   x = x.replace(/[._\-,;:!¡¿?"'`/\\|]+/g, " ");
   x = x.replace(/\s+/g, " ").trim();
   return x;

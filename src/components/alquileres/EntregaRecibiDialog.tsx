@@ -161,7 +161,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       toast.error("Falta el monto en efectivo de la garantía");
       return;
     }
-    if (!esEfectivoSolo && garantiaTitular === "tercero") {
+    if (!esEfectivoSolo && garantiaOtraPersona) {
       if (!terceroNombre.trim()) { toast.error("Falta el nombre del titular de la garantía"); return; }
       if (!terceroDocNumero.trim()) { toast.error("Falta el N° de documento del titular de la garantía"); return; }
     }
@@ -179,7 +179,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           relacion: recogeRelacion,
         };
 
-    // Resolve garantia_titular_*
+    // Resolve garantia_titular_* por inferencia desde el contexto
     let gtNombre: string | null = null;
     let gtRelacion: string | null = null;
     let gtDocTipo: string | null = null;
@@ -187,25 +187,24 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     let docFinal = garantiaDoc.trim() || null;
 
     if (!esEfectivoSolo) {
-      if (garantiaTitular === "titular") {
-        gtNombre = null;
-        gtRelacion = null;
-      } else if (garantiaTitular === "quien_recoge") {
-        gtNombre = recogeMode === "otro" ? recogeNombre.trim() : (alquiler.clientes?.nombre ?? null);
-        gtRelacion = "QUIEN_RECOGE";
-        if (recogeMode === "otro") {
-          gtDocTipo = recogeDocTipo;
-          gtDocNumero = recogeDocNumero.trim().toUpperCase();
-          docFinal = gtDocNumero;
-        }
-      } else {
+      if (garantiaOtraPersona) {
+        // Override explícito: tercero distinto al titular y a quien recoge
         gtNombre = terceroNombre.trim();
         gtRelacion = terceroRelacion.trim() || "TERCERO";
         gtDocTipo = terceroDocTipo;
         gtDocNumero = terceroDocNumero.trim().toUpperCase();
         docFinal = gtDocNumero;
+      } else if (recogeMode === "otro") {
+        // La deja quien recoge (que ya no es el titular del contrato)
+        gtNombre = recogeNombre.trim();
+        gtRelacion = "QUIEN_RECOGE";
+        gtDocTipo = recogeDocTipo;
+        gtDocNumero = recogeDocNumero.trim().toUpperCase();
+        docFinal = gtDocNumero;
       }
+      // recogeMode === "titular" y sin override → la deja el titular del contrato, gt* = null
     }
+
 
     const updated = await firmar.mutateAsync({
       id: alquiler.id,

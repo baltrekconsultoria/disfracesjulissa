@@ -17,7 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
-import { generarContratoPDFFromAlquileres, generarProformaPDFFromAlquiler, generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquileres, generarContratoPDFFromAlquiler } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";

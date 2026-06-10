@@ -165,8 +165,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
 
         <DialogFooter className="gap-2 flex-wrap">
           {modo === "proforma" && (
-            <Button variant="outline" onClick={handleProforma}>
-              <Printer className="h-4 w-4 mr-2" /> Imprimir proforma
+            <Button variant="outline" onClick={handleContratoReserva}>
+              <Printer className="h-4 w-4 mr-2" /> Imprimir reserva (ACEPTADO)
             </Button>
           )}
           {modo === "pendiente" && (

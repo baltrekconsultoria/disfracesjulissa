@@ -948,8 +948,15 @@ export function generarContratoPDFFromAlquileres(
       y = drawCondiciones(doc, y);
       drawFirmas(doc, Math.max(y + 4, 268), {
         firmaClienteDataUrl: c.firma_cliente ?? null,
+        clienteNombre: c.cliente.nombre ?? null,
         clienteDni: c.cliente.dni ?? null,
         firmaClienteAt: c.firma_cliente_at ?? null,
+        firmaRecibiDataUrl: c.firma_recibi ?? null,
+        recogeNombre: c.recoge_nombre ?? null,
+        recogeDocTipo: c.recoge_doc_tipo ?? null,
+        recogeDocNumero: c.recoge_doc_numero ?? null,
+        recogeRelacion: c.recoge_relacion ?? null,
+        firmaRecibiAt: c.firma_recibi_at ?? null,
       });
     });
 

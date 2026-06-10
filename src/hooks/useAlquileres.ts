@@ -27,6 +27,8 @@ export interface Alquiler {
   garantia_doc: string | null;
   garantia_titular_nombre: string | null;
   garantia_titular_relacion: string | null;
+  garantia_titular_doc_tipo: string | null;
+  garantia_titular_doc_numero: string | null;
   firma_recibi: string | null;
   firma_recibi_at: string | null;
   firma_recibi_by: string | null;

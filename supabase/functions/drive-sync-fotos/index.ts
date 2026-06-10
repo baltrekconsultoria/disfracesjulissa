@@ -462,6 +462,17 @@ async function processBatch(
       const i = idx++;
       const r = batch[i];
       try {
+        // RUNTIME GUARD: si el disfraz ya tiene foto en BD, salta sin descargar.
+        const { data: existing } = await admin
+          .from("disfraz_fotos")
+          .select("id")
+          .eq("disfraz_id", r.disfrazId)
+          .limit(1);
+        if (existing && existing.length > 0) {
+          log.push({ name: r.name, status: "skipped_already_has_photo" });
+          continue;
+        }
+
         const bytes = await downloadFile(r.id);
         const { ext, ct } = extToContentType(r.name);
         const path = `${r.sku}/drive-${r.id}.${ext}`;

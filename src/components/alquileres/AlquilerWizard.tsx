@@ -733,25 +733,67 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <div className="sm:col-span-2 rounded-md bg-muted/40 p-2 text-sm">
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
-              <div>
-                <Label>Garantía — Tipo (opcional)</Label>
-                <MultiSelect
-                  options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
-                  value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
-                  onChange={(labels) =>
-                    setForm({
-                      ...form,
-                      garantia_tipos: labels
-                        .map((l) => GARANTIA_TIPOS.find((t) => GARANTIA_LABEL[t] === l))
-                        .filter((t): t is GarantiaTipo => !!t),
-                    })
-                  }
-                  placeholder="Seleccionar tipo(s) de garantía…"
-                />
+              <div className="sm:col-span-2 space-y-2">
+                <Label>Garantía</Label>
+                <ToggleGroup
+                  type="single"
+                  value={form.garantia_tipo}
+                  onValueChange={(val) => {
+                    const nuevo = (val || "") as GarantiaTipo | "";
+                    setForm((f) => {
+                      let nextDoc = f.garantia_doc;
+                      // Prefill DNI del cliente si aplica
+                      if (nuevo === "dni" && !f.garantia_doc && cliente?.dni) {
+                        nextDoc = String(cliente.dni).toUpperCase();
+                      }
+                      // Si cambia a efectivo, limpiar N° doc
+                      if (nuevo === "efectivo") nextDoc = "";
+                      return { ...f, garantia_tipo: nuevo, garantia_doc: nextDoc };
+                    });
+                    // Autofocus al N° doc si es documental, o al monto si es efectivo
+                    setTimeout(() => {
+                      if (nuevo && nuevo !== "efectivo") garantiaDocInputRef.current?.focus();
+                      else if (nuevo === "efectivo") garantiaMontoInputRef.current?.focus();
+                    }, 0);
+                  }}
+                  className="justify-start flex-wrap"
+                >
+                  {GARANTIA_TIPOS.map((t) => (
+                    <ToggleGroupItem key={t} value={t} aria-label={GARANTIA_LABEL[t]} className="px-3">
+                      {GARANTIA_LABEL[t]}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               </div>
               <div>
-                <Label>Garantía — Monto (S/) (opcional)</Label>
+                <Label>N° documento {isTipoDocumental ? `(${GARANTIA_LABEL[form.garantia_tipo as string]})` : ""}</Label>
                 <Input
+                  ref={garantiaDocInputRef}
+                  value={form.garantia_doc}
+                  disabled={!isTipoDocumental}
+                  onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      garantiaMontoInputRef.current?.focus();
+                    }
+                  }}
+                  placeholder={
+                    form.garantia_tipo === "dni" ? "Ej: 12345678"
+                    : form.garantia_tipo === "brevete" ? "Ej: Q12345678"
+                    : form.garantia_tipo === "pasaporte" ? "Ej: 123456789"
+                    : form.garantia_tipo === "otro" ? "Detalle del documento"
+                    : "—"
+                  }
+                />
+                {isTipoDocumental && !form.garantia_doc && (
+                  <p className="text-[11px] text-muted-foreground mt-1">Recomendado para imprimir contrato.</p>
+                )}
+              </div>
+              <div>
+                <Label>Monto S/ (opcional)</Label>
+                <Input
+                  ref={garantiaMontoInputRef}
                   type="number"
                   step="0.01"
                   min="0"
@@ -760,6 +802,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   placeholder="0.00"
                 />
               </div>
+
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>
                 <Textarea rows={2} value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />

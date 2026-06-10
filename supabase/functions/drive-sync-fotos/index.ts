@@ -509,6 +509,15 @@ async function uploadSingle(
   userId: string,
   file: { id: string; name: string; disfrazId: string; sku: string },
 ) {
+  // RUNTIME GUARD
+  const { data: existing } = await admin
+    .from("disfraz_fotos")
+    .select("id")
+    .eq("disfraz_id", file.disfrazId)
+    .limit(1);
+  if (existing && existing.length > 0) {
+    throw new Error("El disfraz ya tiene una foto registrada.");
+  }
   const bytes = await downloadFile(file.id);
   const { ext, ct } = extToContentType(file.name);
   const path = `${file.sku}/drive-${file.id}.${ext}`;

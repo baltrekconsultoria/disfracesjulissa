@@ -451,7 +451,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           garantia: garantiaMonto || null,
           garantia_tipo: garantiaTipoCsv || null,
 
-          garantia_doc: form.garantia_doc.trim() || null,
+          garantia_doc: garantiaDocFinal,
+          ...garantiaTerceroPayload,
           medio_pago: form.medio_pago || null,
           actividad: "",
           detalles: form.detalles,

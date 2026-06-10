@@ -478,6 +478,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    if (!validarTercero()) return;
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,

@@ -349,23 +349,45 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             </div>
           </section>
 
-          {/* Garantía a nombre de */}
+          {/* Override: la garantía la deja una persona distinta */}
           {!esEfectivoSolo && hasDocumento && (
             <section className="space-y-2">
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Garantía a nombre de</Label>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant={garantiaTitular === "titular" ? "default" : "outline"} onClick={() => setGarantiaTitular("titular")}>
-                  Titular del contrato
-                </Button>
-                <Button type="button" size="sm" variant={garantiaTitular === "quien_recoge" ? "default" : "outline"} onClick={() => setGarantiaTitular("quien_recoge")} disabled={recogeMode !== "otro"}>
-                  Quien recoge
-                </Button>
-                <Button type="button" size="sm" variant={garantiaTitular === "tercero" ? "default" : "outline"} onClick={() => setGarantiaTitular("tercero")}>
-                  Tercero
-                </Button>
-              </div>
-              {garantiaTitular === "tercero" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+              <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-primary"
+                  checked={garantiaOtraPersona}
+                  onChange={(e) => {
+                    const v = e.target.checked;
+                    setGarantiaOtraPersona(v);
+                    if (v) {
+                      // Limpia el N° auto-prellenado para forzar el dato del tercero
+                      setGarantiaDoc("");
+                    } else {
+                      // Re-prellena desde el contexto (recoge o titular)
+                      const docType = garantiaTipos.find((t) => t !== "efectivo");
+                      if (docType) {
+                        if (recogeMode === "otro" && recogeDocNumero.trim()) {
+                          setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
+                        } else if (docType === "dni" && alquiler?.clientes?.dni) {
+                          setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+                        } else {
+                          setGarantiaDoc("");
+                        }
+                      }
+                      setTerceroNombre("");
+                      setTerceroDocNumero("");
+                      setTerceroRelacion("");
+                    }
+                  }}
+                />
+                <span className="text-muted-foreground">
+                  ¿La garantía es de <b>otra persona distinta</b> (ni el titular ni quien recoge)?
+                </span>
+              </label>
+
+              {garantiaOtraPersona && (
+                <div className="rounded-md border border-warning/40 bg-warning/5 p-3 grid grid-cols-1 md:grid-cols-2 gap-2">
                   <div className="md:col-span-2">
                     <Label className="text-xs">Nombre del titular de la garantía *</Label>
                     <Input value={terceroNombre} onChange={(e) => setTerceroNombre(e.target.value.toUpperCase())} placeholder="NOMBRES Y APELLIDOS" />
@@ -387,16 +409,16 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
                     <Label className="text-xs">Relación con el cliente</Label>
                     <Input value={terceroRelacion} onChange={(e) => setTerceroRelacion(e.target.value.toUpperCase())} placeholder="P.EJ. PADRE, AMIGO, MENSAJERO" />
                   </div>
+                  <p className="md:col-span-2 text-[11px] text-warning flex items-start gap-1">
+                    <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
+                    Este N° de documento reemplazará al de arriba en el contrato impreso.
+                  </p>
                 </div>
-              )}
-              {garantiaTitular !== "titular" && (
-                <p className="text-[11px] text-muted-foreground flex items-start gap-1">
-                  <AlertTriangle className="h-3 w-3 mt-0.5" />
-                  La garantía no la deja el titular — quedará registrado en el contrato.
-                </p>
               )}
             </section>
           )}
+
+
 
           {/* Firma */}
           <section className="space-y-2">

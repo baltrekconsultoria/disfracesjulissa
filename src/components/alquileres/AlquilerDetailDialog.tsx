@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { FileSignature, FileText, Printer, Truck } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
-import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquiler } from "./ContractPDF";
 import { format } from "date-fns";
 
 interface Props {
@@ -49,13 +49,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
     [alquiler, traslado, ubicaciones]
   );
 
-  const handleProforma = () => {
+  const handleContratoReserva = () => {
     if (!alquiler) return;
-    generarProformaPDFFromAlquiler(alquiler as any, {
-      almacen_origen: almacenOrigen,
-      almacen_destino: almacenDestino,
-      fecha_limite_traslado: traslado?.fecha_limite ?? null,
-    });
+    generarContratoPDFFromAlquiler(alquiler as any);
   };
 
   const handleContrato = () => {
@@ -169,8 +165,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
 
         <DialogFooter className="gap-2 flex-wrap">
           {modo === "proforma" && (
-            <Button variant="outline" onClick={handleProforma}>
-              <Printer className="h-4 w-4 mr-2" /> Imprimir proforma
+            <Button variant="outline" onClick={handleContratoReserva}>
+              <Printer className="h-4 w-4 mr-2" /> Imprimir reserva (ACEPTADO)
             </Button>
           )}
           {modo === "pendiente" && (

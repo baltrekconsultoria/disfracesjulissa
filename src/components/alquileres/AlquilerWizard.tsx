@@ -310,8 +310,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   }
 
   const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
-  /** Sellar contrato definitivo requiere firma. Proforma y reediciones, no. */
-  const requiresFirma = isFinalize ? !isEdit : !disfraz?.requiere_traslado;
+  /** Siempre se requiere firma ACEPTADO al crear o sellar; sólo se omite en re-ediciones. */
+  const requiresFirma = isFinalize ? !isEdit : true;
 
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;

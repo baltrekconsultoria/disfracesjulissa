@@ -1,83 +1,97 @@
 ## Objetivo
 
-Aligerar la vista `/traslados` (actualmente las tarjetas se ven muy cargadas y repetitivas) y agregar **filtros por rango de fecha** + **contadores** de cuántos se enviaron / están en tránsito / se recibieron en ese rango.
+Arreglar que la sincronización con Drive asigne la foto correcta cuando el nombre del disfraz **termina en un número** (caso JEDY 1…JEDY 8). Hoy ese número se borra al normalizar y la foto se asigna a un JEDY cualquiera. Adicionalmente, limpiar las fotos ya importadas incorrectamente para que la próxima sincronización las reasigne bien.
 
-Solo cambios de UI/presentación en `src/pages/Traslados.tsx` (más un pequeño helper). No se toca DB, hooks de mutación, ni el flujo de negocio.
+Solo se toca la edge function `drive-sync-fotos` y un script SQL de limpieza puntual. Sin cambios de UI ni de esquema.
 
 ---
 
-## 1. Barra superior nueva (KPIs + filtros)
+## 1. Fix de normalización (raíz del bug)
 
-Encima de los tabs, una fila compacta con:
+Archivo: `supabase/functions/drive-sync-fotos/index.ts`
 
-- **3 KPI chips** (clicables → cambian el tab activo):
-  - `Pendientes: N`
-  - `En tránsito: N`
-  - `Recepcionados: N`
-- **Filtro de rango de fecha** (popover con dos `Calendar` o presets: Hoy / 7d / 30d / Mes actual / Personalizado). Por defecto: **últimos 30 días**.
-- **Buscador rápido** (SKU, nombre, contrato, cliente) — input pequeño a la derecha.
-- Botón **"Limpiar filtros"**.
+**Problema:** `normalizeStrong()` (línea 60-68) borra el número final del nombre. Pensado para "JEDY 1, 2 y 3.png" (un solo archivo que cubre varios), pero también destruye "JEDY 8.png" (donde el 8 es parte del nombre real).
 
-Los contadores se calculan sobre el rango seleccionado (campo de fecha: `fecha_solicitud` para pendientes/tránsito, `fecha_recepcion` para recepcionados — o un solo `created_at` para mantener simple; ver sección técnica).
+**Cambio:** estrechar la regla para que SOLO borre el sufijo cuando es claramente un marcador de duplicado, no cuando es parte del nombre.
 
-## 2. Tarjeta más limpia (`TrasladoCard`)
+Nueva regla — el número final solo se elimina si:
+- Está dentro de paréntesis o corchetes: `JEDY (2).png`, `JEDY [3].jpg` ✅ (esto ya funciona)
+- Es una lista con comas o "y": `JEDY 1, 2 y 3.png` ✅ (mantener)
+- **NO** se elimina cuando es un único número suelto tras un espacio: `Jedy 8.png` → conservar como `"jedy 8"` ✅ (este es el cambio)
 
-Reducir densidad visual:
+Implementación: reemplazar la línea 64 por una versión que solo aplique cuando haya comas o "y" (lista) o cuando el número ya esté pegado a algo entre paréntesis. El caso "espacio + un solo número al final" deja de ser eliminado.
 
-```text
-┌───────────────────────────────────────────┐
-│ DJ-000602  PRUEBAS PRUEBAS 01   [Recep.]  │  ← línea 1: SKU + nombre + badge
-│ Breña → Lince · Contrato 169 · K. RAMOS   │  ← línea 2: ruta + contrato (1 línea)
-│ ▓▓▓▓▓▓▓▓▓▓░░░░  Límite 27/05 (vencido)    │  ← stepper inline + fecha
-│                              [Ver] [···]  │  ← acciones colapsadas
-└───────────────────────────────────────────┘
-```
+**Impacto en `hasNumericDuplicateSuffix()` (línea 51-56):** también detecta "Jedy 8" como sufijo duplicado y lo marca como `secondary` en el dedup. Hay que alinearla a la misma regla — solo paréntesis/corchetes o listas con coma/"y" cuentan como sufijo de duplicado. Un número suelto al final ya no se considera duplicado.
 
-Cambios concretos:
-- **Quitar** el bloque de 3 líneas "Solicitó / Transportó / Recepcionó" del frente — se muestran solo en el detalle (al hacer clic en "Ver"), o en un `HoverCard`/tooltip sobre un avatar pequeño.
-- **Combinar** ruta + contrato + cliente en una sola línea con separadores `·`.
-- **Stepper y fecha límite** en la misma fila (stepper a la izquierda, fecha a la derecha).
-- **Acciones**: el botón principal según estado (Iniciar / Recepcionar) queda visible; "Ver disfraz" y "Cancelar" se mueven a un menú `···` (dropdown). En tab "Recepcionados" solo queda "Ver".
-- Reducir `p-4` → `p-3`, `space-y-2` → `space-y-1.5`, tipografías un punto más chicas.
-- Mantener el `border-l-4` de urgencia (es información útil y barata visualmente).
+**Resultado esperado tras el fix:**
+- `Jedy 8.png` → normaliza a `"jedy 8"` → match exacto por `byName` contra disfraz `JEDY 8` (talla S) → foto correcta.
+- `Jedy (1).png`, `Jedy 1, 2 y 3.png` siguen funcionando como duplicado/lista (sin regresión).
+- Archivos como `Shera.png` siguen llegando a todas las réplicas SHERA vía `byNombreOnly` (sin regresión, porque no tienen número final).
 
-## 3. Grid
+## 2. Tie-break por calidad del match en el dedup
 
-- Pasar a `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` para aprovechar mejor monitores anchos ahora que las tarjetas son más bajas.
-- `gap-3` → `gap-2`.
+Mejora menor pero importante para evitar reincidencias: en `analyzeFolders()` (línea 369+), cuando un mismo disfraz recibe varios archivos candidatos, hoy el ganador se elige por `secondary` + longitud de nombre. Vamos a añadir un tercer criterio **arriba de esos**:
 
-## 4. Estado vacío y header
+- **Prioridad 1:** match por SKU explícito (`[DJ-000796]`)
+- **Prioridad 2:** match exacto por `nombre+talla` (`byName`)
+- **Prioridad 3:** match por nombre sin talla (`byNombreOnly`)
+- **Prioridad 4:** fuzzy
+- Solo si empatan en prioridad, se usa `secondary` y longitud.
 
-- El subtítulo largo ("Flujo simplificado: Pendiente → En tránsito → …") se mueve a un tooltip sobre el ícono de info junto al título — el header queda en una sola línea.
+Esto garantiza que si llega tanto `Jedy 8.png` (match exacto) como `Jedy.png` (match por nombre solo) al disfraz JEDY 8, gana el exacto siempre.
+
+Para lograrlo, `resolveOne()` devolverá también un campo `matchQuality: 1 | 2 | 3 | 4` por cada match, y el dedup lo ordena primero por ese campo.
+
+## 3. Limpieza de fotos mal asignadas (one-shot)
+
+Las fotos ya importadas a los disfraces JEDY 1…JEDY 8 están casi seguro cruzadas. Como no hay forma 100% confiable de saber cuál era la correcta sin re-mirar Drive, lo más limpio es:
+
+1. **Borrar todas las fotos `origen='drive'` de los 8 disfraces JEDY 1…JEDY 8** (DJ-000789 a DJ-000796).
+2. También borrar los archivos en Storage asociados (para no dejar basura).
+3. Volver a correr "Sincronizar Drive" desde el módulo Inventario. Con el fix de pasos 1 y 2, cada `Jedy N.png` irá a su JEDY N correcto.
+
+Esto se ejecuta como migración SQL one-shot que:
+- Toma `storage_path` de las filas afectadas, las borra de `disfraz_fotos`.
+- Devuelve la lista de paths para que el sandbox los borre del bucket vía `supabase.storage.remove([...])`.
+
+**Alternativa más conservadora** si prefieres revisar antes de borrar: te dejo un `SELECT` que liste qué se borraría y tú decides; recién después aplico el `DELETE`.
+
+## 4. ¿Hay otros disfraces con nombre que termine en número?
+
+Sí, son varios (por ejemplo `JEDY CON ESCARPINES NIÑO TALLA 8`, `JEDY NIÑO TALLA 4`, etc.). Pero esos casos **no se rompían** porque incluyen palabras intermedias como "TALLA" antes del número y nombres de archivo distintos. Aun así, con el fix de normalización quedan también más robustos.
 
 ---
 
 ## Detalles técnicos
 
-**Archivo principal:** `src/pages/Traslados.tsx` (reescritura parcial — header, filtros, tarjeta, grid).
+**Archivos modificados:**
+- `supabase/functions/drive-sync-fotos/index.ts` — funciones `normalizeStrong`, `hasNumericDuplicateSuffix`, `resolveOne`, `analyzeFolders` (campo `matchQuality` en `Resolved.matches`).
 
-**Nuevos helpers internos** dentro del mismo archivo (sin nuevos archivos):
-- `useTrasladosRange(range)` — un solo query que trae **todos los estados** dentro del rango `[from, to]` filtrando por:
-  - `fecha_solicitud` ≥ from para pendientes/en_tránsito
-  - `fecha_recepcion` entre from y to para recepcionados
-  - se hace en una sola llamada con `or(...)` o se mantienen 3 queries en paralelo con `useQueries`. Voto por **3 queries en paralelo** (más simple, mismo cache key pattern).
-- Counts = `data.length` de cada query.
-
-**Filtros de fecha** — usar `react-day-picker` (ya viene con `Calendar` de shadcn) dentro de un `Popover`. Presets como botones rápidos.
-
-**Búsqueda** — filtrado client-side sobre los resultados ya traídos (no toca el query).
-
-**Menú de acciones** — `DropdownMenu` de shadcn (ya en el proyecto).
+**Migración SQL:** una para listar/borrar `disfraz_fotos` de los 8 JEDY (opción confirmar antes).
 
 **Sin cambios en:**
-- `useTraslados.ts` (hooks de mutación intactos)
-- `CompletarTrasladoDialog.tsx`, `TrasladoDetailDialog.tsx`, `ComentarioPromptDialog.tsx`
-- Schema, RLS, edge functions
+- UI (`InventoryList`, `SyncDriveDialog`, `DisfrazDetail`, etc.).
+- Esquema, RLS, otros edge functions.
+- Lógica de duplicado por paréntesis (sigue funcionando para `Jedy (2).png`).
+
+**Sin riesgo conocido:** el cambio en `normalizeStrong` es estrictamente menos agresivo (preserva más caracteres), así que nada que hoy matchea va a dejar de hacerlo; lo único es que casos como "Jedy 8" ahora pueden matchear exacto donde antes caían a fuzzy/nombre-solo.
 
 ---
 
 ## Fuera de alcance
 
-- Cambios en el flujo de negocio (transiciones, permisos, validaciones).
-- Exportar a Excel/PDF (puede ser una iteración posterior).
-- Filtros por almacén/usuario (se pueden agregar después si lo pides).
+- Renombrar archivos en Drive.
+- Cambiar el formato de subida (`es_principal`, orden, storage path).
+- Reescribir la UI del diálogo de sincronización.
+
+---
+
+## Pregunta para ti
+
+Para el paso 3 (limpieza), ¿prefieres:
+
+**A) Modo agresivo:** borro directo las 8 fotos cruzadas y re-sincronizas. Rápido pero asume que todas están mal.
+
+**B) Modo cauteloso:** te muestro primero qué foto tiene cada JEDY 1…8 (URL + nombre archivo origen) y tú confirmas cuáles borrar.
+
+Por defecto, recomiendo **B** porque puede que alguna esté bien por casualidad.

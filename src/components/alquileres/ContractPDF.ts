@@ -808,71 +808,7 @@ export function generarContratoPDF(c: ContractData): void {
   void generarContratoPDFAsync(c);
 }
 
-// ============ PROFORMA ============
-async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
-    loadAsset(logoUrl),
-    loadAsset(jacketUrl),
-    loadAsset(whatsappUrl),
-    makeQRDataUrl(p.disfraz_id),
-  ]);
-  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-  drawHeader(doc, "PROFORMA", p.numero_contrato, logo, whatsapp);
-
-  let y = 38;
-  // Banner amarillo "NO ES CONTRATO"
-  const W = doc.internal.pageSize.getWidth();
-  const M = 12;
-  setFill(doc, [255, 230, 100]);
-  doc.rect(M, y, W - 2 * M, 6, "F");
-  setText(doc, [120, 80, 0]);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("DOCUMENTO INTERNO DE RESERVA — NO ES CONTRATO DE ALQUILER", W / 2, y + 4.2, { align: "center" });
-  y += 9;
-
-  y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? null);
-  y += 3;
-  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz, qrDataUrl);
-  y += 3;
-  y = drawDetallesBox(doc, y, p.piezas, jacket);
-  y += 3;
-  y = drawMontosRow(doc, y, p.total, p.a_cuenta, p.garantia_monto, p.garantia_tipo, p.garantia_doc);
-  if (p.medio_pago) {
-    const Wp = doc.internal.pageSize.getWidth();
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(`MEDIO DE PAGO: ${p.medio_pago}`, Wp - 12, y + 4, { align: "right" });
-    y += 5;
-  }
-  y += 3;
-  y = drawFechasRow(doc, y, p.actividad, p.fecha_recoge, p.fecha_devuelve);
-  y += 4;
-
-  // Traslado info
-  if (p.almacen_origen || p.almacen_destino || p.fecha_limite_traslado) {
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(
-      `Traslado: ${p.almacen_origen ?? "—"} → ${p.almacen_destino ?? "—"}${p.fecha_limite_traslado ? `  ·  Límite: ${fmt(p.fecha_limite_traslado)}` : ""}`,
-      M, y
-    );
-    y += 5;
-  }
-
-  y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { clienteDni: p.cliente.dni ?? null });
-
-
-  doc.save(`Proforma-${p.numero_contrato}.pdf`);
-}
-
-export function generarProformaPDF(p: ProformaData): void {
-  void generarProformaPDFAsync(p);
-}
+// (PROFORMA eliminado: el contrato único cubre los dos momentos ACEPTADO/RECIBÍ)
 
 // ============ Helpers desde alquiler (con fetch de piezas) ============
 export interface AlquilerForPDF {

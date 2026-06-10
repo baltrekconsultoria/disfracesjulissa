@@ -1,84 +1,77 @@
 ## Problema
 
-Hoy la garantía (tipo, monto, N° de documento, y datos del tercero si aplica) se captura en el **paso 3 del wizard de Nuevo contrato**, pero en la práctica el cliente recién deja físicamente los documentos / efectivo **cuando va a recoger el disfraz**, no al momento de reservar. Esto fuerza al operador a inventar datos o dejarlos en blanco, y obliga a editar el contrato más tarde.
+En el diálogo **RECIBÍ**, al marcar "Otra persona" en *¿Quién recoge?* se piden nombre + tipo doc + N° + relación. Luego, en **GARANTÍA RECIBIDA** se vuelve a pedir N° documento, y más abajo en **GARANTÍA A NOMBRE DE** se ofrece "Titular / Quien recoge / Tercero" — donde si elige "Tercero" se piden otra vez nombre + tipo doc + N° + relación. El operador termina tipeando lo mismo 2-3 veces.
 
 ## Solución
 
-Mover **toda** la captura de garantía al diálogo **RECIBÍ** (entrega del disfraz). En el wizard ya no se piden datos de garantía. El contrato preliminar imprime la fila GARANTÍA como **"PENDIENTE DE ENTREGA"**.
+Eliminar la sección **"Garantía a nombre de"** como bloque separado y fusionar su lógica dentro de **"Garantía recibida"**, infiriendo el titular del contexto y permitiendo overrride con un solo clic.
 
----
+### Nuevo flujo del bloque "Garantía recibida"
 
-## 1. Wizard de Nuevo contrato — quitar bloque de Garantía
+1. **Tipo de garantía** — ToggleGroup multi, máx. 2. Documentales: **DNI / BREVETE / PASAPORTE / OTRO** (sólo uno a la vez). Adicional: **EFECTIVO** (combinable con cualquiera de los anteriores). Misma regla que ya existe.
+2. **N° documento** (si hay tipo documental):
+   - **Autocompletado inteligente** según el contexto de *¿Quién recoge?*:
+     - Si recoge el **mismo titular** y tipo = DNI → prellena con `cliente.dni`.
+     - Si recoge **otra persona** → prellena con `recogeDocNumero` (y el tipo doc seleccionado iguala a `recogeDocTipo` si coincide).
+   - Editable. Mayúsculas.
+3. **Monto S/** (si hay EFECTIVO).
+4. **Link discreto debajo:** *"¿La garantía es de otra persona distinta?"* (checkbox/toggle pequeño). Al activarse, expande inline:
+   - Nombre completo *
+   - Tipo doc + N° doc *
+   - Relación (input libre, opcional)
+   - Una nota: *"Este documento reemplaza al N° de arriba en el contrato."*
+   - Al confirmar, esos datos se guardan en `garantia_titular_*` y `garantia_doc` se sobrescribe con el N° del tercero (igual que hoy).
 
-Archivo: `src/components/alquileres/AlquilerWizard.tsx`.
+### Inferencia automática del `garantia_titular_*` al guardar
 
-- Eliminar del paso 3 todo el bloque de garantía: el `ToggleGroup` de tipos, el input N° documento, el input Monto, y todo el sub-panel "¿El documento de garantía es de otra persona?" (líneas ~781–959).
-- Eliminar del estado `form` los campos `garantia_tipos`, `garantia_doc`, `garantia_monto`, `garantia_es_tercero`, `garantia_titular_nombre`, `garantia_titular_doc_tipo`, `garantia_titular_doc_numero`, `garantia_titular_relacion` y todas sus referencias (validaciones, refs, autocompletado de DNI, resumen en paso 4).
-- En el **resumen (paso 4)**, reemplazar la línea de garantía por:
-  `Garantía: PENDIENTE — se registrará al firmar RECIBÍ`.
-- En el `submit` del wizard (crear y editar), **no** mandar campos de garantía al hook.
-- Conservar todo lo demás del paso 3 (fechas, total, a cuenta, medio de pago, detalles, notas).
+- Si **NO** se activó "otra persona distinta":
+  - Recoge titular → `garantia_titular_* = null` (la deja el titular del contrato).
+  - Recoge otra persona → `garantia_titular_nombre = recogeNombre`, `garantia_titular_doc_tipo = recogeDocTipo`, `garantia_titular_doc_numero = recogeDocNumero`, `garantia_titular_relacion = "QUIEN_RECOGE"`. `garantia_doc` toma el N° de quien recoge.
+- Si **SÍ** se activó "otra persona distinta": usa los campos del sub-panel, `garantia_titular_relacion = relacion || "TERCERO"`.
+- Si la garantía es **sólo EFECTIVO**: no hay titular de garantía (queda null), no se pide override.
 
-## 2. Diálogo RECIBÍ — agregar captura completa de garantía
+### Resultado visual
 
-Archivo: `src/components/alquileres/EntregaRecibiDialog.tsx`.
+```text
+GARANTÍA RECIBIDA  (máx. 2)
+[DNI] [BREVETE] [PASAPORTE] [OTRO]  +  [EFECTIVO]
 
-Agregar, antes de la sección actual "Garantía a nombre de", un bloque nuevo **"Garantía recibida"**:
+N° documento (DNI)            Monto efectivo S/ *
+[ 7894561         ]           [ 0.00          ]
 
-- **Tipo de garantía** (ToggleGroup multi-select, máx. 2): DNI / Brevete / Pasaporte / Efectivo / Otro. Misma regla del wizard actual: solo un tipo documental + opcional Efectivo.
-- **N° de documento** (uppercase, requerido si hay tipo documental). Auto-prellena con `cliente.dni` cuando el tipo es DNI y aún está vacío.
-- **Monto S/** (numérico, requerido si está marcado Efectivo).
-- Mantener intacta la sección **"Garantía a nombre de"** (Titular / Quien recoge / Tercero) que ya existe, y extenderla para que también capture **Tipo y N° de documento del tercero** cuando se selecciona Tercero o Quien recoge (ya planificado en plan anterior; se consolida aquí).
-- Si tercero: al confirmar, sobrescribir `garantia_doc` con el N° del tercero para que el PDF imprima el documento correcto.
+⌄ ¿La garantía es de otra persona distinta?
+   (al expandir: Nombre / Tipo doc / N° / Relación)
+```
 
-**Validaciones en `handleSubmit`:**
-- Si el contrato no tiene garantía aún (`!alquiler.garantia_tipo`), exigir al menos un tipo seleccionado.
-- Documento requerido si hay tipo documental.
-- Monto requerido si hay Efectivo.
-- N° del tercero requerido si el titular de la garantía no es el cliente.
-
-## 3. Hook `useFirmarRecibi` — persistir garantía completa
-
-Archivo: `src/hooks/useAlquileres.ts`.
-
-Extender `FirmarRecibiPayload` con: `garantia_tipo`, `garantia_doc`, `garantia` (monto). El hook ya soporta los campos del titular; añadir estos tres al `update` y dejarlos opcionales.
-
-## 4. PDF — mostrar "PENDIENTE DE ENTREGA" en contrato preliminar
-
-Archivo: `src/components/alquileres/ContractPDF.ts`, función `drawMontosRow` (~línea 416).
-
-- Si `garantiaTipo` es vacío/null **y** no hay `garantiaDoc` ni monto → renderizar la columna **GARANTÍA** con valor `"PENDIENTE"` y segunda línea `"DE ENTREGA"` (estilo discreto, mismo formato de columna).
-- Si hay datos, el render actual se mantiene idéntico.
-- La línea "Garantía a nombre de: NOMBRE — DOC N° XXXX (RELACIÓN)" en la sección RECIBÍ se mantiene (ya planificada): solo aparece cuando el alquiler tiene `garantia_titular_nombre` y no es el cliente.
-
-## 5. Detalle de alquiler
-
-Archivo: `src/components/alquileres/AlquilerDetailDialog.tsx`.
-
-Si el alquiler no tiene tipo de garantía y no tiene `firma_recibi`, mostrar el badge **"Garantía pendiente — se registra al RECIBÍ"**. Cuando ya esté firmado, mostrar tipo + N° + monto + titular (si tercero) como hoy.
+Sin el bloque separado "Garantía a nombre de". Una sola pasada visual, sin re-tipear.
 
 ---
 
 ## Detalles técnicos
 
-**Archivos modificados:**
-- `src/components/alquileres/AlquilerWizard.tsx` — eliminar bloque garantía del paso 3 y su estado/validaciones.
-- `src/components/alquileres/EntregaRecibiDialog.tsx` — agregar bloque "Garantía recibida" (tipo + N° + monto) y validaciones; integrar campos del tercero (tipo doc + N°).
-- `src/hooks/useAlquileres.ts` — `FirmarRecibiPayload` acepta `garantia_tipo`, `garantia_doc`, `garantia`.
-- `src/components/alquileres/ContractPDF.ts` — `drawMontosRow` muestra "PENDIENTE DE ENTREGA" si no hay datos.
-- `src/components/alquileres/AlquilerDetailDialog.tsx` — badge "Garantía pendiente".
+**Archivo único modificado:** `src/components/alquileres/EntregaRecibiDialog.tsx`.
+
+- Eliminar el estado `garantiaTitular: "titular" | "quien_recoge" | "tercero"` y la sección JSX "Garantía a nombre de" (líneas ~346-393).
+- Añadir estado `garantiaOtraPersona: boolean` (default `false`) y mantener `terceroNombre / terceroDocTipo / terceroDocNumero / terceroRelacion` para cuando se expande.
+- En `handleGarantiaTiposChange`, al elegir un tipo documental, auto-prellenar `garantiaDoc`:
+  - si `recogeMode === "otro"` y `recogeDocNumero` no vacío → usar ese valor.
+  - si no, y tipo = `dni` → usar `cliente.dni` (lógica actual).
+- Al activar `garantiaOtraPersona`, si ya se había prellenado desde "quien recoge", limpiar `garantiaDoc` para forzar entrada del tercero (o simplemente dejar el override visible).
+- En `handleSubmit`, reemplazar el bloque de resolución de `gt*` por la inferencia descrita arriba.
+- En la precarga (`useEffect` al abrir), si `alquiler.garantia_titular_nombre` existe y **no coincide** con quien recoge ya guardado, activar `garantiaOtraPersona = true`.
+- Validaciones: si `garantiaOtraPersona` → exigir nombre + N° doc del tercero. Si no, el N° doc se valida igual que hoy (requerido cuando hay tipo documental).
 
 **Sin cambios en:**
-- Base de datos (todos los campos ya existen; solo cambia *cuándo* se llenan).
-- RLS, edge functions, traslados, inventario.
-- Generación de `numero_contrato`, firma del cliente, ni flujo de traslado interno.
+- `useAlquileres.ts` (payload `FirmarRecibiPayload` ya soporta todos estos campos).
+- `ContractPDF.ts` (sigue leyendo `garantia_titular_*` y `garantia_doc` igual).
+- `AlquilerDetailDialog.tsx`, DB, RLS, edge functions.
 
-**Sin riesgo conocido:** contratos antiguos ya firmados con datos de garantía siguen mostrándose igual. Contratos nuevos quedarán con garantía vacía hasta RECIBÍ, lo cual es el comportamiento deseado.
+**Sin riesgo:** contratos previos siguen mostrando los datos de garantía guardados; sólo cambia la UX de captura.
 
 ---
 
 ## Fuera de alcance
 
-- Recordatorio/alerta visual en la lista de alquileres para contratos con garantía pendiente más de N días (se puede agregar después si hace falta).
-- Captura de foto del documento.
-- Cualquier cambio en el módulo de Inventario propiamente dicho (el módulo afectado realmente es Alquileres, aunque el usuario lo llame "inventario").
+- Cambios en el bloque *¿Quién recoge?* (queda igual).
+- Cambios en el PDF.
+- Validar duplicados de DNI contra otros contratos.

@@ -711,6 +711,10 @@ export interface ContractData {
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;
+  /** Si la garantía la deja una persona distinta del cliente, su nombre se imprime aquí. */
+  garantia_titular_nombre?: string|null;
+  /** "TITULAR" | "QUIEN_RECOGE" | "TERCERO" */
+  garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
   fecha: Date;
   sku: string;
@@ -723,14 +727,16 @@ export interface ContractData {
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
   disfraz_id?: string|null;
+  // ACEPTADO
   firma_cliente?: string|null;
   firma_cliente_at?: string|null;
-}
-
-export interface ProformaData extends ContractData {
-  almacen_origen?: string|null;
-  almacen_destino?: string|null;
-  fecha_limite_traslado?: string|null;
+  // RECIBÍ
+  firma_recibi?: string|null;
+  firma_recibi_at?: string|null;
+  recoge_nombre?: string|null;
+  recoge_doc_tipo?: string|null;
+  recoge_doc_numero?: string|null;
+  recoge_relacion?: string|null;
 }
 
 // ============ CONTRATO ============

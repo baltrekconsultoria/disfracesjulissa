@@ -122,8 +122,13 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     }
     setGarantiaTipos(arr);
     const newDocType = arr.find((t) => t !== "efectivo");
-    if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
-      setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+    // Auto-prellena el N° doc según contexto, sólo si no se ha activado "otra persona distinta"
+    if (newDocType && !garantiaOtraPersona) {
+      if (recogeMode === "otro" && recogeDocNumero.trim()) {
+        setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
+      } else if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
+        setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+      }
     }
     if (!newDocType) setGarantiaDoc("");
     if (!arr.includes("efectivo" as GarantiaTipo)) setGarantiaMonto("");

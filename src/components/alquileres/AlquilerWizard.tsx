@@ -1,10 +1,11 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MultiSelect } from "@/components/ui/multi-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -73,10 +74,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     total: "",
     a_cuenta: "",
     medio_pago: "",
-    garantia_tipos: [] as string[],
+    garantia_tipo: "" as GarantiaTipo | "",
+    garantia_doc: "",
     garantia_monto: "",
     notas: "",
   });
+
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
   const [totalEditadoManual, setTotalEditadoManual] = useState(false);
 
@@ -94,7 +97,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     efectivo: "EFECTIVO",
     otro: "OTRO",
   };
-  const garantiaTipoStr = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(", ");
+  const garantiaTipoStr = form.garantia_tipo ? (GARANTIA_LABEL[form.garantia_tipo] ?? form.garantia_tipo.toUpperCase()) : "";
+  const garantiaDocInputRef = useRef<HTMLInputElement>(null);
+  const garantiaMontoInputRef = useRef<HTMLInputElement>(null);
+  const isTipoDocumental = form.garantia_tipo && form.garantia_tipo !== "efectivo";
   const garantiaMonto = Number(form.garantia_monto) || 0;
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
@@ -138,10 +144,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
-      garantia_tipos: (alquiler.garantia_tipo ?? "")
+      garantia_tipo: ((alquiler.garantia_tipo ?? "")
         .split(/[,;\/]/)
         .map((s) => s.trim().toLowerCase())
-        .filter((s) => GARANTIA_TIPOS.includes(s as any)),
+        .find((s) => GARANTIA_TIPOS.includes(s as any)) ?? "") as GarantiaTipo | "",
+      garantia_doc: alquiler.garantia_doc ?? "",
       garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
       notas: alquiler.notas ?? "",
     });
@@ -160,7 +167,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_monto: "", notas: "",
+      total: "", a_cuenta: "", medio_pago: "", garantia_tipo: "", garantia_doc: "", garantia_monto: "", notas: "",
     });
     setTotalEditadoManual(false);
   };
@@ -337,7 +344,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         a_cuenta: aCuenta || null,
         garantia_tipo: garantiaTipoStr || null,
         garantia: garantiaMonto || null,
-        garantia_doc: null,
+        garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
@@ -381,7 +388,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             total, a_cuenta: aCuenta,
             garantia: garantiaMonto || null,
             garantia_tipo: garantiaTipoStr || null,
-            garantia_doc: null,
+            garantia_doc: form.garantia_doc.trim() || null,
             medio_pago: form.medio_pago || null,
             actividad: "",
             detalles: form.detalles,
@@ -404,7 +411,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           total, a_cuenta: aCuenta,
           garantia: garantiaMonto || null,
           garantia_tipo: garantiaTipoStr || null,
-          garantia_doc: null,
+          garantia_doc: form.garantia_doc.trim() || null,
           medio_pago: form.medio_pago || null,
           actividad: "",
           detalles: form.detalles,
@@ -445,7 +452,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         a_cuenta: aCuenta || null,
         garantia_tipo: garantiaTipoStr || null,
         garantia: garantiaMonto || null,
-        garantia_doc: null,
+        garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
         actividad: null,
         detalles: form.detalles.toUpperCase() || null,
@@ -726,25 +733,67 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <div className="sm:col-span-2 rounded-md bg-muted/40 p-2 text-sm">
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
-              <div>
-                <Label>Garantía — Tipo (opcional)</Label>
-                <MultiSelect
-                  options={GARANTIA_TIPOS.map((t) => GARANTIA_LABEL[t])}
-                  value={form.garantia_tipos.map((t) => GARANTIA_LABEL[t])}
-                  onChange={(labels) =>
-                    setForm({
-                      ...form,
-                      garantia_tipos: labels
-                        .map((l) => GARANTIA_TIPOS.find((t) => GARANTIA_LABEL[t] === l))
-                        .filter((t): t is GarantiaTipo => !!t),
-                    })
-                  }
-                  placeholder="Seleccionar tipo(s) de garantía…"
-                />
+              <div className="sm:col-span-2 space-y-2">
+                <Label>Garantía</Label>
+                <ToggleGroup
+                  type="single"
+                  value={form.garantia_tipo}
+                  onValueChange={(val) => {
+                    const nuevo = (val || "") as GarantiaTipo | "";
+                    setForm((f) => {
+                      let nextDoc = f.garantia_doc;
+                      // Prefill DNI del cliente si aplica
+                      if (nuevo === "dni" && !f.garantia_doc && cliente?.dni) {
+                        nextDoc = String(cliente.dni).toUpperCase();
+                      }
+                      // Si cambia a efectivo, limpiar N° doc
+                      if (nuevo === "efectivo") nextDoc = "";
+                      return { ...f, garantia_tipo: nuevo, garantia_doc: nextDoc };
+                    });
+                    // Autofocus al N° doc si es documental, o al monto si es efectivo
+                    setTimeout(() => {
+                      if (nuevo && nuevo !== "efectivo") garantiaDocInputRef.current?.focus();
+                      else if (nuevo === "efectivo") garantiaMontoInputRef.current?.focus();
+                    }, 0);
+                  }}
+                  className="justify-start flex-wrap"
+                >
+                  {GARANTIA_TIPOS.map((t) => (
+                    <ToggleGroupItem key={t} value={t} aria-label={GARANTIA_LABEL[t]} className="px-3">
+                      {GARANTIA_LABEL[t]}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               </div>
               <div>
-                <Label>Garantía — Monto (S/) (opcional)</Label>
+                <Label>N° documento {isTipoDocumental ? `(${GARANTIA_LABEL[form.garantia_tipo as string]})` : ""}</Label>
                 <Input
+                  ref={garantiaDocInputRef}
+                  value={form.garantia_doc}
+                  disabled={!isTipoDocumental}
+                  onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      garantiaMontoInputRef.current?.focus();
+                    }
+                  }}
+                  placeholder={
+                    form.garantia_tipo === "dni" ? "Ej: 12345678"
+                    : form.garantia_tipo === "brevete" ? "Ej: Q12345678"
+                    : form.garantia_tipo === "pasaporte" ? "Ej: 123456789"
+                    : form.garantia_tipo === "otro" ? "Detalle del documento"
+                    : "—"
+                  }
+                />
+                {isTipoDocumental && !form.garantia_doc && (
+                  <p className="text-[11px] text-muted-foreground mt-1">Recomendado para imprimir contrato.</p>
+                )}
+              </div>
+              <div>
+                <Label>Monto S/ (opcional)</Label>
+                <Input
+                  ref={garantiaMontoInputRef}
                   type="number"
                   step="0.01"
                   min="0"
@@ -753,6 +802,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   placeholder="0.00"
                 />
               </div>
+
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>
                 <Textarea rows={2} value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />
@@ -766,7 +816,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             <h3 className="font-medium">Resumen del contrato</h3>
             <div className="rounded-md border p-3 space-y-1">
               <p><b>Cliente:</b> {cliente.nombre}</p>
-              <p><b>Garantía:</b> {garantiaTipoStr || "—"} · <b>Monto:</b> S/ {garantiaMonto.toFixed(2)}</p>
+              <p><b>Garantía:</b> {garantiaTipoStr || "—"}{form.garantia_doc ? ` · N° ${form.garantia_doc}` : ""}{garantiaMonto > 0 ? ` · S/ ${garantiaMonto.toFixed(2)}` : ""}</p>
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>

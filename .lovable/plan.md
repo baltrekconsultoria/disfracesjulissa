@@ -1,38 +1,57 @@
-## Cambios en `src/components/alquileres/ContractPDF.ts`
+## Captura ágil del N° de documento de garantía (atención al mostrador)
 
-### 1. Quitar el recuadro "S/." del bloque DATOS DEL CLIENTE
-En `drawClienteBox` (líneas ~275-282) se pinta un label "S/." con un `roundedRect` vacío junto a "Fecha:". Es residual y confunde porque el monto real ya aparece en la fila TOTAL/A CUENTA/RESTA/GARANTÍA.
+### Contexto operativo
+Se atiende frente al cliente, varios contratos al día. Cero clics extra, cero campos ocultos por defecto, cero modales. El operador debe poder tipear sin pensar.
 
-**Acción:** eliminar las líneas que dibujan "S/." y el `roundedRect`. La fila queda solo con la fecha.
+### Diagnóstico actual
+- DB, hook y PDF ya soportan `garantia_doc`.
+- El wizard nunca lo pide → siempre se guarda `null` y el contrato sale con `N° —`.
+- Hoy "Tipo de garantía" es un **multi-select** (`MultiSelect`), lo cual es lento: requiere abrir popover, marcar 1 item, cerrar. En la práctica el 99% de los casos es **un solo tipo** por contrato.
 
-### 2. Mostrar tipo y número de documento en la columna GARANTÍA
-Hoy la columna "GARANTÍA" en `drawMontosRow` solo muestra un monto S/. Los campos `garantia_tipo` (`dni` | `brevete` | `pasaporte` | `efectivo` | `otro`) y `garantia_doc` ya viajan en `ContractData` y se llenan en `baseFromAlquiler`, pero nunca se imprimen.
+### Decisión de UX
+1. **Reemplazar el multi-select por un grupo de botones tipo "chips" (toggle group de selección única)** con los 5 tipos: `DNI · BREVETE · PASAPORTE · EFECTIVO · OTRO`. Un solo click selecciona.
+2. **Mostrar siempre el input "N° documento"**, en la misma fila al lado del chip seleccionado. No se oculta — evitar layout shift cuando se cambia de tipo. Cuando el tipo es `EFECTIVO`, el input cambia su `label` a "Referencia (opcional)" y se deshabilita o queda libre.
+3. **Autofocus al N° de documento** apenas se clickea un chip de tipo documental → el operador no necesita mover el mouse, sólo teclear.
+4. **Enter en el N° de documento avanza al siguiente campo** (monto). Esto encadena el flujo sin tocar mouse.
+5. **Prefill inteligente:** si el tipo es `DNI` y el cliente ya tiene `clientes.dni` cargado, pre-llenar el N° con ese DNI (el operador lo confirma o sobrescribe). Esto cubre el caso mayoritario.
+6. **Uppercase automático** en `onChange` (estándar del proyecto).
+7. **Quitar la complejidad multi-tipo** del PDF y resumen — usar un solo `garantia_tipo`. Es retrocompatible con los datos viejos (el string ya guardado se sigue mostrando tal cual).
 
-Importante: el número de documento aplica a **cualquier** documento físico dejado en garantía — DNI, brevete o pasaporte (no solo DNI).
+### Cambios en `src/components/alquileres/AlquilerWizard.tsx`
 
-**Acción:**
-- Extender la firma de `drawMontosRow` para recibir `garantia_tipo` y `garantia_doc`.
-- Reemplazar el valor de la columna GARANTÍA por un bloque de 2 líneas:
-  - **Línea 1 (tipo, rojo bold):** etiqueta legible según `garantia_tipo`:
-    - `dni` → "DNI"
-    - `brevete` → "BREVETE"
-    - `pasaporte` → "PASAPORTE"
-    - `efectivo` → "EFECTIVO"
-    - `otro` → "OTRO"
-    - sin tipo → "—"
-  - **Línea 2 (detalle, texto normal):**
-    - Si el tipo es documento físico (`dni` / `brevete` / `pasaporte` / `otro`) → `N° {garantia_doc}` (o `N° —` si vacío).
-    - Si el tipo es `efectivo` → monto formateado `S/ XX.XX` desde `garantia_monto`.
-    - Sin tipo (compatibilidad) → mostrar el monto como hoy.
-- Subir la altura `H` de la fila de 18 → 22 mm para que las 2 líneas no choquen con los separadores verticales.
-- Actualizar las 3 llamadas a `drawMontosRow` (en `generarContratoPDFAsync`, `generarProformaPDFAsync` y `generarContratoPDFFromAlquileres`) para pasar `c.garantia_tipo` y `c.garantia_doc`.
+1. **Estado:**
+   - Reemplazar `garantia_tipos: string[]` por `garantia_tipo: GarantiaTipo | ""`.
+   - Agregar `garantia_doc: ""`.
+   - Ajustar `reset` y la hidratación desde `alquiler` (parsear el primer tipo del string viejo si vienen varios separados por coma).
+
+2. **UI Paso 3 — bloque Garantía (3 controles en una sola fila responsive):**
+   ```
+   [ DNI ] [ BREVETE ] [ PASAPORTE ] [ EFECTIVO ] [ OTRO ]   ← ToggleGroup type="single"
+   N° documento: [_______________ ]   Monto S/: [_____]
+   ```
+   - `ToggleGroup` de shadcn (`type="single"`), valores = `GARANTIA_TIPOS`.
+   - Input N° con `ref` + `useEffect` que hace `.focus()` cuando cambia `garantia_tipo` a un tipo documental.
+   - Si `garantia_tipo === "dni"` y `garantia_doc === ""` y `cliente?.dni` existe → pre-llenar al seleccionar.
+   - `onKeyDown` Enter → focus al input de monto.
+
+3. **Submit (4 rutas):** reemplazar `garantia_tipo: garantiaTipoStr || null` por `form.garantia_tipo || null` y `garantia_doc: null` por `form.garantia_doc.trim() || null`.
+
+4. **Resumen Paso 4:** mostrar `Garantía: DNI · N° 12345678 · S/ 50.00`.
+
+5. **Sin validación bloqueante** del N°. Si está vacío para un tipo documental, mostrar sólo un texto suave debajo: "Recomendado para imprimir contrato". No frena nada.
+
+### Imports/dependencias
+- `ToggleGroup`, `ToggleGroupItem` de `@/components/ui/toggle-group` (ya en el proyecto).
+- Eliminar `MultiSelect` del bloque garantía (queda usado en otras pantallas si aplica).
 
 ### Sin tocar
-Hooks, esquema DB, wizard, firmas, otras secciones del PDF.
+- DB, RLS, hook, PDF (ya listos).
+- Cliente, multi-disfraz, firma, pagos.
 
-### QA visual
-Generar 3 contratos de prueba y verificar con `pdftoppm`:
-1. Garantía DNI con número → muestra `DNI` / `N° 12345678`.
-2. Garantía BREVETE con número → muestra `BREVETE` / `N° Q1234567`.
-3. Garantía EFECTIVO con monto → muestra `EFECTIVO` / `S/ 50.00`.
-Y confirmar que ya no aparece el recuadro "S/." junto a la fecha en DATOS DEL CLIENTE.
+### QA (flujo cronometrado)
+Simular alta de contrato y medir clics desde el chip de tipo hasta avanzar a paso 4:
+1. Click "DNI" → input se autofoco-llena con DNI del cliente → Enter → tipea monto → Continuar. **Meta: ≤3 segundos.**
+2. Click "EFECTIVO" → tipea monto directo. **Meta: ≤2 segundos.**
+3. Cambiar de DNI a Pasaporte → el N° se limpia y autofoco al input vacío. Tipea → Enter → monto.
+4. Editar contrato existente → tipo y N° pre-cargados.
+5. Verificar PDF: muestra correctamente `DNI / N° 12345678`, `EFECTIVO / S/ 50.00`, etc.

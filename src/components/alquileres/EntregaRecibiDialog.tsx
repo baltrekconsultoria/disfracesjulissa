@@ -77,7 +77,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setGarantiaTipos([]);
     setGarantiaDoc("");
     setGarantiaMonto("");
-    setGarantiaTitular("titular");
+    setGarantiaOtraPersona(false);
     setTerceroNombre("");
     setTerceroDocTipo("DNI");
     setTerceroDocNumero("");

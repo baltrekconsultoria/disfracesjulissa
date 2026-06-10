@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { FileSignature, FileText, Printer, Truck } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
-import { generarContratoPDFFromAlquiler, generarProformaPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquiler } from "./ContractPDF";
 import { format } from "date-fns";
 
 interface Props {

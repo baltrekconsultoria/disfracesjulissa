@@ -97,7 +97,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     efectivo: "EFECTIVO",
     otro: "OTRO",
   };
-  const garantiaTipoStr = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(", ");
+  const garantiaTipoStr = form.garantia_tipo ? (GARANTIA_LABEL[form.garantia_tipo] ?? form.garantia_tipo.toUpperCase()) : "";
+  const garantiaDocInputRef = useRef<HTMLInputElement>(null);
+  const garantiaMontoInputRef = useRef<HTMLInputElement>(null);
+  const isTipoDocumental = form.garantia_tipo && form.garantia_tipo !== "efectivo";
   const garantiaMonto = Number(form.garantia_monto) || 0;
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;

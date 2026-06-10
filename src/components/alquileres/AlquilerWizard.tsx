@@ -718,7 +718,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             <h3 className="font-medium">Resumen del contrato</h3>
             <div className="rounded-md border p-3 space-y-1">
               <p><b>Cliente:</b> {cliente.nombre}</p>
-              <p><b>Garantía:</b> {garantiaTipoLabels || "—"}{form.garantia_doc ? ` · N° ${form.garantia_doc}` : ""}{garantiaMonto > 0 ? ` · S/ ${garantiaMonto.toFixed(2)}` : ""}</p>
+              <p><b>Garantía:</b> <span className="text-warning">PENDIENTE</span> — se registrará al firmar RECIBÍ</p>
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>

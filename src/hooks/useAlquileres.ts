@@ -601,6 +601,10 @@ export interface FirmarRecibiPayload {
   recoge_relacion?: string | null;
   garantia_titular_nombre?: string | null;
   garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
+  /** Si se envía, sobrescribe garantia_doc para que el PDF reimpreso quede consistente. */
+  garantia_doc?: string | null;
 }
 
 export function useFirmarRecibi() {

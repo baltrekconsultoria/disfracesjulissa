@@ -25,6 +25,15 @@ export interface Alquiler {
   garantia: number | null;
   garantia_tipo: string | null;
   garantia_doc: string | null;
+  garantia_titular_nombre: string | null;
+  garantia_titular_relacion: string | null;
+  firma_recibi: string | null;
+  firma_recibi_at: string | null;
+  firma_recibi_by: string | null;
+  recoge_nombre: string | null;
+  recoge_doc_tipo: string | null;
+  recoge_doc_numero: string | null;
+  recoge_relacion: string | null;
   medio_pago: string | null;
   actividad: string | null;
   detalles: string | null;
@@ -52,6 +61,8 @@ export interface AlquilerInsert {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
   medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;

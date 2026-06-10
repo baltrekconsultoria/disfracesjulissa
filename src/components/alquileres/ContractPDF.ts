@@ -584,74 +584,124 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null; firmaClienteAt?: string | null }) {
+function drawFirmas(
+  doc: jsPDF,
+  y: number,
+  opts?: {
+    // ACEPTADO (cliente titular del contrato, al reservar)
+    firmaClienteDataUrl?: string | null;
+    clienteNombre?: string | null;
+    clienteDni?: string | null;
+    firmaClienteAt?: string | null;
+    // RECIBÍ (quien recoge físicamente)
+    firmaRecibiDataUrl?: string | null;
+    recogeNombre?: string | null;
+    recogeDocTipo?: string | null;
+    recogeDocNumero?: string | null;
+    recogeRelacion?: string | null;
+    firmaRecibiAt?: string | null;
+  },
+) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
   const rightCx = W - M - 50;
 
-  // Firma digital del cliente (lado izquierdo "Aceptado"), si existe
-  if (opts?.firmaClienteDataUrl) {
-    try {
-      const boxW = 70;
-      const boxH = 18;
-      doc.addImage(
-        opts.firmaClienteDataUrl,
-        "PNG",
-        leftCx - boxW / 2,
-        y - boxH,
-        boxW,
-        boxH,
-        undefined,
-        "FAST",
-      );
-    } catch {
-      /* ignore image errors, line still drawn */
+  const drawSide = (
+    cx: number,
+    titulo: "Aceptado" | "Recibí",
+    firma: string | null | undefined,
+    nombre: string | null | undefined,
+    docTipo: string | null | undefined,
+    docNumero: string | null | undefined,
+    relacion: string | null | undefined,
+    firmaAt: string | null | undefined,
+  ) => {
+    // Imagen de firma sobre la línea
+    if (firma) {
+      try {
+        const boxW = 70;
+        const boxH = 18;
+        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH, boxW, boxH, undefined, "FAST");
+      } catch { /* ignore */ }
     }
-  }
 
-  setStroke(doc, TEXT);
-  doc.setLineWidth(0.4);
-  doc.line(leftCx - 35, y, leftCx + 35, y);
-  doc.line(rightCx - 35, y, rightCx + 35, y);
+    // Línea
+    setStroke(doc, TEXT);
+    doc.setLineWidth(0.4);
+    doc.line(cx - 35, y, cx + 35, y);
 
-  setText(doc, NAVY);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text("Aceptado", leftCx, y + 5, { align: "center" });
-  doc.text("Recibí", rightCx, y + 5, { align: "center" });
+    // Título
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.text(titulo, cx, y + 5, { align: "center" });
 
-  setText(doc, TEXT);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text("DNI N°: ", leftCx - 35, y + 11);
-  doc.text("DNI N°: ", rightCx - 35, y + 11);
-  setStroke(doc, LIGHT_BORDER);
-  doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(leftCx - 22, y + 12, leftCx + 35, y + 12);
-  doc.line(rightCx - 22, y + 12, rightCx + 35, y + 12);
-  doc.setLineDashPattern([], 0);
-  // Imprimir el DNI del cliente en el lado izquierdo ("Aceptado")
-  if (opts?.clienteDni) {
+    // Nombre (bold)
     setText(doc, TEXT);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
-  }
+    doc.setFontSize(8);
+    const nombreTxt = (nombre ?? "—").toString().toUpperCase();
+    const nombreLines = wrapLines(doc, nombreTxt, 68, 8, "bold");
+    doc.text(nombreLines[0], cx, y + 9, { align: "center" });
 
-  // Fecha y hora exacta del firmado del cliente (debajo del DNI, lado izquierdo)
-  if (opts?.firmaClienteAt && opts?.firmaClienteDataUrl) {
-    setText(doc, SOFT);
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(7.5);
-    doc.text(`Firmado: ${fmtFechaHora(opts.firmaClienteAt)}`, leftCx, y + 17, { align: "center" });
-  }
+    // Tipo + N° doc
+    setText(doc, TEXT);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    const tipoLbl = (docTipo ?? "DNI").toString().toUpperCase();
+    const docTxt = `${tipoLbl} N°: ${docNumero ?? "—"}`;
+    doc.text(docTxt, cx, y + 13, { align: "center" });
+
+    // Relación (solo en RECIBÍ, si no es TITULAR)
+    let lineY = y + 16.5;
+    if (titulo === "Recibí" && relacion && relacion.toUpperCase() !== "TITULAR") {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(7);
+      doc.text(`Relación: ${relacion.toUpperCase()}`, cx, lineY, { align: "center" });
+      lineY += 3.2;
+    }
+
+    // Timestamp de firma (fecha y hora exacta)
+    if (firmaAt && firma) {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(7);
+      const prefix = titulo === "Aceptado" ? "Firmado" : "Recibido";
+      doc.text(`${prefix}: ${fmtFechaHora(firmaAt)}`, cx, lineY, { align: "center" });
+    } else if (titulo === "Recibí" && !firma) {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(6.8);
+      doc.text("Pendiente de firma al recoger", cx, lineY, { align: "center" });
+    }
+  };
+
+  drawSide(
+    leftCx, "Aceptado",
+    opts?.firmaClienteDataUrl ?? null,
+    opts?.clienteNombre ?? null,
+    "DNI",
+    opts?.clienteDni ?? null,
+    "TITULAR",
+    opts?.firmaClienteAt ?? null,
+  );
+  drawSide(
+    rightCx, "Recibí",
+    opts?.firmaRecibiDataUrl ?? null,
+    opts?.recogeNombre ?? opts?.clienteNombre ?? null,
+    opts?.recogeDocTipo ?? "DNI",
+    opts?.recogeDocNumero ?? opts?.clienteDni ?? null,
+    opts?.recogeRelacion ?? "TITULAR",
+    opts?.firmaRecibiAt ?? null,
+  );
 
   // Footer
   setText(doc, RED);
   doc.setFont("helvetica", "italic");
   doc.setFontSize(10.5);
-  doc.text("¡Gracias por su preferencia!", W / 2, y + 22, { align: "center" });
+  doc.text("¡Gracias por su preferencia!", W / 2, y + 26, { align: "center" });
 }
 
 // ============ Payload types ============
@@ -661,6 +711,10 @@ export interface ContractData {
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;
+  /** Si la garantía la deja una persona distinta del cliente, su nombre se imprime aquí. */
+  garantia_titular_nombre?: string|null;
+  /** "TITULAR" | "QUIEN_RECOGE" | "TERCERO" */
+  garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
   fecha: Date;
   sku: string;
@@ -673,14 +727,16 @@ export interface ContractData {
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
   disfraz_id?: string|null;
+  // ACEPTADO
   firma_cliente?: string|null;
   firma_cliente_at?: string|null;
-}
-
-export interface ProformaData extends ContractData {
-  almacen_origen?: string|null;
-  almacen_destino?: string|null;
-  fecha_limite_traslado?: string|null;
+  // RECIBÍ
+  firma_recibi?: string|null;
+  firma_recibi_at?: string|null;
+  recoge_nombre?: string|null;
+  recoge_doc_tipo?: string|null;
+  recoge_doc_numero?: string|null;
+  recoge_relacion?: string|null;
 }
 
 // ============ CONTRATO ============
@@ -731,7 +787,18 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { firmaClienteDataUrl: c.firma_cliente ?? null, clienteDni: c.cliente.dni ?? null, firmaClienteAt: c.firma_cliente_at ?? null });
+  drawFirmas(doc, Math.max(y + 4, 268), {
+    firmaClienteDataUrl: c.firma_cliente ?? null,
+    clienteNombre: c.cliente.nombre ?? null,
+    clienteDni: c.cliente.dni ?? null,
+    firmaClienteAt: c.firma_cliente_at ?? null,
+    firmaRecibiDataUrl: c.firma_recibi ?? null,
+    recogeNombre: c.recoge_nombre ?? null,
+    recogeDocTipo: c.recoge_doc_tipo ?? null,
+    recogeDocNumero: c.recoge_doc_numero ?? null,
+    recogeRelacion: c.recoge_relacion ?? null,
+    firmaRecibiAt: c.firma_recibi_at ?? null,
+  });
 
 
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
@@ -741,71 +808,7 @@ export function generarContratoPDF(c: ContractData): void {
   void generarContratoPDFAsync(c);
 }
 
-// ============ PROFORMA ============
-async function generarProformaPDFAsync(p: ProformaData): Promise<void> {
-  const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
-    loadAsset(logoUrl),
-    loadAsset(jacketUrl),
-    loadAsset(whatsappUrl),
-    makeQRDataUrl(p.disfraz_id),
-  ]);
-  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-  drawHeader(doc, "PROFORMA", p.numero_contrato, logo, whatsapp);
-
-  let y = 38;
-  // Banner amarillo "NO ES CONTRATO"
-  const W = doc.internal.pageSize.getWidth();
-  const M = 12;
-  setFill(doc, [255, 230, 100]);
-  doc.rect(M, y, W - 2 * M, 6, "F");
-  setText(doc, [120, 80, 0]);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("DOCUMENTO INTERNO DE RESERVA — NO ES CONTRATO DE ALQUILER", W / 2, y + 4.2, { align: "center" });
-  y += 9;
-
-  y = drawClienteBox(doc, y, p.cliente, p.fecha, p.cliente.dni ?? null);
-  y += 3;
-  y = drawAlquilerDeBox(doc, y, p.sku, p.nombre_disfraz, qrDataUrl);
-  y += 3;
-  y = drawDetallesBox(doc, y, p.piezas, jacket);
-  y += 3;
-  y = drawMontosRow(doc, y, p.total, p.a_cuenta, p.garantia_monto, p.garantia_tipo, p.garantia_doc);
-  if (p.medio_pago) {
-    const Wp = doc.internal.pageSize.getWidth();
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(`MEDIO DE PAGO: ${p.medio_pago}`, Wp - 12, y + 4, { align: "right" });
-    y += 5;
-  }
-  y += 3;
-  y = drawFechasRow(doc, y, p.actividad, p.fecha_recoge, p.fecha_devuelve);
-  y += 4;
-
-  // Traslado info
-  if (p.almacen_origen || p.almacen_destino || p.fecha_limite_traslado) {
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(
-      `Traslado: ${p.almacen_origen ?? "—"} → ${p.almacen_destino ?? "—"}${p.fecha_limite_traslado ? `  ·  Límite: ${fmt(p.fecha_limite_traslado)}` : ""}`,
-      M, y
-    );
-    y += 5;
-  }
-
-  y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), { clienteDni: p.cliente.dni ?? null });
-
-
-  doc.save(`Proforma-${p.numero_contrato}.pdf`);
-}
-
-export function generarProformaPDF(p: ProformaData): void {
-  void generarProformaPDFAsync(p);
-}
+// (PROFORMA eliminado: el contrato único cubre los dos momentos ACEPTADO/RECIBÍ)
 
 // ============ Helpers desde alquiler (con fetch de piezas) ============
 export interface AlquilerForPDF {
@@ -818,12 +821,20 @@ export interface AlquilerForPDF {
   garantia?: number|null;
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
+  garantia_titular_nombre?: string|null;
+  garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
   firma_cliente?: string|null;
   firma_cliente_at?: string|null;
+  firma_recibi?: string|null;
+  firma_recibi_at?: string|null;
+  recoge_nombre?: string|null;
+  recoge_doc_tipo?: string|null;
+  recoge_doc_numero?: string|null;
+  recoge_relacion?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }
@@ -854,6 +865,8 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     medio_pago: a.medio_pago ?? null,
     garantia_doc: a.garantia_doc ?? null,
     garantia_monto: a.garantia ?? null,
+    garantia_titular_nombre: a.garantia_titular_nombre ?? null,
+    garantia_titular_relacion: a.garantia_titular_relacion ?? null,
     fecha: a.created_at ? new Date(a.created_at) : new Date(),
     sku: a.disfraces?.sku ?? "—",
     nombre_disfraz: a.disfraces ? `${a.disfraces.nombre}${talla}` : "—",
@@ -866,6 +879,12 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     disfraz_id: a.disfraz_id ?? null,
     firma_cliente: a.firma_cliente ?? null,
     firma_cliente_at: a.firma_cliente_at ?? null,
+    firma_recibi: a.firma_recibi ?? null,
+    firma_recibi_at: a.firma_recibi_at ?? null,
+    recoge_nombre: a.recoge_nombre ?? null,
+    recoge_doc_tipo: a.recoge_doc_tipo ?? null,
+    recoge_doc_numero: a.recoge_doc_numero ?? null,
+    recoge_relacion: a.recoge_relacion ?? null,
   };
 }
 
@@ -879,20 +898,6 @@ export function generarContratoPDFFromAlquiler(
   })();
 }
 
-export function generarProformaPDFFromAlquiler(
-  a: AlquilerForPDF,
-  extra?: { almacen_origen?: string|null; almacen_destino?: string|null; fecha_limite_traslado?: string|null }
-): void {
-  void (async () => {
-    const base = await baseFromAlquiler(a);
-    await generarProformaPDFAsync({
-      ...base,
-      almacen_origen: extra?.almacen_origen ?? null,
-      almacen_destino: extra?.almacen_destino ?? null,
-      fecha_limite_traslado: extra?.fecha_limite_traslado ?? null,
-    });
-  })();
-}
 
 /**
  * PDF multi-disfraz: una página por disfraz, todas compartiendo el mismo numero_contrato.
@@ -943,8 +948,15 @@ export function generarContratoPDFFromAlquileres(
       y = drawCondiciones(doc, y);
       drawFirmas(doc, Math.max(y + 4, 268), {
         firmaClienteDataUrl: c.firma_cliente ?? null,
+        clienteNombre: c.cliente.nombre ?? null,
         clienteDni: c.cliente.dni ?? null,
         firmaClienteAt: c.firma_cliente_at ?? null,
+        firmaRecibiDataUrl: c.firma_recibi ?? null,
+        recogeNombre: c.recoge_nombre ?? null,
+        recogeDocTipo: c.recoge_doc_tipo ?? null,
+        recogeDocNumero: c.recoge_doc_numero ?? null,
+        recogeRelacion: c.recoge_relacion ?? null,
+        firmaRecibiAt: c.firma_recibi_at ?? null,
       });
     });
 

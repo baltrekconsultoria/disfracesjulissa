@@ -17,7 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
-import { generarContratoPDFFromAlquileres, generarProformaPDFFromAlquiler, generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquileres, generarContratoPDFFromAlquiler } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
@@ -310,8 +310,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   }
 
   const isEdit = isFinalize && !!alquiler?.contrato_generado_at;
-  /** Sellar contrato definitivo requiere firma. Proforma y reediciones, no. */
-  const requiresFirma = isFinalize ? !isEdit : !disfraz?.requiere_traslado;
+  /** Siempre se requiere firma ACEPTADO al crear o sellar; sólo se omite en re-ediciones. */
+  const requiresFirma = isFinalize ? !isEdit : true;
 
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;
@@ -350,11 +350,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         notas: form.notas || null,
       });
 
-      // Persistir firma en filas SIN traslado (contrato directo)
+      // Persistir firma ACEPTADO en TODAS las filas creadas (directas y con traslado)
       if (firmaDataUrl) {
         const { data: auth } = await supabase.auth.getUser();
-        const directIds = res.rows.filter((r) => !r.requiere_traslado).map((r) => r.id);
-        if (directIds.length) {
+        const allIds = res.rows.map((r) => r.id);
+        if (allIds.length) {
           await supabase
             .from("alquileres")
             .update({
@@ -362,7 +362,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               firma_cliente_at: new Date().toISOString(),
               firma_cliente_by: auth.user?.id ?? null,
             } as any)
-            .in("id", directIds);
+            .in("id", allIds);
         }
       }
 
@@ -373,37 +373,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         direccion: cliente.direccion,
       };
 
-      // Generar PDFs: agrupar por tipo (proforma vs contrato).
-      const directRows = res.rows.filter((r) => !r.requiere_traslado);
-      const trasladoRows = res.rows.filter((r) => r.requiere_traslado);
-
-      if (directRows.length) {
-        const pdfRows = directRows.map((r) => {
-          const d = disfraces.find((x) => x.id === r.disfraz_id)!;
-          return {
-            numero_contrato: res.numero_contrato,
-            disfraz_id: d.id,
-            fecha_recoge: fechaRecogeIso,
-            fecha_devuelve: fechaDevuelveIso,
-            total, a_cuenta: aCuenta,
-            garantia: garantiaMonto || null,
-            garantia_tipo: garantiaTipoStr || null,
-            garantia_doc: form.garantia_doc.trim() || null,
-            medio_pago: form.medio_pago || null,
-            actividad: "",
-            detalles: form.detalles,
-            created_at: new Date().toISOString(),
-            firma_cliente: firmaDataUrl ?? null,
-            disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
-            clientes: clienteForPDF,
-          };
-        });
-        generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: null });
-      }
-
-      for (const r of trasladoRows) {
+      // Un único Contrato (con firma ACEPTADO) para todas las filas, sean directas o con traslado.
+      const pdfRows = res.rows.map((r) => {
         const d = disfraces.find((x) => x.id === r.disfraz_id)!;
-        generarProformaPDFFromAlquiler({
+        return {
           numero_contrato: res.numero_contrato,
           disfraz_id: d.id,
           fecha_recoge: fechaRecogeIso,
@@ -416,15 +389,17 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           actividad: "",
           detalles: form.detalles,
           created_at: new Date().toISOString(),
-          firma_cliente: null,
+          firma_cliente: firmaDataUrl ?? null,
+          firma_cliente_at: firmaDataUrl ? new Date().toISOString() : null,
           disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
           clientes: clienteForPDF,
-        }, {
-          almacen_origen: d.almacen_nombre,
-          almacen_destino: almacenOperativo?.nombre ?? null,
-          fecha_limite_traslado: trasladoFechaLimite,
-        });
-      }
+        };
+      });
+      const trasladoNotes = disfraces
+        .filter((d) => d.requiere_traslado)
+        .map((d) => `${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
+        .join(" · ");
+      generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
 
       clearAlquilerDraft(userId);
       reset();

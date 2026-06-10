@@ -865,6 +865,8 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     medio_pago: a.medio_pago ?? null,
     garantia_doc: a.garantia_doc ?? null,
     garantia_monto: a.garantia ?? null,
+    garantia_titular_nombre: a.garantia_titular_nombre ?? null,
+    garantia_titular_relacion: a.garantia_titular_relacion ?? null,
     fecha: a.created_at ? new Date(a.created_at) : new Date(),
     sku: a.disfraces?.sku ?? "—",
     nombre_disfraz: a.disfraces ? `${a.disfraces.nombre}${talla}` : "—",
@@ -877,6 +879,12 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     disfraz_id: a.disfraz_id ?? null,
     firma_cliente: a.firma_cliente ?? null,
     firma_cliente_at: a.firma_cliente_at ?? null,
+    firma_recibi: a.firma_recibi ?? null,
+    firma_recibi_at: a.firma_recibi_at ?? null,
+    recoge_nombre: a.recoge_nombre ?? null,
+    recoge_doc_tipo: a.recoge_doc_tipo ?? null,
+    recoge_doc_numero: a.recoge_doc_numero ?? null,
+    recoge_relacion: a.recoge_relacion ?? null,
   };
 }
 

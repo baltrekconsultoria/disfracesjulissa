@@ -51,11 +51,13 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const docTipoLabel = garantiaTipos.find((t) => t !== "efectivo");
   const esEfectivoSolo = hasEfectivo && !hasDocumento;
 
-  const [garantiaTitular, setGarantiaTitular] = useState<GarantiaTitular>("titular");
+  // Override: la garantía la deja una persona DISTINTA al titular del contrato y de quien recoge
+  const [garantiaOtraPersona, setGarantiaOtraPersona] = useState(false);
   const [terceroNombre, setTerceroNombre] = useState("");
   const [terceroDocTipo, setTerceroDocTipo] = useState<string>("DNI");
   const [terceroDocNumero, setTerceroDocNumero] = useState("");
   const [terceroRelacion, setTerceroRelacion] = useState("");
+
 
   const [firmaEmpty, setFirmaEmpty] = useState(true);
 

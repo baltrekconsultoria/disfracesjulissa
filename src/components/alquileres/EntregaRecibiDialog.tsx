@@ -18,7 +18,7 @@ interface Props {
 }
 
 type RecogeMode = "titular" | "otro";
-type GarantiaTitular = "titular" | "quien_recoge" | "tercero";
+
 
 const DOC_TIPOS = ["DNI", "CE", "PASAPORTE", "BREVETE"] as const;
 const RELACIONES = ["FAMILIAR", "AMIGO", "MENSAJERO", "PAREJA", "OTRO"] as const;

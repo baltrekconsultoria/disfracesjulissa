@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileSignature, FileText, Printer, Truck } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFFromAlquiler } from "./ContractPDF";
@@ -14,16 +14,16 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onFinalizar?: (alquiler: Alquiler) => void;
+  onEntregar?: (alquiler: Alquiler) => void;
 }
 
-
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
+const fmtDateTime = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm") : "—");
 const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixed(2)}`);
 
-export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar }: Props) {
+export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar, onEntregar }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
-
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -32,13 +32,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const requiereTraslado = !!alquiler?.requiere_traslado;
   const trasladoEntregado = !requiereTraslado || traslado?.estado === "recepcionado";
   const contratoGenerado = !!alquiler?.contrato_generado_at;
+  const recibiFirmado = !!alquiler?.firma_recibi;
 
-  // 3 exclusive modes
-  const modo: "proforma" | "pendiente" | "contrato" = !trasladoEntregado
-    ? "proforma"
-    : !contratoGenerado
-      ? "pendiente"
-      : "contrato";
+  // 3 estados del flujo ACEPTADO → RECIBÍ
+  const modo: "pendiente_aceptado" | "pendiente_recibi" | "completo" = !contratoGenerado
+    ? "pendiente_aceptado"
+    : !recibiFirmado
+      ? "pendiente_recibi"
+      : "completo";
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),
@@ -49,12 +50,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
     [alquiler, traslado, ubicaciones]
   );
 
-  const handleContratoReserva = () => {
-    if (!alquiler) return;
-    generarContratoPDFFromAlquiler(alquiler as any);
-  };
-
-  const handleContrato = () => {
+  const handleReimprimir = () => {
     if (!alquiler) return;
     generarContratoPDFFromAlquiler(alquiler as any);
   };
@@ -83,9 +79,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
         {alquiler && (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              {modo === "pendiente" ? (
+              {modo === "pendiente_aceptado" ? (
                 <Badge variant="outline" className="bg-info/10 text-info border-info/20">
-                  <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
+                  <FileSignature className="h-3 w-3 mr-1" /> Pendiente firma ACEPTADO
+                </Badge>
+              ) : modo === "pendiente_recibi" ? (
+                <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
+                  <FileSignature className="h-3 w-3 mr-1" /> Pendiente firma RECIBÍ
                 </Badge>
               ) : (
                 <Badge variant="outline" className={estadoColor[alquiler.estado]}>{alquiler.estado}</Badge>
@@ -104,6 +104,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
                 <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
                 <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}</p>
+                {alquiler.garantia_titular_nombre && (
+                  <p><b>Garantía a nombre de:</b> {alquiler.garantia_titular_nombre} {alquiler.garantia_titular_relacion ? `(${alquiler.garantia_titular_relacion})` : ""}</p>
+                )}
                 <p><b>Medio de pago:</b> {((alquiler as any).medio_pago ?? "—")}</p>
               </div>
             </section>
@@ -131,6 +134,39 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               </div>
             </section>
 
+            <section>
+              <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Firmas</h3>
+              <div className="rounded-md border p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p className="font-semibold text-foreground mb-1 flex items-center gap-1">
+                    {contratoGenerado && <CheckCircle2 className="h-3.5 w-3.5 text-success" />} ACEPTADO
+                  </p>
+                  <p><b>Cliente:</b> {alquiler.clientes?.nombre ?? "—"}</p>
+                  <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"}</p>
+                  <p><b>Firmado:</b> {fmtDateTime((alquiler as any).firma_cliente_at)}</p>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground mb-1 flex items-center gap-1">
+                    {recibiFirmado && <CheckCircle2 className="h-3.5 w-3.5 text-success" />} RECIBÍ
+                  </p>
+                  {recibiFirmado ? (
+                    <>
+                      <p><b>Recoge:</b> {alquiler.recoge_nombre ?? alquiler.clientes?.nombre ?? "—"}</p>
+                      {alquiler.recoge_doc_numero && (
+                        <p><b>{alquiler.recoge_doc_tipo}:</b> {alquiler.recoge_doc_numero}</p>
+                      )}
+                      {alquiler.recoge_relacion && alquiler.recoge_relacion !== "TITULAR" && (
+                        <p><b>Relación:</b> {alquiler.recoge_relacion}</p>
+                      )}
+                      <p><b>Recibido:</b> {fmtDateTime(alquiler.firma_recibi_at)}</p>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground italic">Pendiente al recoger el disfraz</p>
+                  )}
+                </div>
+              </div>
+            </section>
+
             {requiereTraslado && (
               <section>
                 <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Traslado interno</h3>
@@ -154,32 +190,42 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
 
             <Separator />
             <p className="text-xs text-muted-foreground">
-              {modo === "proforma"
-                ? "El disfraz aún está en traslado interno. Solo se puede imprimir la proforma de reserva."
-                : modo === "pendiente"
-                  ? "El disfraz ya llegó al almacén de entrega. Genera el contrato definitivo para que el cliente firme al recoger."
-                  : "Contrato definitivo ya generado. Puedes editar los datos o reimprimir una copia."}
+              {modo === "pendiente_aceptado"
+                ? "Falta generar el contrato y capturar la firma ACEPTADO del cliente (reserva)."
+                : modo === "pendiente_recibi"
+                  ? trasladoEntregado
+                    ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
+                    : "Contrato generado. Esperando que el disfraz llegue al almacén de entrega para poder firmar RECIBÍ."
+                  : "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."}
             </p>
           </div>
         )}
 
         <DialogFooter className="gap-2 flex-wrap">
-          {modo === "proforma" && (
-            <Button variant="outline" onClick={handleContratoReserva}>
-              <Printer className="h-4 w-4 mr-2" /> Imprimir reserva (ACEPTADO)
-            </Button>
-          )}
-          {modo === "pendiente" && (
+          {modo === "pendiente_aceptado" && (
             <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)}>
-              <FileSignature className="h-4 w-4 mr-2" /> Generar contrato
+              <FileSignature className="h-4 w-4 mr-2" /> Generar contrato (firma ACEPTADO)
             </Button>
           )}
-          {modo === "contrato" && (
+          {modo === "pendiente_recibi" && (
             <>
-              <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)}>
+              <Button
+                onClick={() => alquiler && onEntregar?.(alquiler as Alquiler)}
+                disabled={!trasladoEntregado}
+              >
+                <FileSignature className="h-4 w-4 mr-2" /> Entregar y firmar RECIBÍ
+              </Button>
+              <Button variant="outline" onClick={handleReimprimir}>
+                <Printer className="h-4 w-4 mr-2" /> Reimprimir reserva
+              </Button>
+            </>
+          )}
+          {modo === "completo" && (
+            <>
+              <Button onClick={() => alquiler && onFinalizar?.(alquiler as Alquiler)} variant="outline">
                 <FileSignature className="h-4 w-4 mr-2" /> Editar contrato
               </Button>
-              <Button variant="outline" onClick={handleContrato}>
+              <Button onClick={handleReimprimir}>
                 <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
               </Button>
             </>

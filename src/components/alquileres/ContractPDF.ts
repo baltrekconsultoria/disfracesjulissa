@@ -898,20 +898,6 @@ export function generarContratoPDFFromAlquiler(
   })();
 }
 
-export function generarProformaPDFFromAlquiler(
-  a: AlquilerForPDF,
-  extra?: { almacen_origen?: string|null; almacen_destino?: string|null; fecha_limite_traslado?: string|null }
-): void {
-  void (async () => {
-    const base = await baseFromAlquiler(a);
-    await generarProformaPDFAsync({
-      ...base,
-      almacen_origen: extra?.almacen_origen ?? null,
-      almacen_destino: extra?.almacen_destino ?? null,
-      fecha_limite_traslado: extra?.fecha_limite_traslado ?? null,
-    });
-  })();
-}
 
 /**
  * PDF multi-disfraz: una página por disfraz, todas compartiendo el mismo numero_contrato.

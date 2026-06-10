@@ -584,74 +584,124 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(doc: jsPDF, y: number, opts?: { firmaClienteDataUrl?: string | null; clienteDni?: string | null; firmaClienteAt?: string | null }) {
+function drawFirmas(
+  doc: jsPDF,
+  y: number,
+  opts?: {
+    // ACEPTADO (cliente titular del contrato, al reservar)
+    firmaClienteDataUrl?: string | null;
+    clienteNombre?: string | null;
+    clienteDni?: string | null;
+    firmaClienteAt?: string | null;
+    // RECIBÍ (quien recoge físicamente)
+    firmaRecibiDataUrl?: string | null;
+    recogeNombre?: string | null;
+    recogeDocTipo?: string | null;
+    recogeDocNumero?: string | null;
+    recogeRelacion?: string | null;
+    firmaRecibiAt?: string | null;
+  },
+) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftCx = M + 50;
   const rightCx = W - M - 50;
 
-  // Firma digital del cliente (lado izquierdo "Aceptado"), si existe
-  if (opts?.firmaClienteDataUrl) {
-    try {
-      const boxW = 70;
-      const boxH = 18;
-      doc.addImage(
-        opts.firmaClienteDataUrl,
-        "PNG",
-        leftCx - boxW / 2,
-        y - boxH,
-        boxW,
-        boxH,
-        undefined,
-        "FAST",
-      );
-    } catch {
-      /* ignore image errors, line still drawn */
+  const drawSide = (
+    cx: number,
+    titulo: "Aceptado" | "Recibí",
+    firma: string | null | undefined,
+    nombre: string | null | undefined,
+    docTipo: string | null | undefined,
+    docNumero: string | null | undefined,
+    relacion: string | null | undefined,
+    firmaAt: string | null | undefined,
+  ) => {
+    // Imagen de firma sobre la línea
+    if (firma) {
+      try {
+        const boxW = 70;
+        const boxH = 18;
+        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH, boxW, boxH, undefined, "FAST");
+      } catch { /* ignore */ }
     }
-  }
 
-  setStroke(doc, TEXT);
-  doc.setLineWidth(0.4);
-  doc.line(leftCx - 35, y, leftCx + 35, y);
-  doc.line(rightCx - 35, y, rightCx + 35, y);
+    // Línea
+    setStroke(doc, TEXT);
+    doc.setLineWidth(0.4);
+    doc.line(cx - 35, y, cx + 35, y);
 
-  setText(doc, NAVY);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text("Aceptado", leftCx, y + 5, { align: "center" });
-  doc.text("Recibí", rightCx, y + 5, { align: "center" });
+    // Título
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.text(titulo, cx, y + 5, { align: "center" });
 
-  setText(doc, TEXT);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text("DNI N°: ", leftCx - 35, y + 11);
-  doc.text("DNI N°: ", rightCx - 35, y + 11);
-  setStroke(doc, LIGHT_BORDER);
-  doc.setLineDashPattern([0.4, 0.6], 0);
-  doc.line(leftCx - 22, y + 12, leftCx + 35, y + 12);
-  doc.line(rightCx - 22, y + 12, rightCx + 35, y + 12);
-  doc.setLineDashPattern([], 0);
-  // Imprimir el DNI del cliente en el lado izquierdo ("Aceptado")
-  if (opts?.clienteDni) {
+    // Nombre (bold)
     setText(doc, TEXT);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text(String(opts.clienteDni), leftCx - 20, y + 11);
-  }
+    doc.setFontSize(8);
+    const nombreTxt = (nombre ?? "—").toString().toUpperCase();
+    const nombreLines = wrapLines(doc, nombreTxt, 68, 8, "bold");
+    doc.text(nombreLines[0], cx, y + 9, { align: "center" });
 
-  // Fecha y hora exacta del firmado del cliente (debajo del DNI, lado izquierdo)
-  if (opts?.firmaClienteAt && opts?.firmaClienteDataUrl) {
-    setText(doc, SOFT);
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(7.5);
-    doc.text(`Firmado: ${fmtFechaHora(opts.firmaClienteAt)}`, leftCx, y + 17, { align: "center" });
-  }
+    // Tipo + N° doc
+    setText(doc, TEXT);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    const tipoLbl = (docTipo ?? "DNI").toString().toUpperCase();
+    const docTxt = `${tipoLbl} N°: ${docNumero ?? "—"}`;
+    doc.text(docTxt, cx, y + 13, { align: "center" });
+
+    // Relación (solo en RECIBÍ, si no es TITULAR)
+    let lineY = y + 16.5;
+    if (titulo === "Recibí" && relacion && relacion.toUpperCase() !== "TITULAR") {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(7);
+      doc.text(`Relación: ${relacion.toUpperCase()}`, cx, lineY, { align: "center" });
+      lineY += 3.2;
+    }
+
+    // Timestamp de firma (fecha y hora exacta)
+    if (firmaAt && firma) {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(7);
+      const prefix = titulo === "Aceptado" ? "Firmado" : "Recibido";
+      doc.text(`${prefix}: ${fmtFechaHora(firmaAt)}`, cx, lineY, { align: "center" });
+    } else if (titulo === "Recibí" && !firma) {
+      setText(doc, SOFT);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(6.8);
+      doc.text("Pendiente de firma al recoger", cx, lineY, { align: "center" });
+    }
+  };
+
+  drawSide(
+    leftCx, "Aceptado",
+    opts?.firmaClienteDataUrl ?? null,
+    opts?.clienteNombre ?? null,
+    "DNI",
+    opts?.clienteDni ?? null,
+    "TITULAR",
+    opts?.firmaClienteAt ?? null,
+  );
+  drawSide(
+    rightCx, "Recibí",
+    opts?.firmaRecibiDataUrl ?? null,
+    opts?.recogeNombre ?? opts?.clienteNombre ?? null,
+    opts?.recogeDocTipo ?? "DNI",
+    opts?.recogeDocNumero ?? opts?.clienteDni ?? null,
+    opts?.recogeRelacion ?? "TITULAR",
+    opts?.firmaRecibiAt ?? null,
+  );
 
   // Footer
   setText(doc, RED);
   doc.setFont("helvetica", "italic");
   doc.setFontSize(10.5);
-  doc.text("¡Gracias por su preferencia!", W / 2, y + 22, { align: "center" });
+  doc.text("¡Gracias por su preferencia!", W / 2, y + 26, { align: "center" });
 }
 
 // ============ Payload types ============

@@ -578,7 +578,7 @@ Deno.serve(async (req) => {
       if (!folderUrls.length) {
         return new Response(JSON.stringify({ error: "no_folders" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      const { resolved, summary } = await analyzeFolders(admin, folderUrls);
+      const { resolved, summary, duplicates } = await analyzeFolders(admin, folderUrls);
       return new Response(
         JSON.stringify({
           ok: true,
@@ -586,6 +586,7 @@ Deno.serve(async (req) => {
           preview: resolved.slice(0, 50).map((r) => ({ name: r.file.name, status: r.status, sku: r.sku })),
           not_found_sample: resolved.filter((r) => r.status === "not_found").slice(0, 500).map((r) => r.file.name),
           ambiguous_sample: resolved.filter((r) => r.status === "ambiguous").slice(0, 200).map((r) => r.file.name),
+          duplicates_sample: duplicates.slice(0, 200),
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );

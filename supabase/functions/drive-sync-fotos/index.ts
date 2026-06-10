@@ -45,6 +45,16 @@ function stripExt(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
+// Detecta si el nombre del archivo tiene un sufijo numérico (típico de fotos
+// duplicadas: "JEDY 1.jpg", "JEDY (2).jpg", "JEDY-3.jpg", "JEDY 1, 2 y 3.jpg").
+// Si lo tiene, asumimos que es una foto secundaria del mismo disfraz.
+function hasNumericDuplicateSuffix(rawName: string): boolean {
+  const base = stripExt(rawName);
+  if (/[\(\[]\s*\d+\s*[\)\]]\s*$/.test(base)) return true;
+  if (/[\s\-_,]+\d+(\s*,\s*\d+)*(\s*y\s*\d+)?\s*$/i.test(base)) return true;
+  return false;
+}
+
 // Normalización fuerte para fuzzy: minúsculas, sin tildes, sin paréntesis ni
 // puntuación, sin sufijos numéricos sueltos (ej. "1, 2 y 3", "(1)"), espacios colapsados.
 function normalizeStrong(s: string): string {

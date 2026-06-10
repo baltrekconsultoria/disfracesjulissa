@@ -271,15 +271,10 @@ function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: s
   // Row 3: Dirección
   const r3 = drawLabelValueWrap(doc, "Dirección:", c.direccion ?? "", labelX, labelX + 21, dirW, yy);
   yy = r3.endY + lineH + rowGap - lineH + lineH;
-  // Row 4: Fecha + S/.
+  // Row 4: Fecha
   drawLabelValueWrap(doc, "Fecha:", fmt(fecha), labelX, labelX + 14, fechaW, yy);
-  setText(doc, NAVY);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("S/.", W - M - 60, yy);
-  setStroke(doc, NAVY);
-  doc.setLineWidth(0.4);
-  doc.roundedRect(W - M - 50, yy - 4.5, 38, 6.5, 1, 1, "S");
+
+
 
   return y + H;
 }

@@ -686,6 +686,27 @@ export default function InventoryList() {
         }}
       />
       <SyncDriveDialog open={syncDriveOpen} onClose={() => setSyncDriveOpen(false)} />
+
+      {/* Quick image preview from thumbnail click */}
+      <Dialog open={!!previewImage} onOpenChange={(o) => !o && setPreviewImage(null)}>
+        <DialogContent className="max-w-2xl p-4">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-mono">
+              {previewImage?.sku}
+              <span className="text-muted-foreground font-sans font-normal ml-2">{previewImage?.nombre}</span>
+            </DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <div className="flex items-center justify-center bg-muted/30 rounded-md overflow-hidden">
+              <img
+                src={previewImage.url}
+                alt={previewImage.nombre}
+                className="max-h-[70vh] w-auto object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

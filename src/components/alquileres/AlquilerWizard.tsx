@@ -173,7 +173,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipo: "", garantia_doc: "", garantia_monto: "", notas: "",
+      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "", notas: "",
     });
     setTotalEditadoManual(false);
   };

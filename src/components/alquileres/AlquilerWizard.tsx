@@ -74,10 +74,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     total: "",
     a_cuenta: "",
     medio_pago: "",
-    garantia_tipos: [] as string[],
+    garantia_tipo: "" as GarantiaTipo | "",
+    garantia_doc: "",
     garantia_monto: "",
     notas: "",
   });
+
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
   const [totalEditadoManual, setTotalEditadoManual] = useState(false);
 

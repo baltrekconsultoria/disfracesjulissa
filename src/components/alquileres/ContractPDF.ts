@@ -420,7 +420,9 @@ function drawMontosRow(
 ) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const bodyH = 22;
+  // bodyH se ajusta más alto cuando hay 2 garantías para evitar texto pegado
+  const tiposCount = (garantiaTipo ?? "").split(/[,;\/]/).map(s => s.trim()).filter(Boolean).length;
+  const bodyH = tiposCount > 1 ? 30 : 22;
   const hasMedio = !!(medioPago && String(medioPago).trim());
   const footerH = hasMedio ? 6 : 0;
   const H = bodyH + footerH;

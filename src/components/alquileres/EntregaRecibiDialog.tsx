@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FileSignature, Truck, AlertTriangle, Eraser } from "lucide-react";
 import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
-import { useFirmarRecibi, type Alquiler } from "@/hooks/useAlquileres";
+import { useFirmarRecibi, type Alquiler, GARANTIA_TIPOS, type GarantiaTipo } from "@/hooks/useAlquileres";
 import { generarContratoPDFFromAlquiler } from "./ContractPDF";
 
 interface Props {
@@ -22,6 +23,14 @@ type GarantiaTitular = "titular" | "quien_recoge" | "tercero";
 const DOC_TIPOS = ["DNI", "CE", "PASAPORTE", "BREVETE"] as const;
 const RELACIONES = ["FAMILIAR", "AMIGO", "MENSAJERO", "PAREJA", "OTRO"] as const;
 
+const GARANTIA_LABEL: Record<string, string> = {
+  dni: "DNI",
+  brevete: "BREVETE",
+  pasaporte: "PASAPORTE",
+  efectivo: "EFECTIVO",
+  otro: "OTRO",
+};
+
 export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) {
   const padRef = useRef<SignaturePadHandle>(null);
   const firmar = useFirmarRecibi();
@@ -32,12 +41,20 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const [recogeDocNumero, setRecogeDocNumero] = useState("");
   const [recogeRelacion, setRecogeRelacion] = useState<string>("FAMILIAR");
 
-  const esEfectivo = (alquiler?.medio_pago ?? "").toUpperCase() === "EFECTIVO" ||
-    (alquiler?.garantia_tipo ?? "").toLowerCase().split(/[,;\/]/).map((s) => s.trim()).includes("efectivo");
+  // Garantía recibida (capturada al RECIBÍ)
+  const [garantiaTipos, setGarantiaTipos] = useState<GarantiaTipo[]>([]);
+  const [garantiaDoc, setGarantiaDoc] = useState("");
+  const [garantiaMonto, setGarantiaMonto] = useState("");
 
+  const hasDocumento = garantiaTipos.some((t) => t !== "efectivo");
+  const hasEfectivo = garantiaTipos.includes("efectivo" as GarantiaTipo);
+  const docTipoLabel = garantiaTipos.find((t) => t !== "efectivo");
+  const esEfectivoSolo = hasEfectivo && !hasDocumento;
 
   const [garantiaTitular, setGarantiaTitular] = useState<GarantiaTitular>("titular");
   const [terceroNombre, setTerceroNombre] = useState("");
+  const [terceroDocTipo, setTerceroDocTipo] = useState<string>("DNI");
+  const [terceroDocNumero, setTerceroDocNumero] = useState("");
   const [terceroRelacion, setTerceroRelacion] = useState("");
 
   const [firmaEmpty, setFirmaEmpty] = useState(true);
@@ -55,13 +72,60 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setRecogeDocTipo("DNI");
     setRecogeDocNumero("");
     setRecogeRelacion("FAMILIAR");
+    setGarantiaTipos([]);
+    setGarantiaDoc("");
+    setGarantiaMonto("");
     setGarantiaTitular("titular");
     setTerceroNombre("");
+    setTerceroDocTipo("DNI");
+    setTerceroDocNumero("");
     setTerceroRelacion("");
     setFirmaEmpty(true);
   };
 
+  // Precarga si el alquiler ya tiene datos (re-firma o ya capturados previamente)
+  useEffect(() => {
+    if (!open || !alquiler) return;
+    const tipos = ((alquiler.garantia_tipo ?? "")
+      .split(/[,;\/]/)
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => (GARANTIA_TIPOS as readonly string[]).includes(s))
+      .slice(0, 2)) as GarantiaTipo[];
+    setGarantiaTipos(tipos);
+    setGarantiaDoc(alquiler.garantia_doc ?? "");
+    setGarantiaMonto(alquiler.garantia != null ? String(alquiler.garantia) : "");
+    if (alquiler.garantia_titular_nombre) {
+      setGarantiaTitular("tercero");
+      setTerceroNombre(alquiler.garantia_titular_nombre ?? "");
+      setTerceroDocTipo(alquiler.garantia_titular_doc_tipo ?? "DNI");
+      setTerceroDocNumero(alquiler.garantia_titular_doc_numero ?? "");
+      setTerceroRelacion(alquiler.garantia_titular_relacion ?? "");
+    }
+  }, [open, alquiler]);
+
   const handleClose = () => { reset(); onClose(); };
+
+  // Handler del toggle de garantía con misma regla que el wizard original
+  const handleGarantiaTiposChange = (vals: string[]) => {
+    let arr = (vals as GarantiaTipo[]).filter((v) => (GARANTIA_TIPOS as readonly string[]).includes(v));
+    if (arr.length > 2) {
+      toast.warning("Máximo 2 garantías permitidas");
+      arr = arr.slice(-2);
+    }
+    const docTypes = arr.filter((t) => t !== "efectivo");
+    if (docTypes.length > 1) {
+      toast.warning("Sólo un tipo de documento. Combina con Efectivo si dejó ambos.");
+      const efectivo = arr.includes("efectivo" as GarantiaTipo) ? ["efectivo" as GarantiaTipo] : [];
+      arr = [docTypes[docTypes.length - 1], ...efectivo];
+    }
+    setGarantiaTipos(arr);
+    const newDocType = arr.find((t) => t !== "efectivo");
+    if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
+      setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+    }
+    if (!newDocType) setGarantiaDoc("");
+    if (!arr.includes("efectivo" as GarantiaTipo)) setGarantiaMonto("");
+  };
 
   const handleSubmit = async () => {
     if (!alquiler) return;
@@ -77,8 +141,22 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       if (!recogeNombre.trim()) { toast.error("Falta el nombre de quien recoge"); return; }
       if (!recogeDocNumero.trim()) { toast.error("Falta el N° de documento"); return; }
     }
-    if (!esEfectivo && garantiaTitular === "tercero" && !terceroNombre.trim()) {
-      toast.error("Falta el nombre del titular de la garantía"); return;
+    // Validaciones de garantía
+    if (garantiaTipos.length === 0) {
+      toast.error("Selecciona al menos un tipo de garantía (documento o efectivo)");
+      return;
+    }
+    if (hasDocumento && !garantiaDoc.trim()) {
+      toast.error("Falta el N° del documento de garantía");
+      return;
+    }
+    if (hasEfectivo && !Number(garantiaMonto)) {
+      toast.error("Falta el monto en efectivo de la garantía");
+      return;
+    }
+    if (!esEfectivoSolo && garantiaTitular === "tercero") {
+      if (!terceroNombre.trim()) { toast.error("Falta el nombre del titular de la garantía"); return; }
+      if (!terceroDocNumero.trim()) { toast.error("Falta el N° de documento del titular de la garantía"); return; }
     }
 
     const firma = padRef.current!.toDataURL();
@@ -97,16 +175,28 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     // Resolve garantia_titular_*
     let gtNombre: string | null = null;
     let gtRelacion: string | null = null;
-    if (!esEfectivo) {
+    let gtDocTipo: string | null = null;
+    let gtDocNumero: string | null = null;
+    let docFinal = garantiaDoc.trim() || null;
+
+    if (!esEfectivoSolo) {
       if (garantiaTitular === "titular") {
-        gtNombre = alquiler.clientes?.nombre ?? null;
-        gtRelacion = "TITULAR";
+        gtNombre = null;
+        gtRelacion = null;
       } else if (garantiaTitular === "quien_recoge") {
         gtNombre = recogeMode === "otro" ? recogeNombre.trim() : (alquiler.clientes?.nombre ?? null);
         gtRelacion = "QUIEN_RECOGE";
+        if (recogeMode === "otro") {
+          gtDocTipo = recogeDocTipo;
+          gtDocNumero = recogeDocNumero.trim().toUpperCase();
+          docFinal = gtDocNumero;
+        }
       } else {
         gtNombre = terceroNombre.trim();
         gtRelacion = terceroRelacion.trim() || "TERCERO";
+        gtDocTipo = terceroDocTipo;
+        gtDocNumero = terceroDocNumero.trim().toUpperCase();
+        docFinal = gtDocNumero;
       }
     }
 
@@ -119,6 +209,11 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       recoge_relacion: recoge.relacion,
       garantia_titular_nombre: gtNombre,
       garantia_titular_relacion: gtRelacion,
+      garantia_titular_doc_tipo: gtDocTipo,
+      garantia_titular_doc_numero: gtDocNumero,
+      garantia_tipo: garantiaTipos.join(",") || null,
+      garantia_doc: docFinal,
+      garantia: Number(garantiaMonto) || null,
     });
 
     // Re-print contract with both signatures
@@ -197,15 +292,66 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             )}
           </section>
 
+          {/* Garantía recibida (capturada al RECIBÍ) */}
+          <section className="space-y-2 rounded-md border bg-muted/20 p-3">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+              Garantía recibida <span className="text-[10px] font-normal">(máx. 2 — ej: documento + efectivo)</span>
+            </Label>
+            <ToggleGroup
+              type="multiple"
+              value={garantiaTipos}
+              onValueChange={handleGarantiaTiposChange}
+              className="justify-start flex-wrap"
+            >
+              {GARANTIA_TIPOS.map((t) => (
+                <ToggleGroupItem key={t} value={t} aria-label={GARANTIA_LABEL[t]} className="px-3">
+                  {GARANTIA_LABEL[t]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <div>
+                <Label className="text-xs">
+                  N° documento {hasDocumento && docTipoLabel ? `(${GARANTIA_LABEL[docTipoLabel]})` : ""}
+                </Label>
+                <Input
+                  value={garantiaDoc}
+                  disabled={!hasDocumento}
+                  onChange={(e) => setGarantiaDoc(e.target.value.toUpperCase())}
+                  placeholder={
+                    docTipoLabel === "dni" ? "Ej: 12345678"
+                    : docTipoLabel === "brevete" ? "Ej: Q12345678"
+                    : docTipoLabel === "pasaporte" ? "Ej: 123456789"
+                    : docTipoLabel === "otro" ? "Detalle del documento"
+                    : "—"
+                  }
+                />
+              </div>
+              <div>
+                <Label className="text-xs">Monto efectivo S/ {hasEfectivo ? "*" : "(N/A)"}</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={garantiaMonto}
+                  disabled={!hasEfectivo}
+                  onChange={(e) => setGarantiaMonto(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          </section>
+
           {/* Garantía a nombre de */}
-          {!esEfectivo && (
+          {!esEfectivoSolo && hasDocumento && (
             <section className="space-y-2">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">Garantía a nombre de</Label>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant={garantiaTitular === "titular" ? "default" : "outline"} onClick={() => setGarantiaTitular("titular")}>
                   Titular del contrato
                 </Button>
-                <Button type="button" size="sm" variant={garantiaTitular === "quien_recoge" ? "default" : "outline"} onClick={() => setGarantiaTitular("quien_recoge")}>
+                <Button type="button" size="sm" variant={garantiaTitular === "quien_recoge" ? "default" : "outline"} onClick={() => setGarantiaTitular("quien_recoge")} disabled={recogeMode !== "otro"}>
                   Quien recoge
                 </Button>
                 <Button type="button" size="sm" variant={garantiaTitular === "tercero" ? "default" : "outline"} onClick={() => setGarantiaTitular("tercero")}>
@@ -214,13 +360,26 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
               </div>
               {garantiaTitular === "tercero" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <Label className="text-xs">Nombre del titular de la garantía</Label>
-                    <Input value={terceroNombre} onChange={(e) => setTerceroNombre(e.target.value.toUpperCase())} />
+                  <div className="md:col-span-2">
+                    <Label className="text-xs">Nombre del titular de la garantía *</Label>
+                    <Input value={terceroNombre} onChange={(e) => setTerceroNombre(e.target.value.toUpperCase())} placeholder="NOMBRES Y APELLIDOS" />
                   </div>
                   <div>
-                    <Label className="text-xs">Relación</Label>
-                    <Input value={terceroRelacion} onChange={(e) => setTerceroRelacion(e.target.value.toUpperCase())} placeholder="P.EJ. PADRE, AMIGO" />
+                    <Label className="text-xs">Tipo doc. *</Label>
+                    <Select value={terceroDocTipo} onValueChange={setTerceroDocTipo}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {DOC_TIPOS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">N° documento *</Label>
+                    <Input value={terceroDocNumero} onChange={(e) => setTerceroDocNumero(e.target.value.toUpperCase())} placeholder="N° del tercero" />
+                  </div>
+                  <div className="md:col-span-2">
+                    <Label className="text-xs">Relación con el cliente</Label>
+                    <Input value={terceroRelacion} onChange={(e) => setTerceroRelacion(e.target.value.toUpperCase())} placeholder="P.EJ. PADRE, AMIGO, MENSAJERO" />
                   </div>
                 </div>
               )}

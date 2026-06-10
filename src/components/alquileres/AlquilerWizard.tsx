@@ -144,10 +144,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
-      garantia_tipos: (alquiler.garantia_tipo ?? "")
+      garantia_tipo: ((alquiler.garantia_tipo ?? "")
         .split(/[,;\/]/)
         .map((s) => s.trim().toLowerCase())
-        .filter((s) => GARANTIA_TIPOS.includes(s as any)),
+        .find((s) => GARANTIA_TIPOS.includes(s as any)) ?? "") as GarantiaTipo | "",
+      garantia_doc: alquiler.garantia_doc ?? "",
       garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
       notas: alquiler.notas ?? "",
     });

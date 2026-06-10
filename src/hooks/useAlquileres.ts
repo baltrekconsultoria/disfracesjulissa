@@ -553,7 +553,10 @@ export function useGenerarContrato() {
       if (!p.keep_timestamp) update.contrato_generado_at = new Date().toISOString();
       const fields: (keyof GenerarContratoPayload)[] = [
         "fecha_recoge", "fecha_devuelve", "total", "a_cuenta", "garantia",
-        "garantia_tipo", "garantia_doc", "medio_pago", "actividad", "detalles", "notas",
+        "garantia_tipo", "garantia_doc",
+        "garantia_titular_nombre", "garantia_titular_relacion",
+        "garantia_titular_doc_tipo", "garantia_titular_doc_numero",
+        "medio_pago", "actividad", "detalles", "notas",
       ];
       fields.forEach((f) => {
         if (p[f] !== undefined) update[f] = p[f];

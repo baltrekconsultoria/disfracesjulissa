@@ -420,7 +420,9 @@ function drawMontosRow(
 ) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const bodyH = 22;
+  // bodyH se ajusta más alto cuando hay 2 garantías para evitar texto pegado
+  const tiposCount = (garantiaTipo ?? "").split(/[,;\/]/).map(s => s.trim()).filter(Boolean).length;
+  const bodyH = tiposCount > 1 ? 30 : 22;
   const hasMedio = !!(medioPago && String(medioPago).trim());
   const footerH = hasMedio ? 6 : 0;
   const H = bodyH + footerH;
@@ -473,6 +475,9 @@ function drawMontosRow(
       : { label: "GARANTÍA", value: garantiaLines[0].tipo, valueLine2: garantiaLines[0].detalle },
   ];
 
+  // Centro vertical del cuerpo para alinear valores únicos cuando bodyH es variable
+  const midY = y + bodyH / 2;
+
   cols.forEach((c, i) => {
     const cx = M + colW * i + colW / 2;
     setText(doc, NAVY);
@@ -487,23 +492,27 @@ function drawMontosRow(
         while (doc.getTextWidth(line) > maxW && line.length > 4) line = line.slice(0, -2);
         return line !== s ? line.slice(0, -1) + "…" : line;
       };
+      // Distribuye las 2 entradas con espacio respiración: bloque por entrada de ~9mm
+      const blockH = 9;
+      const totalBlocks = c.multi.length * blockH;
+      const startY = y + 10 + ((bodyH - 10) - totalBlocks) / 2;
       c.multi.forEach((entry, idx) => {
-        const baseY = y + 11 + idx * 5.5;
+        const baseY = startY + idx * blockH;
         setText(doc, RED);
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
+        doc.setFontSize(9);
         doc.text(truncate(entry.tipo), cx, baseY, { align: "center" });
         setText(doc, TEXT);
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-        doc.text(truncate(entry.detalle), cx, baseY + 3.2, { align: "center" });
+        doc.setFontSize(8);
+        doc.text(truncate(entry.detalle), cx, baseY + 4, { align: "center" });
       });
     } else {
       setText(doc, RED);
       doc.setFont("helvetica", "bold");
       if (c.valueLine2) {
         doc.setFontSize(10);
-        doc.text(c.value, cx, y + 13, { align: "center" });
+        doc.text(c.value, cx, midY - 1, { align: "center" });
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
         setText(doc, TEXT);
@@ -511,10 +520,10 @@ function drawMontosRow(
         let line2 = c.valueLine2;
         while (doc.getTextWidth(line2) > maxW && line2.length > 4) line2 = line2.slice(0, -2);
         if (line2 !== c.valueLine2) line2 = line2.slice(0, -1) + "…";
-        doc.text(line2, cx, y + 18.5, { align: "center" });
+        doc.text(line2, cx, midY + 4.5, { align: "center" });
       } else {
         doc.setFontSize(11);
-        doc.text(c.value, cx, y + 15, { align: "center" });
+        doc.text(c.value, cx, midY + 2, { align: "center" });
       }
     }
   });

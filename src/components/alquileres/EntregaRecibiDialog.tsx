@@ -97,7 +97,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setGarantiaDoc(alquiler.garantia_doc ?? "");
     setGarantiaMonto(alquiler.garantia != null ? String(alquiler.garantia) : "");
     if (alquiler.garantia_titular_nombre) {
-      setGarantiaTitular("tercero");
+      setGarantiaOtraPersona(true);
       setTerceroNombre(alquiler.garantia_titular_nombre ?? "");
       setTerceroDocTipo(alquiler.garantia_titular_doc_tipo ?? "DNI");
       setTerceroDocNumero(alquiler.garantia_titular_doc_numero ?? "");

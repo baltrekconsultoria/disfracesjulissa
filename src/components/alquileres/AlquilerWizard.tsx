@@ -298,7 +298,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
-    if (!validarTercero()) return;
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
@@ -325,15 +324,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoCsv || null,
-
-        garantia: garantiaMonto || null,
-        garantia_doc: garantiaDocFinal,
-        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
       });
+
 
       // Persistir firma ACEPTADO en TODAS las filas creadas (directas y con traslado)
       if (firmaDataUrl) {

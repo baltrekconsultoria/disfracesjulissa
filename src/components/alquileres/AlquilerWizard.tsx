@@ -120,12 +120,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       updated_at: "",
     });
 
-    const aTitNombre = (alquiler as any).garantia_titular_nombre ?? "";
-    const aTitRel = (alquiler as any).garantia_titular_relacion ?? "";
-    const aTitDocTipo = (alquiler as any).garantia_titular_doc_tipo ?? "DNI";
-    const aTitDocNum = (alquiler as any).garantia_titular_doc_numero ?? "";
-    const esTercero = !!aTitNombre && aTitRel.toUpperCase() !== "TITULAR";
-
     setForm({
       detalles: alquiler.detalles ?? "",
       fecha_recoge: toInputDate(alquiler.fecha_recoge),
@@ -133,19 +127,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
-      garantia_tipos: ((alquiler.garantia_tipo ?? "")
-        .split(/[,;\/]/)
-        .map((s) => s.trim().toLowerCase())
-        .filter((s) => GARANTIA_TIPOS.includes(s as any))
-        .slice(0, 2)) as GarantiaTipo[],
-
-      garantia_doc: alquiler.garantia_doc ?? "",
-      garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
-      garantia_es_tercero: esTercero,
-      garantia_titular_nombre: esTercero ? aTitNombre : "",
-      garantia_titular_doc_tipo: aTitDocTipo || "DNI",
-      garantia_titular_doc_numero: esTercero ? aTitDocNum : "",
-      garantia_titular_relacion: esTercero ? aTitRel : "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker

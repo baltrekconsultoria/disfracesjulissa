@@ -34,14 +34,23 @@ export type Database = {
           firma_cliente: string | null
           firma_cliente_at: string | null
           firma_cliente_by: string | null
+          firma_recibi: string | null
+          firma_recibi_at: string | null
+          firma_recibi_by: string | null
           garantia: number | null
           garantia_doc: string | null
           garantia_tipo: string | null
+          garantia_titular_nombre: string | null
+          garantia_titular_relacion: string | null
           id: string
           medio_pago: string | null
           monto: number | null
           notas: string | null
           numero_contrato: string
+          recoge_doc_numero: string | null
+          recoge_doc_tipo: string | null
+          recoge_nombre: string | null
+          recoge_relacion: string | null
           requiere_traslado: boolean
           total: number | null
           traslado_id: string | null
@@ -67,14 +76,23 @@ export type Database = {
           firma_cliente?: string | null
           firma_cliente_at?: string | null
           firma_cliente_by?: string | null
+          firma_recibi?: string | null
+          firma_recibi_at?: string | null
+          firma_recibi_by?: string | null
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null
+          garantia_titular_nombre?: string | null
+          garantia_titular_relacion?: string | null
           id?: string
           medio_pago?: string | null
           monto?: number | null
           notas?: string | null
           numero_contrato?: string
+          recoge_doc_numero?: string | null
+          recoge_doc_tipo?: string | null
+          recoge_nombre?: string | null
+          recoge_relacion?: string | null
           requiere_traslado?: boolean
           total?: number | null
           traslado_id?: string | null
@@ -100,14 +118,23 @@ export type Database = {
           firma_cliente?: string | null
           firma_cliente_at?: string | null
           firma_cliente_by?: string | null
+          firma_recibi?: string | null
+          firma_recibi_at?: string | null
+          firma_recibi_by?: string | null
           garantia?: number | null
           garantia_doc?: string | null
           garantia_tipo?: string | null
+          garantia_titular_nombre?: string | null
+          garantia_titular_relacion?: string | null
           id?: string
           medio_pago?: string | null
           monto?: number | null
           notas?: string | null
           numero_contrato?: string
+          recoge_doc_numero?: string | null
+          recoge_doc_tipo?: string | null
+          recoge_nombre?: string | null
+          recoge_relacion?: string | null
           requiere_traslado?: boolean
           total?: number | null
           traslado_id?: string | null

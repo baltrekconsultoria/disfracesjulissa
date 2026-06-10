@@ -821,12 +821,20 @@ export interface AlquilerForPDF {
   garantia?: number|null;
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
+  garantia_titular_nombre?: string|null;
+  garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
   firma_cliente?: string|null;
   firma_cliente_at?: string|null;
+  firma_recibi?: string|null;
+  firma_recibi_at?: string|null;
+  recoge_nombre?: string|null;
+  recoge_doc_tipo?: string|null;
+  recoge_doc_numero?: string|null;
+  recoge_relacion?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
 }

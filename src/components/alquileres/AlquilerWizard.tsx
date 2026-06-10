@@ -396,7 +396,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
-    if (!validarTercero()) return;
     try {
       const updated = await generarContrato.mutateAsync({
         id: alquiler.id,
@@ -412,10 +411,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoCsv || null,
-        garantia: garantiaMonto || null,
-        garantia_doc: garantiaDocFinal,
-        ...garantiaTerceroPayload,
         medio_pago: form.medio_pago || null,
         actividad: null,
         detalles: form.detalles.toUpperCase() || null,
@@ -426,6 +421,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       handleClose();
     } catch { /* toast handled in hook */ }
   };
+
 
   const handleConfirm = () => {
     if (requiresFirma) {

@@ -355,12 +355,14 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         const { data: auth } = await supabase.auth.getUser();
         const allIds = res.rows.map((r) => r.id);
         if (allIds.length) {
+          const nowIso = new Date().toISOString();
           await supabase
             .from("alquileres")
             .update({
               firma_cliente: firmaDataUrl,
-              firma_cliente_at: new Date().toISOString(),
+              firma_cliente_at: nowIso,
               firma_cliente_by: auth.user?.id ?? null,
+              contrato_generado_at: nowIso,
             } as any)
             .in("id", allIds);
         }

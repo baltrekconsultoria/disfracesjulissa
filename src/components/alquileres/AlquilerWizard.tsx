@@ -86,23 +86,6 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const MEDIOS_PAGO = ["TRANSFERENCIA", "VISA", "YAPE", "PLIN", "EFECTIVO"] as const;
 
 
-  const GARANTIA_LABEL: Record<string, string> = {
-    dni: "DNI",
-    brevete: "BREVETE",
-    pasaporte: "PASAPORTE",
-    efectivo: "EFECTIVO",
-    otro: "OTRO",
-  };
-  const garantiaTipoCsv = form.garantia_tipos.join(",");
-  const garantiaTipoLabels = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(" + ");
-  const garantiaDocInputRef = useRef<HTMLInputElement>(null);
-  const garantiaMontoInputRef = useRef<HTMLInputElement>(null);
-  const hasDocumento = form.garantia_tipos.some((t) => t !== "efectivo");
-  const hasEfectivo = form.garantia_tipos.includes("efectivo" as GarantiaTipo);
-  const docTipoLabel = form.garantia_tipos.find((t) => t !== "efectivo");
-  const garantiaMonto = Number(form.garantia_monto) || 0;
-
-
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
   const almacenOperativo = useMemo(
     () => ubicaciones.find((u) => u.id === almacenOperativoId) ?? null,

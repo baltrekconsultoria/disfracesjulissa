@@ -11,6 +11,7 @@ import { Eye, FileSignature, FileText, Plus, Search, Truck, X, Package } from "l
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
+import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ export default function Alquileres() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
+  const [entregarAlquiler, setEntregarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
@@ -245,10 +247,13 @@ export default function Alquileres() {
                       <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          {!a.contrato_generado_at &&
-                            (!a.requiere_traslado || (a as any).traslado?.estado === "recepcionado") ? (
+                          {!a.contrato_generado_at ? (
                             <Badge variant="outline" className="bg-info/10 text-info border-info/20">
-                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente de generar contrato
+                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente ACEPTADO
+                            </Badge>
+                          ) : !(a as any).firma_recibi ? (
+                            <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
+                              <FileSignature className="h-3 w-3 mr-1" /> Pendiente RECIBÍ
                             </Badge>
                           ) : (
                             <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{ALQUILER_ESTADOS.find(e => e.value === a.estado)?.label ?? a.estado}</Badge>
@@ -295,6 +300,12 @@ export default function Alquileres() {
         open={!!detailId}
         onClose={() => setDetailId(null)}
         onFinalizar={(a) => { setDetailId(null); setFinalizarAlquiler(a); }}
+        onEntregar={(a) => { setDetailId(null); setEntregarAlquiler(a); }}
+      />
+      <EntregaRecibiDialog
+        alquiler={entregarAlquiler}
+        open={!!entregarAlquiler}
+        onClose={() => setEntregarAlquiler(null)}
       />
 
 

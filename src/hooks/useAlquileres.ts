@@ -571,3 +571,72 @@ export function useGenerarContrato() {
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+// ============ Firma RECIBÍ (entrega del disfraz al cliente o quien recoge) ============
+export interface FirmarRecibiPayload {
+  id: string;
+  firma_recibi: string;
+  recoge_nombre?: string | null;
+  recoge_doc_tipo?: string | null;
+  recoge_doc_numero?: string | null;
+  recoge_relacion?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
+}
+
+export function useFirmarRecibi() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: FirmarRecibiPayload) => {
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id ?? null;
+      const now = new Date().toISOString();
+
+      const update: any = {
+        firma_recibi: p.firma_recibi,
+        firma_recibi_at: now,
+        firma_recibi_by: uid,
+        recoge_nombre: p.recoge_nombre ? p.recoge_nombre.toUpperCase() : null,
+        recoge_doc_tipo: p.recoge_doc_tipo ?? null,
+        recoge_doc_numero: p.recoge_doc_numero ?? null,
+        recoge_relacion: p.recoge_relacion ? p.recoge_relacion.toUpperCase() : null,
+        garantia_titular_nombre: p.garantia_titular_nombre ? p.garantia_titular_nombre.toUpperCase() : null,
+        garantia_titular_relacion: p.garantia_titular_relacion ? p.garantia_titular_relacion.toUpperCase() : null,
+      };
+
+      const { data: row, error } = await supabase
+        .from("alquileres")
+        .update(update)
+        .eq("id", p.id)
+        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .single();
+      if (error) throw error;
+
+      // Insert salida movement if not already present for this alquiler
+      const { data: existing } = await supabase
+        .from("movimientos")
+        .select("id")
+        .eq("disfraz_id", (row as any).disfraz_id)
+        .eq("tipo", "salida")
+        .ilike("motivo", `%${(row as any).numero_contrato}%`)
+        .limit(1);
+      if (!existing || existing.length === 0) {
+        await supabase.from("movimientos").insert({
+          disfraz_id: (row as any).disfraz_id,
+          tipo: "salida",
+          motivo: `Entrega RECIBÍ — Contrato N° ${(row as any).numero_contrato}`,
+        } as any);
+      }
+
+      return row as any;
+    },
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["movimientos"] });
+      toast.success("Entrega registrada (RECIBÍ firmado)");
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}

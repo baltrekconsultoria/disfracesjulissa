@@ -408,10 +408,18 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
   return y + H;
 }
 
-function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCuenta: number|null|undefined, garantia: number|null|undefined) {
+function drawMontosRow(
+  doc: jsPDF,
+  y: number,
+  total: number|null|undefined,
+  aCuenta: number|null|undefined,
+  garantia: number|null|undefined,
+  garantiaTipo?: string|null,
+  garantiaDoc?: string|null,
+) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const H = 18;
+  const H = 22;
   const totalW = W - 2 * M;
   const colW = totalW / 4;
   roundedBox(doc, M, y, totalW, H);
@@ -421,11 +429,31 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
   doc.setLineWidth(0.3);
   for (let i = 1; i < 4; i++) doc.line(M + colW * i, y + 1, M + colW * i, y + H - 1);
 
-  const cols = [
+  // Build garantía display (2 lines: tipo + detalle)
+  const tipoKey = (garantiaTipo ?? "").toLowerCase();
+  const tipoLabelMap: Record<string, string> = {
+    dni: "DNI",
+    brevete: "BREVETE",
+    pasaporte: "PASAPORTE",
+    efectivo: "EFECTIVO",
+    otro: "OTRO",
+  };
+  const garantiaTipoLabel = tipoLabelMap[tipoKey] ?? (tipoKey ? tipoKey.toUpperCase() : "—");
+  let garantiaDetalle: string;
+  if (!tipoKey) {
+    // Compatibilidad: si no hay tipo, mostrar monto
+    garantiaDetalle = money(garantia);
+  } else if (tipoKey === "efectivo") {
+    garantiaDetalle = money(garantia);
+  } else {
+    garantiaDetalle = `N° ${garantiaDoc && String(garantiaDoc).trim() ? garantiaDoc : "—"}`;
+  }
+
+  const cols: Array<{ label: string; value: string; valueLine2?: string }> = [
     { label: "TOTAL", value: money(total) },
     { label: "A CUENTA", value: money(aCuenta) },
     { label: "RESTA", value: money((total ?? 0) - (aCuenta ?? 0)) },
-    { label: "GARANTÍA", value: money(garantia) },
+    { label: "GARANTÍA", value: garantiaTipoLabel, valueLine2: garantiaDetalle },
   ];
 
   cols.forEach((c, i) => {
@@ -436,9 +464,26 @@ function drawMontosRow(doc: jsPDF, y: number, total: number|null|undefined, aCue
     doc.text(c.label, cx, y + 6, { align: "center" });
     setText(doc, RED);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(c.value, cx, y + 14, { align: "center" });
+    if (c.valueLine2) {
+      doc.setFontSize(10);
+      doc.text(c.value, cx, y + 13, { align: "center" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      setText(doc, TEXT);
+      // Truncar si excede el ancho de columna
+      const maxW = colW - 4;
+      let line2 = c.valueLine2;
+      while (doc.getTextWidth(line2) > maxW && line2.length > 4) {
+        line2 = line2.slice(0, -2);
+      }
+      if (line2 !== c.valueLine2) line2 = line2.slice(0, -1) + "…";
+      doc.text(line2, cx, y + 18.5, { align: "center" });
+    } else {
+      doc.setFontSize(11);
+      doc.text(c.value, cx, y + 15, { align: "center" });
+    }
   });
+
 
   return y + H;
 }

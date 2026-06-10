@@ -338,9 +338,46 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   /** Siempre se requiere firma ACEPTADO al crear o sellar; sólo se omite en re-ediciones. */
   const requiresFirma = isFinalize ? !isEdit : true;
 
+  // Si la garantía es de un tercero, validar campos y sobrescribir garantia_doc con su número
+  const validarTercero = (): boolean => {
+    if (!form.garantia_es_tercero) return true;
+    if (!hasDocumento) {
+      toast.error("Selecciona un tipo de documento de garantía (DNI/Brevete/Pasaporte/Otro)");
+      return false;
+    }
+    if (!form.garantia_titular_nombre.trim()) {
+      toast.error("Falta el nombre del titular del documento de garantía");
+      return false;
+    }
+    if (!form.garantia_titular_doc_numero.trim()) {
+      toast.error("Falta el N° del documento del titular de la garantía");
+      return false;
+    }
+    return true;
+  };
+
+  const garantiaDocFinal = (form.garantia_es_tercero && form.garantia_titular_doc_numero.trim())
+    ? form.garantia_titular_doc_numero.trim().toUpperCase()
+    : (form.garantia_doc.trim() || null);
+
+  const garantiaTerceroPayload = form.garantia_es_tercero
+    ? {
+        garantia_titular_nombre: form.garantia_titular_nombre.trim().toUpperCase(),
+        garantia_titular_relacion: (form.garantia_titular_relacion.trim() || "TERCERO").toUpperCase(),
+        garantia_titular_doc_tipo: form.garantia_titular_doc_tipo,
+        garantia_titular_doc_numero: form.garantia_titular_doc_numero.trim().toUpperCase(),
+      }
+    : {
+        garantia_titular_nombre: null,
+        garantia_titular_relacion: null,
+        garantia_titular_doc_tipo: null,
+        garantia_titular_doc_numero: null,
+      };
+
   const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    if (!validarTercero()) return;
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();

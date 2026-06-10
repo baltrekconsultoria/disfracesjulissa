@@ -625,7 +625,12 @@ export function useFirmarRecibi() {
         recoge_relacion: p.recoge_relacion ? p.recoge_relacion.toUpperCase() : null,
         garantia_titular_nombre: p.garantia_titular_nombre ? p.garantia_titular_nombre.toUpperCase() : null,
         garantia_titular_relacion: p.garantia_titular_relacion ? p.garantia_titular_relacion.toUpperCase() : null,
+        garantia_titular_doc_tipo: p.garantia_titular_doc_tipo ?? null,
+        garantia_titular_doc_numero: p.garantia_titular_doc_numero ? p.garantia_titular_doc_numero.toUpperCase() : null,
       };
+      if (p.garantia_doc !== undefined) {
+        update.garantia_doc = p.garantia_doc ? p.garantia_doc.toUpperCase() : null;
+      }
 
       const { data: row, error } = await supabase
         .from("alquileres")

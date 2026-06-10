@@ -1,18 +1,17 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Plus, Trash2, Package } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package } from "lucide-react";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquilerGrupo, useGenerarContrato, GARANTIA_TIPOS, type GarantiaTipo, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";

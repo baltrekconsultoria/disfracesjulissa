@@ -512,6 +512,10 @@ export interface GenerarContratoPayload {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
+  garantia_titular_doc_tipo?: string | null;
+  garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;

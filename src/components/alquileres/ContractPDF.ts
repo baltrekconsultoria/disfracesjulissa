@@ -928,7 +928,7 @@ export function generarContratoPDFFromAlquileres(
       y += 3;
       y = drawDetallesBox(doc, y, c.piezas, jacket);
       y += 3;
-      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto);
+      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc);
       if (c.medio_pago) {
         const W = doc.internal.pageSize.getWidth();
         setText(doc, NAVY);

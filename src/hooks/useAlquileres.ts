@@ -61,6 +61,8 @@ export interface AlquilerInsert {
   garantia?: number | null;
   garantia_tipo?: string | null;
   garantia_doc?: string | null;
+  garantia_titular_nombre?: string | null;
+  garantia_titular_relacion?: string | null;
   medio_pago?: string | null;
   actividad?: string | null;
   detalles?: string | null;

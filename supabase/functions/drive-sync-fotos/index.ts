@@ -369,7 +369,7 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
 async function analyzeFolders(
   admin: ReturnType<typeof createClient>,
   folderUrls: string[],
-): Promise<{ resolved: Resolved[]; summary: any }> {
+): Promise<{ resolved: Resolved[]; summary: any; duplicates: Array<{ disfrazId: string; sku: string; kept: string; discarded: string[] }> }> {
   const folderIds = folderUrls.map(extractFolderId).filter((x): x is string => !!x);
   const allFiles: DriveFile[] = [];
   for (const fid of folderIds) {
@@ -378,6 +378,60 @@ async function analyzeFolders(
   }
   const idx = await loadDisfracesIndex(admin);
   const resolved = allFiles.map((f) => resolveOne(f, idx));
+
+  // POST-DEDUP: agrupa todas las asignaciones por disfrazId y deja UNA sola foto
+  // por disfraz. Prioridad: archivo SIN sufijo numérico > nombre más corto.
+  // Las demás se descartan y se reportan como duplicados.
+  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean };
+  const byDisfraz = new Map<string, Assign[]>();
+  resolved.forEach((r, ri) => {
+    if (r.status !== "match" || !r.matches) return;
+    r.matches.forEach((m, mi) => {
+      const arr = byDisfraz.get(m.id) ?? [];
+      arr.push({
+        resolvedIdx: ri, matchIdx: mi, fileName: r.file.name,
+        secondary: hasNumericDuplicateSuffix(r.file.name),
+      });
+      byDisfraz.set(m.id, arr);
+    });
+  });
+
+  const duplicates: Array<{ disfrazId: string; sku: string; kept: string; discarded: string[] }> = [];
+  const keepSet = new Set<string>(); // key = `${resolvedIdx}:${matchIdx}`
+
+  for (const [disfrazId, assigns] of byDisfraz.entries()) {
+    assigns.sort((a, b) => {
+      if (a.secondary !== b.secondary) return a.secondary ? 1 : -1;
+      return a.fileName.length - b.fileName.length;
+    });
+    const winner = assigns[0];
+    keepSet.add(`${winner.resolvedIdx}:${winner.matchIdx}`);
+    if (assigns.length > 1) {
+      const sku = resolved[winner.resolvedIdx].matches![winner.matchIdx].sku;
+      duplicates.push({
+        disfrazId, sku,
+        kept: winner.fileName,
+        discarded: assigns.slice(1).map((a) => a.fileName),
+      });
+    }
+  }
+
+  // Reconstruir matches[] de cada Resolved filtrando los que NO quedaron como ganadores.
+  resolved.forEach((r, ri) => {
+    if (r.status !== "match" || !r.matches) return;
+    const kept = r.matches.filter((_m, mi) => keepSet.has(`${ri}:${mi}`));
+    if (kept.length === 0) {
+      // todos sus matches fueron descartados por duplicidad → marca el archivo como "has_photo"
+      // (otro archivo se quedó con ese disfraz)
+      r.status = "has_photo";
+      r.matches = undefined;
+    } else {
+      r.matches = kept;
+      r.disfrazId = kept[0].id;
+      r.sku = kept[0].sku;
+    }
+  });
+
   const summary = {
     total: resolved.length,
     to_import: resolved
@@ -387,9 +441,11 @@ async function analyzeFolders(
     ambiguous: resolved.filter((r) => r.status === "ambiguous").length,
     has_photo: resolved.filter((r) => r.status === "has_photo").length,
     not_found: resolved.filter((r) => r.status === "not_found").length,
+    duplicates: duplicates.length,
   };
-  return { resolved, summary };
+  return { resolved, summary, duplicates };
 }
+
 
 async function processBatch(
   admin: ReturnType<typeof createClient>,

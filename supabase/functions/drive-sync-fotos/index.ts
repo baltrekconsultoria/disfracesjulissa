@@ -175,6 +175,10 @@ type Resolved = {
   disfrazId?: string;
   sku?: string;
   candidates?: Candidate[];
+  // Calidad del match: 1=SKU explícito, 2=nombre+talla exacto, 3=solo nombre, 4=fuzzy.
+  // Se usa en el dedup para preferir el match más específico cuando varios archivos
+  // apuntan al mismo disfraz.
+  matchQuality?: 1 | 2 | 3 | 4;
 };
 
 type DisfrazIdx = {

@@ -45,23 +45,29 @@ function stripExt(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
-// Detecta si el nombre del archivo tiene un sufijo numérico (típico de fotos
-// duplicadas: "JEDY 1.jpg", "JEDY (2).jpg", "JEDY-3.jpg", "JEDY 1, 2 y 3.jpg").
-// Si lo tiene, asumimos que es una foto secundaria del mismo disfraz.
+// Detecta si el nombre del archivo tiene un sufijo CLARO de duplicado:
+//   - Número entre paréntesis/corchetes: "JEDY (2).jpg", "JEDY [3].png"
+//   - Lista de números separados por comas o "y": "JEDY 1, 2 y 3.jpg"
+// Un número solo al final ("JEDY 8.jpg") NO es sufijo de duplicado: puede ser
+// parte legítima del nombre (caso disfraces "JEDY 1".."JEDY 8").
 function hasNumericDuplicateSuffix(rawName: string): boolean {
   const base = stripExt(rawName);
   if (/[\(\[]\s*\d+\s*[\)\]]\s*$/.test(base)) return true;
-  if (/[\s\-_,]+\d+(\s*,\s*\d+)*(\s*y\s*\d+)?\s*$/i.test(base)) return true;
+  if (/\d+\s*(,\s*\d+\s*)+(y\s*\d+\s*)?$/i.test(base)) return true;
+  if (/\d+\s+y\s+\d+\s*$/i.test(base)) return true;
   return false;
 }
 
 // Normalización fuerte para fuzzy: minúsculas, sin tildes, sin paréntesis ni
-// puntuación, sin sufijos numéricos sueltos (ej. "1, 2 y 3", "(1)"), espacios colapsados.
+// puntuación. SOLO se elimina el sufijo numérico cuando es claramente una lista
+// de duplicados (con comas o "y"). Un número suelto al final SE CONSERVA porque
+// puede ser parte del nombre real del disfraz (ej. "JEDY 8").
 function normalizeStrong(s: string): string {
   let x = stripExt(s).toLowerCase();
   x = x.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   x = x.replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " ");
-  x = x.replace(/[\s,]+(\d+\s*(,\s*\d+\s*)*(y\s*\d+)?)\s*$/i, " ");
+  x = x.replace(/[\s,]+\d+\s*(,\s*\d+\s*)+(y\s*\d+\s*)?$/i, " ");
+  x = x.replace(/[\s,]+\d+\s+y\s+\d+\s*$/i, " ");
   x = x.replace(/[._\-,;:!¡¿?"'`/\\|]+/g, " ");
   x = x.replace(/\s+/g, " ").trim();
   return x;
@@ -169,6 +175,10 @@ type Resolved = {
   disfrazId?: string;
   sku?: string;
   candidates?: Candidate[];
+  // Calidad del match: 1=SKU explícito, 2=nombre+talla exacto, 3=solo nombre, 4=fuzzy.
+  // Se usa en el dedup para preferir el match más específico cuando varios archivos
+  // apuntan al mismo disfraz.
+  matchQuality?: 1 | 2 | 3 | 4;
 };
 
 type DisfrazIdx = {
@@ -245,23 +255,23 @@ function pickUnphotographed(hits: Array<{ id: string; sku: string }>, idx: Idx) 
 function resolveOne(f: DriveFile, idx: Idx): Resolved {
   const raw = stripExt(f.name);
 
-  // 1) SKU explícito en el nombre
+  // 1) SKU explícito en el nombre  → calidad 1
   const skuMatch = raw.match(/\[(DJ-\d{4,6})\]/i);
   if (skuMatch) {
     const hit = idx.bySku.get(skuMatch[1].toUpperCase());
     if (!hit) return { file: f, status: "not_found" };
     if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit] };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit], matchQuality: 1 };
   }
   const skuOnly = raw.toUpperCase().match(/^DJ-\d{4,6}$/);
   if (skuOnly) {
     const hit = idx.bySku.get(skuOnly[0]);
     if (!hit) return { file: f, status: "not_found" };
     if (idx.hasPhoto.has(hit.id)) return { file: f, status: "has_photo", disfrazId: hit.id, sku: hit.sku };
-    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit] };
+    return { file: f, status: "match", disfrazId: hit.id, sku: hit.sku, matches: [hit], matchQuality: 1 };
   }
 
-  // 2) Lookup directo por nombre normalizado fuerte (con talla)
+  // 2) Lookup directo por nombre normalizado fuerte (con talla)  → calidad 2
   const fileKey = normalizeStrong(raw.replace(/\[.*?\]/g, ""));
   const exactHits = idx.byName.get(fileKey) ?? [];
   if (exactHits.length >= 1) {
@@ -269,16 +279,14 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
     if (unphoto.length === 0) {
       return { file: f, status: "has_photo", disfrazId: exactHits[0].id, sku: exactHits[0].sku };
     }
-    // Asignar la misma foto a TODAS las réplicas sin foto del mismo modelo.
     return {
       file: f, status: "match",
       disfrazId: unphoto[0].id, sku: unphoto[0].sku,
-      matches: unphoto,
+      matches: unphoto, matchQuality: 2,
     };
   }
 
-  // 2.b) Nombre exacto SIN talla: archivo "Shera.png" → todos los SHERA (cualquier talla)
-  // Solo se aplica si el archivo NO trae token de talla y el nombre coincide carácter a carácter.
+  // 2.b) Nombre exacto SIN talla  → calidad 3
   const fileToksForSize = tokenize(fileKey);
   const fileHasSize = sizeTokensIn(fileToksForSize).size > 0;
   if (!fileHasSize) {
@@ -291,14 +299,12 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
       return {
         file: f, status: "match",
         disfrazId: unphoto[0].id, sku: unphoto[0].sku,
-        matches: unphoto,
+        matches: unphoto, matchQuality: 3,
       };
     }
   }
 
-
-
-  // 3) Fuzzy scoring
+  // 3) Fuzzy scoring  → calidad 4
   const fileNorm = fileKey;
   const fileToks = tokenize(fileNorm);
   if (fileToks.length === 0) return { file: f, status: "not_found" };
@@ -317,17 +323,10 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
   const top = scored[0];
   const second = scored[1];
 
-  // Agrupar los empatados con el top score (tolerancia 0.001)
   const topTied = scored.filter((c) => Math.abs(c.score - top.score) < 0.001);
-
-  // Verificar si todos los empatados son del mismo modelo (misma foto sirve a todos)
-  const topDisfraces = topTied.map((c) => {
-    const d = idx.all.find((x) => x.id === c.disfrazId)!;
-    return d;
-  });
+  const topDisfraces = topTied.map((c) => idx.all.find((x) => x.id === c.disfrazId)!);
   const sameModel = topDisfraces.every((d) => d.norm === topDisfraces[0].norm);
 
-  // Regla A: empates por réplicas del mismo modelo con score alto → auto-match a todas las sin foto
   if (sameModel && top.score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
     const unphoto = pickUnphotographed(
       topTied.map((c) => ({ id: c.disfrazId, sku: c.sku })),
@@ -339,27 +338,24 @@ function resolveOne(f: DriveFile, idx: Idx): Resolved {
     return {
       file: f, status: "match",
       disfrazId: unphoto[0].id, sku: unphoto[0].sku,
-      matches: unphoto,
+      matches: unphoto, matchQuality: 4,
     };
   }
 
-  // Regla auto-match estándar: top único con buena ventaja sobre el segundo
   if (top.score >= AUTO_MATCH_MIN_SCORE && (!second || top.score - second.score >= 0.15)) {
     if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
-    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }] };
+    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }], matchQuality: 4 };
   }
 
-  // Regla B: candidato único en todo el scoring con score medio-alto
   if (scored.length === 1 && top.score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
     if (idx.hasPhoto.has(top.disfrazId)) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
-    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }] };
+    return { file: f, status: "match", disfrazId: top.disfrazId, sku: top.sku, matches: [{ id: top.disfrazId, sku: top.sku }], matchQuality: 4 };
   }
 
-  // Caso: top con score medio-alto, único candidato sin foto disponible
   const usable = scored.filter((c) => !idx.hasPhoto.has(c.disfrazId)).slice(0, MAX_CANDIDATES);
   if (usable.length === 0) return { file: f, status: "has_photo", disfrazId: top.disfrazId, sku: top.sku };
   if (usable.length === 1 && usable[0].score >= AUTO_MATCH_MIN_SCORE_UNIQUE) {
-    return { file: f, status: "match", disfrazId: usable[0].disfrazId, sku: usable[0].sku, matches: [{ id: usable[0].disfrazId, sku: usable[0].sku }] };
+    return { file: f, status: "match", disfrazId: usable[0].disfrazId, sku: usable[0].sku, matches: [{ id: usable[0].disfrazId, sku: usable[0].sku }], matchQuality: 4 };
   }
   return { file: f, status: "needs_review", candidates: usable };
 }
@@ -382,7 +378,7 @@ async function analyzeFolders(
   // POST-DEDUP: agrupa todas las asignaciones por disfrazId y deja UNA sola foto
   // por disfraz. Prioridad: archivo SIN sufijo numérico > nombre más corto.
   // Las demás se descartan y se reportan como duplicados.
-  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean };
+  type Assign = { resolvedIdx: number; matchIdx: number; fileName: string; secondary: boolean; quality: number };
   const byDisfraz = new Map<string, Assign[]>();
   resolved.forEach((r, ri) => {
     if (r.status !== "match" || !r.matches) return;
@@ -391,6 +387,7 @@ async function analyzeFolders(
       arr.push({
         resolvedIdx: ri, matchIdx: mi, fileName: r.file.name,
         secondary: hasNumericDuplicateSuffix(r.file.name),
+        quality: r.matchQuality ?? 4,
       });
       byDisfraz.set(m.id, arr);
     });
@@ -401,7 +398,11 @@ async function analyzeFolders(
 
   for (const [disfrazId, assigns] of byDisfraz.entries()) {
     assigns.sort((a, b) => {
+      // 1) Mejor calidad de match (1=SKU, 2=nombre+talla, 3=solo nombre, 4=fuzzy)
+      if (a.quality !== b.quality) return a.quality - b.quality;
+      // 2) Archivo no marcado como duplicado (sin sufijo "(2)" o lista "1,2 y 3")
       if (a.secondary !== b.secondary) return a.secondary ? 1 : -1;
+      // 3) Nombre de archivo más corto
       return a.fileName.length - b.fileName.length;
     });
     const winner = assigns[0];

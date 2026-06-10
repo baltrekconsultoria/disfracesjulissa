@@ -74,7 +74,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     total: "",
     a_cuenta: "",
     medio_pago: "",
-    garantia_tipo: "" as GarantiaTipo | "",
+    garantia_tipos: [] as GarantiaTipo[],
     garantia_doc: "",
     garantia_monto: "",
     notas: "",
@@ -97,11 +97,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     efectivo: "EFECTIVO",
     otro: "OTRO",
   };
-  const garantiaTipoStr = form.garantia_tipo ? (GARANTIA_LABEL[form.garantia_tipo] ?? form.garantia_tipo.toUpperCase()) : "";
+  const garantiaTipoCsv = form.garantia_tipos.join(",");
+  const garantiaTipoLabels = form.garantia_tipos.map((t) => GARANTIA_LABEL[t] ?? t.toUpperCase()).join(" + ");
   const garantiaDocInputRef = useRef<HTMLInputElement>(null);
   const garantiaMontoInputRef = useRef<HTMLInputElement>(null);
-  const isTipoDocumental = form.garantia_tipo && form.garantia_tipo !== "efectivo";
+  const hasDocumento = form.garantia_tipos.some((t) => t !== "efectivo");
+  const hasEfectivo = form.garantia_tipos.includes("efectivo" as GarantiaTipo);
+  const docTipoLabel = form.garantia_tipos.find((t) => t !== "efectivo");
   const garantiaMonto = Number(form.garantia_monto) || 0;
+
 
   const almacenOperativoId = (profile as any)?.almacen_operativo_id ?? null;
   const almacenOperativo = useMemo(
@@ -144,10 +148,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
-      garantia_tipo: ((alquiler.garantia_tipo ?? "")
+      garantia_tipos: ((alquiler.garantia_tipo ?? "")
         .split(/[,;\/]/)
         .map((s) => s.trim().toLowerCase())
-        .find((s) => GARANTIA_TIPOS.includes(s as any)) ?? "") as GarantiaTipo | "",
+        .filter((s) => GARANTIA_TIPOS.includes(s as any))
+        .slice(0, 2)) as GarantiaTipo[],
+
       garantia_doc: alquiler.garantia_doc ?? "",
       garantia_monto: alquiler.garantia != null ? String(alquiler.garantia) : "",
       notas: alquiler.notas ?? "",
@@ -167,7 +173,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "", garantia_tipo: "", garantia_doc: "", garantia_monto: "", notas: "",
+      total: "", a_cuenta: "", medio_pago: "", garantia_tipos: [], garantia_doc: "", garantia_monto: "", notas: "",
     });
     setTotalEditadoManual(false);
   };
@@ -342,7 +348,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: fechaDevuelveIso,
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoStr || null,
+        garantia_tipo: garantiaTipoCsv || null,
+
         garantia: garantiaMonto || null,
         garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
@@ -385,7 +392,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           fecha_devuelve: fechaDevuelveIso,
           total, a_cuenta: aCuenta,
           garantia: garantiaMonto || null,
-          garantia_tipo: garantiaTipoStr || null,
+          garantia_tipo: garantiaTipoCsv || null,
+
           garantia_doc: form.garantia_doc.trim() || null,
           medio_pago: form.medio_pago || null,
           actividad: "",
@@ -427,7 +435,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         fecha_devuelve: new Date(form.fecha_devuelve).toISOString(),
         total: total || null,
         a_cuenta: aCuenta || null,
-        garantia_tipo: garantiaTipoStr || null,
+        garantia_tipo: garantiaTipoCsv || null,
         garantia: garantiaMonto || null,
         garantia_doc: form.garantia_doc.trim() || null,
         medio_pago: form.medio_pago || null,
@@ -711,26 +719,41 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 Resta: <b>S/ {resta.toFixed(2)}</b>
               </div>
               <div className="sm:col-span-2 space-y-2">
-                <Label>Garantía</Label>
+                <Label>Garantía <span className="text-xs text-muted-foreground font-normal">(máx. 2 — ej: documento + efectivo)</span></Label>
                 <ToggleGroup
-                  type="single"
-                  value={form.garantia_tipo}
-                  onValueChange={(val) => {
-                    const nuevo = (val || "") as GarantiaTipo | "";
+                  type="multiple"
+                  value={form.garantia_tipos}
+                  onValueChange={(vals) => {
+                    let arr = (vals as GarantiaTipo[]).filter((v) => GARANTIA_TIPOS.includes(v));
+                    if (arr.length > 2) {
+                      toast.warning("Máximo 2 garantías permitidas");
+                      arr = arr.slice(-2);
+                    }
+                    // Solo un tipo documental (DNI/Brevete/Pasaporte/Otro) puede estar a la vez,
+                    // ya que sólo se captura un N° de documento.
+                    const docTypes = arr.filter((t) => t !== "efectivo");
+                    if (docTypes.length > 1) {
+                      toast.warning("Sólo un tipo de documento. Combina con Efectivo si dejó ambos.");
+                      const efectivo = arr.includes("efectivo" as GarantiaTipo) ? ["efectivo" as GarantiaTipo] : [];
+                      arr = [docTypes[docTypes.length - 1], ...efectivo];
+                    }
                     setForm((f) => {
                       let nextDoc = f.garantia_doc;
-                      // Prefill DNI del cliente si aplica
-                      if (nuevo === "dni" && !f.garantia_doc && cliente?.dni) {
+                      const newDocType = arr.find((t) => t !== "efectivo");
+                      // Prefill DNI cliente si recién marca DNI y no había nada
+                      if (newDocType === "dni" && !f.garantia_doc && cliente?.dni) {
                         nextDoc = String(cliente.dni).toUpperCase();
                       }
-                      // Si cambia a efectivo, limpiar N° doc
-                      if (nuevo === "efectivo") nextDoc = "";
-                      return { ...f, garantia_tipo: nuevo, garantia_doc: nextDoc };
+                      // Si ya no hay tipo documental, limpiar N° doc
+                      if (!newDocType) nextDoc = "";
+                      let nextMonto = f.garantia_monto;
+                      if (!arr.includes("efectivo" as GarantiaTipo)) nextMonto = "";
+                      return { ...f, garantia_tipos: arr, garantia_doc: nextDoc, garantia_monto: nextMonto };
                     });
-                    // Autofocus al N° doc si es documental, o al monto si es efectivo
                     setTimeout(() => {
-                      if (nuevo && nuevo !== "efectivo") garantiaDocInputRef.current?.focus();
-                      else if (nuevo === "efectivo") garantiaMontoInputRef.current?.focus();
+                      const hasNewDoc = arr.some((t) => t !== "efectivo");
+                      if (hasNewDoc) garantiaDocInputRef.current?.focus();
+                      else if (arr.includes("efectivo" as GarantiaTipo)) garantiaMontoInputRef.current?.focus();
                     }, 0);
                   }}
                   className="justify-start flex-wrap"
@@ -743,11 +766,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 </ToggleGroup>
               </div>
               <div>
-                <Label>N° documento {isTipoDocumental ? `(${GARANTIA_LABEL[form.garantia_tipo as string]})` : ""}</Label>
+                <Label>N° documento {hasDocumento && docTipoLabel ? `(${GARANTIA_LABEL[docTipoLabel]})` : ""}</Label>
                 <Input
                   ref={garantiaDocInputRef}
                   value={form.garantia_doc}
-                  disabled={!isTipoDocumental}
+                  disabled={!hasDocumento}
                   onChange={(e) => setForm({ ...form, garantia_doc: e.target.value.toUpperCase() })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -756,29 +779,31 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                     }
                   }}
                   placeholder={
-                    form.garantia_tipo === "dni" ? "Ej: 12345678"
-                    : form.garantia_tipo === "brevete" ? "Ej: Q12345678"
-                    : form.garantia_tipo === "pasaporte" ? "Ej: 123456789"
-                    : form.garantia_tipo === "otro" ? "Detalle del documento"
+                    docTipoLabel === "dni" ? "Ej: 12345678"
+                    : docTipoLabel === "brevete" ? "Ej: Q12345678"
+                    : docTipoLabel === "pasaporte" ? "Ej: 123456789"
+                    : docTipoLabel === "otro" ? "Detalle del documento"
                     : "—"
                   }
                 />
-                {isTipoDocumental && !form.garantia_doc && (
+                {hasDocumento && !form.garantia_doc && (
                   <p className="text-[11px] text-muted-foreground mt-1">Recomendado para imprimir contrato.</p>
                 )}
               </div>
               <div>
-                <Label>Monto S/ (opcional)</Label>
+                <Label>Monto efectivo S/ {hasEfectivo ? "*" : "(opcional)"}</Label>
                 <Input
                   ref={garantiaMontoInputRef}
                   type="number"
                   step="0.01"
                   min="0"
                   value={form.garantia_monto}
+                  disabled={!hasEfectivo}
                   onChange={(e) => setForm({ ...form, garantia_monto: e.target.value })}
                   placeholder="0.00"
                 />
               </div>
+
 
               <div className="sm:col-span-2">
                 <Label>Notas internas</Label>
@@ -793,7 +818,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             <h3 className="font-medium">Resumen del contrato</h3>
             <div className="rounded-md border p-3 space-y-1">
               <p><b>Cliente:</b> {cliente.nombre}</p>
-              <p><b>Garantía:</b> {garantiaTipoStr || "—"}{form.garantia_doc ? ` · N° ${form.garantia_doc}` : ""}{garantiaMonto > 0 ? ` · S/ ${garantiaMonto.toFixed(2)}` : ""}</p>
+              <p><b>Garantía:</b> {garantiaTipoLabels || "—"}{form.garantia_doc ? ` · N° ${form.garantia_doc}` : ""}{garantiaMonto > 0 ? ` · S/ ${garantiaMonto.toFixed(2)}` : ""}</p>
               <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>

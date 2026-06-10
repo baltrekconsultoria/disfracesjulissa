@@ -416,21 +416,24 @@ function drawMontosRow(
   garantia: number|null|undefined,
   garantiaTipo?: string|null,
   garantiaDoc?: string|null,
+  medioPago?: string|null,
 ) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const H = 22;
+  const bodyH = 22;
+  const hasMedio = !!(medioPago && String(medioPago).trim());
+  const footerH = hasMedio ? 6 : 0;
+  const H = bodyH + footerH;
   const totalW = W - 2 * M;
   const colW = totalW / 4;
   roundedBox(doc, M, y, totalW, H);
 
-  // Vertical separators
+  // Vertical separators (sólo dentro del cuerpo)
   setStroke(doc, LIGHT_BORDER);
   doc.setLineWidth(0.3);
-  for (let i = 1; i < 4; i++) doc.line(M + colW * i, y + 1, M + colW * i, y + H - 1);
+  for (let i = 1; i < 4; i++) doc.line(M + colW * i, y + 1, M + colW * i, y + bodyH - 1);
 
-  // Build garantía display (2 lines: tipo + detalle)
-  const tipoKey = (garantiaTipo ?? "").toLowerCase();
+  // Parse multi-tipos (CSV, máx 2)
   const tipoLabelMap: Record<string, string> = {
     dni: "DNI",
     brevete: "BREVETE",
@@ -438,22 +441,32 @@ function drawMontosRow(
     efectivo: "EFECTIVO",
     otro: "OTRO",
   };
-  const garantiaTipoLabel = tipoLabelMap[tipoKey] ?? (tipoKey ? tipoKey.toUpperCase() : "—");
-  let garantiaDetalle: string;
-  if (!tipoKey) {
-    // Compatibilidad: si no hay tipo, mostrar monto
-    garantiaDetalle = money(garantia);
-  } else if (tipoKey === "efectivo") {
-    garantiaDetalle = money(garantia);
-  } else {
-    garantiaDetalle = `N° ${garantiaDoc && String(garantiaDoc).trim() ? garantiaDoc : "—"}`;
-  }
+  const tipos = (garantiaTipo ?? "")
+    .split(/[,;\/]/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 2);
 
-  const cols: Array<{ label: string; value: string; valueLine2?: string }> = [
+  const buildLines = (): Array<{ tipo: string; detalle: string }> => {
+    if (tipos.length === 0) {
+      return [{ tipo: "—", detalle: money(garantia) }];
+    }
+    return tipos.map((t) => {
+      const label = tipoLabelMap[t] ?? t.toUpperCase();
+      if (t === "efectivo") return { tipo: label, detalle: money(garantia) };
+      return { tipo: label, detalle: `N° ${garantiaDoc && String(garantiaDoc).trim() ? garantiaDoc : "—"}` };
+    });
+  };
+  const garantiaLines = buildLines();
+  const isMulti = garantiaLines.length > 1;
+
+  const cols: Array<{ label: string; value: string; valueLine2?: string; multi?: typeof garantiaLines }> = [
     { label: "TOTAL", value: money(total) },
     { label: "A CUENTA", value: money(aCuenta) },
     { label: "RESTA", value: money((total ?? 0) - (aCuenta ?? 0)) },
-    { label: "GARANTÍA", value: garantiaTipoLabel, valueLine2: garantiaDetalle },
+    isMulti
+      ? { label: "GARANTÍA", value: "", multi: garantiaLines }
+      : { label: "GARANTÍA", value: garantiaLines[0].tipo, valueLine2: garantiaLines[0].detalle },
   ];
 
   cols.forEach((c, i) => {
@@ -462,54 +475,80 @@ function drawMontosRow(
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.text(c.label, cx, y + 6, { align: "center" });
-    setText(doc, RED);
-    doc.setFont("helvetica", "bold");
-    if (c.valueLine2) {
-      doc.setFontSize(10);
-      doc.text(c.value, cx, y + 13, { align: "center" });
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      setText(doc, TEXT);
-      // Truncar si excede el ancho de columna
+
+    if (c.multi) {
       const maxW = colW - 4;
-      let line2 = c.valueLine2;
-      while (doc.getTextWidth(line2) > maxW && line2.length > 4) {
-        line2 = line2.slice(0, -2);
-      }
-      if (line2 !== c.valueLine2) line2 = line2.slice(0, -1) + "…";
-      doc.text(line2, cx, y + 18.5, { align: "center" });
+      const truncate = (s: string) => {
+        let line = s;
+        while (doc.getTextWidth(line) > maxW && line.length > 4) line = line.slice(0, -2);
+        return line !== s ? line.slice(0, -1) + "…" : line;
+      };
+      c.multi.forEach((entry, idx) => {
+        const baseY = y + 11 + idx * 5.5;
+        setText(doc, RED);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(truncate(entry.tipo), cx, baseY, { align: "center" });
+        setText(doc, TEXT);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.text(truncate(entry.detalle), cx, baseY + 3.2, { align: "center" });
+      });
     } else {
-      doc.setFontSize(11);
-      doc.text(c.value, cx, y + 15, { align: "center" });
+      setText(doc, RED);
+      doc.setFont("helvetica", "bold");
+      if (c.valueLine2) {
+        doc.setFontSize(10);
+        doc.text(c.value, cx, y + 13, { align: "center" });
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
+        setText(doc, TEXT);
+        const maxW = colW - 4;
+        let line2 = c.valueLine2;
+        while (doc.getTextWidth(line2) > maxW && line2.length > 4) line2 = line2.slice(0, -2);
+        if (line2 !== c.valueLine2) line2 = line2.slice(0, -1) + "…";
+        doc.text(line2, cx, y + 18.5, { align: "center" });
+      } else {
+        doc.setFontSize(11);
+        doc.text(c.value, cx, y + 15, { align: "center" });
+      }
     }
   });
 
+  // Franja inferior MEDIO DE PAGO dentro del recuadro
+  if (hasMedio) {
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineWidth(0.3);
+    doc.line(M, y + bodyH, M + totalW, y + bodyH);
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text(`MEDIO DE PAGO: ${medioPago}`, M + totalW / 2, y + bodyH + 4, { align: "center" });
+  }
 
   return y + H;
 }
 
-function drawFechasRow(doc: jsPDF, y: number, actividad: string|null|undefined, recoge: string|null|undefined, devuelve: string|null|undefined) {
+function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, devuelve: string|null|undefined) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const totalW = W - 2 * M;
-  const colW = totalW / 3;
+  const colW = totalW / 2;
   const lineH = 4;
   const innerPad = 3;
 
-  const actLines = wrapLines(doc, actividad ?? "", colW - innerPad * 2, 9);
   const recLines = [fmtFechaSeleccionada(recoge)];
   const devLines = [fmtFechaSeleccionada(devuelve)];
-  const maxLines = Math.max(actLines.length, recLines.length, devLines.length);
+  const maxLines = Math.max(recLines.length, devLines.length);
 
   const H = 8 + maxLines * lineH + 4;
   roundedBox(doc, M, y, totalW, H);
 
   setStroke(doc, LIGHT_BORDER);
   doc.setLineWidth(0.3);
-  for (let i = 1; i < 3; i++) doc.line(M + colW * i, y + 1, M + colW * i, y + H - 1);
+  doc.line(M + colW, y + 1, M + colW, y + H - 1);
 
   const cols: Array<{ label: string; sub?: string; lines: string[] }> = [
-    { label: "ACTIVIDAD / EVENTO:", lines: actLines },
     { label: "RECOGE", sub: "(Fecha y Hora):", lines: recLines },
     { label: "DEVUELVE", sub: "(Fecha y Hora):", lines: devLines },
   ];
@@ -758,18 +797,11 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   y += 3;
   y = drawDetallesBox(doc, y, c.piezas, jacket);
   y += 3;
-  y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc);
-  if (c.medio_pago) {
-    const W = doc.internal.pageSize.getWidth();
-    setText(doc, NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(`MEDIO DE PAGO: ${c.medio_pago}`, W - 12, y + 4, { align: "right" });
-    y += 5;
-  }
+  y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
   y += 3;
-  y = drawFechasRow(doc, y, c.actividad, c.fecha_recoge, c.fecha_devuelve);
+  y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
   y += 5;
+
 
   if (c.notas_traslado) {
     const W = doc.internal.pageSize.getWidth();
@@ -933,18 +965,11 @@ export function generarContratoPDFFromAlquileres(
       y += 3;
       y = drawDetallesBox(doc, y, c.piezas, jacket);
       y += 3;
-      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc);
-      if (c.medio_pago) {
-        const W = doc.internal.pageSize.getWidth();
-        setText(doc, NAVY);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
-        doc.text(`MEDIO DE PAGO: ${c.medio_pago}`, W - 12, y + 4, { align: "right" });
-        y += 5;
-      }
+      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
       y += 3;
-      y = drawFechasRow(doc, y, c.actividad, c.fecha_recoge, c.fecha_devuelve);
+      y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
       y += 5;
+
       y = drawCondiciones(doc, y);
       drawFirmas(doc, Math.max(y + 4, 268), {
         firmaClienteDataUrl: c.firma_cliente ?? null,

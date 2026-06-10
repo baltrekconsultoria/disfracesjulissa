@@ -33,7 +33,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const [recogeRelacion, setRecogeRelacion] = useState<string>("FAMILIAR");
 
   const esEfectivo = (alquiler?.medio_pago ?? "").toUpperCase() === "EFECTIVO" ||
-    (alquiler?.garantia_tipo ?? "").toLowerCase() === "efectivo";
+    (alquiler?.garantia_tipo ?? "").toLowerCase().split(/[,;\/]/).map((s) => s.trim()).includes("efectivo");
+
 
   const [garantiaTitular, setGarantiaTitular] = useState<GarantiaTitular>("titular");
   const [terceroNombre, setTerceroNombre] = useState("");

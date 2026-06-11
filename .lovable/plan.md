@@ -1,54 +1,49 @@
-## Causa raíz del fallo del contrato 000243
+## Problema
 
-La tabla `alquileres` tiene un índice único sobre `numero_contrato` solo:
+En el PDF multi-disfraz del contrato (ver imagen del N° 000244), la tabla se ve "desordenada" porque:
+
+1. **Alineación vertical inconsistente entre columnas.** Dentro de una misma fila, `#` y `TALLA` se dibujan centrados verticalmente, pero `SKU`, `DISFRAZ` y `PIEZAS` se dibujan pegados al borde superior. Cuando el nombre ocupa 2 líneas (ej. "PRUEBAS PRUEBAS PRUEBAS 2026"), el SKU y las piezas quedan arriba mientras el `#` y la `TALLA` quedan al medio → visualmente las líneas no "se alinean".
+2. **Duplicación de talla en el nombre.** El campo "DISFRAZ / PERSONAJE" muestra `PRUEBAS PRUEBAS 01 (Talla 12)` aunque ya existe la columna `TALLA`. Eso fuerza wraps innecesarios y agrava el desorden.
+3. **Padding vertical mínimo (`padY = 1.8`)** hace que las filas con texto multilinea se vean apretadas contra los bordes superior/inferior.
+
+## Cambios (solo presentación, no toca lógica ni datos)
+
+Archivo único: `src/components/alquileres/ContractPDF.ts`, función `measureOrDrawTabla` (~líneas 947-1079) y armado de `items` (~línea 1115).
+
+### 1. Centrar verticalmente los bloques de texto multilinea
+Calcular el `startY` de cada bloque (SKU, NOMBRE, PIEZAS) según el número real de líneas que ocupa, de forma que queden centrados dentro de `rowH` — igual que ya hacen `#` y `TALLA`. Fórmula:
 
 ```
-ux_alquileres_numero_contrato  UNIQUE (numero_contrato)
+const blockH = lines.length * lineH;
+const startY = ry + (rowH - blockH) / 2 + lineH - 0.6;
 ```
 
-`useCreateAlquilerGrupo` inserta N filas con el mismo `numero_contrato` (una por disfraz). La primera fila pasa, las demás truenan con `duplicate key value violates unique constraint`. Por eso en BD quedó **solo 1 disfraz** del contrato 000243 y el toast dijo "X fallaron" sin explicar por qué.
+Aplicar a las tres columnas. Resultado: en una fila con texto de 2 líneas, las 2 líneas quedan centradas verticalmente, alineadas con el `#` y la `TALLA`.
 
-Confirmado en BD: contrato 000243 tiene solo 1 fila (`DJ-...` del único disfraz que se logró insertar) aunque tu resumen mostraba más.
+### 2. Quitar el sufijo " (Talla X)" del nombre cuando se construye `items`
+En la construcción de `items` (~línea 1115), usar el `nombre` original del disfraz sin el sufijo de talla, ya que esa información ya tiene su propia columna. Algo como:
 
-## Cambios
+```ts
+nombre: b.nombre_disfraz.replace(/\s*\(Talla\s+[^)]+\)\s*$/i, ""),
+```
 
-### 1. Migración DB — reemplazar el índice único
-- `DROP INDEX public.ux_alquileres_numero_contrato;`
-- `CREATE UNIQUE INDEX ux_alquileres_numero_contrato_disfraz ON public.alquileres (numero_contrato, disfraz_id);`
+Esto evita que nombres como "PRUEBAS PRUEBAS 01" hagan wrap a 2 líneas innecesariamente.
 
-Permite filas compartiendo `numero_contrato` y previene duplicar el mismo disfraz en el mismo contrato.
+### 3. Más respiro vertical
+- `padY`: `1.8 → 2.4`
+- `minRowH`: `14 → 15` (mantiene espacio cómodo para el QR y evita filas pegadas).
 
-### 2. Toast con causa real del error
-`src/hooks/useAlquileres.ts` (líneas 397–410): cuando `failures.length > 0`, incluir `failures[0].error` en el `toast.warning` para que el usuario vea la causa.
-
-### 3. Resumen del wizard (paso 4) muestra TODOS los disfraces
-`src/components/alquileres/AlquilerWizard.tsx` (línea ~722): hoy muestra `Disfraz: SKU — NOMBRE` (un solo disfraz). Cambiar a:
-
-- Si `items.length === 1` → conservar la línea actual (sin regresión).
-- Si `items.length > 1` → reemplazar por:
-  ```
-  Disfraces (N):
-   1. DJ-000603 — PRUEBAS PRUEBAS 01 · T L
-   2. DJ-000801 — BATMAN · T M
-   3. DJ-000420 — CATWOMAN · T S
-  ```
-  Lista compacta, con SKU + nombre + talla por cada disfraz del array de items del wizard.
-
-### 4. Contrato 000243 — limpieza
-Quedó incompleto (1 disfraz en BD vs. varios en el resumen). Opciones para el usuario:
-
-- **A. Anular** el contrato 000243 (delete o estado=`anulado`) y volver a generarlo desde cero con el wizard (recomendado).
-- **B. Dejarlo** si ese único disfraz registrado era el correcto.
-
-No se pueden recuperar los disfraces faltantes — el resto del payload nunca se persistió.
+Sin cambiar tamaños de fuente ni columnas — el algoritmo de auto-ajuste (`configs`) sigue eligiendo el tamaño que entre en una página.
 
 ## Fuera de alcance
 
-- Cambios al PDF o al flujo Recepción/Lavandería/Taller/Inventario — todos ya soportan multi-disfraz por diseño; el bug era exclusivamente la restricción de BD + el resumen visual del paso 4.
+- No se modifica el header, datos del cliente, montos, garantía, fechas, condiciones, firmas, ni el flujo de un solo disfraz.
+- No se cambian las columnas, ni sus anchos, ni la paleta.
+- No se tocan datos, hooks ni migraciones.
 
 ## Pruebas
 
-1. Crear un contrato nuevo con 3 disfraces → resumen del paso 4 lista los 3, se insertan las 3 filas con el mismo `numero_contrato`, toast verde.
-2. Crear contrato single → resumen y flujo idénticos al actual.
-3. Forzar duplicado (mismo disfraz dos veces) → toast warning con el mensaje real "duplicate key…".
-4. Imprimir PDF del contrato multi recién creado → confirma que todos los disfraces aparecen (ya implementado).
+1. Generar el contrato 000244 (2 disfraces, uno con nombre largo) y verificar que SKU, nombre y piezas queden centrados verticalmente y alineados con `#` y `TALLA`.
+2. Generar un contrato con 5+ disfraces para confirmar que el auto-ajuste sigue cabiendo en una sola hoja.
+3. Generar un contrato single → debe quedar idéntico al actual (la función `generarContratoPDFFromAlquiler` no se modifica).
+4. Confirmar que el QR sigue centrado y visible en cada fila.

@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
-import { generarContratoPDFFromAlquileres, generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import type { Cliente } from "@/hooks/useClientes";
 import { toast } from "sonner";
@@ -417,7 +417,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         notas: form.notas || null,
         firma_cliente: firmaDataUrl ?? undefined,
       });
-      generarContratoPDFFromAlquiler(updated);
+      generarContratoPDFByNumero(updated.numero_contrato);
       handleClose();
     } catch { /* toast handled in hook */ }
   };

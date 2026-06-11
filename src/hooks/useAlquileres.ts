@@ -669,38 +669,83 @@ export function useFirmarRecibi() {
         update.garantia = p.garantia ?? null;
       }
 
-      const { data: row, error } = await supabase
+      // 1. Cargar fila base para conocer numero_contrato
+      const { data: base, error: baseErr } = await supabase
         .from("alquileres")
-        .update(update)
+        .select("id, numero_contrato")
         .eq("id", p.id)
-        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
         .single();
-      if (error) throw error;
+      if (baseErr) throw baseErr;
+      const numeroContrato = (base as any).numero_contrato as string;
 
-      // Insert salida movement if not already present for this alquiler
-      const { data: existing } = await supabase
-        .from("movimientos")
-        .select("id")
-        .eq("disfraz_id", (row as any).disfraz_id)
-        .eq("tipo", "salida")
-        .ilike("motivo", `%${(row as any).numero_contrato}%`)
-        .limit(1);
-      if (!existing || existing.length === 0) {
-        await supabase.from("movimientos").insert({
-          disfraz_id: (row as any).disfraz_id,
-          tipo: "salida",
-          motivo: `Entrega RECIBÍ — Contrato N° ${(row as any).numero_contrato}`,
-        } as any);
+      // 2. Cargar todos los hermanos del contrato y filtrar elegibles
+      const { data: hermanos, error: hermErr } = await supabase
+        .from("alquileres")
+        .select("id, disfraz_id, estado, requiere_traslado, firma_recibi, traslados(estado)")
+        .eq("numero_contrato", numeroContrato);
+      if (hermErr) throw hermErr;
+
+      const yaFirmadas = (hermanos ?? []).filter((r: any) => r.firma_recibi).length;
+      const elegibles = (hermanos ?? []).filter((r: any) => {
+        if (r.firma_recibi) return false;
+        if (!["activo", "reservado"].includes(r.estado)) return false;
+        if (r.requiere_traslado) {
+          const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+          if (!t || t.estado !== "recepcionado") return false;
+        }
+        return true;
+      });
+      const bloqueados = (hermanos ?? []).length - elegibles.length - yaFirmadas;
+      const ids = elegibles.map((r: any) => r.id);
+      if (ids.length === 0) {
+        throw new Error("No hay disfraces elegibles para firmar RECIBÍ en este contrato");
       }
 
-      return row as any;
+      // 3. Update grupal
+      const { error: updErr } = await supabase
+        .from("alquileres")
+        .update(update)
+        .in("id", ids);
+      if (updErr) throw updErr;
+
+      // 4. Movimiento de salida por cada disfraz entregado (anti-duplicado)
+      for (const r of elegibles) {
+        const { data: existing } = await supabase
+          .from("movimientos")
+          .select("id")
+          .eq("disfraz_id", (r as any).disfraz_id)
+          .eq("tipo", "salida")
+          .ilike("motivo", `%${numeroContrato}%`)
+          .limit(1);
+        if (!existing || existing.length === 0) {
+          await supabase.from("movimientos").insert({
+            disfraz_id: (r as any).disfraz_id,
+            tipo: "salida",
+            motivo: `Entrega RECIBÍ — Contrato N° ${numeroContrato}`,
+          } as any);
+        }
+      }
+
+      // 5. Devolver fila representativa
+      const { data: row, error: rowErr } = await supabase
+        .from("alquileres")
+        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .eq("id", p.id)
+        .single();
+      if (rowErr) throw rowErr;
+
+      return { ...(row as any), _firmadas: ids.length, _bloqueados: bloqueados } as any;
     },
-    onSuccess: (_d, vars) => {
+    onSuccess: (res: any, vars) => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Entrega registrada (RECIBÍ firmado)");
+      const n = res._firmadas ?? 1;
+      toast.success(`Entrega registrada (RECIBÍ firmado — ${n} disfraz${n === 1 ? "" : "es"})`);
+      if ((res._bloqueados ?? 0) > 0) {
+        toast.warning(`${res._bloqueados} disfraz(es) del contrato siguen pendientes (traslado no recepcionado)`);
+      }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

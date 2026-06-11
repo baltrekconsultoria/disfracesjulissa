@@ -143,13 +143,25 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   doc.setFont("helvetica", "bold");
   doc.setFontSize(titleFont);
   doc.text(title, centerX, 14, { align: "center" });
+  // Grupo "N°  000246" centrado como una sola unidad bajo CONTRATO
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("N°", centerX - 18, 24);
+  const labelW = doc.getTextWidth("N°");
+  doc.setFontSize(15);
+  const numW = doc.getTextWidth(numero);
+  const gap = 3;
+  const groupW = labelW + gap + numW;
+  const groupStartX = centerX - groupW / 2;
+  const baseY = 24.5;
+
+  setText(doc, NAVY);
+  doc.setFontSize(11);
+  doc.text("N°", groupStartX, baseY);
   setText(doc, RED);
   doc.setFontSize(15);
-  doc.text(numero, centerX + 7, 24.5);
+  doc.text(numero, groupStartX + labelW + gap, baseY);
 
-  // Optional subtitle (e.g. "N DISFRACES") below the number, kept inside the center column
+  // Optional subtitle (e.g. "N DISFRACES") centrado bajo el grupo
   if (subtitle) {
     const maxSubW = Math.max(20, (maxCenterX - minCenterX) + titleWidth - 4);
     doc.setFont("helvetica", "bold");
@@ -969,8 +981,9 @@ function measureOrDrawTabla(
   const M = 12;
   const totalW = W - 2 * M;
   // # | SKU | NOMBRE | TALLA | PIEZAS | QR
-  const colW = [8, 22, 56, 14, 0, 14];
+  const colW = [8, 22, 56, 14, 0, 16];
   colW[4] = totalW - (colW[0] + colW[1] + colW[2] + colW[3] + colW[5]);
+  const R = 1.5; // radio de la caja externa, para no cruzar las curvas
 
   const headerH = 6.5;
   const padX = 1.6;
@@ -1041,15 +1054,19 @@ function measureOrDrawTabla(
       setFill(doc, [245, 247, 251]);
       doc.rect(M, ry, totalW, r.rowH, "F");
     }
-    // Separadores verticales
+    // Separadores verticales (insets para no cruzar la curva de la caja)
     setStroke(doc, LIGHT_BORDER);
     doc.setLineWidth(0.2);
+    const isFirst = i === 0;
+    const isLast = i === rows.length - 1;
+    const topInset = isFirst ? R * 0.5 : 0;
+    const botInset = isLast ? R * 0.5 : 0;
     for (let k = 1; k < colW.length; k++) {
       const sx = cellX(k);
-      doc.line(sx, ry, sx, ry + r.rowH);
+      doc.line(sx, ry + topInset, sx, ry + r.rowH - botInset);
     }
-    // Separador horizontal
-    if (i < rows.length - 1) doc.line(M, ry + r.rowH, M + totalW, ry + r.rowH);
+    // Separador horizontal interno (inset lateral para no tocar la curva)
+    if (i < rows.length - 1) doc.line(M + 0.3, ry + r.rowH, M + totalW - 0.3, ry + r.rowH);
 
     setText(doc, TEXT);
     doc.setFontSize(cfg.font);
@@ -1089,7 +1106,7 @@ function measureOrDrawTabla(
 
     // QR
     if (r.qr) {
-      const qrSize = Math.min(colW[5] - 3, r.rowH - 3);
+      const qrSize = Math.min(colW[5] - 4, r.rowH - 4);
       const qx = cellX(5) + (colW[5] - qrSize) / 2;
       const qy = ry + (r.rowH - qrSize) / 2;
       try { doc.addImage(r.qr, "PNG", qx, qy, qrSize, qrSize, undefined, "FAST"); } catch { /* ignore */ }

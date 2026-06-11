@@ -981,8 +981,9 @@ function measureOrDrawTabla(
   const M = 12;
   const totalW = W - 2 * M;
   // # | SKU | NOMBRE | TALLA | PIEZAS | QR
-  const colW = [8, 22, 56, 14, 0, 14];
+  const colW = [8, 22, 56, 14, 0, 16];
   colW[4] = totalW - (colW[0] + colW[1] + colW[2] + colW[3] + colW[5]);
+  const R = 1.5; // radio de la caja externa, para no cruzar las curvas
 
   const headerH = 6.5;
   const padX = 1.6;

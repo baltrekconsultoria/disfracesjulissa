@@ -403,7 +403,10 @@ export function useCreateAlquilerGrupo() {
       if (res.failures.length === 0) {
         toast.success(`Contrato N° ${res.numero_contrato} generado (${res.rows.length} disfraz${res.rows.length === 1 ? "" : "es"})`);
       } else {
-        toast.warning(`Contrato N° ${res.numero_contrato}: ${res.rows.length} OK · ${res.failures.length} fallaron`);
+        toast.warning(
+          `Contrato N° ${res.numero_contrato}: ${res.rows.length} OK · ${res.failures.length} fallaron. Causa: ${res.failures[0].error}`,
+          { duration: 10000 }
+        );
       }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),

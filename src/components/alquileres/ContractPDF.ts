@@ -143,13 +143,25 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   doc.setFont("helvetica", "bold");
   doc.setFontSize(titleFont);
   doc.text(title, centerX, 14, { align: "center" });
+  // Grupo "N°  000246" centrado como una sola unidad bajo CONTRATO
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("N°", centerX - 18, 24);
+  const labelW = doc.getTextWidth("N°");
+  doc.setFontSize(15);
+  const numW = doc.getTextWidth(numero);
+  const gap = 3;
+  const groupW = labelW + gap + numW;
+  const groupStartX = centerX - groupW / 2;
+  const baseY = 24.5;
+
+  setText(doc, NAVY);
+  doc.setFontSize(11);
+  doc.text("N°", groupStartX, baseY);
   setText(doc, RED);
   doc.setFontSize(15);
-  doc.text(numero, centerX + 7, 24.5);
+  doc.text(numero, groupStartX + labelW + gap, baseY);
 
-  // Optional subtitle (e.g. "N DISFRACES") below the number, kept inside the center column
+  // Optional subtitle (e.g. "N DISFRACES") centrado bajo el grupo
   if (subtitle) {
     const maxSubW = Math.max(20, (maxCenterX - minCenterX) + titleWidth - 4);
     doc.setFont("helvetica", "bold");

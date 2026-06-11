@@ -944,9 +944,143 @@ export function generarContratoPDFFromAlquiler(
 }
 
 
+// ============ Tabla de disfraces (modo multi) ============
+type TablaConfig = { font: number; lineH: number; piezasMaxLines: number; omitPiezas?: boolean };
+type TablaItem = { sku: string; nombre: string; talla: string; piezas: string[]; qr: string | null };
+
+function measureOrDrawTabla(
+  doc: jsPDF,
+  y: number,
+  items: TablaItem[],
+  cfg: TablaConfig,
+  draw: boolean,
+): number {
+  const W = doc.internal.pageSize.getWidth();
+  const M = 12;
+  const totalW = W - 2 * M;
+  // # | SKU | NOMBRE | TALLA | PIEZAS | QR
+  const colW = [8, 22, 56, 14, 0, 14];
+  colW[4] = totalW - (colW[0] + colW[1] + colW[2] + colW[3] + colW[5]);
+
+  const headerH = 6.5;
+  const padX = 1.6;
+  const padY = 1.8;
+  const lineH = cfg.lineH;
+  const minRowH = 14; // espacio para QR
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(cfg.font);
+
+  type Row = {
+    idx: number;
+    skuLines: string[];
+    nombreLines: string[];
+    talla: string;
+    piezasLines: string[];
+    qr: string | null;
+    rowH: number;
+  };
+  const rows: Row[] = items.map((it, idx) => {
+    const piezasRaw = cfg.omitPiezas
+      ? `${it.piezas.length} pieza${it.piezas.length === 1 ? "" : "s"}`
+      : (it.piezas.length ? it.piezas.join(", ") : "—");
+    const piezasAll = doc.splitTextToSize(piezasRaw, colW[4] - padX * 2) as string[];
+    const piezasLines = piezasAll.slice(0, cfg.piezasMaxLines);
+    if (piezasAll.length > cfg.piezasMaxLines && piezasLines.length) {
+      const last = piezasLines[piezasLines.length - 1];
+      piezasLines[piezasLines.length - 1] = last.replace(/\s*\S{0,3}$/, "") + "…";
+    }
+    const nombreLines = (doc.splitTextToSize(it.nombre || "—", colW[2] - padX * 2) as string[]).slice(0, 2);
+    const skuLines = (doc.splitTextToSize(it.sku || "—", colW[1] - padX * 2) as string[]).slice(0, 2);
+    const maxLines = Math.max(piezasLines.length, nombreLines.length, skuLines.length, 1);
+    const textH = maxLines * lineH + padY * 2;
+    const rowH = Math.max(minRowH, textH);
+    return { idx, skuLines, nombreLines, talla: it.talla || "—", piezasLines, qr: it.qr, rowH };
+  });
+
+  const totalH = headerH + rows.reduce((a, r) => a + r.rowH, 0);
+  if (!draw) return totalH;
+
+  // Caja
+  roundedBox(doc, M, y, totalW, totalH);
+
+  // Header de tabla
+  setFill(doc, NAVY);
+  doc.rect(M, y, totalW, headerH, "F");
+  setText(doc, [255, 255, 255]);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
+  const labels = ["#", "SKU", "DISFRAZ / PERSONAJE", "TALLA", "PIEZAS INCLUIDAS", "QR"];
+  let cxAcc = M;
+  labels.forEach((lb, i) => {
+    doc.text(lb, cxAcc + colW[i] / 2, y + headerH - 2, { align: "center" });
+    cxAcc += colW[i];
+  });
+
+  // Cell X helper
+  const cellX = (k: number) => {
+    let xx = M;
+    for (let i = 0; i < k; i++) xx += colW[i];
+    return xx;
+  };
+
+  let ry = y + headerH;
+  rows.forEach((r, i) => {
+    // Zebra
+    if (i % 2 === 1) {
+      setFill(doc, [245, 247, 251]);
+      doc.rect(M, ry, totalW, r.rowH, "F");
+    }
+    // Separadores verticales
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineWidth(0.2);
+    for (let k = 1; k < colW.length; k++) {
+      const sx = cellX(k);
+      doc.line(sx, ry, sx, ry + r.rowH);
+    }
+    // Separador horizontal
+    if (i < rows.length - 1) doc.line(M, ry + r.rowH, M + totalW, ry + r.rowH);
+
+    setText(doc, TEXT);
+    doc.setFontSize(cfg.font);
+
+    // #
+    doc.setFont("helvetica", "bold");
+    doc.text(String(r.idx + 1), cellX(0) + colW[0] / 2, ry + r.rowH / 2 + lineH / 3, { align: "center" });
+
+    // SKU (bold)
+    doc.setFont("helvetica", "bold");
+    r.skuLines.forEach((ln, j) => doc.text(ln, cellX(1) + padX, ry + padY + lineH * (j + 1) - 0.4));
+
+    // NOMBRE
+    doc.setFont("helvetica", "normal");
+    r.nombreLines.forEach((ln, j) => doc.text(ln, cellX(2) + padX, ry + padY + lineH * (j + 1) - 0.4));
+
+    // TALLA
+    doc.setFont("helvetica", "bold");
+    doc.text(r.talla, cellX(3) + colW[3] / 2, ry + r.rowH / 2 + lineH / 3, { align: "center" });
+
+    // PIEZAS
+    doc.setFont("helvetica", "normal");
+    r.piezasLines.forEach((ln, j) => doc.text(ln, cellX(4) + padX, ry + padY + lineH * (j + 1) - 0.4));
+
+    // QR
+    if (r.qr) {
+      const qrSize = Math.min(colW[5] - 2, r.rowH - 2);
+      const qx = cellX(5) + (colW[5] - qrSize) / 2;
+      const qy = ry + (r.rowH - qrSize) / 2;
+      try { doc.addImage(r.qr, "PNG", qx, qy, qrSize, qrSize, undefined, "FAST"); } catch { /* ignore */ }
+    }
+
+    ry += r.rowH;
+  });
+
+  return y + totalH;
+}
+
 /**
- * PDF multi-disfraz: una página por disfraz, todas compartiendo el mismo numero_contrato.
- * Mantiene 100% del layout existente — cada hoja es un contrato completo del disfraz N de M.
+ * PDF multi-disfraz: TODAS las prendas en UNA SOLA hoja A4.
+ * Mantiene el resto del layout (cliente, montos, garantía, fechas, condiciones, firmas).
  */
 export function generarContratoPDFFromAlquileres(
   rows: AlquilerForPDF[],
@@ -964,40 +1098,101 @@ export function generarContratoPDFFromAlquileres(
       loadAsset(jacketUrl),
       loadAsset(whatsappUrl),
     ]);
+    void jacket; // mantenido por consistencia con assets cacheados
     const qrs = await Promise.all(bases.map((b) => makeQRDataUrl(b.disfraz_id)));
     const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
     const numero = bases[0].numero_contrato;
+    const N = bases.length;
 
-    bases.forEach((c, idx) => {
-      if (idx > 0) doc.addPage();
-      drawHeader(doc, "CONTRATO", `${numero}  (Disfraz ${idx + 1} de ${bases.length})`, logo, whatsapp);
-      let y = 42;
-      y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
-      y += 3;
-      y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrs[idx]);
-      y += 3;
-      y = drawDetallesBox(doc, y, c.piezas, jacket);
-      y += 3;
-      y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
-      y += 3;
-      y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
-      y += 5;
+    drawHeader(doc, "CONTRATO", `${numero} · ${N} DISFRACES`, logo, whatsapp);
 
-      y = drawCondiciones(doc, y);
-      drawFirmas(doc, Math.max(y + 4, 268), {
-        firmaClienteDataUrl: c.firma_cliente ?? null,
-        clienteNombre: c.cliente.nombre ?? null,
-        clienteDni: c.cliente.dni ?? null,
-        firmaClienteAt: c.firma_cliente_at ?? null,
-        firmaRecibiDataUrl: c.firma_recibi ?? null,
-        recogeNombre: c.recoge_nombre ?? null,
-        recogeDocTipo: c.recoge_doc_tipo ?? null,
-        recogeDocNumero: c.recoge_doc_numero ?? null,
-        recogeRelacion: c.recoge_relacion ?? null,
-        firmaRecibiAt: c.firma_recibi_at ?? null,
-      });
+    const c0 = bases[0];
+    let y = 42;
+    y = drawClienteBox(doc, y, c0.cliente, c0.fecha, c0.cliente.dni ?? null);
+    y += 3;
+
+    // Items para la tabla
+    const items: TablaItem[] = bases.map((b, idx) => ({
+      sku: b.sku,
+      nombre: b.nombre_disfraz,
+      talla: rows[idx].disfraces?.talla ?? "—",
+      piezas: b.piezas,
+      qr: qrs[idx],
+    }));
+
+    // Presupuesto vertical: necesitamos dejar espacio para montos+fechas+condiciones+firmas
+    // (≈ 28 montos + 3 + 16 fechas + 5 + ~50 condiciones; firmas a y=268).
+    const reservaInferior = 28 + 3 + 16 + 5 + 52 + 6; // ~110mm
+    const tablaBudget = 297 - reservaInferior - y - 4;
+
+    const configs: TablaConfig[] = [
+      { font: 8.5, lineH: 3.8, piezasMaxLines: 3 },
+      { font: 8, lineH: 3.6, piezasMaxLines: 2 },
+      { font: 7.5, lineH: 3.3, piezasMaxLines: 2 },
+      { font: 7.5, lineH: 3.2, piezasMaxLines: 1 },
+      { font: 7, lineH: 3.0, piezasMaxLines: 1, omitPiezas: true },
+    ];
+    let chosen = configs[configs.length - 1];
+    for (const cfg of configs) {
+      const h = measureOrDrawTabla(doc, y, items, cfg, false);
+      if (h <= tablaBudget) { chosen = cfg; break; }
+    }
+    y = measureOrDrawTabla(doc, y, items, chosen, true);
+    y += 3;
+
+    y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
+    y += 3;
+    y = drawFechasRow(doc, y, c0.fecha_recoge, c0.fecha_devuelve);
+    y += 5;
+
+    if (extra?.notas_traslado) {
+      const W = doc.internal.pageSize.getWidth();
+      const M = 12;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      const lines = doc.splitTextToSize(extra.notas_traslado, W - 2 * M - 4) as string[];
+      const bannerH = Math.max(6, 3 + lines.length * 3.6);
+      setFill(doc, [255, 243, 205]);
+      doc.rect(M, y, W - 2 * M, bannerH, "F");
+      setText(doc, [133, 100, 4]);
+      lines.forEach((ln, i) => doc.text(ln, M + 2, y + 4 + i * 3.6));
+      y += bannerH + 2;
+    }
+
+    y = drawCondiciones(doc, y);
+    drawFirmas(doc, Math.max(y + 4, 268), {
+      firmaClienteDataUrl: c0.firma_cliente ?? null,
+      clienteNombre: c0.cliente.nombre ?? null,
+      clienteDni: c0.cliente.dni ?? null,
+      firmaClienteAt: c0.firma_cliente_at ?? null,
+      firmaRecibiDataUrl: c0.firma_recibi ?? null,
+      recogeNombre: c0.recoge_nombre ?? null,
+      recogeDocTipo: c0.recoge_doc_tipo ?? null,
+      recogeDocNumero: c0.recoge_doc_numero ?? null,
+      recogeRelacion: c0.recoge_relacion ?? null,
+      firmaRecibiAt: c0.firma_recibi_at ?? null,
     });
 
     doc.save(`Contrato-${numero}.pdf`);
+  })();
+}
+
+/**
+ * Reimpresión por numero_contrato: obtiene todas las filas del contrato y delega.
+ * Si solo existe 1 disfraz, llama al PDF single (idéntico al actual).
+ */
+export function generarContratoPDFByNumero(
+  numeroContrato: string,
+  extra?: { notas_traslado?: string|null }
+): void {
+  if (!numeroContrato) return;
+  void (async () => {
+    const { data, error } = await supabase
+      .from("alquileres")
+      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+      .eq("numero_contrato", numeroContrato)
+      .order("created_at", { ascending: true });
+    if (error || !data || data.length === 0) return;
+    generarContratoPDFFromAlquileres(data as unknown as AlquilerForPDF[], extra);
   })();
 }

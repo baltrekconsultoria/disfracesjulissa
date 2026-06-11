@@ -247,8 +247,10 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <div className="rounded-md border p-3 bg-muted/30 space-y-1">
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
-            <p className="text-xs"><span className="font-mono">{alquiler.disfraces?.sku}</span> — {alquiler.disfraces?.nombre}</p>
           </div>
+
+          <ContractSiblings numeroContrato={alquiler.numero_contrato} />
+
 
           {trasladoBloquea && (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-warning text-xs flex items-start gap-2">

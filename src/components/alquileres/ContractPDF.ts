@@ -1127,7 +1127,7 @@ export function generarContratoPDFFromAlquileres(
     // Items para la tabla
     const items: TablaItem[] = bases.map((b, idx) => ({
       sku: b.sku,
-      nombre: b.nombre_disfraz,
+      nombre: (b.nombre_disfraz || "").replace(/\s*\(Talla\s+[^)]+\)\s*$/i, ""),
       talla: rows[idx].disfraces?.talla ?? "—",
       piezas: b.piezas,
       qr: qrs[idx],

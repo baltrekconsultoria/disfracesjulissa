@@ -1127,7 +1127,7 @@ export function generarContratoPDFFromAlquileres(
     const numero = bases[0].numero_contrato;
     const N = bases.length;
 
-    drawHeader(doc, "CONTRATO", `${numero} · ${N} DISFRACES`, logo, whatsapp);
+    drawHeader(doc, "CONTRATO", numero, logo, whatsapp, `${N} DISFRACES`);
 
     const c0 = bases[0];
     let y = 42;

@@ -964,9 +964,9 @@ function measureOrDrawTabla(
 
   const headerH = 6.5;
   const padX = 1.6;
-  const padY = 1.8;
+  const padY = 2.4;
   const lineH = cfg.lineH;
-  const minRowH = 14; // espacio para QR
+  const minRowH = 15; // espacio para QR
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(cfg.font);

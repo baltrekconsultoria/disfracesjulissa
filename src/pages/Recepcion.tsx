@@ -164,7 +164,7 @@ export default function Recepcion() {
   const handleSelectAlquiler = (alquiler: any) => {
     setSelectedAlquiler(alquiler);
     setDisfrazEscaneado(null);
-    setSearchSKU("");
+    // Preservar searchSKU para que al volver desde recepción la lista del cliente se mantenga
     setPiezasInspeccion([]);
     setCobroAdicional(null);
     setPrioridad("media");

@@ -437,7 +437,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={firmar.isPending || trasladoBloquea || firmaEmpty}>
+          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
             <FileSignature className="h-4 w-4 mr-2" />
             {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
           </Button>

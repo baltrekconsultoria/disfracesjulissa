@@ -1,77 +1,97 @@
-## Problema
+## Contexto
 
-En el diálogo **RECIBÍ**, al marcar "Otra persona" en *¿Quién recoge?* se piden nombre + tipo doc + N° + relación. Luego, en **GARANTÍA RECIBIDA** se vuelve a pedir N° documento, y más abajo en **GARANTÍA A NOMBRE DE** se ofrece "Titular / Quien recoge / Tercero" — donde si elige "Tercero" se piden otra vez nombre + tipo doc + N° + relación. El operador termina tipeando lo mismo 2-3 veces.
+Hoy el flujo multi-disfraz ya existe a nivel de datos: `useCreateAlquilerGrupo` crea **N filas en `alquileres`** compartiendo el mismo `numero_contrato`, una por disfraz. Recepción, Lavandería, Taller e Inventario ya operan **por fila (`alquiler_id` → `disfraz_id`)**, por lo que cada disfraz fluye independiente por su propia inspección, lavado, reparación y reingreso a inventario. Eso se conserva — es lo correcto operativamente.
 
-## Solución
+El problema visible está en el **PDF del contrato**: `generarContratoPDFFromAlquileres` genera **una hoja por disfraz** (`doc.addPage()` por cada uno). El usuario quiere que cuando un contrato tenga más de un disfraz, **todos aparezcan ordenados en una sola hoja**.
 
-Eliminar la sección **"Garantía a nombre de"** como bloque separado y fusionar su lógica dentro de **"Garantía recibida"**, infiriendo el titular del contexto y permitiendo overrride con un solo clic.
+## Objetivo
 
-### Nuevo flujo del bloque "Garantía recibida"
+Cuando un contrato N° tiene 2+ disfraces:
 
-1. **Tipo de garantía** — ToggleGroup multi, máx. 2. Documentales: **DNI / BREVETE / PASAPORTE / OTRO** (sólo uno a la vez). Adicional: **EFECTIVO** (combinable con cualquiera de los anteriores). Misma regla que ya existe.
-2. **N° documento** (si hay tipo documental):
-   - **Autocompletado inteligente** según el contexto de *¿Quién recoge?*:
-     - Si recoge el **mismo titular** y tipo = DNI → prellena con `cliente.dni`.
-     - Si recoge **otra persona** → prellena con `recogeDocNumero` (y el tipo doc seleccionado iguala a `recogeDocTipo` si coincide).
-   - Editable. Mayúsculas.
-3. **Monto S/** (si hay EFECTIVO).
-4. **Link discreto debajo:** *"¿La garantía es de otra persona distinta?"* (checkbox/toggle pequeño). Al activarse, expande inline:
-   - Nombre completo *
-   - Tipo doc + N° doc *
-   - Relación (input libre, opcional)
-   - Una nota: *"Este documento reemplaza al N° de arriba en el contrato."*
-   - Al confirmar, esos datos se guardan en `garantia_titular_*` y `garantia_doc` se sobrescribe con el N° del tercero (igual que hoy).
+1. **Un solo PDF, una sola hoja A4**, con la lista completa de disfraces bien ordenada.
+2. Mantener intactos los bloques únicos del contrato (cliente, fechas, montos/garantía, condiciones, firmas Aceptado/Recibí).
+3. Garantizar que el flujo posterior por Recepción → Lavandería → Taller → Inventario siga funcionando para cada disfraz por separado (ya lo hace).
 
-### Inferencia automática del `garantia_titular_*` al guardar
+## Cambios
 
-- Si **NO** se activó "otra persona distinta":
-  - Recoge titular → `garantia_titular_* = null` (la deja el titular del contrato).
-  - Recoge otra persona → `garantia_titular_nombre = recogeNombre`, `garantia_titular_doc_tipo = recogeDocTipo`, `garantia_titular_doc_numero = recogeDocNumero`, `garantia_titular_relacion = "QUIEN_RECOGE"`. `garantia_doc` toma el N° de quien recoge.
-- Si **SÍ** se activó "otra persona distinta": usa los campos del sub-panel, `garantia_titular_relacion = relacion || "TERCERO"`.
-- Si la garantía es **sólo EFECTIVO**: no hay titular de garantía (queda null), no se pide override.
+### 1. PDF — nuevo layout multi-disfraz en una sola página
+**Archivo:** `src/components/alquileres/ContractPDF.ts`
 
-### Resultado visual
+Reescribir `generarContratoPDFFromAlquileres` para que cuando `rows.length > 1`:
 
-```text
-GARANTÍA RECIBIDA  (máx. 2)
-[DNI] [BREVETE] [PASAPORTE] [OTRO]  +  [EFECTIVO]
+- **Header** una sola vez con `numero_contrato` y badge `(N disfraces)`.
+- **Bloque CLIENTE** una sola vez.
+- **Reemplazar `drawAlquilerDeBox` + `drawDetallesBox`** por un nuevo `drawDisfracesTabla(doc, y, items)` que dibuja una tabla compacta:
 
-N° documento (DNI)            Monto efectivo S/ *
-[ 7894561         ]           [ 0.00          ]
+  ```text
+  ┌────┬─────────┬──────────────────────────────┬───────┬──────────────────────────┬────┐
+  │ #  │ SKU     │ DISFRAZ / PERSONAJE          │ TALLA │ PIEZAS INCLUIDAS         │ QR │
+  ├────┼─────────┼──────────────────────────────┼───────┼──────────────────────────┼────┤
+  │ 1  │ DJ-0001 │ BATMAN ADULTO                │  L    │ Capa, máscara, cinturón… │ ▣  │
+  │ 2  │ DJ-0042 │ CATWOMAN                     │  M    │ Traje, antifaz, látigo   │ ▣  │
+  └────┴─────────┴──────────────────────────────┴───────┴──────────────────────────┴────┘
+  ```
 
-⌄ ¿La garantía es de otra persona distinta?
-   (al expandir: Nombre / Tipo doc / N° / Relación)
-```
+  - Cabecera navy + filas alternadas (zebra suave) para legibilidad.
+  - **Piezas resumidas** en una sola celda multilinea (`splitTextToSize`, joins con `, `), con clamp a 3 líneas máx y "…" si excede.
+  - **QR pequeño** (12 mm) por fila, codificando el `disfraz_id` (ya soportado).
+  - **Alto de fila dinámico** según el número de líneas de la celda PIEZAS.
+- **MONTOS / GARANTÍA / FECHAS / CONDICIONES / FIRMAS** una sola vez al pie (idéntico a hoy).
 
-Sin el bloque separado "Garantía a nombre de". Una sola pasada visual, sin re-tipear.
+### 2. Ajuste para que todo entre en una hoja
+Presupuesto vertical útil ≈ 200 mm tras header/cliente/montos/fechas/condiciones/firmas. Reglas:
 
----
+- Si caben todas las filas (alto acumulado ≤ presupuesto) → render normal.
+- Si NO caben, aplicar en cascada:
+  1. Reducir piezas mostradas por fila (de 3 → 2 → 1 línea, con "…").
+  2. Si aún no entra: reducir font de la tabla 8.5 → 8 → 7.5.
+  3. Último recurso (≥ ~15 disfraces): omitir piezas (mostrar solo cuenta `"12 piezas"`) y dejar tabla mínima.
+- Las cláusulas (`drawCondiciones`) se mantienen completas — son legales.
 
-## Detalles técnicos
+### 3. Encabezado del PDF
+Cambiar `(Disfraz X de N)` por badge en el header: `N° xxxxx · N DISFRACES`. Una sola página, el badge se imprime una vez.
 
-**Archivo único modificado:** `src/components/alquileres/EntregaRecibiDialog.tsx`.
+### 4. Sin cambios en
+- `useAlquileres.ts` — `useCreateAlquilerGrupo` ya inserta N filas con el mismo `numero_contrato`.
+- `useDevolucionAlquiler` — opera por `alquiler_id`/`disfraz_id` (cada fila se devuelve sola). Recepción ya muestra cada disfraz como tarjeta separada.
+- Lavandería, Taller — ya consumen por `disfraz_id`, ningún ajuste.
+- Inventario — los estados de cada disfraz se actualizan por sus propios triggers/movimientos.
+- DB / RLS / edge functions.
 
-- Eliminar el estado `garantiaTitular: "titular" | "quien_recoge" | "tercero"` y la sección JSX "Garantía a nombre de" (líneas ~346-393).
-- Añadir estado `garantiaOtraPersona: boolean` (default `false`) y mantener `terceroNombre / terceroDocTipo / terceroDocNumero / terceroRelacion` para cuando se expande.
-- En `handleGarantiaTiposChange`, al elegir un tipo documental, auto-prellenar `garantiaDoc`:
-  - si `recogeMode === "otro"` y `recogeDocNumero` no vacío → usar ese valor.
-  - si no, y tipo = `dni` → usar `cliente.dni` (lógica actual).
-- Al activar `garantiaOtraPersona`, si ya se había prellenado desde "quien recoge", limpiar `garantiaDoc` para forzar entrada del tercero (o simplemente dejar el override visible).
-- En `handleSubmit`, reemplazar el bloque de resolución de `gt*` por la inferencia descrita arriba.
-- En la precarga (`useEffect` al abrir), si `alquiler.garantia_titular_nombre` existe y **no coincide** con quien recoge ya guardado, activar `garantiaOtraPersona = true`.
-- Validaciones: si `garantiaOtraPersona` → exigir nombre + N° doc del tercero. Si no, el N° doc se valida igual que hoy (requerido cuando hay tipo documental).
+### 5. Llamadas al PDF
+Verificar todos los call-sites del PDF y enrutarlos a la versión multi cuando corresponda:
 
-**Sin cambios en:**
-- `useAlquileres.ts` (payload `FirmarRecibiPayload` ya soporta todos estos campos).
-- `ContractPDF.ts` (sigue leyendo `garantia_titular_*` y `garantia_doc` igual).
-- `AlquilerDetailDialog.tsx`, DB, RLS, edge functions.
+- `src/pages/Alquileres.tsx`
+- `src/components/alquileres/AlquilerWizard.tsx`
+- `src/components/alquileres/AlquilerDetailDialog.tsx`
+- `src/components/alquileres/EntregaRecibiDialog.tsx`
 
-**Sin riesgo:** contratos previos siguen mostrando los datos de garantía guardados; sólo cambia la UX de captura.
+Patrón: al imprimir un contrato, agrupar `alquileres.filter(a => a.numero_contrato === numero)` y llamar `generarContratoPDFFromAlquileres(rows)`. Si solo hay 1 fila, delega a la versión single (comportamiento actual).
 
----
+## Pruebas (manuales en preview)
+
+Caso 1 — Multi-disfraz pequeño (2-3 disfraces)
+- Crear alquiler con 3 disfraces (talla y piezas distintas) en `AlquilerWizard`.
+- Imprimir contrato desde `AlquilerDetailDialog`. **Verificar:** una sola hoja, los 3 listados en orden 1/2/3, QR por fila, montos/garantía/firmas únicos al pie.
+
+Caso 2 — Multi-disfraz mediano (6-8 disfraces con piezas largas)
+- Verificar que las piezas se recortan antes que el contenido se desborde. La tabla cabe en la hoja.
+
+Caso 3 — Single disfraz (regresión)
+- Crear alquiler con 1 solo disfraz. PDF debe verse **idéntico al actual** (delegación a `generarContratoPDFFromAlquiler`).
+
+Caso 4 — Flujo multi-disfraz por estaciones
+- Pasar el contrato del Caso 1 por: Recepción (devolver disfraz 1 con daños) → Lavandería (orden auto-creada solo para disfraz 1) → Taller → Inventario.
+- **Verificar:** disfraces 2 y 3 siguen en estado alquilado/devuelto independiente; cada uno genera su propia orden de lavandería y movimientos cuando se devuelve.
+
+Caso 5 — Firma RECIBÍ y garantía (regresión del trabajo anterior)
+- Firmar RECIBÍ con garantía DNI + EFECTIVO. Volver a imprimir el PDF: el bloque GARANTÍA muestra ambos correctamente con el nuevo layout multi (que reusa el mismo `drawMontosRow`).
+
+Caso 6 — Inspección visual del PDF
+- Convertir el PDF a imagen y revisar: sin texto pegado al borde, sin solapes, sin filas cortadas, QR legibles, todo en una hoja.
 
 ## Fuera de alcance
 
-- Cambios en el bloque *¿Quién recoge?* (queda igual).
-- Cambios en el PDF.
-- Validar duplicados de DNI contra otros contratos.
+- Cambios al flujo de Recepción/Lavandería/Taller/Inventario (ya soportan multi-disfraz por diseño).
+- Cambios en DB / schema / RLS.
+- Otros bloques del PDF (cliente, condiciones, firmas).

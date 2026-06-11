@@ -719,12 +719,25 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
             <div className="rounded-md border p-3 space-y-1">
               <p><b>Cliente:</b> {cliente.nombre}</p>
               <p><b>Garantía:</b> <span className="text-warning">PENDIENTE</span> — se registrará al firmar RECIBÍ</p>
-              <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}</p>
+              {disfraces.length === 1 ? (
+                <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}{disfraz.talla ? ` · T ${disfraz.talla}` : ""}</p>
+              ) : (
+                <div>
+                  <p><b>Disfraces ({disfraces.length}):</b></p>
+                  <ol className="ml-4 mt-1 space-y-0.5 list-decimal text-xs">
+                    {disfraces.map((d) => (
+                      <li key={d.id} className="font-mono">
+                        {d.sku} — <span className="font-sans">{d.nombre}</span>{d.talla ? ` · T ${d.talla}` : ""}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
               <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
               <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>
               <p><b>Medio de pago:</b> {form.medio_pago || "—"}</p>
-              {!isFinalize && disfraz.requiere_traslado && (
-                <p className="text-warning"><b>⚠ Traslado interno</b> desde {disfraz.almacen_nombre} → {almacenOperativo?.nombre}</p>
+              {!isFinalize && anyRequiereTraslado && (
+                <p className="text-warning"><b>⚠ Traslado interno</b> requerido para uno o más disfraces</p>
               )}
             </div>
             <p className="text-xs text-muted-foreground">

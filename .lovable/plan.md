@@ -1,97 +1,54 @@
-## Contexto
+## Causa raíz del fallo del contrato 000243
 
-Hoy el flujo multi-disfraz ya existe a nivel de datos: `useCreateAlquilerGrupo` crea **N filas en `alquileres`** compartiendo el mismo `numero_contrato`, una por disfraz. Recepción, Lavandería, Taller e Inventario ya operan **por fila (`alquiler_id` → `disfraz_id`)**, por lo que cada disfraz fluye independiente por su propia inspección, lavado, reparación y reingreso a inventario. Eso se conserva — es lo correcto operativamente.
+La tabla `alquileres` tiene un índice único sobre `numero_contrato` solo:
 
-El problema visible está en el **PDF del contrato**: `generarContratoPDFFromAlquileres` genera **una hoja por disfraz** (`doc.addPage()` por cada uno). El usuario quiere que cuando un contrato tenga más de un disfraz, **todos aparezcan ordenados en una sola hoja**.
+```
+ux_alquileres_numero_contrato  UNIQUE (numero_contrato)
+```
 
-## Objetivo
+`useCreateAlquilerGrupo` inserta N filas con el mismo `numero_contrato` (una por disfraz). La primera fila pasa, las demás truenan con `duplicate key value violates unique constraint`. Por eso en BD quedó **solo 1 disfraz** del contrato 000243 y el toast dijo "X fallaron" sin explicar por qué.
 
-Cuando un contrato N° tiene 2+ disfraces:
-
-1. **Un solo PDF, una sola hoja A4**, con la lista completa de disfraces bien ordenada.
-2. Mantener intactos los bloques únicos del contrato (cliente, fechas, montos/garantía, condiciones, firmas Aceptado/Recibí).
-3. Garantizar que el flujo posterior por Recepción → Lavandería → Taller → Inventario siga funcionando para cada disfraz por separado (ya lo hace).
+Confirmado en BD: contrato 000243 tiene solo 1 fila (`DJ-...` del único disfraz que se logró insertar) aunque tu resumen mostraba más.
 
 ## Cambios
 
-### 1. PDF — nuevo layout multi-disfraz en una sola página
-**Archivo:** `src/components/alquileres/ContractPDF.ts`
+### 1. Migración DB — reemplazar el índice único
+- `DROP INDEX public.ux_alquileres_numero_contrato;`
+- `CREATE UNIQUE INDEX ux_alquileres_numero_contrato_disfraz ON public.alquileres (numero_contrato, disfraz_id);`
 
-Reescribir `generarContratoPDFFromAlquileres` para que cuando `rows.length > 1`:
+Permite filas compartiendo `numero_contrato` y previene duplicar el mismo disfraz en el mismo contrato.
 
-- **Header** una sola vez con `numero_contrato` y badge `(N disfraces)`.
-- **Bloque CLIENTE** una sola vez.
-- **Reemplazar `drawAlquilerDeBox` + `drawDetallesBox`** por un nuevo `drawDisfracesTabla(doc, y, items)` que dibuja una tabla compacta:
+### 2. Toast con causa real del error
+`src/hooks/useAlquileres.ts` (líneas 397–410): cuando `failures.length > 0`, incluir `failures[0].error` en el `toast.warning` para que el usuario vea la causa.
 
-  ```text
-  ┌────┬─────────┬──────────────────────────────┬───────┬──────────────────────────┬────┐
-  │ #  │ SKU     │ DISFRAZ / PERSONAJE          │ TALLA │ PIEZAS INCLUIDAS         │ QR │
-  ├────┼─────────┼──────────────────────────────┼───────┼──────────────────────────┼────┤
-  │ 1  │ DJ-0001 │ BATMAN ADULTO                │  L    │ Capa, máscara, cinturón… │ ▣  │
-  │ 2  │ DJ-0042 │ CATWOMAN                     │  M    │ Traje, antifaz, látigo   │ ▣  │
-  └────┴─────────┴──────────────────────────────┴───────┴──────────────────────────┴────┘
+### 3. Resumen del wizard (paso 4) muestra TODOS los disfraces
+`src/components/alquileres/AlquilerWizard.tsx` (línea ~722): hoy muestra `Disfraz: SKU — NOMBRE` (un solo disfraz). Cambiar a:
+
+- Si `items.length === 1` → conservar la línea actual (sin regresión).
+- Si `items.length > 1` → reemplazar por:
   ```
+  Disfraces (N):
+   1. DJ-000603 — PRUEBAS PRUEBAS 01 · T L
+   2. DJ-000801 — BATMAN · T M
+   3. DJ-000420 — CATWOMAN · T S
+  ```
+  Lista compacta, con SKU + nombre + talla por cada disfraz del array de items del wizard.
 
-  - Cabecera navy + filas alternadas (zebra suave) para legibilidad.
-  - **Piezas resumidas** en una sola celda multilinea (`splitTextToSize`, joins con `, `), con clamp a 3 líneas máx y "…" si excede.
-  - **QR pequeño** (12 mm) por fila, codificando el `disfraz_id` (ya soportado).
-  - **Alto de fila dinámico** según el número de líneas de la celda PIEZAS.
-- **MONTOS / GARANTÍA / FECHAS / CONDICIONES / FIRMAS** una sola vez al pie (idéntico a hoy).
+### 4. Contrato 000243 — limpieza
+Quedó incompleto (1 disfraz en BD vs. varios en el resumen). Opciones para el usuario:
 
-### 2. Ajuste para que todo entre en una hoja
-Presupuesto vertical útil ≈ 200 mm tras header/cliente/montos/fechas/condiciones/firmas. Reglas:
+- **A. Anular** el contrato 000243 (delete o estado=`anulado`) y volver a generarlo desde cero con el wizard (recomendado).
+- **B. Dejarlo** si ese único disfraz registrado era el correcto.
 
-- Si caben todas las filas (alto acumulado ≤ presupuesto) → render normal.
-- Si NO caben, aplicar en cascada:
-  1. Reducir piezas mostradas por fila (de 3 → 2 → 1 línea, con "…").
-  2. Si aún no entra: reducir font de la tabla 8.5 → 8 → 7.5.
-  3. Último recurso (≥ ~15 disfraces): omitir piezas (mostrar solo cuenta `"12 piezas"`) y dejar tabla mínima.
-- Las cláusulas (`drawCondiciones`) se mantienen completas — son legales.
-
-### 3. Encabezado del PDF
-Cambiar `(Disfraz X de N)` por badge en el header: `N° xxxxx · N DISFRACES`. Una sola página, el badge se imprime una vez.
-
-### 4. Sin cambios en
-- `useAlquileres.ts` — `useCreateAlquilerGrupo` ya inserta N filas con el mismo `numero_contrato`.
-- `useDevolucionAlquiler` — opera por `alquiler_id`/`disfraz_id` (cada fila se devuelve sola). Recepción ya muestra cada disfraz como tarjeta separada.
-- Lavandería, Taller — ya consumen por `disfraz_id`, ningún ajuste.
-- Inventario — los estados de cada disfraz se actualizan por sus propios triggers/movimientos.
-- DB / RLS / edge functions.
-
-### 5. Llamadas al PDF
-Verificar todos los call-sites del PDF y enrutarlos a la versión multi cuando corresponda:
-
-- `src/pages/Alquileres.tsx`
-- `src/components/alquileres/AlquilerWizard.tsx`
-- `src/components/alquileres/AlquilerDetailDialog.tsx`
-- `src/components/alquileres/EntregaRecibiDialog.tsx`
-
-Patrón: al imprimir un contrato, agrupar `alquileres.filter(a => a.numero_contrato === numero)` y llamar `generarContratoPDFFromAlquileres(rows)`. Si solo hay 1 fila, delega a la versión single (comportamiento actual).
-
-## Pruebas (manuales en preview)
-
-Caso 1 — Multi-disfraz pequeño (2-3 disfraces)
-- Crear alquiler con 3 disfraces (talla y piezas distintas) en `AlquilerWizard`.
-- Imprimir contrato desde `AlquilerDetailDialog`. **Verificar:** una sola hoja, los 3 listados en orden 1/2/3, QR por fila, montos/garantía/firmas únicos al pie.
-
-Caso 2 — Multi-disfraz mediano (6-8 disfraces con piezas largas)
-- Verificar que las piezas se recortan antes que el contenido se desborde. La tabla cabe en la hoja.
-
-Caso 3 — Single disfraz (regresión)
-- Crear alquiler con 1 solo disfraz. PDF debe verse **idéntico al actual** (delegación a `generarContratoPDFFromAlquiler`).
-
-Caso 4 — Flujo multi-disfraz por estaciones
-- Pasar el contrato del Caso 1 por: Recepción (devolver disfraz 1 con daños) → Lavandería (orden auto-creada solo para disfraz 1) → Taller → Inventario.
-- **Verificar:** disfraces 2 y 3 siguen en estado alquilado/devuelto independiente; cada uno genera su propia orden de lavandería y movimientos cuando se devuelve.
-
-Caso 5 — Firma RECIBÍ y garantía (regresión del trabajo anterior)
-- Firmar RECIBÍ con garantía DNI + EFECTIVO. Volver a imprimir el PDF: el bloque GARANTÍA muestra ambos correctamente con el nuevo layout multi (que reusa el mismo `drawMontosRow`).
-
-Caso 6 — Inspección visual del PDF
-- Convertir el PDF a imagen y revisar: sin texto pegado al borde, sin solapes, sin filas cortadas, QR legibles, todo en una hoja.
+No se pueden recuperar los disfraces faltantes — el resto del payload nunca se persistió.
 
 ## Fuera de alcance
 
-- Cambios al flujo de Recepción/Lavandería/Taller/Inventario (ya soportan multi-disfraz por diseño).
-- Cambios en DB / schema / RLS.
-- Otros bloques del PDF (cliente, condiciones, firmas).
+- Cambios al PDF o al flujo Recepción/Lavandería/Taller/Inventario — todos ya soportan multi-disfraz por diseño; el bug era exclusivamente la restricción de BD + el resumen visual del paso 4.
+
+## Pruebas
+
+1. Crear un contrato nuevo con 3 disfraces → resumen del paso 4 lista los 3, se insertan las 3 filas con el mismo `numero_contrato`, toast verde.
+2. Crear contrato single → resumen y flujo idénticos al actual.
+3. Forzar duplicado (mismo disfraz dos veces) → toast warning con el mensaje real "duplicate key…".
+4. Imprimir PDF del contrato multi recién creado → confirma que todos los disfraces aparecen (ya implementado).

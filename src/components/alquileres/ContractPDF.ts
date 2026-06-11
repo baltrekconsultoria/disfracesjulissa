@@ -1106,7 +1106,7 @@ function measureOrDrawTabla(
 
     // QR
     if (r.qr) {
-      const qrSize = Math.min(colW[5] - 3, r.rowH - 3);
+      const qrSize = Math.min(colW[5] - 4, r.rowH - 4);
       const qx = cellX(5) + (colW[5] - qrSize) / 2;
       const qy = ry + (r.rowH - qrSize) / 2;
       try { doc.addImage(r.qr, "PNG", qx, qy, qrSize, qrSize, undefined, "FAST"); } catch { /* ignore */ }

@@ -447,3 +447,67 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     </Dialog>
   );
 }
+
+function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
+  const { data } = useQuery({
+    queryKey: ["alquiler-hermanos", numeroContrato],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados(estado)")
+        .eq("numero_contrato", numeroContrato);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  if (!data || data.length === 0) return null;
+
+  const pendientes = data.filter((r: any) => !r.firma_recibi && ["activo", "reservado"].includes(r.estado));
+  const firmables = pendientes.filter((r: any) => {
+    if (!r.requiere_traslado) return true;
+    const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+    return t?.estado === "recepcionado";
+  });
+  const bloqueados = pendientes.length - firmables.length;
+
+  return (
+    <div className="rounded-md border p-3 space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          Disfraces del contrato ({data.length})
+        </p>
+        <p className="text-xs text-primary font-medium">
+          Una firma cubre los {firmables.length} disfraz{firmables.length === 1 ? "" : "es"} entregables
+        </p>
+      </div>
+      <ul className="space-y-1 text-xs">
+        {data.map((r: any) => {
+          const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+          const trasladoPend = r.requiere_traslado && t?.estado !== "recepcionado";
+          const yaFirmado = !!r.firma_recibi;
+          return (
+            <li key={r.id} className="flex items-center justify-between gap-2 border-b last:border-0 pb-1 last:pb-0">
+              <span className="truncate">
+                <span className="font-mono">{r.disfraces?.sku}</span> — {r.disfraces?.nombre}
+                {r.disfraces?.talla ? ` · T ${r.disfraces.talla}` : ""}
+              </span>
+              {yaFirmado ? (
+                <span className="text-success text-[10px] uppercase">Entregado</span>
+              ) : trasladoPend ? (
+                <span className="text-warning text-[10px] uppercase">En traslado</span>
+              ) : (
+                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {bloqueados > 0 && (
+        <p className="text-[11px] text-warning">
+          {bloqueados} disfraz(es) quedarán pendientes hasta que se recepcione su traslado.
+        </p>
+      )}
+    </div>
+  );
+}

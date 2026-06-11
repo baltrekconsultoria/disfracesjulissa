@@ -1054,15 +1054,19 @@ function measureOrDrawTabla(
       setFill(doc, [245, 247, 251]);
       doc.rect(M, ry, totalW, r.rowH, "F");
     }
-    // Separadores verticales
+    // Separadores verticales (insets para no cruzar la curva de la caja)
     setStroke(doc, LIGHT_BORDER);
     doc.setLineWidth(0.2);
+    const isFirst = i === 0;
+    const isLast = i === rows.length - 1;
+    const topInset = isFirst ? R * 0.5 : 0;
+    const botInset = isLast ? R * 0.5 : 0;
     for (let k = 1; k < colW.length; k++) {
       const sx = cellX(k);
-      doc.line(sx, ry, sx, ry + r.rowH);
+      doc.line(sx, ry + topInset, sx, ry + r.rowH - botInset);
     }
-    // Separador horizontal
-    if (i < rows.length - 1) doc.line(M, ry + r.rowH, M + totalW, ry + r.rowH);
+    // Separador horizontal interno (inset lateral para no tocar la curva)
+    if (i < rows.length - 1) doc.line(M + 0.3, ry + r.rowH, M + totalW - 0.3, ry + r.rowH);
 
     setText(doc, TEXT);
     doc.setFontSize(cfg.font);

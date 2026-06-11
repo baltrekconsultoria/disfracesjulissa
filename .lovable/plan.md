@@ -1,49 +1,52 @@
-## Problema
+## Problemas en el contrato multi-disfraz
 
-En el PDF multi-disfraz del contrato (ver imagen del N° 000244), la tabla se ve "desordenada" porque:
+1. **Header**: el número se está pasando como `"000246 · 2 DISFRACES"` y se dibuja en rojo a 15pt en la columna central. Al ser tan ancho, se monta encima del bloque `R.U.C. 20451717368` de la derecha y se ve tachado.
+2. **Tabla**: en la fila 2 el QR sale del marco a la derecha. El cálculo `qrSize = min(colW[5]-2, rowH-2)` deja apenas 1mm de margen y, con el borde redondeado de la caja, queda visualmente fuera. Además solo hay que asegurar que escala bien para N filas.
 
-1. **Alineación vertical inconsistente entre columnas.** Dentro de una misma fila, `#` y `TALLA` se dibujan centrados verticalmente, pero `SKU`, `DISFRAZ` y `PIEZAS` se dibujan pegados al borde superior. Cuando el nombre ocupa 2 líneas (ej. "PRUEBAS PRUEBAS PRUEBAS 2026"), el SKU y las piezas quedan arriba mientras el `#` y la `TALLA` quedan al medio → visualmente las líneas no "se alinean".
-2. **Duplicación de talla en el nombre.** El campo "DISFRAZ / PERSONAJE" muestra `PRUEBAS PRUEBAS 01 (Talla 12)` aunque ya existe la columna `TALLA`. Eso fuerza wraps innecesarios y agrava el desorden.
-3. **Padding vertical mínimo (`padY = 1.8`)** hace que las filas con texto multilinea se vean apretadas contra los bordes superior/inferior.
+## Cambios (solo presentación)
 
-## Cambios (solo presentación, no toca lógica ni datos)
+Archivo único: `src/components/alquileres/ContractPDF.ts`.
 
-Archivo único: `src/components/alquileres/ContractPDF.ts`, función `measureOrDrawTabla` (~líneas 947-1079) y armado de `items` (~línea 1115).
+### 1. `drawHeader` — soportar subtítulo separado
+Agregar parámetro opcional `subtitle?: string` a la firma de `drawHeader` (línea 75). Tras dibujar el número del contrato (`numero` en rojo 15pt en `centerX+7, 24.5`), si viene `subtitle`:
 
-### 1. Centrar verticalmente los bloques de texto multilinea
-Calcular el `startY` de cada bloque (SKU, NOMBRE, PIEZAS) según el número real de líneas que ocupa, de forma que queden centrados dentro de `rowH` — igual que ya hacen `#` y `TALLA`. Fórmula:
+- Dibujarlo en navy 8pt **bold**, en una segunda línea bajo el número, por ejemplo `doc.text(subtitle, centerX, 30, { align: "center" })`.
+- Limitar su ancho con `splitTextToSize` al bloque central disponible (`maxCenterX − minCenterX`) y, si fuera multilinea, tomar solo la primera línea con elipsis.
+- Como queda dentro de la columna central (no toca W−M ni el rango de la RUC), no se superpone con la derecha.
 
-```
-const blockH = lines.length * lineH;
-const startY = ry + (rowH - blockH) / 2 + lineH - 0.6;
-```
-
-Aplicar a las tres columnas. Resultado: en una fila con texto de 2 líneas, las 2 líneas quedan centradas verticalmente, alineadas con el `#` y la `TALLA`.
-
-### 2. Quitar el sufijo " (Talla X)" del nombre cuando se construye `items`
-En la construcción de `items` (~línea 1115), usar el `nombre` original del disfraz sin el sufijo de talla, ya que esa información ya tiene su propia columna. Algo como:
+### 2. `generarContratoPDFFromAlquileres` — pasar subtítulo separado
+En la línea 1120 cambiar:
 
 ```ts
-nombre: b.nombre_disfraz.replace(/\s*\(Talla\s+[^)]+\)\s*$/i, ""),
+drawHeader(doc, "CONTRATO", `${numero} · ${N} DISFRACES`, logo, whatsapp);
 ```
 
-Esto evita que nombres como "PRUEBAS PRUEBAS 01" hagan wrap a 2 líneas innecesariamente.
+por:
 
-### 3. Más respiro vertical
-- `padY`: `1.8 → 2.4`
-- `minRowH`: `14 → 15` (mantiene espacio cómodo para el QR y evita filas pegadas).
+```ts
+drawHeader(doc, "CONTRATO", numero, logo, whatsapp, `${N} DISFRACES`);
+```
 
-Sin cambiar tamaños de fuente ni columnas — el algoritmo de auto-ajuste (`configs`) sigue eligiendo el tamaño que entre en una página.
+El singular/plural ya funciona porque solo se invoca cuando `N ≥ 2` (con `N === 1` se delega a `generarContratoPDFFromAlquiler` que no recibe subtítulo). Soporta N arbitrario.
+
+### 3. QR dentro del marco
+En `measureOrDrawTabla` (línea ~1080):
+
+- `qrSize = Math.min(colW[5] - 3, r.rowH - 3)` (antes `- 2`) → más aire visual a ambos lados.
+- Centrado se mantiene con `qx = cellX(5) + (colW[5] - qrSize) / 2` y `qy = ry + (r.rowH - qrSize) / 2`.
+
+Esto garantiza que para N filas el QR siempre quede holgado dentro del borde derecho de la caja.
+
+### 4. Llamadas existentes a `drawHeader`
+La otra invocación (línea 804, contrato single) no pasa `subtitle`, así que el parámetro nuevo es opcional y no requiere cambios ahí — el contrato de un solo disfraz queda idéntico.
 
 ## Fuera de alcance
 
-- No se modifica el header, datos del cliente, montos, garantía, fechas, condiciones, firmas, ni el flujo de un solo disfraz.
-- No se cambian las columnas, ni sus anchos, ni la paleta.
-- No se tocan datos, hooks ni migraciones.
+No se cambia layout del resto del header (logo, contactos, RUC, líneas), ni el formato de columnas de la tabla, ni el flujo single, ni datos ni hooks.
 
 ## Pruebas
 
-1. Generar el contrato 000244 (2 disfraces, uno con nombre largo) y verificar que SKU, nombre y piezas queden centrados verticalmente y alineados con `#` y `TALLA`.
-2. Generar un contrato con 5+ disfraces para confirmar que el auto-ajuste sigue cabiendo en una sola hoja.
-3. Generar un contrato single → debe quedar idéntico al actual (la función `generarContratoPDFFromAlquiler` no se modifica).
-4. Confirmar que el QR sigue centrado y visible en cada fila.
+1. Regenerar contrato 000246 (2 disfraces) → "CONTRATO" centrado, `000246` en rojo grande, debajo "2 DISFRACES" pequeño y centrado; `R.U.C. 20451717368` intacto a la derecha.
+2. Generar contrato con 5+ disfraces → subtítulo dice "5 DISFRACES", no se solapa con RUC.
+3. Verificar que cada fila tiene su QR dentro del marco, con margen visible a la derecha del cuadro.
+4. Contrato single → header idéntico al actual (sin subtítulo).

@@ -149,6 +149,16 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   doc.setFontSize(15);
   doc.text(numero, centerX + 7, 24.5);
 
+  // Optional subtitle (e.g. "N DISFRACES") below the number, kept inside the center column
+  if (subtitle) {
+    const maxSubW = Math.max(20, (maxCenterX - minCenterX) + titleWidth - 4);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    setText(doc, NAVY);
+    const lines = doc.splitTextToSize(subtitle, maxSubW) as string[];
+    doc.text(lines[0], centerX, 30.5, { align: "center" });
+  }
+
   // Right column: services + RUC
   setText(doc, RED);
   doc.setFont("helvetica", "bold");

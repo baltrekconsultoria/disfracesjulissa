@@ -1048,13 +1048,23 @@ function measureOrDrawTabla(
     doc.setFont("helvetica", "bold");
     doc.text(String(r.idx + 1), cellX(0) + colW[0] / 2, ry + r.rowH / 2 + lineH / 3, { align: "center" });
 
+    // helper: centra verticalmente un bloque de N líneas dentro de la fila
+    const blockStartY = (n: number) =>
+      ry + (r.rowH - n * lineH) / 2 + lineH - 0.6;
+
     // SKU (bold)
     doc.setFont("helvetica", "bold");
-    r.skuLines.forEach((ln, j) => doc.text(ln, cellX(1) + padX, ry + padY + lineH * (j + 1) - 0.4));
+    {
+      const sy = blockStartY(r.skuLines.length);
+      r.skuLines.forEach((ln, j) => doc.text(ln, cellX(1) + padX, sy + lineH * j));
+    }
 
     // NOMBRE
     doc.setFont("helvetica", "normal");
-    r.nombreLines.forEach((ln, j) => doc.text(ln, cellX(2) + padX, ry + padY + lineH * (j + 1) - 0.4));
+    {
+      const sy = blockStartY(r.nombreLines.length);
+      r.nombreLines.forEach((ln, j) => doc.text(ln, cellX(2) + padX, sy + lineH * j));
+    }
 
     // TALLA
     doc.setFont("helvetica", "bold");
@@ -1062,7 +1072,10 @@ function measureOrDrawTabla(
 
     // PIEZAS
     doc.setFont("helvetica", "normal");
-    r.piezasLines.forEach((ln, j) => doc.text(ln, cellX(4) + padX, ry + padY + lineH * (j + 1) - 0.4));
+    {
+      const sy = blockStartY(r.piezasLines.length);
+      r.piezasLines.forEach((ln, j) => doc.text(ln, cellX(4) + padX, sy + lineH * j));
+    }
 
     // QR
     if (r.qr) {

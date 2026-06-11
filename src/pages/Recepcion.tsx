@@ -348,31 +348,85 @@ export default function Recepcion() {
                   </div>
                 )}
 
-                {resultados && resultados.activos.length > 0 && searchSKU && (
-                  <div className="border rounded-md mt-2 max-h-48 overflow-y-auto divide-y">
-                    {resultados.activos.map((r: any) => (
-                      <button
-                        key={r.id}
-                        className="w-full text-left px-4 py-3 hover:bg-muted transition-colors"
-                        onClick={() => handleSelectAlquiler(r)}
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <p className="font-medium text-sm">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
-                            <p className="text-xs text-muted-foreground">Cliente: {r.clientes?.nombre} {r.clientes?.dni ? `(${r.clientes.dni})` : ""}</p>
+                {resultados && resultados.activos.length > 0 && searchSKU && (() => {
+                  const esDni = /^\d{6,}$/.test(searchSKU.trim());
+                  if (esDni) {
+                    // Agrupar por cliente cuando se busca por DNI
+                    const grupos = new Map<string, { cliente: any; items: any[] }>();
+                    resultados.activos.forEach((r: any) => {
+                      const key = r.cliente_id || "sin-cliente";
+                      if (!grupos.has(key)) grupos.set(key, { cliente: r.clientes, items: [] });
+                      grupos.get(key)!.items.push(r);
+                    });
+                    return (
+                      <div className="space-y-3 mt-2">
+                        {Array.from(grupos.values()).map((g, idx) => (
+                          <div key={idx} className="border rounded-lg overflow-hidden">
+                            <div className="bg-primary/5 border-b px-4 py-2 flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <User className="h-4 w-4 text-primary" />
+                                <div>
+                                  <p className="font-semibold text-sm">{g.cliente?.nombre || "Cliente"}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {g.cliente?.dni && `DNI ${g.cliente.dni}`}
+                                    {g.cliente?.telefono && ` · Tel ${g.cliente.telefono}`}
+                                  </p>
+                                </div>
+                              </div>
+                              <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
+                                {g.items.length} pendiente{g.items.length === 1 ? "" : "s"}
+                              </Badge>
+                            </div>
+                            <div className="divide-y">
+                              {g.items.map((r: any) => (
+                                <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40 transition-colors">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-medium text-sm truncate">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {r.disfraz?.talla && `Talla ${r.disfraz.talla} · `}
+                                      Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
+                                      {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
+                                    </p>
+                                  </div>
+                                  <Button size="sm" onClick={() => handleSelectAlquiler(r)}>
+                                    <PackageCheck className="h-3.5 w-3.5 mr-1" />
+                                    Recibir
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                          <Badge variant="outline" className={ESTADO_COLORS[r.estado]}>
-                            {ALQUILER_ESTADOS.find((e) => e.value === r.estado)?.label}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                          {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                        ))}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="border rounded-md mt-2 max-h-48 overflow-y-auto divide-y">
+                      {resultados.activos.map((r: any) => (
+                        <button
+                          key={r.id}
+                          className="w-full text-left px-4 py-3 hover:bg-muted transition-colors"
+                          onClick={() => handleSelectAlquiler(r)}
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="font-medium text-sm">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
+                              <p className="text-xs text-muted-foreground">Cliente: {r.clientes?.nombre} {r.clientes?.dni ? `(${r.clientes.dni})` : ""}</p>
+                            </div>
+                            <Badge variant="outline" className={ESTADO_COLORS[r.estado]}>
+                              {ALQUILER_ESTADOS.find((e) => e.value === r.estado)?.label}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
+                            {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+
 
                 {resultados && resultados.activos.length === 0 && resultados.inactivos.length > 0 && searchSKU.length >= 2 && (
                   <div className="border border-info/30 bg-info/5 rounded-lg mt-2 p-3 space-y-3">

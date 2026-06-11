@@ -72,7 +72,7 @@ function setStroke(doc: jsPDF, c: [number, number, number]) { doc.setDrawColor(c
 function setText(doc: jsPDF, c: [number, number, number]) { doc.setTextColor(c[0], c[1], c[2]); }
 
 // ============ Header (cinta superior) ============
-function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, whatsapp?: string) {
+function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, whatsapp?: string, subtitle?: string) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const leftTextX = M + 30;
@@ -148,6 +148,16 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   setText(doc, RED);
   doc.setFontSize(15);
   doc.text(numero, centerX + 7, 24.5);
+
+  // Optional subtitle (e.g. "N DISFRACES") below the number, kept inside the center column
+  if (subtitle) {
+    const maxSubW = Math.max(20, (maxCenterX - minCenterX) + titleWidth - 4);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    setText(doc, NAVY);
+    const lines = doc.splitTextToSize(subtitle, maxSubW) as string[];
+    doc.text(lines[0], centerX, 30.5, { align: "center" });
+  }
 
   // Right column: services + RUC
   setText(doc, RED);
@@ -1079,7 +1089,7 @@ function measureOrDrawTabla(
 
     // QR
     if (r.qr) {
-      const qrSize = Math.min(colW[5] - 2, r.rowH - 2);
+      const qrSize = Math.min(colW[5] - 3, r.rowH - 3);
       const qx = cellX(5) + (colW[5] - qrSize) / 2;
       const qy = ry + (r.rowH - qrSize) / 2;
       try { doc.addImage(r.qr, "PNG", qx, qy, qrSize, qrSize, undefined, "FAST"); } catch { /* ignore */ }
@@ -1117,7 +1127,7 @@ export function generarContratoPDFFromAlquileres(
     const numero = bases[0].numero_contrato;
     const N = bases.length;
 
-    drawHeader(doc, "CONTRATO", `${numero} · ${N} DISFRACES`, logo, whatsapp);
+    drawHeader(doc, "CONTRATO", numero, logo, whatsapp, `${N} DISFRACES`);
 
     const c0 = bases[0];
     let y = 42;

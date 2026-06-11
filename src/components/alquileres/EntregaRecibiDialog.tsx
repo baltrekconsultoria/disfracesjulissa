@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import { useFirmarRecibi, type Alquiler, GARANTIA_TIPOS, type GarantiaTipo } from "@/hooks/useAlquileres";
 import { generarContratoPDFByNumero } from "./ContractPDF";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Props {
   alquiler: Alquiler | null;
@@ -136,10 +138,9 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
   const handleSubmit = async () => {
     if (!alquiler) return;
-    if (trasladoBloquea) {
-      toast.error("El disfraz aún no ha sido recepcionado en el almacén de entrega");
-      return;
-    }
+    // Nota: si el alquiler abierto está bloqueado por traslado pero hay hermanos firmables,
+    // la mutación grupal igual firmará los entregables y avisará por los bloqueados.
+
     if (padRef.current?.isEmpty()) {
       toast.error("Falta la firma RECIBÍ");
       return;
@@ -245,8 +246,10 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <div className="rounded-md border p-3 bg-muted/30 space-y-1">
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
-            <p className="text-xs"><span className="font-mono">{alquiler.disfraces?.sku}</span> — {alquiler.disfraces?.nombre}</p>
           </div>
+
+          <ContractSiblings numeroContrato={alquiler.numero_contrato} />
+
 
           {trasladoBloquea && (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-warning text-xs flex items-start gap-2">
@@ -434,12 +437,76 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={firmar.isPending || trasladoBloquea || firmaEmpty}>
+          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
             <FileSignature className="h-4 w-4 mr-2" />
             {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
+  const { data } = useQuery({
+    queryKey: ["alquiler-hermanos", numeroContrato],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados(estado)")
+        .eq("numero_contrato", numeroContrato);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  if (!data || data.length === 0) return null;
+
+  const pendientes = data.filter((r: any) => !r.firma_recibi && ["activo", "reservado"].includes(r.estado));
+  const firmables = pendientes.filter((r: any) => {
+    if (!r.requiere_traslado) return true;
+    const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+    return t?.estado === "recepcionado";
+  });
+  const bloqueados = pendientes.length - firmables.length;
+
+  return (
+    <div className="rounded-md border p-3 space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          Disfraces del contrato ({data.length})
+        </p>
+        <p className="text-xs text-primary font-medium">
+          Una firma cubre los {firmables.length} disfraz{firmables.length === 1 ? "" : "es"} entregables
+        </p>
+      </div>
+      <ul className="space-y-1 text-xs">
+        {data.map((r: any) => {
+          const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+          const trasladoPend = r.requiere_traslado && t?.estado !== "recepcionado";
+          const yaFirmado = !!r.firma_recibi;
+          return (
+            <li key={r.id} className="flex items-center justify-between gap-2 border-b last:border-0 pb-1 last:pb-0">
+              <span className="truncate">
+                <span className="font-mono">{r.disfraces?.sku}</span> — {r.disfraces?.nombre}
+                {r.disfraces?.talla ? ` · T ${r.disfraces.talla}` : ""}
+              </span>
+              {yaFirmado ? (
+                <span className="text-success text-[10px] uppercase">Entregado</span>
+              ) : trasladoPend ? (
+                <span className="text-warning text-[10px] uppercase">En traslado</span>
+              ) : (
+                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {bloqueados > 0 && (
+        <p className="text-[11px] text-warning">
+          {bloqueados} disfraz(es) quedarán pendientes hasta que se recepcione su traslado.
+        </p>
+      )}
+    </div>
   );
 }

@@ -453,7 +453,7 @@ function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("alquileres")
-        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados(estado)")
+        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados!traslados_alquiler_id_fkey(estado)")
         .eq("numero_contrato", numeroContrato);
       if (error) throw error;
       return data ?? [];

@@ -433,6 +433,16 @@ export function useDevolucionAlquiler() {
       cobroAdicional?: number | null;
       prioridad?: OrdenPrioridad;
     }) => {
+      // Idempotencia: si el alquiler ya está cerrado, no re-procesar
+      const { data: actual } = await supabase
+        .from("alquileres")
+        .select("estado")
+        .eq("id", id)
+        .maybeSingle();
+      if (actual && ["devuelto", "observado", "perdido"].includes((actual as any).estado)) {
+        return { skipped: true } as any;
+      }
+
       // Determine if there are damages
       const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;
       const estadoAlquiler = hayDanos ? "observado" : "devuelto";
@@ -480,27 +490,41 @@ export function useDevolucionAlquiler() {
         motivo: `Devolución alquiler #${id.slice(0, 8)}${hayDanos ? " (con daños)" : ""}${comentarios ? ` — ${comentarios}` : ""}`,
       } as any);
 
-      // Auto-create lavanderia order
-      await supabase.from("ordenes_lavanderia").insert({
-        disfraz_id: disfrazId,
-        estado: "pendiente",
-        prioridad: prioridad || (hayDanos ? "alta" : "media"),
-        comentarios_recepcion: notasFinales || null,
-      } as any);
+      // Auto-create lavanderia order — solo si no existe una abierta para este disfraz
+      const { data: lavExistente } = await supabase
+        .from("ordenes_lavanderia")
+        .select("id")
+        .eq("disfraz_id", disfrazId)
+        .in("estado", ["pendiente", "en_proceso"])
+        .limit(1);
 
-      // Generate lavanderia movement
-      await supabase.from("movimientos").insert({
-        disfraz_id: disfrazId,
-        tipo: "envio_lavanderia",
-        motivo: `Auto desde devolución alquiler #${id.slice(0, 8)}`,
-      } as any);
+      if (!lavExistente || lavExistente.length === 0) {
+        await supabase.from("ordenes_lavanderia").insert({
+          disfraz_id: disfrazId,
+          estado: "pendiente",
+          prioridad: prioridad || (hayDanos ? "alta" : "media"),
+          comentarios_recepcion: notasFinales || null,
+        } as any);
+
+        await supabase.from("movimientos").insert({
+          disfraz_id: disfrazId,
+          tipo: "envio_lavanderia",
+          motivo: `Auto desde devolución alquiler #${id.slice(0, 8)}`,
+        } as any);
+      }
     },
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["alquiler-activo-busqueda"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       qc.invalidateQueries({ queryKey: ["piezas"] });
-      toast.success("Devolución registrada");
+      qc.invalidateQueries({ queryKey: ["lavanderia"] });
+      if (res?.skipped) {
+        toast.info("Este alquiler ya estaba recibido");
+      } else {
+        toast.success("Devolución registrada");
+      }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

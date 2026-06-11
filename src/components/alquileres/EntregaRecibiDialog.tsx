@@ -9,7 +9,7 @@ import { FileSignature, Truck, AlertTriangle, Eraser } from "lucide-react";
 import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import { useFirmarRecibi, type Alquiler, GARANTIA_TIPOS, type GarantiaTipo } from "@/hooks/useAlquileres";
-import { generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFByNumero } from "./ContractPDF";
 
 interface Props {
   alquiler: Alquiler | null;
@@ -222,8 +222,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       garantia: Number(garantiaMonto) || null,
     });
 
-    // Re-print contract with both signatures
-    generarContratoPDFFromAlquiler(updated);
+    // Re-print contract with both signatures (incluye todos los disfraces del contrato)
+    generarContratoPDFByNumero(updated.numero_contrato);
     handleClose();
   };
 

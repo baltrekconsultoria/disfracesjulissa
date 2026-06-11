@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
-import { generarContratoPDFFromAlquiler } from "./ContractPDF";
+import { generarContratoPDFByNumero } from "./ContractPDF";
 import { format } from "date-fns";
 
 interface Props {
@@ -52,7 +52,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
 
   const handleReimprimir = () => {
     if (!alquiler) return;
-    generarContratoPDFFromAlquiler(alquiler as any);
+    generarContratoPDFByNumero(alquiler.numero_contrato);
   };
 
   const estadoColor: Record<string, string> = {

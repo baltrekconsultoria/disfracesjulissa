@@ -138,10 +138,9 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
   const handleSubmit = async () => {
     if (!alquiler) return;
-    if (trasladoBloquea) {
-      toast.error("El disfraz aún no ha sido recepcionado en el almacén de entrega");
-      return;
-    }
+    // Nota: si el alquiler abierto está bloqueado por traslado pero hay hermanos firmables,
+    // la mutación grupal igual firmará los entregables y avisará por los bloqueados.
+
     if (padRef.current?.isEmpty()) {
       toast.error("Falta la firma RECIBÍ");
       return;

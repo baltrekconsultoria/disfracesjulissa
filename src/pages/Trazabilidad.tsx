@@ -2,6 +2,7 @@ import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useTrazabilidad, useResumenDisfraz, useBuscarDisfrazPorSku } from "@/hooks/useTrazabilidad";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";

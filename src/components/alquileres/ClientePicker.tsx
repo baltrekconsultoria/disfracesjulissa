@@ -1,13 +1,24 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useClientes, useCreateCliente, type Cliente } from "@/hooks/useClientes";
-import { Search, UserPlus, User } from "lucide-react";
+import {
+  useClientes,
+  useCreateCliente,
+  useClienteByDni,
+  useClientesByTelefono,
+  useClientesByNombre,
+  type Cliente,
+} from "@/hooks/useClientes";
+import { useDebounce } from "@/hooks/useDebounce";
+import { Search, UserPlus, User, AlertTriangle, Info, Check } from "lucide-react";
+import { toast } from "sonner";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;
 }
+
+type DuplicateHit = Pick<Cliente, "id" | "nombre" | "dni" | "telefono" | "direccion">;
 
 export default function ClientePicker({ onSelect }: Props) {
   const [search, setSearch] = useState("");
@@ -21,16 +32,64 @@ export default function ClientePicker({ onSelect }: Props) {
     telefono: "",
     direccion: "",
   });
+  const [forzarDuplicado, setForzarDuplicado] = useState(false);
+
+  // Debounced lookups
+  const dniDebounced = useDebounce(nuevo.dni.trim(), 350);
+  const telefonoDebounced = useDebounce(nuevo.telefono.trim(), 400);
+  const nombreDebounced = useDebounce(nuevo.nombre.trim(), 500);
+
+  const dniValido = /^\d{7,8}$/.test(dniDebounced);
+  const { data: dniMatch } = useClienteByDni(dniValido ? dniDebounced : "");
+  const { data: telMatches = [] } = useClientesByTelefono(
+    /^\d{7,}$/.test(telefonoDebounced) ? telefonoDebounced : ""
+  );
+  const { data: nombreMatches = [] } = useClientesByNombre(nombreDebounced);
+
+  const nombreMatchesFiltered = useMemo(
+    () =>
+      nombreMatches.filter(
+        (c) => !dniMatch || c.id !== dniMatch.id
+      ),
+    [nombreMatches, dniMatch]
+  );
+
+  const dniFormatoInvalido =
+    nuevo.dni.trim().length > 0 && !/^\d{0,8}$/.test(nuevo.dni.trim());
+
+  const dniBloquea = !!dniMatch && !forzarDuplicado;
+
+  const resetNuevo = () => {
+    setNuevo({ nombre: "", dni: "", telefono: "", direccion: "" });
+    setForzarDuplicado(false);
+  };
 
   const submitNuevo = async () => {
     if (!nuevo.nombre.trim()) return;
-    const created = await createCliente.mutateAsync({
-      nombre: nuevo.nombre.toUpperCase().trim(),
-      dni: nuevo.dni.trim() || null,
-      telefono: nuevo.telefono.trim() || null,
-      direccion: nuevo.direccion.toUpperCase().trim() || null,
-    });
-    onSelect(created as Cliente);
+    const dni = nuevo.dni.trim();
+    if (dni && !/^\d{7,8}$/.test(dni)) {
+      toast.error("El DNI debe tener 7 u 8 dígitos numéricos");
+      return;
+    }
+    if (dniBloquea) {
+      toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
+      return;
+    }
+    try {
+      const created = await createCliente.mutateAsync({
+        nombre: nuevo.nombre.toUpperCase().trim(),
+        dni: dni || null,
+        telefono: nuevo.telefono.trim() || null,
+        direccion: nuevo.direccion.toUpperCase().trim() || null,
+      });
+      onSelect(created as Cliente);
+    } catch {
+      // toast already shown by hook
+    }
+  };
+
+  const seleccionarExistente = (c: DuplicateHit) => {
+    onSelect(c as Cliente);
   };
 
   if (creating) {
@@ -40,24 +99,141 @@ export default function ClientePicker({ onSelect }: Props) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Label>Nombre completo *</Label>
-            <Input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value.toUpperCase() })} />
+            <Input
+              value={nuevo.nombre}
+              onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value.toUpperCase() })}
+            />
+            {nombreMatchesFiltered.length > 0 && nuevo.nombre.trim().length >= 4 && (
+              <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 p-2 space-y-1">
+                <p className="text-xs font-medium flex items-center gap-1 text-amber-800 dark:text-amber-300">
+                  <Info className="h-3.5 w-3.5" /> Clientes con nombre parecido — ¿es alguno de estos?
+                </p>
+                <div className="space-y-1">
+                  {nombreMatchesFiltered.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => seleccionarExistente(c)}
+                      className="w-full text-left text-xs rounded border border-amber-200 bg-background hover:bg-amber-100/50 dark:hover:bg-amber-900/40 px-2 py-1.5 flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate">
+                        <span className="font-medium">{c.nombre}</span>
+                        <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin tel."}</span>
+                      </span>
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <Label>DNI / Documento</Label>
-            <Input value={nuevo.dni} onChange={(e) => setNuevo({ ...nuevo, dni: e.target.value })} />
+            <Input
+              value={nuevo.dni}
+              inputMode="numeric"
+              maxLength={8}
+              placeholder="8 dígitos"
+              onChange={(e) => {
+                setNuevo({ ...nuevo, dni: e.target.value.replace(/\D/g, "") });
+                setForzarDuplicado(false);
+              }}
+            />
+            {dniFormatoInvalido && (
+              <p className="text-xs text-amber-600 mt-1">Solo dígitos numéricos</p>
+            )}
+            {dniMatch && (
+              <div className="mt-2 rounded-md border border-orange-400 bg-orange-50 dark:bg-orange-950/40 p-2.5 space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-orange-900 dark:text-orange-200">
+                      Ya existe un cliente con este DNI
+                    </p>
+                    <p className="text-orange-800 dark:text-orange-300 mt-0.5">
+                      <span className="font-medium">{dniMatch.nombre}</span>
+                      {dniMatch.telefono && <> · {dniMatch.telefono}</>}
+                    </p>
+                    {dniMatch.direccion && (
+                      <p className="text-orange-700/80 dark:text-orange-400/80 truncate">{dniMatch.direccion}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={() => seleccionarExistente(dniMatch)}
+                    className="h-7"
+                  >
+                    Usar este cliente
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    onClick={() => setForzarDuplicado(true)}
+                    disabled={forzarDuplicado}
+                    className="h-7"
+                  >
+                    {forzarDuplicado ? "Continuar permitido" : "Continuar de todos modos"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <Label>Teléfono</Label>
-            <Input value={nuevo.telefono} onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value })} />
+            <Input
+              value={nuevo.telefono}
+              inputMode="numeric"
+              maxLength={12}
+              onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value.replace(/\D/g, "") })}
+            />
+            {telMatches.length > 0 && (
+              <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 p-2 space-y-1">
+                <p className="text-xs font-medium flex items-center gap-1 text-amber-800 dark:text-amber-300">
+                  <Info className="h-3.5 w-3.5" /> Teléfono ya registrado
+                </p>
+                {telMatches.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => seleccionarExistente(c)}
+                    className="w-full text-left text-xs rounded border border-amber-200 bg-background hover:bg-amber-100/50 dark:hover:bg-amber-900/40 px-2 py-1 flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">
+                      <span className="font-medium">{c.nombre}</span>
+                      <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"}</span>
+                    </span>
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="sm:col-span-2">
             <Label>Dirección</Label>
-            <Input value={nuevo.direccion} onChange={(e) => setNuevo({ ...nuevo, direccion: e.target.value.toUpperCase() })} />
+            <Input
+              value={nuevo.direccion}
+              onChange={(e) => setNuevo({ ...nuevo, direccion: e.target.value.toUpperCase() })}
+            />
           </div>
         </div>
         <div className="flex gap-2 justify-end">
-          <Button variant="outline" onClick={() => setCreating(false)}>Cancelar</Button>
-          <Button onClick={submitNuevo} disabled={!nuevo.nombre.trim() || createCliente.isPending}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setCreating(false);
+              resetNuevo();
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={submitNuevo}
+            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea}
+          >
             Crear y seleccionar
           </Button>
         </div>

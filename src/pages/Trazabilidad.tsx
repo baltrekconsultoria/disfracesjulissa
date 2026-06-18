@@ -66,6 +66,23 @@ export default function Trazabilidad() {
   const { data: timeline, isLoading } = useTrazabilidad(selectedId);
   const { data: resumen } = useResumenDisfraz(selectedId);
 
+  const resolverDisfrazPorId = async (id: string) => {
+    const { data: disfraz } = await supabase
+      .from("disfraces")
+      .select("id, sku, nombre")
+      .eq("id", id)
+      .maybeSingle();
+    if (disfraz) {
+      setSelectedId(disfraz.id);
+      setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+      setSearch(disfraz.sku);
+    } else {
+      toast.error("Disfraz no encontrado.");
+      setSearch("");
+    }
+  };
+
+
   return (
     <AppLayout>
       <div className="space-y-6">

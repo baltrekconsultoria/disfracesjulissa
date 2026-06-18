@@ -517,17 +517,17 @@ export default function InventoryList() {
                         !d.activo && "opacity-60"
                       )}
                     >
-                      {/* Thumbnail (click to preview image) */}
+                      {/* Thumbnail (click to open full detail) */}
                       <TableCell className="pr-0">
                         {d.imagen_url ? (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setPreviewImage({ url: d.imagen_url!, sku: d.sku, nombre: d.nombre });
+                              setDetailDisfraz(d);
                             }}
-                            className="block h-8 w-8 rounded overflow-hidden bg-muted hover:ring-2 hover:ring-primary/40 transition-all"
-                            title="Ver imagen"
+                            className="block h-10 w-10 md:h-8 md:w-8 rounded overflow-hidden bg-muted hover:ring-2 hover:ring-primary/40 transition-all"
+                            title="Ver detalle"
                           >
                             <img
                               src={d.imagen_url}
@@ -537,9 +537,17 @@ export default function InventoryList() {
                             />
                           </button>
                         ) : (
-                          <div className="h-8 w-8 rounded bg-muted/60 flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetailDisfraz(d);
+                            }}
+                            className="h-10 w-10 md:h-8 md:w-8 rounded bg-muted/60 flex items-center justify-center hover:ring-2 hover:ring-primary/40 transition-all"
+                            title="Ver detalle"
+                          >
                             <ImageIcon className="h-3.5 w-3.5 text-muted-foreground/40" />
-                          </div>
+                          </button>
                         )}
                       </TableCell>
 

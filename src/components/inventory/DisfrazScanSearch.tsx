@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 
 type DisfrazLite = { id: string; sku: string; nombre: string; talla?: string | null };
 
@@ -71,10 +72,10 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
     setOpen(false);
   };
 
-  const handleEnter = async () => {
-    const raw = input.trim();
-    if (!raw) return;
-    const scannedId = extractDisfrazIdFromScan(raw);
+  const processRaw = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const scannedId = extractDisfrazIdFromScan(trimmed);
     if (scannedId) {
       const { data: disfraz } = await supabase
         .from("disfraces")
@@ -93,6 +94,8 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
       setOpen(true);
     }
   };
+
+  const handleEnter = () => processRaw(input);
 
   return (
     <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
@@ -145,6 +148,13 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
           </div>
         )}
       </div>
+      {!selected && (
+        <CameraScanButton
+          variant="outline"
+          size="icon"
+          onScan={(raw) => processRaw(raw)}
+        />
+      )}
       {selected && (
         <Badge variant="secondary" className="h-10 px-3 flex items-center gap-2 text-sm whitespace-nowrap">
           {selected.label}

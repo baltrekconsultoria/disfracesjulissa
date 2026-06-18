@@ -9,6 +9,7 @@ import { findAlmacenRoot } from "@/lib/almacenes";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import EstadoBadge from "@/components/inventory/EstadoBadge";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { Search, Package, MapPin, AlertTriangle, CheckCircle2, Ban } from "lucide-react";
 
 interface Props {
@@ -50,50 +51,61 @@ export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
     },
   });
 
+  const processScan = async (raw: string) => {
+    const id = extractDisfrazIdFromScan(raw);
+    if (!id) {
+      toast.error("QR no reconocido");
+      return;
+    }
+    const { data, error } = await supabase
+      .from("disfraces")
+      .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, precio_alquiler, activo")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) {
+      toast.error("Disfraz no encontrado");
+      return;
+    }
+    if (!data.activo || !ALQUILABLE.has(data.estado_alquiler)) {
+      toast.error(`Disfraz no alquilable (${data.estado_alquiler})`);
+      return;
+    }
+    const almacen = findAlmacenRoot(ubicaciones, data.ubicacion_id);
+    const requiereTraslado = almacenOperativoId !== null && almacen && almacen.id !== almacenOperativoId;
+    onSelect({
+      id: data.id,
+      sku: data.sku,
+      nombre: data.nombre,
+      talla: data.talla,
+      ubicacion_id: data.ubicacion_id,
+      almacen_id: almacen?.id ?? null,
+      almacen_nombre: almacen?.nombre ?? null,
+      requiere_traslado: !!requiereTraslado,
+      precio_alquiler: data.precio_alquiler != null ? Number(data.precio_alquiler) : null,
+    });
+  };
+
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          placeholder="Buscar por SKU, nombre o escanear QR…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value.toUpperCase())}
-          onKeyDown={async (e) => {
-            if (e.key !== "Enter" && e.key !== "Tab") return;
-            const raw = (e.target as HTMLInputElement).value;
-            const id = extractDisfrazIdFromScan(raw);
-            if (!id) return;
-            e.preventDefault();
-            const { data, error } = await supabase
-              .from("disfraces")
-              .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, precio_alquiler, activo")
-              .eq("id", id)
-              .maybeSingle();
-            if (error || !data) {
-              toast.error("Disfraz no encontrado");
-              return;
-            }
-            if (!data.activo || !ALQUILABLE.has(data.estado_alquiler)) {
-              toast.error(`Disfraz no alquilable (${data.estado_alquiler})`);
-              return;
-            }
-            const almacen = findAlmacenRoot(ubicaciones, data.ubicacion_id);
-            const requiereTraslado = almacenOperativoId !== null && almacen && almacen.id !== almacenOperativoId;
-            onSelect({
-              id: data.id,
-              sku: data.sku,
-              nombre: data.nombre,
-              talla: data.talla,
-              ubicacion_id: data.ubicacion_id,
-              almacen_id: almacen?.id ?? null,
-              almacen_nombre: almacen?.nombre ?? null,
-              requiere_traslado: !!requiereTraslado,
-              precio_alquiler: data.precio_alquiler != null ? Number(data.precio_alquiler) : null,
-            });
-          }}
-          className="pl-9"
-        />
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            placeholder="Buscar por SKU, nombre o escanear QR…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value.toUpperCase())}
+            onKeyDown={async (e) => {
+              if (e.key !== "Enter" && e.key !== "Tab") return;
+              const raw = (e.target as HTMLInputElement).value;
+              if (!extractDisfrazIdFromScan(raw)) return;
+              e.preventDefault();
+              await processScan(raw);
+            }}
+            className="pl-9"
+          />
+        </div>
+        <CameraScanButton onScan={(raw) => processScan(raw)} />
       </div>
 
       <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useTrazabilidad, useResumenDisfraz, useBuscarDisfrazPorSku } from "@/hooks/useTrazabilidad";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,23 @@ export default function Trazabilidad() {
   const { data: timeline, isLoading } = useTrazabilidad(selectedId);
   const { data: resumen } = useResumenDisfraz(selectedId);
 
+  const resolverDisfrazPorId = async (id: string) => {
+    const { data: disfraz } = await supabase
+      .from("disfraces")
+      .select("id, sku, nombre")
+      .eq("id", id)
+      .maybeSingle();
+    if (disfraz) {
+      setSelectedId(disfraz.id);
+      setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
+      setSearch(disfraz.sku);
+    } else {
+      toast.error("Disfraz no encontrado.");
+      setSearch("");
+    }
+  };
+
+
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -75,40 +93,37 @@ export default function Trazabilidad() {
 
         {/* Search */}
         <div className="max-w-md">
-          <Input
-            placeholder="Escanee QR o ingrese SKU (ej: DJ-000001)..."
-            value={search}
-            autoFocus
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setSelectedId(null);
-            }}
-            onKeyDown={async (e) => {
-              if (e.key !== "Enter" && e.key !== "Tab") return;
-              e.preventDefault();
-              const raw = (e.target as HTMLInputElement).value;
-              const scannedId = extractDisfrazIdFromScan(raw);
-              if (scannedId) {
-                const { data: disfraz } = await supabase
-                  .from("disfraces")
-                  .select("id, sku, nombre")
-                  .eq("id", scannedId)
-                  .maybeSingle();
-                if (disfraz) {
-                  setSelectedId(disfraz.id);
-                  setSelectedLabel(`${disfraz.sku} — ${disfraz.nombre}`);
-                  setSearch(disfraz.sku);
-                } else {
-                  toast.error("Disfraz no encontrado.");
-                  setSearch("");
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Escanee QR o ingrese SKU (ej: DJ-000001)..."
+              value={search}
+              autoFocus
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSelectedId(null);
+              }}
+              onKeyDown={async (e) => {
+                if (e.key !== "Enter" && e.key !== "Tab") return;
+                e.preventDefault();
+                const raw = (e.target as HTMLInputElement).value;
+                const scannedId = extractDisfrazIdFromScan(raw);
+                if (scannedId) {
+                  await resolverDisfrazPorId(scannedId);
+                } else if (results && results.length === 1) {
+                  setSelectedId(results[0].id);
+                  setSelectedLabel(`${results[0].sku} — ${results[0].nombre}`);
+                  setSearch(results[0].sku);
                 }
-              } else if (results && results.length === 1) {
-                setSelectedId(results[0].id);
-                setSelectedLabel(`${results[0].sku} — ${results[0].nombre}`);
-                setSearch(results[0].sku);
-              }
-            }}
-          />
+              }}
+            />
+            <CameraScanButton
+              onScan={async (raw) => {
+                const id = extractDisfrazIdFromScan(raw);
+                if (!id) { toast.error("QR no reconocido"); return; }
+                await resolverDisfrazPorId(id);
+              }}
+            />
+          </div>
           {results && results.length > 0 && !selectedId && (
             <div className="border rounded-md mt-1 max-h-40 overflow-y-auto bg-card">
               {results.map((d) => (

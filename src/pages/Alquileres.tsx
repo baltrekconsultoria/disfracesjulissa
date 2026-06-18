@@ -13,6 +13,7 @@ import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquilerDraft";
@@ -44,6 +45,21 @@ export default function Alquileres() {
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
   const hasDraft = !!resumen?.disfraz_id || !!resumen?.cliente_id || !!savedAt;
+
+  const procesarScanAlquileres = async (id: string) => {
+    const { data, error } = await supabase
+      .from("disfraces")
+      .select("sku, nombre")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) {
+      toast.error("Disfraz no encontrado");
+      return;
+    }
+    setSearch(data.sku);
+    setPage(0);
+    toast.success(`Filtrando por ${data.sku}`);
+  };
 
 
 
@@ -161,32 +177,30 @@ export default function Alquileres() {
             <CardTitle className="text-base">Filtros</CardTitle>
           </CardHeader>
           <CardContent className="flex gap-3 flex-wrap">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={async (e) => {
-                  if (e.key !== "Enter" && e.key !== "Tab") return;
-                  const raw = (e.target as HTMLInputElement).value;
+            <div className="flex items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative flex-1">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key !== "Enter" && e.key !== "Tab") return;
+                    const raw = (e.target as HTMLInputElement).value;
+                    const id = extractDisfrazIdFromScan(raw);
+                    if (!id) return;
+                    e.preventDefault();
+                    await procesarScanAlquileres(id);
+                  }}
+                  placeholder="N° contrato, SKU, cliente, DNI o escanear QR…"
+                  className="pl-8"
+                />
+              </div>
+              <CameraScanButton
+                onScan={async (raw) => {
                   const id = extractDisfrazIdFromScan(raw);
-                  if (!id) return;
-                  e.preventDefault();
-                  const { data, error } = await supabase
-                    .from("disfraces")
-                    .select("sku, nombre")
-                    .eq("id", id)
-                    .maybeSingle();
-                  if (error || !data) {
-                    toast.error("Disfraz no encontrado");
-                    return;
-                  }
-                  setSearch(data.sku);
-                  setPage(0);
-                  toast.success(`Filtrando por ${data.sku}`);
+                  if (!id) { toast.error("QR no reconocido"); return; }
+                  await procesarScanAlquileres(id);
                 }}
-                placeholder="N° contrato, SKU, cliente, DNI o escanear QR…"
-                className="pl-8"
               />
             </div>
             <Select value={estado || "all"} onValueChange={(v) => { setEstado(v === "all" ? "" : (v as AlquilerEstado)); setPage(0); }}>

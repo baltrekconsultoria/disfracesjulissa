@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 
 const PAGE_SIZE = 25;
 
@@ -187,25 +188,20 @@ export default function InventoryList() {
    * Reads the raw DOM value (bypasses React state entirely).
    * Resolution order: UUID/URL → exact SKU → error feedback.
    */
-  const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter" && e.key !== "Tab") return;
-    const raw = (e.target as HTMLInputElement).value.trim();
-    if (!raw) return;
-    e.preventDefault();
+  const processScanRaw = useCallback(async (raw: string) => {
+    const value = raw.trim();
+    if (!value) return;
 
-    // Cancel any pending search debounce — this is a scan, not a search
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
-    console.debug("[QR-Inventario] Enter recibido, valor crudo:", JSON.stringify(raw));
+    console.debug("[QR-Inventario] Valor crudo:", JSON.stringify(value));
 
-    // Step 1: Try extracting UUID from QR content
-    const scannedId = extractDisfrazIdFromScan(raw);
+    const scannedId = extractDisfrazIdFromScan(value);
 
     if (scannedId) {
       console.debug("[QR-Inventario] UUID extraído:", scannedId);
       setDetailLoading(true);
       setDetailDisfraz(null);
-
       try {
         const d = await queryClient.fetchQuery({
           queryKey: ["disfraz-scan", scannedId],
@@ -220,11 +216,8 @@ export default function InventoryList() {
           },
           staleTime: 5 * 60 * 1000,
         });
-
         if (!d) {
-          toast.error("Disfraz no encontrado", {
-            description: `UUID: ${scannedId.substring(0, 8)}…`,
-          });
+          toast.error("Disfraz no encontrado", { description: `UUID: ${scannedId.substring(0, 8)}…` });
         } else {
           setDetailDisfraz(d as unknown as Disfraz);
         }
@@ -238,36 +231,28 @@ export default function InventoryList() {
       return;
     }
 
-    // Step 2: Fallback — try exact SKU lookup
-    console.debug("[QR-Inventario] No UUID, intentando SKU:", raw);
     setDetailLoading(true);
     setDetailDisfraz(null);
-
     try {
       const { data: results } = await supabase
         .from("disfraces")
         .select("*, ubicaciones(path, nombre)")
-        .eq("sku", raw.toUpperCase())
+        .eq("sku", value.toUpperCase())
         .limit(1);
-
       if (results && results.length > 0) {
         setDetailDisfraz(results[0] as unknown as Disfraz);
         toast.success(`Encontrado: ${results[0].sku}`);
       } else {
-        // Try partial match as last resort
         const { data: partial } = await supabase
           .from("disfraces")
           .select("*, ubicaciones(path, nombre)")
-          .ilike("sku", `%${raw}%`)
+          .ilike("sku", `%${value}%`)
           .limit(1);
-
         if (partial && partial.length > 0) {
           setDetailDisfraz(partial[0] as unknown as Disfraz);
           toast.success(`Encontrado: ${partial[0].sku}`);
         } else {
-          toast.error("Código no reconocido", {
-            description: `"${raw}" no corresponde a ningún disfraz`,
-          });
+          toast.error("Código no reconocido", { description: `"${value}" no corresponde a ningún disfraz` });
         }
       }
     } catch (err) {
@@ -278,6 +263,17 @@ export default function InventoryList() {
       clearAndRefocus();
     }
   }, [queryClient, clearAndRefocus]);
+
+  /**
+   * Core scan handler — triggers ONLY on Enter/Tab/NumpadEnter.
+   */
+  const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" && e.key !== "Tab") return;
+    const raw = (e.target as HTMLInputElement).value.trim();
+    if (!raw) return;
+    e.preventDefault();
+    await processScanRaw(raw);
+  }, [processScanRaw]);
 
   const search = useDebounce(searchText, 350);
 
@@ -369,6 +365,7 @@ export default function InventoryList() {
             autoFocus
           />
         </div>
+        <CameraScanButton onScan={(raw) => processScanRaw(raw)} />
 
         <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
           <SelectTrigger className="w-[140px]">

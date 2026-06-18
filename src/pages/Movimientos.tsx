@@ -14,6 +14,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { supabase } from "@/integrations/supabase/client";
 
 const TIPO_CONFIG: Record<string, { icon: React.ElementType; className: string; label: string }> = {
@@ -63,31 +64,39 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
+  const procesarScan = async (raw: string) => {
+    const disfrazId = extractDisfrazIdFromScan(raw);
+    if (!disfrazId) {
+      toast.error("QR no reconocido");
+      return;
+    }
+    try {
+      const { data: disfraz } = await supabase
+        .from("disfraces")
+        .select("id, sku, nombre")
+        .eq("id", disfrazId)
+        .maybeSingle();
+      if (disfraz) {
+        setSearchInput(disfraz.sku);
+        setPage(0);
+        toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
+      } else {
+        toast.error("No se encontró el disfraz escaneado");
+        setSearchInput("");
+      }
+    } catch {
+      toast.error("Error al buscar el disfraz");
+      setSearchInput("");
+    }
+  };
+
   const handleSearchKeyDown = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" && e.key !== "Tab") return;
     const raw = (e.target as HTMLInputElement).value.trim();
     if (!raw) return;
     e.preventDefault();
-    const disfrazId = extractDisfrazIdFromScan(raw);
-    if (disfrazId) {
-      try {
-        const { data: disfraz } = await supabase
-          .from("disfraces")
-          .select("id, sku, nombre")
-          .eq("id", disfrazId)
-          .maybeSingle();
-        if (disfraz) {
-          setSearchInput(disfraz.sku);
-          setPage(0);
-          toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
-        } else {
-          toast.error("No se encontró el disfraz escaneado");
-          setSearchInput("");
-        }
-      } catch {
-        toast.error("Error al buscar el disfraz");
-        setSearchInput("");
-      }
+    if (extractDisfrazIdFromScan(raw)) {
+      await procesarScan(raw);
     }
   };
 
@@ -124,16 +133,19 @@ export default function Movimientos() {
 
         {/* Search + Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por disfraz, SKU o escanear QR..."
-              value={searchInput}
-              onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
-              onKeyDown={handleSearchKeyDown}
-              autoFocus
-              className="pl-10"
-            />
+          <div className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por disfraz, SKU o escanear QR..."
+                value={searchInput}
+                onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+                onKeyDown={handleSearchKeyDown}
+                autoFocus
+                className="pl-10"
+              />
+            </div>
+            <CameraScanButton onScan={(raw) => procesarScan(raw)} />
           </div>
           <Select value={tipoFilter || "all"} onValueChange={(v) => { setTipoFilter(v === "all" ? "" : v as MovimientoTipo); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Todos los Tipos" /></SelectTrigger>

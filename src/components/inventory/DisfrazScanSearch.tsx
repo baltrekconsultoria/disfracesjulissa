@@ -72,10 +72,10 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
     setOpen(false);
   };
 
-  const handleEnter = async () => {
-    const raw = input.trim();
-    if (!raw) return;
-    const scannedId = extractDisfrazIdFromScan(raw);
+  const processRaw = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const scannedId = extractDisfrazIdFromScan(trimmed);
     if (scannedId) {
       const { data: disfraz } = await supabase
         .from("disfraces")
@@ -94,6 +94,8 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
       setOpen(true);
     }
   };
+
+  const handleEnter = () => processRaw(input);
 
   return (
     <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">

@@ -46,6 +46,21 @@ export default function Alquileres() {
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
   const hasDraft = !!resumen?.disfraz_id || !!resumen?.cliente_id || !!savedAt;
 
+  const procesarScanAlquileres = async (id: string) => {
+    const { data, error } = await supabase
+      .from("disfraces")
+      .select("sku, nombre")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) {
+      toast.error("Disfraz no encontrado");
+      return;
+    }
+    setSearch(data.sku);
+    setPage(0);
+    toast.success(`Filtrando por ${data.sku}`);
+  };
+
 
 
 

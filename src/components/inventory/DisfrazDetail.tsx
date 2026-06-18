@@ -266,7 +266,24 @@ export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit,
             <Button variant="outline" size="sm" onClick={() => setShowQRLabel(true)}>
               <Printer className="mr-1.5 h-3.5 w-3.5" /> Imprimir QR
             </Button>
+            {onAmpliarFoto && disfraz.imagen_url && (
+              <Button variant="outline" size="sm" onClick={() => onAmpliarFoto(disfraz)}>
+                <Maximize2 className="mr-1.5 h-3.5 w-3.5" /> Ampliar foto
+              </Button>
+            )}
           </div>
+
+          {/* FAB Editar (solo móvil) */}
+          {canWrite && disfraz.activo && (
+            <Button
+              size="icon"
+              onClick={() => onEdit(disfraz)}
+              className="md:hidden fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg z-50"
+              aria-label="Editar disfraz"
+            >
+              <Pencil className="h-5 w-5" />
+            </Button>
+          )}
 
           <div className="px-6 py-4 space-y-5">
             {/* Galería HD con upload y zoom */}

@@ -9,6 +9,7 @@ import { findAlmacenRoot } from "@/lib/almacenes";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import EstadoBadge from "@/components/inventory/EstadoBadge";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { Search, Package, MapPin, AlertTriangle, CheckCircle2, Ban } from "lucide-react";
 
 interface Props {

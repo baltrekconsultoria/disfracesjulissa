@@ -1,65 +1,40 @@
-## Objetivo
-Evitar duplicados en la tabla `clientes` al registrar uno nuevo desde el wizard de Alquileres (Paso 2). Detectar duplicados por DNI (principal) y avisar también por teléfono / nombre similar.
+# Plan: Detalle al tocar imagen + visualización móvil en Inventario
 
-## Diagnóstico actual
-- `ClientePicker` permite crear cliente sin chequear duplicados.
-- La tabla `clientes` NO tiene índices únicos sobre `dni` ni `telefono`, sólo `pkey`. Hoy ya existen filas como `00000000` (CLIENTE MOSTRADOR) y posiblemente DNIs repetidos.
-- La búsqueda existe pero el usuario suele ir directo a "Nuevo" sin buscar.
+## Cambios
 
-## Plan
+### 1. Click en la imagen → abre Detalle del disfraz
+Archivo: `src/components/inventory/InventoryList.tsx`
 
-### 1. Validación en vivo del DNI (UX principal)
-En `ClientePicker.tsx`, en el formulario "Nuevo cliente":
-- Al escribir DNI (debounce 300ms), si tiene 8 dígitos:
-  - Consultar `clientes` por `dni = X AND activo = true`.
-  - Si existe → mostrar un panel naranja debajo del campo:
-    - "Ya existe un cliente con este DNI: **NOMBRE** · teléfono"
-    - Botones: **"Usar este cliente"** (llama `onSelect`) y **"Continuar de todos modos"** (oculta el aviso).
-  - Deshabilitar el botón "Crear y seleccionar" mientras el aviso esté activo y no se haya confirmado "Continuar de todos modos".
-- Validar formato: DNI debe ser numérico de 8 dígitos (toast si no cumple al guardar; warning suave mientras escribe).
+- Cambiar el `onClick` de la miniatura (y del placeholder sin imagen) para ejecutar `setDetailDisfraz(d)` en lugar de `setPreviewImage(...)`.
+- Mantener `cursor-pointer`, `e.stopPropagation()` y actualizar `title="Ver detalle"`.
+- **Conservar el lightbox**: el estado `previewImage` y su `Dialog` permanecen; se accede desde un botón "Ampliar foto" dentro de `DisfrazDetail` (ver punto 3).
 
-### 2. Validación secundaria por teléfono y nombre
-- Al hacer blur del campo Teléfono (9 dígitos): consulta `clientes` por `telefono = X`. Si existe, banner amarillo "Posible duplicado por teléfono: NOMBRE (DNI)".
-- Al hacer blur del campo Nombre: consulta con `ilike %nombre%` limit 5. Si hay coincidencias, mostrar lista compacta "¿Es alguno de estos?" con botón "Usar".
+### 2. Mejoras responsive del listado
+Archivo: `src/components/inventory/InventoryList.tsx`
 
-### 3. Endurecer en el backend (clave para no acumular basura)
-Migración:
-- Normalizar DNIs vacíos a NULL y trim.
-- Crear **índice único parcial** sobre DNI para evitar duplicados a nivel BD:
-  ```
-  CREATE UNIQUE INDEX clientes_dni_unique
-    ON public.clientes (dni)
-    WHERE dni IS NOT NULL AND dni <> '' AND activo = true;
-  ```
-- Crear índice de búsqueda rápida (trigram) sobre `nombre` para sugerencias:
-  ```
-  CREATE INDEX clientes_nombre_trgm ON public.clientes USING gin (nombre gin_trgm_ops);
-  ```
-- (Opcional) índice único parcial sobre teléfono — sólo si confirmas que no se comparte entre familiares. Recomiendo **no** ponerlo único, sólo indexar.
+- Acciones siempre visibles en móvil/tablet, hover-only en desktop:
+  `opacity-100 md:opacity-0 md:group-hover:opacity-100`
+- Tap targets más grandes en móvil: botones de acción
+  `h-9 w-9 md:h-7 md:w-7` (íconos `h-4 w-4 md:h-3.5 md:w-3.5`).
+- Sin cambios de layout en desktop/tablet ≥ md: la tabla y el hover se mantienen idénticos.
 
-Antes de aplicar el unique: ejecutar un reporte de DNIs duplicados existentes y consolidarlos manualmente (mostrar lista al usuario para que decida cuál mantener). El plan deja la migración como paso opcional posterior si hay duplicados pendientes.
+### 3. DisfrazDetail: botón flotante "Editar" + acceso al lightbox
+Archivo: `src/components/inventory/DisfrazDetail.tsx`
 
-### 4. Manejo de error de unique en `useCreateCliente`
-Si el insert falla con código `23505` (unique violation) → toast claro: *"Ya existe un cliente activo con ese DNI. Búscalo en la lista."* y no re-lanzar como error rojo crudo.
+- Agregar dos props opcionales: `onEdit?: () => void` y `onAmpliarFoto?: () => void`.
+- **Botón flotante "Editar"** (FAB) visible solo en móvil (`md:hidden`), posicionado `fixed bottom-4 right-4` dentro del dialog, redondo, icono `Pencil`, respeta `canWrite` (se renderiza solo si `onEdit` viene definido).
+- **Botón "Ampliar foto"** sobre la imagen principal del detalle (icono `Maximize2`), llama a `onAmpliarFoto` que dispara `setPreviewImage(...)` en `InventoryList`. Visible en todos los tamaños.
+- Asegurar contenedor del Dialog con `max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto` para no romper la vista actual en tablet/desktop (revisar valores existentes; solo ajustar si rompen en 360px).
 
-### 5. Hook nuevo `useClienteByDni(dni)`
-- React Query, enabled cuando `dni.length === 8`.
-- `.from('clientes').select('id,nombre,dni,telefono,direccion').eq('dni', dni).eq('activo', true).maybeSingle()`.
-- Reutilizable también en otros módulos.
+### 4. Cableado en InventoryList
+- Al renderizar `<DisfrazDetail ... />` pasar:
+  - `onEdit={canWrite ? () => { handleEdit(detailDisfraz); setDetailDisfraz(null); } : undefined}`
+  - `onAmpliarFoto={() => setPreviewImage({ url, sku, nombre })}` (solo si hay `imagen_url`).
 
-## Archivos a tocar
-- `src/hooks/useClientes.ts` — agregar `useClienteByDni`, `useClientesByTelefono`, manejo error 23505.
-- `src/components/alquileres/ClientePicker.tsx` — banners de duplicado, debounce, lógica de "Usar este cliente".
-- Migración SQL — limpieza opcional + índice único parcial DNI + índice trigram nombre.
+## Garantía de no-regresión visual
 
-## Detalles técnicos
-- Debounce 300ms reutilizando `useDebounce`.
-- Todo texto en MAYÚSCULAS (regla del proyecto).
-- Mantener placeholder de "DNI" pero añadir hint: "8 dígitos".
-- El banner usa colores semánticos: naranja (warning) para DNI exacto, amarillo (info) para similitudes.
+- Todos los cambios responsive usan breakpoints (`md:`) → desktop y tablet ≥768px quedan idénticos al estado actual.
+- El FAB de Editar usa `md:hidden`, invisible en tablet/laptop.
+- El lightbox sigue funcionando igual; solo cambia su disparador (ahora desde el detalle, no desde la miniatura).
 
-## Verificación
-1. Crear cliente nuevo con DNI 12345678 → al escribir 8º dígito aparece banner si ya existe.
-2. Click "Usar este cliente" → selecciona y avanza el wizard.
-3. Crear con DNI inexistente → flujo normal, sin banner.
-4. Intentar forzar duplicado (con índice activo) → toast amigable, no crash.
+Con tu OK, implemento.

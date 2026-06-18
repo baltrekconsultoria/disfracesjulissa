@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 
 type DisfrazLite = { id: string; sku: string; nombre: string; talla?: string | null };
 

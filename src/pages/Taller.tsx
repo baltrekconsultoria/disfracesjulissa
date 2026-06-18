@@ -204,6 +204,21 @@ export default function Taller() {
     setDisfrazSearch("");
   };
 
+  const resolverDisfrazNuevoTaller = async (id: string) => {
+    const { data: disfraz } = await supabase
+      .from("disfraces")
+      .select("id, sku, nombre")
+      .eq("id", id)
+      .maybeSingle();
+    if (disfraz) {
+      setForm((f) => ({ ...f, disfraz_id: disfraz.id, pieza_id: "" }));
+      setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
+    } else {
+      toast.error("Disfraz no encontrado.");
+    }
+  };
+
+
   const totalPages = Math.ceil((data?.count ?? 0) / 20);
 
   return (

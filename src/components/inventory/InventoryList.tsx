@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 
 const PAGE_SIZE = 25;
 

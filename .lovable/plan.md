@@ -1,40 +1,65 @@
-## Problema
+## Objetivo
+Evitar duplicados en la tabla `clientes` al registrar uno nuevo desde el wizard de Alquileres (Paso 2). Detectar duplicados por DNI (principal) y avisar también por teléfono / nombre similar.
 
-En **Lavandería** (y **Taller**) el buscador del listado solo funciona si pegas/escaneas el SKU (`DJ-000045`). Si escribes el **nombre** del disfraz (ej. `OSO CUTE`):
+## Diagnóstico actual
+- `ClientePicker` permite crear cliente sin chequear duplicados.
+- La tabla `clientes` NO tiene índices únicos sobre `dni` ni `telefono`, sólo `pkey`. Hoy ya existen filas como `00000000` (CLIENTE MOSTRADOR) y posiblemente DNIs repetidos.
+- La búsqueda existe pero el usuario suele ir directo a "Nuevo" sin buscar.
 
-1. No se dispara nada hasta que presionas Enter (no hay búsqueda en vivo).
-2. Al presionar Enter, la consulta hace `ilike` solo sobre la columna `sku`, así que cualquier texto que no sea parte del SKU devuelve "SKU no encontrado".
+## Plan
 
-Por eso `DJ-000045` funciona y `OSO CUTE` no.
+### 1. Validación en vivo del DNI (UX principal)
+En `ClientePicker.tsx`, en el formulario "Nuevo cliente":
+- Al escribir DNI (debounce 300ms), si tiene 8 dígitos:
+  - Consultar `clientes` por `dni = X AND activo = true`.
+  - Si existe → mostrar un panel naranja debajo del campo:
+    - "Ya existe un cliente con este DNI: **NOMBRE** · teléfono"
+    - Botones: **"Usar este cliente"** (llama `onSelect`) y **"Continuar de todos modos"** (oculta el aviso).
+  - Deshabilitar el botón "Crear y seleccionar" mientras el aviso esté activo y no se haya confirmado "Continuar de todos modos".
+- Validar formato: DNI debe ser numérico de 8 dígitos (toast si no cumple al guardar; warning suave mientras escribe).
 
-## Solución propuesta
+### 2. Validación secundaria por teléfono y nombre
+- Al hacer blur del campo Teléfono (9 dígitos): consulta `clientes` por `telefono = X`. Si existe, banner amarillo "Posible duplicado por teléfono: NOMBRE (DNI)".
+- Al hacer blur del campo Nombre: consulta con `ilike %nombre%` limit 5. Si hay coincidencias, mostrar lista compacta "¿Es alguno de estos?" con botón "Usar".
 
-Convertir el campo en un **buscador con autocompletado** que acepta SKU **o** nombre, manteniendo el comportamiento de escáner QR.
+### 3. Endurecer en el backend (clave para no acumular basura)
+Migración:
+- Normalizar DNIs vacíos a NULL y trim.
+- Crear **índice único parcial** sobre DNI para evitar duplicados a nivel BD:
+  ```
+  CREATE UNIQUE INDEX clientes_dni_unique
+    ON public.clientes (dni)
+    WHERE dni IS NOT NULL AND dni <> '' AND activo = true;
+  ```
+- Crear índice de búsqueda rápida (trigram) sobre `nombre` para sugerencias:
+  ```
+  CREATE INDEX clientes_nombre_trgm ON public.clientes USING gin (nombre gin_trgm_ops);
+  ```
+- (Opcional) índice único parcial sobre teléfono — sólo si confirmas que no se comparte entre familiares. Recomiendo **no** ponerlo único, sólo indexar.
 
-### Cambios
+Antes de aplicar el unique: ejecutar un reporte de DNIs duplicados existentes y consolidarlos manualmente (mostrar lista al usuario para que decida cuál mantener). El plan deja la migración como paso opcional posterior si hay duplicados pendientes.
 
-**1. `src/pages/Lavanderia.tsx`** (líneas ~371-421)
-- Mientras el usuario escribe (≥2 caracteres, con debounce ~250ms), consultar `disfraces` con `.or("sku.ilike.%q%,nombre.ilike.%q%")` limit 8 y mostrar un popover de sugerencias debajo del input (SKU — Nombre — Talla).
-- Click en una sugerencia → fija `scanFilter` al `id` y muestra el badge actual.
-- Enter sin selección: si hay exactamente 1 resultado, lo aplica; si no, abre el popover. Mantener `extractDisfrazIdFromScan` al inicio para que un QR escaneado siga resolviéndose inmediatamente (sin abrir el popover).
-- Mantener el botón X para limpiar.
+### 4. Manejo de error de unique en `useCreateCliente`
+Si el insert falla con código `23505` (unique violation) → toast claro: *"Ya existe un cliente activo con ese DNI. Búscalo en la lista."* y no re-lanzar como error rojo crudo.
 
-**2. `src/pages/Taller.tsx`** (línea ~339-370)
-- Aplicar exactamente el mismo patrón (el código es paralelo).
+### 5. Hook nuevo `useClienteByDni(dni)`
+- React Query, enabled cuando `dni.length === 8`.
+- `.from('clientes').select('id,nombre,dni,telefono,direccion').eq('dni', dni).eq('activo', true).maybeSingle()`.
+- Reutilizable también en otros módulos.
 
-**3. Reutilización**
-- Extraer un componente `DisfrazScanSearch` en `src/components/inventory/DisfrazScanSearch.tsx` que encapsule input + escáner QR + autocompletado, y reciba `onSelect(disfraz)` y `onClear()`. Lavandería y Taller lo usan.
+## Archivos a tocar
+- `src/hooks/useClientes.ts` — agregar `useClienteByDni`, `useClientesByTelefono`, manejo error 23505.
+- `src/components/alquileres/ClientePicker.tsx` — banners de duplicado, debounce, lógica de "Usar este cliente".
+- Migración SQL — limpieza opcional + índice único parcial DNI + índice trigram nombre.
 
-### Detalles técnicos
+## Detalles técnicos
+- Debounce 300ms reutilizando `useDebounce`.
+- Todo texto en MAYÚSCULAS (regla del proyecto).
+- Mantener placeholder de "DNI" pero añadir hint: "8 dígitos".
+- El banner usa colores semánticos: naranja (warning) para DNI exacto, amarillo (info) para similitudes.
 
-- Query: `supabase.from("disfraces").select("id, sku, nombre, talla").or(\`sku.ilike.%${q}%,nombre.ilike.%${q}%\`).eq("activo", true).limit(8)`.
-- Debounce con el hook existente `useDebounce`.
-- Popover con `Command` (cmdk) ya disponible en `src/components/ui/command.tsx` para navegación con teclado.
-- El escáner HID sigue funcionando: si el texto entrante matchea `extractDisfrazIdFromScan` (UUID embebido), se resuelve directo sin abrir popover, preservando el flujo actual de 400ms cooldown.
-
-### Verificación
-
-- Escribir `OSO` muestra lista con `DJ-000045 — OSO CUTE CREMA HOMBRE` y demás coincidencias; al seleccionar, la tabla se filtra.
-- Escribir `DJ-000045` y Enter sigue filtrando como antes.
-- Escanear QR físico sigue funcionando sin abrir popover.
-- Botón X limpia filtro y devuelve listado completo.
+## Verificación
+1. Crear cliente nuevo con DNI 12345678 → al escribir 8º dígito aparece banner si ya existe.
+2. Click "Usar este cliente" → selecciona y avanza el wizard.
+3. Crear con DNI inexistente → flujo normal, sin banner.
+4. Intentar forzar duplicado (con índice activo) → toast amigable, no crash.

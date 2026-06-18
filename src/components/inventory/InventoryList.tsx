@@ -517,17 +517,17 @@ export default function InventoryList() {
                         !d.activo && "opacity-60"
                       )}
                     >
-                      {/* Thumbnail (click to preview image) */}
+                      {/* Thumbnail (click to open full detail) */}
                       <TableCell className="pr-0">
                         {d.imagen_url ? (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setPreviewImage({ url: d.imagen_url!, sku: d.sku, nombre: d.nombre });
+                              setDetailDisfraz(d);
                             }}
-                            className="block h-8 w-8 rounded overflow-hidden bg-muted hover:ring-2 hover:ring-primary/40 transition-all"
-                            title="Ver imagen"
+                            className="block h-10 w-10 md:h-8 md:w-8 rounded overflow-hidden bg-muted hover:ring-2 hover:ring-primary/40 transition-all"
+                            title="Ver detalle"
                           >
                             <img
                               src={d.imagen_url}
@@ -537,9 +537,17 @@ export default function InventoryList() {
                             />
                           </button>
                         ) : (
-                          <div className="h-8 w-8 rounded bg-muted/60 flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetailDisfraz(d);
+                            }}
+                            className="h-10 w-10 md:h-8 md:w-8 rounded bg-muted/60 flex items-center justify-center hover:ring-2 hover:ring-primary/40 transition-all"
+                            title="Ver detalle"
+                          >
                             <ImageIcon className="h-3.5 w-3.5 text-muted-foreground/40" />
-                          </div>
+                          </button>
                         )}
                       </TableCell>
 
@@ -584,16 +592,16 @@ export default function InventoryList() {
 
                       {/* Actions */}
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                           {canWrite && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
                                   variant="ghost" size="sm"
-                                  className="h-7 w-7 p-0"
+                                  className="h-9 w-9 md:h-7 md:w-7 p-0"
                                   onClick={(e) => { e.stopPropagation(); handleEdit(d); }}
                                 >
-                                  <Pencil className="h-3.5 w-3.5" />
+                                  <Pencil className="h-4 w-4 md:h-3.5 md:w-3.5" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>Editar</TooltipContent>
@@ -604,10 +612,10 @@ export default function InventoryList() {
                             <TooltipTrigger asChild>
                               <Button
                                 variant="ghost" size="sm"
-                                className="h-7 w-7 p-0"
+                                className="h-9 w-9 md:h-7 md:w-7 p-0"
                                 onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
                               >
-                                <Eye className="h-3.5 w-3.5" />
+                                <Eye className="h-4 w-4 md:h-3.5 md:w-3.5" />
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>Ver detalle</TooltipContent>
@@ -618,10 +626,10 @@ export default function InventoryList() {
                               <TooltipTrigger asChild>
                                 <Button
                                   variant="ghost" size="sm"
-                                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                                  className="h-9 w-9 md:h-7 md:w-7 p-0 text-destructive hover:text-destructive"
                                   onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>Dar de baja</TooltipContent>
@@ -674,6 +682,7 @@ export default function InventoryList() {
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}
         onReactivate={(id) => reactivate.mutate(id)}
+        onAmpliarFoto={(d) => setPreviewImage({ url: d.imagen_url!, sku: d.sku, nombre: d.nombre })}
         onNavigateSibling={async (h) => {
           setDetailLoading(true);
           const { data } = await supabase

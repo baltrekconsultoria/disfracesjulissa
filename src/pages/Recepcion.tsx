@@ -171,6 +171,39 @@ export default function Recepcion() {
     setPrioridad("media");
   };
 
+  const procesarEscaneoDisfraz = async (scannedId: string) => {
+    const { data: disfraz } = await supabase
+      .from("disfraces")
+      .select("id, sku, nombre, estado_alquiler, talla, categoria")
+      .eq("id", scannedId)
+      .maybeSingle();
+    if (!disfraz) {
+      toast.error("Disfraz no encontrado.");
+      setSearchSKU("");
+      return;
+    }
+    const { data: alquileres } = await supabase
+      .from("alquileres")
+      .select("*, clientes(nombre, dni, telefono)")
+      .eq("disfraz_id", scannedId)
+      .in("estado", ["activo", "reservado"])
+      .limit(1);
+    const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
+    let ultimoAlquiler = null;
+    if (!alquilerActivo) {
+      const { data: ultimo } = await supabase
+        .from("alquileres")
+        .select("*, clientes(nombre, dni, telefono)")
+        .eq("disfraz_id", scannedId)
+        .order("updated_at", { ascending: false })
+        .limit(1);
+      ultimoAlquiler = ultimo?.[0] || null;
+    }
+    setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
+    setSearchSKU("");
+  };
+
+
   const handleInspeccionChange = (inspeccion: PiezaInspeccion[], cobro: number | null) => {
     setPiezasInspeccion(inspeccion);
     setCobroAdicional(cobro);

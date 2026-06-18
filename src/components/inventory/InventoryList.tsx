@@ -682,6 +682,7 @@ export default function InventoryList() {
         onEdit={handleEdit}
         onDelete={(id, reason) => softDelete.mutate({ id, reason })}
         onReactivate={(id) => reactivate.mutate(id)}
+        onAmpliarFoto={(d) => setPreviewImage({ url: d.imagen_url!, sku: d.sku, nombre: d.nombre })}
         onNavigateSibling={async (h) => {
           setDetailLoading(true);
           const { data } = await supabase

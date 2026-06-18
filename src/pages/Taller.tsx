@@ -224,34 +224,33 @@ export default function Taller() {
                 <div className="space-y-4">
                   <div>
                     <Label>Disfraz</Label>
-                    <Input
-                      placeholder="Escanee QR o busque por SKU..."
-                      value={disfrazSearch}
-                      onChange={(e) => setDisfrazSearch(e.target.value)}
-                      onKeyDown={async (e) => {
-                        if (e.key !== "Enter" && e.key !== "Tab") return;
-                        e.preventDefault();
-                        const raw = (e.target as HTMLInputElement).value;
-                        const scannedId = extractDisfrazIdFromScan(raw);
-                        if (scannedId) {
-                          const { data: disfraz } = await supabase
-                            .from("disfraces")
-                            .select("id, sku, nombre")
-                            .eq("id", scannedId)
-                            .maybeSingle();
-                          if (disfraz) {
-                            setForm({ ...form, disfraz_id: disfraz.id, pieza_id: "" });
-                            setDisfrazSearch(`${disfraz.sku} - ${disfraz.nombre}`);
-                          } else {
-                            toast.error("Disfraz no encontrado.");
+                    <div className="flex items-center gap-2">
+                      <Input
+                        placeholder="Escanee QR o busque por SKU..."
+                        value={disfrazSearch}
+                        onChange={(e) => setDisfrazSearch(e.target.value)}
+                        onKeyDown={async (e) => {
+                          if (e.key !== "Enter" && e.key !== "Tab") return;
+                          e.preventDefault();
+                          const raw = (e.target as HTMLInputElement).value;
+                          const scannedId = extractDisfrazIdFromScan(raw);
+                          if (scannedId) {
+                            await resolverDisfrazNuevoTaller(scannedId);
+                          } else if (disfrazResults?.data && disfrazResults.data.length === 1) {
+                            const d = disfrazResults.data[0];
+                            setForm({ ...form, disfraz_id: d.id, pieza_id: "" });
+                            setDisfrazSearch(`${d.sku} - ${d.nombre}`);
                           }
-                        } else if (disfrazResults?.data && disfrazResults.data.length === 1) {
-                          const d = disfrazResults.data[0];
-                          setForm({ ...form, disfraz_id: d.id, pieza_id: "" });
-                          setDisfrazSearch(`${d.sku} - ${d.nombre}`);
-                        }
-                      }}
-                    />
+                        }}
+                      />
+                      <CameraScanButton
+                        onScan={async (raw) => {
+                          const id = extractDisfrazIdFromScan(raw);
+                          if (!id) { toast.error("QR no reconocido"); return; }
+                          await resolverDisfrazNuevoTaller(id);
+                        }}
+                      />
+                    </div>
                     {disfrazResults?.data && disfrazResults.data.length > 0 && disfrazSearch && (
                       <div className="border rounded-md mt-1 max-h-32 overflow-y-auto">
                         {disfrazResults.data.map((d) => (

@@ -64,31 +64,39 @@ export default function Movimientos() {
   const { data, isLoading } = useMovimientos({ page, pageSize: 20, tipo: tipoFilter, estadoAlquiler: estadoFilter, search, mesAnio });
   const monthOptions = getMonthOptions();
 
+  const procesarScan = async (raw: string) => {
+    const disfrazId = extractDisfrazIdFromScan(raw);
+    if (!disfrazId) {
+      toast.error("QR no reconocido");
+      return;
+    }
+    try {
+      const { data: disfraz } = await supabase
+        .from("disfraces")
+        .select("id, sku, nombre")
+        .eq("id", disfrazId)
+        .maybeSingle();
+      if (disfraz) {
+        setSearchInput(disfraz.sku);
+        setPage(0);
+        toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
+      } else {
+        toast.error("No se encontró el disfraz escaneado");
+        setSearchInput("");
+      }
+    } catch {
+      toast.error("Error al buscar el disfraz");
+      setSearchInput("");
+    }
+  };
+
   const handleSearchKeyDown = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" && e.key !== "Tab") return;
     const raw = (e.target as HTMLInputElement).value.trim();
     if (!raw) return;
     e.preventDefault();
-    const disfrazId = extractDisfrazIdFromScan(raw);
-    if (disfrazId) {
-      try {
-        const { data: disfraz } = await supabase
-          .from("disfraces")
-          .select("id, sku, nombre")
-          .eq("id", disfrazId)
-          .maybeSingle();
-        if (disfraz) {
-          setSearchInput(disfraz.sku);
-          setPage(0);
-          toast.success(`Filtrado por: ${disfraz.nombre} (${disfraz.sku})`);
-        } else {
-          toast.error("No se encontró el disfraz escaneado");
-          setSearchInput("");
-        }
-      } catch {
-        toast.error("Error al buscar el disfraz");
-        setSearchInput("");
-      }
+    if (extractDisfrazIdFromScan(raw)) {
+      await procesarScan(raw);
     }
   };
 

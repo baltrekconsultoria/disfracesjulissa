@@ -148,6 +148,13 @@ export default function DisfrazScanSearch({ selected, onSelect, onClear, placeho
           </div>
         )}
       </div>
+      {!selected && (
+        <CameraScanButton
+          variant="outline"
+          size="icon"
+          onScan={(raw) => processRaw(raw)}
+        />
+      )}
       {selected && (
         <Badge variant="secondary" className="h-10 px-3 flex items-center gap-2 text-sm whitespace-nowrap">
           {selected.label}

@@ -45,6 +45,60 @@ export function useClientes(search?: string) {
   });
 }
 
+export function useClienteByDni(dni: string | null | undefined) {
+  const clean = (dni ?? "").trim();
+  return useQuery({
+    queryKey: ["cliente-by-dni", clean],
+    enabled: clean.length >= 7,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clientes")
+        .select("id, nombre, dni, telefono, direccion")
+        .eq("activo", true)
+        .eq("dni", clean)
+        .limit(1);
+      if (error) throw error;
+      return (data?.[0] ?? null) as Pick<Cliente, "id" | "nombre" | "dni" | "telefono" | "direccion"> | null;
+    },
+  });
+}
+
+export function useClientesByTelefono(telefono: string | null | undefined) {
+  const clean = (telefono ?? "").trim();
+  return useQuery({
+    queryKey: ["clientes-by-telefono", clean],
+    enabled: clean.length >= 7,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clientes")
+        .select("id, nombre, dni, telefono, direccion")
+        .eq("activo", true)
+        .eq("telefono", clean)
+        .limit(5);
+      if (error) throw error;
+      return (data ?? []) as Pick<Cliente, "id" | "nombre" | "dni" | "telefono" | "direccion">[];
+    },
+  });
+}
+
+export function useClientesByNombre(nombre: string | null | undefined) {
+  const clean = (nombre ?? "").trim();
+  return useQuery({
+    queryKey: ["clientes-by-nombre", clean],
+    enabled: clean.length >= 4,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clientes")
+        .select("id, nombre, dni, telefono, direccion")
+        .eq("activo", true)
+        .ilike("nombre", `%${clean}%`)
+        .limit(5);
+      if (error) throw error;
+      return (data ?? []) as Pick<Cliente, "id" | "nombre" | "dni" | "telefono" | "direccion">[];
+    },
+  });
+}
+
 export function useCreateCliente() {
   const qc = useQueryClient();
   return useMutation({
@@ -59,9 +113,20 @@ export function useCreateCliente() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clientes"] });
+      qc.invalidateQueries({ queryKey: ["cliente-by-dni"] });
+      qc.invalidateQueries({ queryKey: ["clientes-by-telefono"] });
+      qc.invalidateQueries({ queryKey: ["clientes-by-nombre"] });
       toast.success("Cliente registrado");
     },
-    onError: (e: Error) => toast.error("Error: " + e.message),
+    onError: (e: any) => {
+      const code = e?.code ?? "";
+      const msg = String(e?.message ?? "");
+      if (code === "23505" || msg.includes("duplicate key")) {
+        toast.error("Ya existe un cliente activo con ese DNI. Búscalo en la lista.");
+      } else {
+        toast.error("Error: " + msg);
+      }
+    },
   });
 }
 

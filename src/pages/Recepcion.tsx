@@ -219,56 +219,37 @@ export default function Recepcion() {
             {!selectedAlquiler ? (
               <div>
                 <Label>Buscar por SKU, DNI del cliente o escanear QR</Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Escanee QR, ingrese SKU o DNI del cliente..."
-                    value={searchSKU}
-                    autoFocus
-                    onChange={(e) => {
-                      setSearchSKU(e.target.value);
-                      setDisfrazEscaneado(null);
-                    }}
-                    onKeyDown={async (e) => {
-                      if (e.key !== "Enter" && e.key !== "Tab") return;
-                      e.preventDefault();
-                      const raw = (e.target as HTMLInputElement).value;
-                      const scannedId = extractDisfrazIdFromScan(raw);
-                      if (scannedId) {
-                        const { data: disfraz } = await supabase
-                          .from("disfraces")
-                          .select("id, sku, nombre, estado_alquiler, talla, categoria")
-                          .eq("id", scannedId)
-                          .maybeSingle();
-                        if (!disfraz) {
-                          toast.error("Disfraz no encontrado.");
-                          setSearchSKU("");
-                          return;
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Escanee QR, ingrese SKU o DNI del cliente..."
+                      value={searchSKU}
+                      autoFocus
+                      onChange={(e) => {
+                        setSearchSKU(e.target.value);
+                        setDisfrazEscaneado(null);
+                      }}
+                      onKeyDown={async (e) => {
+                        if (e.key !== "Enter" && e.key !== "Tab") return;
+                        e.preventDefault();
+                        const raw = (e.target as HTMLInputElement).value;
+                        const scannedId = extractDisfrazIdFromScan(raw);
+                        if (scannedId) {
+                          await procesarEscaneoDisfraz(scannedId);
+                        } else if (resultados && resultados.activos.length === 1) {
+                          handleSelectAlquiler(resultados.activos[0]);
                         }
-                        const { data: alquileres } = await supabase
-                          .from("alquileres")
-                          .select("*, clientes(nombre, dni, telefono)")
-                          .eq("disfraz_id", scannedId)
-                          .in("estado", ["activo", "reservado"])
-                          .limit(1);
-                        const alquilerActivo = alquileres && alquileres.length > 0 ? { ...alquileres[0], disfraz } : null;
-                        let ultimoAlquiler = null;
-                        if (!alquilerActivo) {
-                          const { data: ultimo } = await supabase
-                            .from("alquileres")
-                            .select("*, clientes(nombre, dni, telefono)")
-                            .eq("disfraz_id", scannedId)
-                            .order("updated_at", { ascending: false })
-                            .limit(1);
-                          ultimoAlquiler = ultimo?.[0] || null;
-                        }
-                        setDisfrazEscaneado({ disfraz, alquilerActivo, ultimoAlquiler });
-                        setSearchSKU("");
-                      } else if (resultados && resultados.activos.length === 1) {
-                        handleSelectAlquiler(resultados.activos[0]);
-                      }
+                      }}
+                      className="pl-10"
+                    />
+                  </div>
+                  <CameraScanButton
+                    onScan={async (raw) => {
+                      const id = extractDisfrazIdFromScan(raw);
+                      if (!id) { toast.error("QR no reconocido"); return; }
+                      await procesarEscaneoDisfraz(id);
                     }}
-                    className="pl-10"
                   />
                 </div>
 

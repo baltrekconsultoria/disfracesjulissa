@@ -9,6 +9,7 @@ import {
 } from "@/hooks/useLavanderia";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import PrioridadBadge from "@/components/inventory/PrioridadBadge";
+import DisfrazScanSearch from "@/components/inventory/DisfrazScanSearch";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";

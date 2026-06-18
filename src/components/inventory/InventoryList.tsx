@@ -592,16 +592,16 @@ export default function InventoryList() {
 
                       {/* Actions */}
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                           {canWrite && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
                                   variant="ghost" size="sm"
-                                  className="h-7 w-7 p-0"
+                                  className="h-9 w-9 md:h-7 md:w-7 p-0"
                                   onClick={(e) => { e.stopPropagation(); handleEdit(d); }}
                                 >
-                                  <Pencil className="h-3.5 w-3.5" />
+                                  <Pencil className="h-4 w-4 md:h-3.5 md:w-3.5" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>Editar</TooltipContent>
@@ -612,10 +612,10 @@ export default function InventoryList() {
                             <TooltipTrigger asChild>
                               <Button
                                 variant="ghost" size="sm"
-                                className="h-7 w-7 p-0"
+                                className="h-9 w-9 md:h-7 md:w-7 p-0"
                                 onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
                               >
-                                <Eye className="h-3.5 w-3.5" />
+                                <Eye className="h-4 w-4 md:h-3.5 md:w-3.5" />
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>Ver detalle</TooltipContent>
@@ -626,10 +626,10 @@ export default function InventoryList() {
                               <TooltipTrigger asChild>
                                 <Button
                                   variant="ghost" size="sm"
-                                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                                  className="h-9 w-9 md:h-7 md:w-7 p-0 text-destructive hover:text-destructive"
                                   onClick={(e) => { e.stopPropagation(); setDetailDisfraz(d); }}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>Dar de baja</TooltipContent>

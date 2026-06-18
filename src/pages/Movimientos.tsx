@@ -133,16 +133,19 @@ export default function Movimientos() {
 
         {/* Search + Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por disfraz, SKU o escanear QR..."
-              value={searchInput}
-              onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
-              onKeyDown={handleSearchKeyDown}
-              autoFocus
-              className="pl-10"
-            />
+          <div className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por disfraz, SKU o escanear QR..."
+                value={searchInput}
+                onChange={(e) => { setSearchInput(e.target.value); setPage(0); }}
+                onKeyDown={handleSearchKeyDown}
+                autoFocus
+                className="pl-10"
+              />
+            </div>
+            <CameraScanButton onScan={(raw) => procesarScan(raw)} />
           </div>
           <Select value={tipoFilter || "all"} onValueChange={(v) => { setTipoFilter(v === "all" ? "" : v as MovimientoTipo); setPage(0); }}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Todos los Tipos" /></SelectTrigger>

@@ -20,7 +20,7 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useAuditInfo } from "@/hooks/useAuditInfo";
 import {
   Pencil, Trash2, RotateCcw, Printer, Building2, Layers, DoorOpen,
-  Calendar, ImageIcon, Clock, UserCircle, Eye, Layers3,
+  Calendar, ImageIcon, Clock, UserCircle, Eye, Layers3, Maximize2,
 } from "lucide-react";
 
 
@@ -33,6 +33,7 @@ interface Props {
   onDelete: (id: string, reason?: string) => void;
   onReactivate: (id: string) => void;
   onNavigateSibling?: (d: Disfraz) => void;
+  onAmpliarFoto?: (d: Disfraz) => void;
 }
 
 

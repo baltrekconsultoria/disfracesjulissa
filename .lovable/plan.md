@@ -1,33 +1,40 @@
-# Firma RECIBÍ única para contratos multi-disfraz
+## Problema
 
-## Diagnóstico
+En **Lavandería** (y **Taller**) el buscador del listado solo funciona si pegas/escaneas el SKU (`DJ-000045`). Si escribes el **nombre** del disfraz (ej. `OSO CUTE`):
 
-La firma **ACEPTADO** (al crear el contrato) ya se aplica una sola vez a todas las filas. El problema está en la firma **RECIBÍ** (entrega):
+1. No se dispara nada hasta que presionas Enter (no hay búsqueda en vivo).
+2. Al presionar Enter, la consulta hace `ilike` solo sobre la columna `sku`, así que cualquier texto que no sea parte del SKU devuelve "SKU no encontrado".
 
-- `useFirmarRecibi` actualiza **solo 1 fila** (`.eq("id", p.id)`), aunque el contrato N° 000247 tenga 3 disfraces que comparten `numero_contrato`.
-- Por eso en tu captura un disfraz quedó "Alquilado" y los otros 2 siguen "Pendiente RECIBÍ", obligando a firmar 3 veces lo mismo.
+Por eso `DJ-000045` funciona y `OSO CUTE` no.
 
-## Cambios propuestos
+## Solución propuesta
 
-### 1. `src/hooks/useAlquileres.ts` — `useFirmarRecibi` grupal
-- Antes de actualizar, buscar **todas** las filas con el mismo `numero_contrato` que aún no tengan `firma_recibi` y cuyo estado sea entregable (no devuelto/perdido).
-- Excluir las filas bloqueadas por traslado pendiente (`requiere_traslado` y traslado no `recepcionado`) — esas quedan pendientes y se avisa con un toast ("X disfraz(es) aún en traslado, firma pendiente para ellos").
-- Aplicar el mismo `update` (firma, quién recoge, garantía) a todas las filas elegibles en una sola operación (`.in("id", ids)`).
-- Insertar el movimiento de `salida` **por cada disfraz** entregado (manteniendo el chequeo anti-duplicado actual).
-- Invalida las mismas queries de hoy.
+Convertir el campo en un **buscador con autocompletado** que acepta SKU **o** nombre, manteniendo el comportamiento de escáner QR.
 
-### 2. `src/components/alquileres/EntregaRecibiDialog.tsx` — UI clara
-- En el encabezado, listar los N disfraces del contrato (SKU + nombre + talla) con nota: "La firma RECIBÍ cubre los N disfraces del contrato".
-- Marcar visualmente cuáles se entregarán ahora y cuáles quedan bloqueados por traslado.
-- Al confirmar: una sola firma → se firma todo el grupo → se imprime **un solo PDF** del contrato completo (ya lo hace `generarContratoPDFByNumero`).
-- El botón se deshabilita solo si **todos** los disfraces están bloqueados por traslado.
+### Cambios
 
-## Detalles técnicos
-- La carga de los hermanos del contrato se hace con una query ligera por `numero_contrato` (incluyendo su traslado asociado) dentro de la mutación y en el diálogo (React Query).
-- No se tocan datos existentes, ni el flujo single-disfraz (N=1 se comporta igual que hoy).
-- Sin cambios de esquema ni migraciones.
+**1. `src/pages/Lavanderia.tsx`** (líneas ~371-421)
+- Mientras el usuario escribe (≥2 caracteres, con debounce ~250ms), consultar `disfraces` con `.or("sku.ilike.%q%,nombre.ilike.%q%")` limit 8 y mostrar un popover de sugerencias debajo del input (SKU — Nombre — Talla).
+- Click en una sugerencia → fija `scanFilter` al `id` y muestra el badge actual.
+- Enter sin selección: si hay exactamente 1 resultado, lo aplica; si no, abre el popover. Mantener `extractDisfrazIdFromScan` al inicio para que un QR escaneado siga resolviéndose inmediatamente (sin abrir el popover).
+- Mantener el botón X para limpiar.
 
-## Pruebas
-1. Contrato con 3 disfraces sin traslado: firmar RECIBÍ una vez → los 3 pasan a "Alquilado", 3 movimientos de salida, 1 PDF.
-2. Contrato con 1 disfraz: comportamiento idéntico al actual.
-3. Contrato con 1 disfraz en traslado pendiente: se firman los entregables, el bloqueado queda "Pendiente RECIBÍ" con aviso.
+**2. `src/pages/Taller.tsx`** (línea ~339-370)
+- Aplicar exactamente el mismo patrón (el código es paralelo).
+
+**3. Reutilización**
+- Extraer un componente `DisfrazScanSearch` en `src/components/inventory/DisfrazScanSearch.tsx` que encapsule input + escáner QR + autocompletado, y reciba `onSelect(disfraz)` y `onClear()`. Lavandería y Taller lo usan.
+
+### Detalles técnicos
+
+- Query: `supabase.from("disfraces").select("id, sku, nombre, talla").or(\`sku.ilike.%${q}%,nombre.ilike.%${q}%\`).eq("activo", true).limit(8)`.
+- Debounce con el hook existente `useDebounce`.
+- Popover con `Command` (cmdk) ya disponible en `src/components/ui/command.tsx` para navegación con teclado.
+- El escáner HID sigue funcionando: si el texto entrante matchea `extractDisfrazIdFromScan` (UUID embebido), se resuelve directo sin abrir popover, preservando el flujo actual de 400ms cooldown.
+
+### Verificación
+
+- Escribir `OSO` muestra lista con `DJ-000045 — OSO CUTE CREMA HOMBRE` y demás coincidencias; al seleccionar, la tabla se filtra.
+- Escribir `DJ-000045` y Enter sigue filtrando como antes.
+- Escanear QR físico sigue funcionando sin abrir popover.
+- Botón X limpia filtro y devuelve listado completo.

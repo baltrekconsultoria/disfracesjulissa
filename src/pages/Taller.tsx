@@ -8,6 +8,7 @@ import {
 } from "@/hooks/useTaller";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import PrioridadBadge from "@/components/inventory/PrioridadBadge";
+import DisfrazScanSearch from "@/components/inventory/DisfrazScanSearch";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -332,65 +333,11 @@ export default function Taller() {
               {TALLER_ESTADOS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              className="pl-9 pr-9"
-              placeholder="Escanear QR o buscar SKU..."
-              value={scanInput}
-              autoFocus
-              onChange={(e) => setScanInput(e.target.value)}
-              onKeyDown={async (e) => {
-                if (e.key !== "Enter" && e.key !== "Tab") return;
-                const raw = (e.target as HTMLInputElement).value.trim();
-                if (!raw) return;
-                e.preventDefault();
-                const scannedId = extractDisfrazIdFromScan(raw);
-                if (scannedId) {
-                  const { data: disfraz } = await supabase
-                    .from("disfraces")
-                    .select("id, sku, nombre")
-                    .eq("id", scannedId)
-                    .maybeSingle();
-                  if (disfraz) {
-                    setScanFilter(disfraz.id);
-                    setScanLabel(`${disfraz.sku} — ${disfraz.nombre}`);
-                    setScanInput("");
-                    setPage(0);
-                  } else {
-                    toast.error("Disfraz no encontrado");
-                  }
-                } else {
-                  const { data: results } = await supabase
-                    .from("disfraces")
-                    .select("id, sku, nombre")
-                    .ilike("sku", `%${raw}%`)
-                    .limit(1);
-                  if (results && results.length > 0) {
-                    setScanFilter(results[0].id);
-                    setScanLabel(`${results[0].sku} — ${results[0].nombre}`);
-                    setScanInput("");
-                    setPage(0);
-                  } else {
-                    toast.error("SKU no encontrado");
-                  }
-                }
-              }}
-            />
-            {scanFilter && (
-              <button className="absolute right-2 top-1/2 -translate-y-1/2" onClick={() => { setScanFilter(""); setScanLabel(""); setScanInput(""); }}>
-                <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-              </button>
-            )}
-          </div>
-          {scanFilter && (
-            <Badge variant="secondary" className="h-10 px-3 flex items-center gap-2 text-sm">
-              {scanLabel}
-              <button onClick={() => { setScanFilter(""); setScanLabel(""); setScanInput(""); }}>
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          )}
+          <DisfrazScanSearch
+            selected={scanFilter ? { id: scanFilter, label: scanLabel } : null}
+            onSelect={(d) => { setScanFilter(d.id); setScanLabel(`${d.sku} — ${d.nombre}`); setPage(0); }}
+            onClear={() => { setScanFilter(""); setScanLabel(""); setPage(0); }}
+          />
         </div>
 
         <div className="border rounded-lg">

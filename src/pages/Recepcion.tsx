@@ -4,6 +4,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
+import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { usePiezasByDisfraz } from "@/hooks/useLavanderia";
 import PiezasChecklist from "@/components/recepcion/PiezasChecklist";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";

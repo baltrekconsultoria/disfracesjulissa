@@ -168,7 +168,7 @@ function HermanasBlock({
 }
 
 
-export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate, onNavigateSibling }: Props) {
+export default function DisfrazDetail({ open, onClose, disfraz, loading, onEdit, onDelete, onReactivate, onNavigateSibling, onAmpliarFoto }: Props) {
   const { hasPermission } = usePermissions();
   const canWrite = hasPermission("inventario", "write");
   const { data: ubicaciones } = useUbicaciones();

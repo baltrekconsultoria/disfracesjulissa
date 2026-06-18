@@ -365,6 +365,7 @@ export default function InventoryList() {
             autoFocus
           />
         </div>
+        <CameraScanButton onScan={(raw) => processScanRaw(raw)} />
 
         <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
           <SelectTrigger className="w-[140px]">

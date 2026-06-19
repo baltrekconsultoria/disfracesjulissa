@@ -65,7 +65,8 @@ export default function QRCameraScanner({ open, onClose, onDetected, title = "Es
           {
             fps: 10,
             qrbox: (vw, vh) => {
-              const size = Math.floor(Math.min(vw, vh) * 0.75);
+              const base = Math.floor(Math.min(vw || 0, vh || 0) * 0.75);
+              const size = Math.max(50, base || 250);
               return { width: size, height: size };
             },
             aspectRatio: 1.0,
@@ -109,15 +110,19 @@ export default function QRCameraScanner({ open, onClose, onDetected, title = "Es
       const sc = scannerRef.current;
       scannerRef.current = null;
       if (sc) {
-        sc.stop()
-          .then(() => sc.clear())
-          .catch(() => {
-            try {
-              sc.clear();
-            } catch {
-              /* noop */
-            }
-          });
+        try {
+          // Html5QrcodeScannerState.SCANNING === 2, PAUSED === 3
+          const state = typeof sc.getState === "function" ? sc.getState() : 0;
+          if (state === 2 || state === 3) {
+            sc.stop()
+              .then(() => { try { sc.clear(); } catch { /* noop */ } })
+              .catch(() => { try { sc.clear(); } catch { /* noop */ } });
+          } else {
+            try { sc.clear(); } catch { /* noop */ }
+          }
+        } catch {
+          try { sc.clear(); } catch { /* noop */ }
+        }
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

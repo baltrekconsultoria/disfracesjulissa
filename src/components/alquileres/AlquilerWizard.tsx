@@ -869,3 +869,55 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     </Dialog>
   );
 }
+
+function PiezasResumen({ disfrazId }: { disfrazId: string }) {
+  const { data: piezas = [], isLoading } = usePiezas(disfrazId);
+
+  if (isLoading) {
+    return (
+      <div className="mt-2 pt-2 border-t border-border/60">
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Piezas</div>
+        <div className="flex gap-1 flex-wrap">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-4 w-14 rounded bg-muted animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (piezas.length === 0) {
+    return (
+      <div className="mt-2 pt-2 border-t border-border/60">
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground italic">
+          Sin piezas registradas
+        </div>
+      </div>
+    );
+  }
+
+  const chipClass = (estado: string) => {
+    if (estado === "perdido") return "bg-destructive/10 text-destructive border-destructive/30";
+    if (estado === "dañado" || estado === "en_reparacion") return "bg-warning/10 text-warning border-warning/30";
+    return "bg-background border-border text-foreground";
+  };
+
+  return (
+    <div className="mt-2 pt-2 border-t border-border/60">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+        Piezas ({piezas.length})
+      </div>
+      <div className="flex gap-1 flex-wrap">
+        {piezas.map((p) => (
+          <span
+            key={p.id}
+            className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] ${chipClass(p.estado_pieza)}`}
+            title={p.estado_pieza !== "ok" ? p.estado_pieza : undefined}
+          >
+            {p.nombre_pieza}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

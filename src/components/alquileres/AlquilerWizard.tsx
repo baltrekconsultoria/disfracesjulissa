@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Trash2, Package } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck } from "lucide-react";
+import { usePiezas } from "@/hooks/useDisfraces";
+import { format as formatDate } from "date-fns";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
 import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
@@ -714,32 +716,105 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         )}
 
         {step === 4 && disfraz && cliente && (
-          <div className="space-y-3 text-sm">
+          <div className="space-y-4 text-sm">
             <h3 className="font-medium">Resumen del contrato</h3>
-            <div className="rounded-md border p-3 space-y-1">
-              <p><b>Cliente:</b> {cliente.nombre}</p>
-              <p><b>Garantía:</b> <span className="text-warning">PENDIENTE</span> — se registrará al firmar RECIBÍ</p>
-              {disfraces.length === 1 ? (
-                <p><b>Disfraz:</b> {disfraz.sku} — {disfraz.nombre}{disfraz.talla ? ` · T ${disfraz.talla}` : ""}</p>
-              ) : (
+
+            {/* Cliente */}
+            <div className="rounded-md border p-3 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                <User className="h-3.5 w-3.5" /> Cliente
+              </div>
+              <p className="font-medium">{cliente.nombre}</p>
+              <p className="text-xs text-muted-foreground">
+                {cliente.dni ? `DNI ${cliente.dni}` : "Sin DNI"}
+                {cliente.telefono ? ` · ${cliente.telefono}` : ""}
+              </p>
+            </div>
+
+            {/* Disfraces */}
+            <div className="rounded-md border p-3 space-y-2">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                <Package className="h-3.5 w-3.5" /> Disfraces ({disfraces.length})
+              </div>
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {disfraces.map((d, idx) => (
+                  <div key={d.id} className="rounded-md border bg-muted/30 p-2.5">
+                    <div className="flex items-start gap-2">
+                      {disfraces.length > 1 && (
+                        <span className="shrink-0 inline-flex items-center justify-center h-5 w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
+                          {idx + 1}
+                        </span>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-mono text-[11px] text-muted-foreground">{d.sku}</span>
+                          <span className="text-xs font-semibold whitespace-nowrap">
+                            S/ {Number(d.precio_alquiler ?? 0).toFixed(2)}
+                          </span>
+                        </div>
+                        <p className="font-medium leading-tight truncate">{d.nombre}</p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[11px] text-muted-foreground">
+                          {d.talla && <span>Talla {d.talla}</span>}
+                          {d.talla && d.almacen_nombre && <span>·</span>}
+                          {d.almacen_nombre && <span>{d.almacen_nombre}</span>}
+                          {d.requiere_traslado && (
+                            <Badge variant="outline" className="ml-1 h-4 px-1.5 text-[10px] border-warning text-warning">
+                              <Truck className="h-2.5 w-2.5 mr-0.5" /> Traslado
+                            </Badge>
+                          )}
+                        </div>
+                        <PiezasResumen disfrazId={d.id} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Fechas y pago */}
+            <div className="rounded-md border p-3 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                <Calendar className="h-3.5 w-3.5" /> Fechas y pago
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <p><b>Disfraces ({disfraces.length}):</b></p>
-                  <ol className="ml-4 mt-1 space-y-0.5 list-decimal text-xs">
-                    {disfraces.map((d) => (
-                      <li key={d.id} className="font-mono">
-                        {d.sku} — <span className="font-sans">{d.nombre}</span>{d.talla ? ` · T ${d.talla}` : ""}
-                      </li>
-                    ))}
-                  </ol>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Recoge</div>
+                  <div className="text-sm font-medium">
+                    {form.fecha_recoge ? formatDate(new Date(form.fecha_recoge), "dd/MM/yyyy") : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Devuelve</div>
+                  <div className="text-sm font-medium">
+                    {form.fecha_devuelve ? formatDate(new Date(form.fecha_devuelve), "dd/MM/yyyy") : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</div>
+                  <div className="text-sm font-semibold">S/ {total.toFixed(2)}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Resta</div>
+                  <div className={`text-sm font-semibold ${resta > 0 ? "text-warning" : "text-success"}`}>
+                    S/ {resta.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground pt-1 border-t">
+                <span className="flex items-center gap-1"><Wallet className="h-3 w-3" /> A cuenta: <b className="text-foreground">S/ {aCuenta.toFixed(2)}</b></span>
+                <span>·</span>
+                <span>Medio: <b className="text-foreground">{form.medio_pago || "—"}</b></span>
+                <span>·</span>
+                <span>Garantía: <b className="text-warning">PENDIENTE</b></span>
+              </div>
+              {!isFinalize && anyRequiereTraslado && (
+                <div className="flex items-start gap-2 text-xs text-warning bg-warning/10 border border-warning/30 rounded p-2">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>Traslado interno requerido para uno o más disfraces.</span>
                 </div>
               )}
-              <p><b>Recoge:</b> {form.fecha_recoge} · <b>Devuelve:</b> {form.fecha_devuelve}</p>
-              <p><b>Total:</b> S/ {total.toFixed(2)} · <b>A cuenta:</b> S/ {aCuenta.toFixed(2)} · <b>Resta:</b> S/ {resta.toFixed(2)}</p>
-              <p><b>Medio de pago:</b> {form.medio_pago || "—"}</p>
-              {!isFinalize && anyRequiereTraslado && (
-                <p className="text-warning"><b>⚠ Traslado interno</b> requerido para uno o más disfraces</p>
-              )}
             </div>
+
             <p className="text-xs text-muted-foreground">
               {isFinalize
                 ? "Al confirmar se sellará el contrato definitivo, se actualizarán los datos del cliente y se descargará el PDF para que firme."
@@ -792,5 +867,57 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         loading={firmaLoading}
       />
     </Dialog>
+  );
+}
+
+function PiezasResumen({ disfrazId }: { disfrazId: string }) {
+  const { data: piezas = [], isLoading } = usePiezas(disfrazId);
+
+  if (isLoading) {
+    return (
+      <div className="mt-2 pt-2 border-t border-border/60">
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Piezas</div>
+        <div className="flex gap-1 flex-wrap">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-4 w-14 rounded bg-muted animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (piezas.length === 0) {
+    return (
+      <div className="mt-2 pt-2 border-t border-border/60">
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground italic">
+          Sin piezas registradas
+        </div>
+      </div>
+    );
+  }
+
+  const chipClass = (estado: string) => {
+    if (estado === "perdido") return "bg-destructive/10 text-destructive border-destructive/30";
+    if (estado === "dañado" || estado === "en_reparacion") return "bg-warning/10 text-warning border-warning/30";
+    return "bg-background border-border text-foreground";
+  };
+
+  return (
+    <div className="mt-2 pt-2 border-t border-border/60">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+        Piezas ({piezas.length})
+      </div>
+      <div className="flex gap-1 flex-wrap">
+        {piezas.map((p) => (
+          <span
+            key={p.id}
+            className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] ${chipClass(p.estado_pieza)}`}
+            title={p.estado_pieza !== "ok" ? p.estado_pieza : undefined}
+          >
+            {p.nombre_pieza}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

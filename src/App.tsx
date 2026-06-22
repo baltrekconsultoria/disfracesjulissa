@@ -17,6 +17,7 @@ import Trazabilidad from "./pages/Trazabilidad";
 import Catalogos from "./pages/Catalogos";
 import Alquileres from "./pages/Alquileres";
 import Traslados from "./pages/Traslados";
+import Transferencias from "./pages/Transferencias";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 

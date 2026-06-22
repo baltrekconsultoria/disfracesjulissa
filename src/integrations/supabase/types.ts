@@ -1019,6 +1019,196 @@ export type Database = {
         }
         Relationships: []
       }
+      transferencia_comentarios: {
+        Row: {
+          comentario: string
+          created_at: string
+          id: string
+          rol: string
+          transferencia_id: string
+          user_id: string
+        }
+        Insert: {
+          comentario: string
+          created_at?: string
+          id?: string
+          rol: string
+          transferencia_id: string
+          user_id: string
+        }
+        Update: {
+          comentario?: string
+          created_at?: string
+          id?: string
+          rol?: string
+          transferencia_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transferencia_comentarios_transferencia_id_fkey"
+            columns: ["transferencia_id"]
+            isOneToOne: false
+            referencedRelation: "transferencias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transferencia_items: {
+        Row: {
+          created_at: string
+          disfraz_id: string
+          id: string
+          observacion: string | null
+          recepcionado_at: string | null
+          recepcionado_por: string | null
+          transferencia_id: string
+          ubicacion_destino_final_id: string | null
+          ubicacion_origen_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          disfraz_id: string
+          id?: string
+          observacion?: string | null
+          recepcionado_at?: string | null
+          recepcionado_por?: string | null
+          transferencia_id: string
+          ubicacion_destino_final_id?: string | null
+          ubicacion_origen_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          disfraz_id?: string
+          id?: string
+          observacion?: string | null
+          recepcionado_at?: string | null
+          recepcionado_por?: string | null
+          transferencia_id?: string
+          ubicacion_destino_final_id?: string | null
+          ubicacion_origen_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transferencia_items_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_items_transferencia_id_fkey"
+            columns: ["transferencia_id"]
+            isOneToOne: false
+            referencedRelation: "transferencias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_items_ubicacion_destino_final_id_fkey"
+            columns: ["ubicacion_destino_final_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencia_items_ubicacion_origen_id_fkey"
+            columns: ["ubicacion_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transferencias: {
+        Row: {
+          almacen_destino_id: string
+          almacen_origen_id: string
+          codigo: string
+          created_at: string
+          estado: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado: string | null
+          fecha_limite: string
+          fecha_preparado: string | null
+          fecha_recepcion: string | null
+          fecha_recibido_destino: string | null
+          fecha_solicitud: string
+          id: string
+          motivo: string | null
+          notas: string | null
+          preparado_por: string | null
+          prioridad: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por: string | null
+          recibido_en_destino_por: string | null
+          solicitado_por: string
+          total_items: number
+          trasladado_por: string | null
+          updated_at: string
+        }
+        Insert: {
+          almacen_destino_id: string
+          almacen_origen_id: string
+          codigo: string
+          created_at?: string
+          estado?: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado?: string | null
+          fecha_limite: string
+          fecha_preparado?: string | null
+          fecha_recepcion?: string | null
+          fecha_recibido_destino?: string | null
+          fecha_solicitud?: string
+          id?: string
+          motivo?: string | null
+          notas?: string | null
+          preparado_por?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por?: string | null
+          recibido_en_destino_por?: string | null
+          solicitado_por: string
+          total_items?: number
+          trasladado_por?: string | null
+          updated_at?: string
+        }
+        Update: {
+          almacen_destino_id?: string
+          almacen_origen_id?: string
+          codigo?: string
+          created_at?: string
+          estado?: Database["public"]["Enums"]["traslado_estado"]
+          fecha_inicio_traslado?: string | null
+          fecha_limite?: string
+          fecha_preparado?: string | null
+          fecha_recepcion?: string | null
+          fecha_recibido_destino?: string | null
+          fecha_solicitud?: string
+          id?: string
+          motivo?: string | null
+          notas?: string | null
+          preparado_por?: string | null
+          prioridad?: Database["public"]["Enums"]["orden_prioridad"]
+          recepcionado_por?: string | null
+          recibido_en_destino_por?: string | null
+          solicitado_por?: string
+          total_items?: number
+          trasladado_por?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transferencias_almacen_destino_id_fkey"
+            columns: ["almacen_destino_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transferencias_almacen_origen_id_fkey"
+            columns: ["almacen_origen_id"]
+            isOneToOne: false
+            referencedRelation: "ubicaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       traslado_comentarios: {
         Row: {
           comentario: string

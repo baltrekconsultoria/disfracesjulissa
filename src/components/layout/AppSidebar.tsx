@@ -1,7 +1,7 @@
 import {
   Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
   Wrench, QrCode, Building2, Users, LogOut, Activity, ListChecks,
-  FileText, ArrowLeftRight,
+  FileText, ArrowLeftRight, PackageCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -28,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: ListChecks, label: "Catálogos", href: "/catalogos", disabled: false, adminOnly: true },
   { icon: FileText, label: "Alquileres", href: "/alquileres", disabled: false, module: "alquileres" },
   { icon: ArrowLeftRight, label: "Traslados", href: "/traslados", disabled: false, module: "traslados" },
+  { icon: PackageCheck, label: "Transferencias", href: "/transferencias", disabled: false, module: "transferencias" },
   { icon: Truck, label: "Movimientos", href: "/movimientos", disabled: false, module: "movimientos" },
   { icon: ClipboardCheck, label: "Recepción", href: "/recepcion", disabled: false, module: "recepcion" },
   { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false, module: "lavanderia" },

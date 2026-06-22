@@ -7,6 +7,7 @@ export const MODULES = [
   { key: "movimientos", label: "Movimientos" },
   { key: "alquileres", label: "Alquileres" },
   { key: "traslados", label: "Traslados" },
+  { key: "transferencias", label: "Transferencias" },
   { key: "recepcion", label: "Recepción" },
   { key: "lavanderia", label: "Lavandería" },
   { key: "taller", label: "Taller" },

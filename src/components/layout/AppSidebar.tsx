@@ -1,7 +1,7 @@
 import {
   Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
   Wrench, QrCode, Building2, Users, LogOut, Activity, ListChecks,
-  FileText, ArrowLeftRight,
+  FileText, ArrowLeftRight, PackageCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";

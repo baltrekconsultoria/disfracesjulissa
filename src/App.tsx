@@ -51,6 +51,7 @@ const App = () => (
           <Route path="/catalogos" element={<ProtectedRoute><Catalogos /></ProtectedRoute>} />
           <Route path="/alquileres" element={<ProtectedRoute requiredModule="alquileres"><Alquileres /></ProtectedRoute>} />
           <Route path="/traslados" element={<ProtectedRoute requiredModule="traslados"><Traslados /></ProtectedRoute>} />
+          <Route path="/transferencias" element={<ProtectedRoute requiredModule="transferencias"><Transferencias /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

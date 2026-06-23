@@ -368,55 +368,101 @@ export default function InventoryList() {
         </div>
         <CameraScanButton onScan={(raw) => processScanRaw(raw)} />
 
-        <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
-          <SelectTrigger className="w-[140px]">
-            <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-            <SelectValue placeholder="Disfraz" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos</SelectItem>
-            {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground px-0.5">Categoría</Label>
+          <Select value={categoriaFilter || "__all__"} onValueChange={(v) => { setCategoriaFilter(v === "__all__" ? "" : v as DisfrazCategoria); setPage(0); }}>
+            <SelectTrigger className="w-[150px]">
+              <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+              <SelectValue placeholder="Disfraz" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todas</SelectItem>
+              {CATEGORIAS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select value={estadoAlquilerFilter || "__all__"} onValueChange={(v) => {
-          setEstadoAlquilerFilter(v === "__all__" ? "" : v as DisfrazEstadoAlquiler);
-          setPage(0);
-        }}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Estado" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos</SelectItem>
-            {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground px-0.5">Estado</Label>
+          <Select value={estadoAlquilerFilter || "__all__"} onValueChange={(v) => {
+            setEstadoAlquilerFilter(v === "__all__" ? "" : v as DisfrazEstadoAlquiler);
+            setPage(0);
+          }}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue placeholder="Estado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todos</SelectItem>
+              {ESTADOS_ALQUILER.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Input
-          placeholder="Talla..."
-          value={tallaInput}
-          onChange={(e) => { setTallaInput(e.target.value); setPage(0); }}
-          className="w-[100px]"
-        />
-
-        <Select value={ubicacionFilter || "__all__"} onValueChange={(v) => { setUbicacionFilter(v === "__all__" ? "" : v); setPage(0); }}>
-          <SelectTrigger className="w-[200px]">
-            <SelectValue placeholder="Ubicación" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todas</SelectItem>
-            {cuartos.map((u) => <SelectItem key={u.id} value={u.id}>{u.path}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        <div className="w-[240px]">
-          <MultiSelect
-            options={subVestOptions}
-            value={subcategoriasFilter}
-            onChange={(v) => { setSubcategoriasFilter(v); setPage(0); }}
-            placeholder="Subcategorías..."
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground px-0.5">Talla</Label>
+          <Input
+            placeholder="Ej. M, 10..."
+            value={tallaInput}
+            onChange={(e) => { setTallaInput(e.target.value); setPage(0); }}
+            className="w-[110px]"
           />
         </div>
+
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground px-0.5">Ubicación</Label>
+          <Popover open={ubicacionPopoverOpen} onOpenChange={setUbicacionPopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" role="combobox" className="w-[240px] justify-between font-normal">
+                <span className="truncate text-left">
+                  {ubicacionFilter
+                    ? (cuartos.find((u) => u.id === ubicacionFilter)?.path ?? "Ubicación")
+                    : "Todas las ubicaciones"}
+                </span>
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[360px] p-0" align="start">
+              <Command>
+                <CommandInput placeholder="Buscar ubicación (almacén, sector...)" />
+                <CommandList>
+                  <CommandEmpty>Sin coincidencias.</CommandEmpty>
+                  <CommandGroup>
+                    <CommandItem
+                      value="__todas__ todas las ubicaciones"
+                      onSelect={() => { setUbicacionFilter(""); setPage(0); setUbicacionPopoverOpen(false); }}
+                    >
+                      <Check className={cn("mr-2 h-4 w-4", !ubicacionFilter ? "opacity-100" : "opacity-0")} />
+                      Todas las ubicaciones
+                    </CommandItem>
+                    {cuartos.map((u) => (
+                      <CommandItem
+                        key={u.id}
+                        value={`${u.path} ${u.nombre}`}
+                        onSelect={() => { setUbicacionFilter(u.id); setPage(0); setUbicacionPopoverOpen(false); }}
+                      >
+                        <Check className={cn("mr-2 h-4 w-4 shrink-0", ubicacionFilter === u.id ? "opacity-100" : "opacity-0")} />
+                        <span className="truncate text-xs">{u.path}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs text-muted-foreground px-0.5">Subcategorías</Label>
+          <div className="w-[240px]">
+            <MultiSelect
+              options={subVestOptions}
+              value={subcategoriasFilter}
+              onChange={(v) => { setSubcategoriasFilter(v); setPage(0); }}
+              placeholder="Subcategorías..."
+            />
+          </div>
+        </div>
+
 
         <div className="flex items-center gap-2 ml-auto">
           {hasFilters && (

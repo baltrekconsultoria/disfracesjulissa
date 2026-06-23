@@ -2,8 +2,9 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
-  AlertTriangle, ImageIcon, Cloud,
+  AlertTriangle, ImageIcon, Cloud, Check, ChevronsUpDown,
 } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import SyncDriveDialog from "./SyncDriveDialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";

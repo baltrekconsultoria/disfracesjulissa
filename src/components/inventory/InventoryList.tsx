@@ -118,6 +118,7 @@ export default function InventoryList() {
   const talla = useDebounce(tallaInput, 350);
   const [ubicacionFilter, setUbicacionFilter] = useState("");
   const [subcategoriasFilter, setSubcategoriasFilter] = useState<string[]>([]);
+  const [ubicacionPopoverOpen, setUbicacionPopoverOpen] = useState(false);
   const [soloActivos, setSoloActivos] = useState(true);
   const subVestDb = useTaxonomiaValues("subcategoria_vestuario");
   const subVestOptions = subVestDb.length > 0 ? subVestDb : SUBCATEGORIAS_VESTUARIO;

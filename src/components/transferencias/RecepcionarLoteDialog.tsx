@@ -18,6 +18,7 @@ import {
   useFinalizarRecepcion,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import VerificarPiezasPopover from "./VerificarPiezasPopover";
 import { toast } from "sonner";
 
 interface Props {

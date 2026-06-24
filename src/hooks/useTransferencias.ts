@@ -462,3 +462,51 @@ export function useEliminarItem() {
     },
   });
 }
+
+/** Reemplaza la observación del item (concatenar entradas con " | "). */
+export function useActualizarObservacionItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      itemId,
+      observacion,
+      transferenciaId,
+    }: {
+      itemId: string;
+      observacion: string | null;
+      transferenciaId: string;
+    }) => {
+      const { error } = await supabase
+        .from("transferencia_items" as any)
+        .update({ observacion } as any)
+        .eq("id", itemId);
+      if (error) throw error;
+      return { transferenciaId };
+    },
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["transferencia-items", r.transferenciaId] });
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+/** Carga piezas de todos los disfraces de una transferencia en una sola query. */
+export function usePiezasDeTransferencia(disfrazIds: string[]) {
+  return useQuery({
+    queryKey: ["piezas-bulk", [...disfrazIds].sort().join(",")],
+    enabled: disfrazIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("piezas")
+        .select("id, disfraz_id, nombre_pieza, estado_pieza, observaciones, orden")
+        .in("disfraz_id", disfrazIds)
+        .order("orden");
+      if (error) throw error;
+      const map: Record<string, any[]> = {};
+      (data ?? []).forEach((p: any) => {
+        (map[p.disfraz_id] ??= []).push(p);
+      });
+      return map;
+    },
+  });
+}

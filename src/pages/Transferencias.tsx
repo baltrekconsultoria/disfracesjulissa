@@ -238,7 +238,7 @@ export default function Transferencias() {
 
                     <div className="flex gap-1.5 pt-1.5">
                       {t.estado === "pendiente" && (
-                        <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => prepM.mutate({ id: t.id })}>
+                        <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => setPrepTarget(t)}>
                           <CheckCircle2 className="h-3 w-3 mr-1" /> Marcar preparado
                         </Button>
                       )}

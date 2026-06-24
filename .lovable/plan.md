@@ -1,50 +1,68 @@
 ## Problema
 
-En `InventoryList.tsx` los filtros muestran "Todos / Todos / Talla.. / Almacén... / Subcategorías..." sin un rótulo visible. Cuando el usuario elige un valor, el placeholder ("Disfraz", "Estado") desaparece y queda solo "Todos", por lo que no se sabe a qué corresponde cada filtro. Además el selector de Ubicación carga cientos de cuartos en una lista plana sin buscador.
+Hoy en Transferencias solo se ve SKU + Nombre del disfraz. El preparador (origen) y el recepcionista (destino) no pueden verificar que las **piezas/accesorios** del disfraz estén completas antes de empacar ni al recibir. Esto es crítico para 40k+ unidades donde un disfraz puede traer 5–10 piezas.
 
-## Cambios (solo UI, frontend)
+Reutilizamos la tabla `piezas` que ya existe (cada disfraz tiene sus piezas con `nombre_pieza`, `estado_pieza`, `observaciones`).
 
-**Archivo:** `src/components/inventory/InventoryList.tsx`
+## Solución — 3 puntos de control visibles
 
-### 1. Etiquetas visibles sobre cada filtro
+### 1. Expandir cada fila del wizard / detalle / recepción con "Ver piezas"
+Nuevo componente compartido `DisfrazPiezasInline` (read-only):
+- Botón pequeño `📋 N piezas` en cada fila de:
+  - `TransferenciaWizard` (al armar el lote, paso 2)
+  - `TransferenciaDetailDialog` → tab Items
+  - `RecepcionarLoteDialog` → fila del item
+- Al click, expande inline mostrando: nombre pieza · estado actual · observaciones. Sin edición.
+- Hook nuevo `usePiezasDisfraz(disfrazId)` o reutilizar `useDisfrazPiezas` si existe.
 
-Envolver cada control en un bloque con un `<Label>` pequeño (text-xs, text-muted-foreground) encima del trigger, para que siempre se lea la categoría aunque haya selección:
+### 2. Checklist de empaque al "Marcar preparado" (origen)
+Nuevo diálogo `MarcarPreparadoDialog` que reemplaza al `mutate()` directo del botón:
+- Lista todos los items × sus piezas en formato compacto checkbox.
+- Por defecto todas marcadas ✅ ("incluida en el lote").
+- El preparador puede destildar una pieza faltante → se guarda como `observacion` en el `transferencia_item` correspondiente con texto `"FALTA: <nombre_pieza>"` y opcionalmente bloquea con badge ⚠ en el item.
+- Comentario libre del preparador (ya existe el rol `preparador` en `transferencia_comentarios`).
 
-- **Categoría** → Select actual de `Disfraz`
-- **Estado** → Select de Estado
-- **Talla** → Input
-- **Ubicación** → nuevo combobox (ver punto 2)
-- **Subcategorías** → MultiSelect
+### 3. Verificación de piezas al recepcionar (destino)
+En `RecepcionarLoteDialog`, junto al selector de ubicación final, añadir un mini-popover **"Verificar piezas"**:
+- Muestra el listado de piezas esperadas (con su `nombre_pieza`).
+- Si el preparador marcó faltantes en paso 2, se ven en rojo con el texto registrado.
+- Recepcionista puede confirmar `Conforme` o marcar `Discrepancia` por pieza → texto se concatena al `observacion` del item, prefijo `RECEP:`.
+- Resumen visible en el footer: "X items con discrepancia" antes de finalizar.
 
-Layout: `flex flex-wrap gap-3 items-end`; cada filtro `flex flex-col gap-1`. Mantiene el ancho actual de cada control y no toca la lógica.
+### 4. Indicador visual en las tarjetas de la lista
+En las cards de `Transferencias.tsx`, si algún item tiene `observacion` con `FALTA:` o `RECEP:`, mostrar badge `⚠ N obs.` en la cabecera, junto al estado.
 
-### 2. Selector de Ubicación con búsqueda
+## Cambios técnicos
 
-Reemplazar el `<Select>` plano de Ubicación (líneas 401-409) por un **Combobox** (`Popover` + `Command` de shadcn, ambos ya en el proyecto):
+**Sin migración SQL nueva** — `transferencia_items.observacion` ya existe.
 
-- Trigger: `Button variant="outline"` que muestra el `path` seleccionado o "Todas".
-- Contenido: `Command` con `CommandInput` (autofoco), `CommandList`, `CommandGroup`.
-- Items: misma lista `cuartos` ya calculada. Filtrado por substring contra `path` (búsqueda libre, sirve para tipear "Lince Sección 2 Sector E", "Breña Bloque B", etc.).
-- `CommandEmpty`: "Sin coincidencias".
-- Item inicial "Todas las ubicaciones" para limpiar.
-- Mantener `ubicacionFilter` state y `setPage(0)` igual.
-- Virtualización no necesaria: `Command` filtra en cliente y solo renderiza coincidencias.
+Archivos a crear:
+- `src/components/transferencias/DisfrazPiezasInline.tsx` (read-only, reutilizable)
+- `src/components/transferencias/MarcarPreparadoDialog.tsx`
+- `src/components/transferencias/VerificarPiezasPopover.tsx`
 
-### 3. Botón "Limpiar" (opcional, pequeña mejora)
+Archivos a editar:
+- `src/components/transferencias/TransferenciaWizard.tsx` — botón "ver piezas" en items del paso 2
+- `src/components/transferencias/TransferenciaDetailDialog.tsx` — expandir filas tab Items + mostrar observación
+- `src/components/transferencias/RecepcionarLoteDialog.tsx` — popover de verificación + columna observación
+- `src/pages/Transferencias.tsx` — badge de discrepancias en cards
+- `src/hooks/useTransferencias.ts` — incluir `observacion` ya está en el tipo; añadir helper `useActualizarObservacionItem`
 
-Ya existe `setTallaInput("");...` en la función reset (línea 323). No tocar — solo asegurar que el filtro de Ubicación lo limpia correctamente al usar el nuevo combobox.
+## Diagrama de flujo
+
+```text
+Origen (preparador)          Tránsito          Destino (recepcionista)
+─────────────────────         ────────         ─────────────────────────
+Marcar preparado:                              Recepcionar lote:
+  [✓] Capa                                      [✓] Capa  ← conforme
+  [✓] Sombrero                                  [⚠] Sombrero ← discrepancia
+  [✗] Bastón (FALTA)                            [✓] (Bastón ya marcado FALTA)
+        ↓                                              ↓
+  Guarda observación              →             Suma "RECEP: Sombrero
+  por item                                       roto" al item
+```
 
 ## Fuera de alcance
 
-- No se cambia la consulta ni el hook `useDisfraces`.
-- No se cambia la columna de ubicación de la tabla.
-- No se tocan permisos, RLS, ni la base de datos.
-
-## Resultado visual
-
-```text
-[Buscar SKU…][Cam] | Categoría▼  Estado▼  Talla[ ]  Ubicación▼(buscable)  Subcategorías▼ | …
-                     Todos        Todos    _       Todas                  _
-```
-
-Cada filtro siempre etiquetado, y la ubicación con buscador en vez de scroll de cientos de filas.
+- No se modifica la tabla `piezas` ni se crea historial por-pieza-por-transferencia (eso sería una tabla nueva, pesado para 40k unidades).
+- No se bloquea la transferencia si hay faltantes — es informativo, queda en `observacion` y `transferencia_comentarios`.

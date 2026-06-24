@@ -436,12 +436,16 @@ function ScanMode({
 // ============================================================
 // SEARCH MODE — paginated inventory filtered by almacén origen
 // ============================================================
+function escapeLike(s: string) {
+  return s.replace(/[%_,]/g, "\\$&");
+}
+
 function SearchMode({
-  origenId,
+  origenNombre,
   onAdd,
   cartIds,
 }: {
-  origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cartIds: Set<string>;
 }) {
@@ -449,36 +453,17 @@ function SearchMode({
   const debounced = useDebounce(search, 300);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const { data: ubicaciones = [] } = useUbicaciones();
-
-  // Compute all ubicaciones that descend from origenId
-  const ubicacionIdsBajoOrigen = useMemo(() => {
-    if (!origenId) return [];
-    const byParent = new Map<string | null, typeof ubicaciones>();
-    ubicaciones.forEach((u) => {
-      const arr = byParent.get(u.parent_id) ?? [];
-      arr.push(u);
-      byParent.set(u.parent_id, arr);
-    });
-    const ids: string[] = [];
-    const walk = (id: string) => {
-      ids.push(id);
-      (byParent.get(id) ?? []).forEach((c) => walk(c.id));
-    };
-    walk(origenId);
-    return ids;
-  }, [ubicaciones, origenId]);
 
   useEffect(() => {
-    if (!origenId) return;
+    if (!origenNombre) return;
     let cancelled = false;
     setLoading(true);
     const run = async () => {
       let q = supabase
         .from("disfraces")
-        .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones(path)")
+        .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
         .eq("activo", true)
-        .in("ubicacion_id", ubicacionIdsBajoOrigen)
+        .like("ubicaciones.path", `${escapeLike(origenNombre)}%`)
         .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
         .order("sku")
         .limit(50);
@@ -496,7 +481,7 @@ function SearchMode({
     return () => {
       cancelled = true;
     };
-  }, [debounced, origenId, ubicacionIdsBajoOrigen]);
+  }, [debounced, origenNombre]);
 
   return (
     <div className="space-y-2 p-1">

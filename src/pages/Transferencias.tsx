@@ -37,6 +37,7 @@ import {
 import TransferenciaWizard from "@/components/transferencias/TransferenciaWizard";
 import RecepcionarLoteDialog from "@/components/transferencias/RecepcionarLoteDialog";
 import TransferenciaDetailDialog from "@/components/transferencias/TransferenciaDetailDialog";
+import MarcarPreparadoDialog from "@/components/transferencias/MarcarPreparadoDialog";
 import { format, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
 

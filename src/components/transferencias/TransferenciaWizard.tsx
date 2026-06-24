@@ -182,7 +182,12 @@ export default function TransferenciaWizard({ open, onClose }: Props) {
         {step === 2 && (
           <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4">
             <div className="overflow-hidden flex flex-col">
-              <BuilderTabs origenId={origenId} onAdd={addItem} cart={cart} />
+              <BuilderTabs
+                origenId={origenId}
+                origenNombre={almacenes.find((a) => a.id === origenId)?.nombre ?? ""}
+                onAdd={addItem}
+                cart={cart}
+              />
             </div>
             <CartoSidebar cart={cart} onRemove={removeItem} />
           </div>

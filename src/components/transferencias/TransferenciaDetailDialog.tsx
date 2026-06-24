@@ -12,6 +12,7 @@ import {
   type TransferenciaComentarioRol,
 } from "@/hooks/useTransferencias";
 import { format } from "date-fns";
+import DisfrazPiezasInline from "./DisfrazPiezasInline";
 
 interface Props {
   open: boolean;

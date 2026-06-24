@@ -305,6 +305,11 @@ export default function Transferencias() {
         onClose={() => setDetalleTarget(null)}
         transferencia={detalleTarget}
       />
+      <MarcarPreparadoDialog
+        open={!!prepTarget}
+        onClose={() => setPrepTarget(null)}
+        transferencia={prepTarget}
+      />
     </AppLayout>
   );
 }

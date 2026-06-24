@@ -97,6 +97,7 @@ export default function Transferencias() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [recepTarget, setRecepTarget] = useState<Transferencia | null>(null);
   const [detalleTarget, setDetalleTarget] = useState<Transferencia | null>(null);
+  const [prepTarget, setPrepTarget] = useState<Transferencia | null>(null);
 
   const prepM = useMarcarPreparadoTrans();
   const iniM = useIniciarTransferencia();

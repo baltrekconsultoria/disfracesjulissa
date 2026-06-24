@@ -18,6 +18,7 @@ import {
   useFinalizarRecepcion,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import VerificarPiezasPopover from "./VerificarPiezasPopover";
 import { toast } from "sonner";
 
 interface Props {
@@ -181,6 +182,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
               <tr>
                 <th className="text-left p-2">SKU</th>
                 <th className="text-left p-2">Nombre</th>
+                <th className="text-left p-2">Piezas</th>
                 <th className="text-left p-2">Ubicación final</th>
                 <th className="w-10 p-2"></th>
               </tr>
@@ -196,6 +198,14 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
                   >
                     <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
                     <td className="p-2">{it.disfraces?.nombre}</td>
+                    <td className="p-2">
+                      <VerificarPiezasPopover
+                        itemId={it.id}
+                        disfrazId={it.disfraz_id}
+                        transferenciaId={transferencia.id}
+                        observacion={it.observacion}
+                      />
+                    </td>
                     <td className="p-2">
                       <Select
                         value={it.ubicacion_destino_final_id ?? ""}

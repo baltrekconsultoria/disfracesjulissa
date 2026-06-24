@@ -37,6 +37,7 @@ import {
 import TransferenciaWizard from "@/components/transferencias/TransferenciaWizard";
 import RecepcionarLoteDialog from "@/components/transferencias/RecepcionarLoteDialog";
 import TransferenciaDetailDialog from "@/components/transferencias/TransferenciaDetailDialog";
+import MarcarPreparadoDialog from "@/components/transferencias/MarcarPreparadoDialog";
 import { format, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -96,6 +97,7 @@ export default function Transferencias() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [recepTarget, setRecepTarget] = useState<Transferencia | null>(null);
   const [detalleTarget, setDetalleTarget] = useState<Transferencia | null>(null);
+  const [prepTarget, setPrepTarget] = useState<Transferencia | null>(null);
 
   const prepM = useMarcarPreparadoTrans();
   const iniM = useIniciarTransferencia();
@@ -236,7 +238,7 @@ export default function Transferencias() {
 
                     <div className="flex gap-1.5 pt-1.5">
                       {t.estado === "pendiente" && (
-                        <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => prepM.mutate({ id: t.id })}>
+                        <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => setPrepTarget(t)}>
                           <CheckCircle2 className="h-3 w-3 mr-1" /> Marcar preparado
                         </Button>
                       )}
@@ -302,6 +304,11 @@ export default function Transferencias() {
         open={!!detalleTarget}
         onClose={() => setDetalleTarget(null)}
         transferencia={detalleTarget}
+      />
+      <MarcarPreparadoDialog
+        open={!!prepTarget}
+        onClose={() => setPrepTarget(null)}
+        transferencia={prepTarget}
       />
     </AppLayout>
   );

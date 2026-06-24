@@ -12,6 +12,7 @@ import {
   type TransferenciaComentarioRol,
 } from "@/hooks/useTransferencias";
 import { format } from "date-fns";
+import DisfrazPiezasInline from "./DisfrazPiezasInline";
 
 interface Props {
   open: boolean;
@@ -89,16 +90,22 @@ export default function TransferenciaDetailDialog({ open, onClose, transferencia
                 <thead className="bg-muted/50">
                   <tr>
                     <th className="text-left p-2">SKU</th>
-                    <th className="text-left p-2">Nombre</th>
+                    <th className="text-left p-2">Nombre / Piezas</th>
                     <th className="text-left p-2">Origen</th>
                     <th className="text-left p-2">Destino final</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((it) => (
-                    <tr key={it.id} className="border-t">
+                    <tr key={it.id} className="border-t align-top">
                       <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
-                      <td className="p-2">{it.disfraces?.nombre}</td>
+                      <td className="p-2">
+                        <div>{it.disfraces?.nombre}</div>
+                        <DisfrazPiezasInline
+                          disfrazId={it.disfraz_id}
+                          observacion={it.observacion}
+                        />
+                      </td>
                       <td className="p-2 text-xs text-muted-foreground">{it.ubicacion_origen?.path ?? "—"}</td>
                       <td className="p-2 text-xs">
                         {it.ubicacion_destino_final ? (

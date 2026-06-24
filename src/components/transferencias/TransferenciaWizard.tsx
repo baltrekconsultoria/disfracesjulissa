@@ -309,10 +309,12 @@ function CartoSidebar({ cart, onRemove }: { cart: CartItem[]; onRemove: (id: str
 // ============================================================
 function BuilderTabs({
   origenId,
+  origenNombre,
   onAdd,
   cart,
 }: {
   origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cart: CartItem[];
 }) {
@@ -329,10 +331,10 @@ function BuilderTabs({
         <ScanMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
       <TabsContent value="search" className="flex-1 overflow-auto">
-        <SearchMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
+        <SearchMode origenNombre={origenNombre} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
       <TabsContent value="location" className="flex-1 overflow-auto">
-        <LocationMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
+        <LocationMode origenId={origenId} origenNombre={origenNombre} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
     </Tabs>
   );

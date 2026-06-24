@@ -571,10 +571,12 @@ function SearchMode({
 // ============================================================
 function LocationMode({
   origenId,
+  origenNombre,
   onAdd,
   cartIds,
 }: {
   origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cartIds: Set<string>;
 }) {
@@ -608,34 +610,22 @@ function LocationMode({
       setPreview([]);
       return;
     }
-    const descendants = (() => {
-      const byParent = new Map<string | null, typeof ubicaciones>();
-      ubicaciones.forEach((u) => {
-        const arr = byParent.get(u.parent_id) ?? [];
-        arr.push(u);
-        byParent.set(u.parent_id, arr);
-      });
-      const ids: string[] = [];
-      const walk = (id: string) => {
-        ids.push(id);
-        (byParent.get(id) ?? []).forEach((c) => walk(c.id));
-      };
-      walk(selected);
-      return ids;
-    })();
+    const node = ubicaciones.find((u) => u.id === selected);
+    const pathPrefix = node?.path ?? origenNombre;
+    if (!pathPrefix) return;
     setLoading(true);
     supabase
       .from("disfraces")
-      .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones(path)")
+      .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
       .eq("activo", true)
-      .in("ubicacion_id", descendants)
+      .like("ubicaciones.path", `${escapeLike(pathPrefix)}%`)
       .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
       .order("sku")
       .then(({ data }) => {
         setPreview((data ?? []) as any[]);
         setLoading(false);
       });
-  }, [selected, ubicaciones]);
+  }, [selected, ubicaciones, origenNombre]);
 
   return (
     <div className="space-y-3 p-1">

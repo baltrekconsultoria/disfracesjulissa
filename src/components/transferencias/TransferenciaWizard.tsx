@@ -182,7 +182,12 @@ export default function TransferenciaWizard({ open, onClose }: Props) {
         {step === 2 && (
           <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4">
             <div className="overflow-hidden flex flex-col">
-              <BuilderTabs origenId={origenId} onAdd={addItem} cart={cart} />
+              <BuilderTabs
+                origenId={origenId}
+                origenNombre={almacenes.find((a) => a.id === origenId)?.nombre ?? ""}
+                onAdd={addItem}
+                cart={cart}
+              />
             </div>
             <CartoSidebar cart={cart} onRemove={removeItem} />
           </div>
@@ -304,10 +309,12 @@ function CartoSidebar({ cart, onRemove }: { cart: CartItem[]; onRemove: (id: str
 // ============================================================
 function BuilderTabs({
   origenId,
+  origenNombre,
   onAdd,
   cart,
 }: {
   origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cart: CartItem[];
 }) {
@@ -324,10 +331,10 @@ function BuilderTabs({
         <ScanMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
       <TabsContent value="search" className="flex-1 overflow-auto">
-        <SearchMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
+        <SearchMode origenNombre={origenNombre} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
       <TabsContent value="location" className="flex-1 overflow-auto">
-        <LocationMode origenId={origenId} onAdd={onAdd} cartIds={cartIds} />
+        <LocationMode origenId={origenId} origenNombre={origenNombre} onAdd={onAdd} cartIds={cartIds} />
       </TabsContent>
     </Tabs>
   );
@@ -429,12 +436,16 @@ function ScanMode({
 // ============================================================
 // SEARCH MODE — paginated inventory filtered by almacén origen
 // ============================================================
+function escapeLike(s: string) {
+  return s.replace(/[%_,]/g, "\\$&");
+}
+
 function SearchMode({
-  origenId,
+  origenNombre,
   onAdd,
   cartIds,
 }: {
-  origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cartIds: Set<string>;
 }) {
@@ -442,36 +453,17 @@ function SearchMode({
   const debounced = useDebounce(search, 300);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const { data: ubicaciones = [] } = useUbicaciones();
-
-  // Compute all ubicaciones that descend from origenId
-  const ubicacionIdsBajoOrigen = useMemo(() => {
-    if (!origenId) return [];
-    const byParent = new Map<string | null, typeof ubicaciones>();
-    ubicaciones.forEach((u) => {
-      const arr = byParent.get(u.parent_id) ?? [];
-      arr.push(u);
-      byParent.set(u.parent_id, arr);
-    });
-    const ids: string[] = [];
-    const walk = (id: string) => {
-      ids.push(id);
-      (byParent.get(id) ?? []).forEach((c) => walk(c.id));
-    };
-    walk(origenId);
-    return ids;
-  }, [ubicaciones, origenId]);
 
   useEffect(() => {
-    if (!origenId) return;
+    if (!origenNombre) return;
     let cancelled = false;
     setLoading(true);
     const run = async () => {
       let q = supabase
         .from("disfraces")
-        .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones(path)")
+        .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
         .eq("activo", true)
-        .in("ubicacion_id", ubicacionIdsBajoOrigen)
+        .like("ubicaciones.path", `${escapeLike(origenNombre)}%`)
         .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
         .order("sku")
         .limit(50);
@@ -489,7 +481,7 @@ function SearchMode({
     return () => {
       cancelled = true;
     };
-  }, [debounced, origenId, ubicacionIdsBajoOrigen]);
+  }, [debounced, origenNombre]);
 
   return (
     <div className="space-y-2 p-1">
@@ -579,10 +571,12 @@ function SearchMode({
 // ============================================================
 function LocationMode({
   origenId,
+  origenNombre,
   onAdd,
   cartIds,
 }: {
   origenId: string;
+  origenNombre: string;
   onAdd: (it: CartItem) => void;
   cartIds: Set<string>;
 }) {
@@ -616,34 +610,22 @@ function LocationMode({
       setPreview([]);
       return;
     }
-    const descendants = (() => {
-      const byParent = new Map<string | null, typeof ubicaciones>();
-      ubicaciones.forEach((u) => {
-        const arr = byParent.get(u.parent_id) ?? [];
-        arr.push(u);
-        byParent.set(u.parent_id, arr);
-      });
-      const ids: string[] = [];
-      const walk = (id: string) => {
-        ids.push(id);
-        (byParent.get(id) ?? []).forEach((c) => walk(c.id));
-      };
-      walk(selected);
-      return ids;
-    })();
+    const node = ubicaciones.find((u) => u.id === selected);
+    const pathPrefix = node?.path ?? origenNombre;
+    if (!pathPrefix) return;
     setLoading(true);
     supabase
       .from("disfraces")
-      .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones(path)")
+      .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
       .eq("activo", true)
-      .in("ubicacion_id", descendants)
+      .like("ubicaciones.path", `${escapeLike(pathPrefix)}%`)
       .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
       .order("sku")
       .then(({ data }) => {
         setPreview((data ?? []) as any[]);
         setLoading(false);
       });
-  }, [selected, ubicaciones]);
+  }, [selected, ubicaciones, origenNombre]);
 
   return (
     <div className="space-y-3 p-1">

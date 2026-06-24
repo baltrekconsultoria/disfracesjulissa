@@ -1,68 +1,50 @@
-## Problema
+## Diagnóstico
 
-Hoy en Transferencias solo se ve SKU + Nombre del disfraz. El preparador (origen) y el recepcionista (destino) no pueden verificar que las **piezas/accesorios** del disfraz estén completas antes de empacar ni al recibir. Esto es crítico para 40k+ unidades donde un disfraz puede traer 5–10 piezas.
+DJ-000659 sí existe, está activo, en estado `disponible`, ubicado en `Almacén Principal (Breña) > TEMPORAL`. Debería aparecer.
 
-Reutilizamos la tabla `piezas` que ya existe (cada disfraz tiene sus piezas con `nombre_pieza`, `estado_pieza`, `observaciones`).
+**Causa raíz:** El almacén de Breña tiene **1 520 ubicaciones descendientes**. El wizard arma la lista completa de esos IDs y la envía como filtro `.in("ubicacion_id", [1520 ids...])` a Supabase. La URL resultante (PostgREST usa querystring) **excede el límite del servidor** y la respuesta vuelve vacía sin error visible — por eso muestra "0 resultado(s)" tanto en la pestaña **Buscar** como en **Por ubicación**. Los almacenes pequeños (p. ej. Lince) funcionan porque caben en la URL.
 
-## Solución — 3 puntos de control visibles
+## Plan de arreglo
 
-### 1. Expandir cada fila del wizard / detalle / recepción con "Ver piezas"
-Nuevo componente compartido `DisfrazPiezasInline` (read-only):
-- Botón pequeño `📋 N piezas` en cada fila de:
-  - `TransferenciaWizard` (al armar el lote, paso 2)
-  - `TransferenciaDetailDialog` → tab Items
-  - `RecepcionarLoteDialog` → fila del item
-- Al click, expande inline mostrando: nombre pieza · estado actual · observaciones. Sin edición.
-- Hook nuevo `usePiezasDisfraz(disfrazId)` o reutilizar `useDisfrazPiezas` si existe.
+Reemplazar el filtro masivo de IDs por un filtro server-side sobre la **ruta** de la ubicación, que PostgREST sí soporta vía embebido `!inner` + `like`.
 
-### 2. Checklist de empaque al "Marcar preparado" (origen)
-Nuevo diálogo `MarcarPreparadoDialog` que reemplaza al `mutate()` directo del botón:
-- Lista todos los items × sus piezas en formato compacto checkbox.
-- Por defecto todas marcadas ✅ ("incluida en el lote").
-- El preparador puede destildar una pieza faltante → se guarda como `observacion` en el `transferencia_item` correspondiente con texto `"FALTA: <nombre_pieza>"` y opcionalmente bloquea con badge ⚠ en el item.
-- Comentario libre del preparador (ya existe el rol `preparador` en `transferencia_comentarios`).
+### Cambio único: `src/components/transferencias/TransferenciaWizard.tsx`
 
-### 3. Verificación de piezas al recepcionar (destino)
-En `RecepcionarLoteDialog`, junto al selector de ubicación final, añadir un mini-popover **"Verificar piezas"**:
-- Muestra el listado de piezas esperadas (con su `nombre_pieza`).
-- Si el preparador marcó faltantes en paso 2, se ven en rojo con el texto registrado.
-- Recepcionista puede confirmar `Conforme` o marcar `Discrepancia` por pieza → texto se concatena al `observacion` del item, prefijo `RECEP:`.
-- Resumen visible en el footer: "X items con discrepancia" antes de finalizar.
+1. **Obtener el nombre del almacén origen** (ya disponible vía `almacenes.find(a => a.id === origenId)?.nombre`). Pasarlo como prop `origenPath` a `SearchMode` y `LocationMode` (para el caso "almacén entero").
 
-### 4. Indicador visual en las tarjetas de la lista
-En las cards de `Transferencias.tsx`, si algún item tiene `observacion` con `FALTA:` o `RECEP:`, mostrar badge `⚠ N obs.` en la cabecera, junto al estado.
+2. **`SearchMode` — reemplazar el cálculo de `ubicacionIdsBajoOrigen` y la query:**
+   ```ts
+   supabase
+     .from("disfraces")
+     .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
+     .eq("activo", true)
+     .like("ubicaciones.path", `${origenNombre}%`)
+     .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
+     .order("sku")
+     .limit(50)
+   ```
+   Eliminar el `useMemo` que arma los 1 520 IDs (ya no se necesita).
 
-## Cambios técnicos
+3. **`LocationMode` — mismo patrón pero anclado al nodo seleccionado:**
+   - Tomar `selectedPath` del nodo elegido (ya está en `opciones`).
+   - Sustituir el cálculo recursivo de `descendants` y el `.in(...)` por:
+     ```ts
+     .like("ubicaciones.path", `${selectedPath}%`)
+     ```
+   - Si `selected` es el almacén entero, usar `origenNombre`.
 
-**Sin migración SQL nueva** — `transferencia_items.observacion` ya existe.
+4. **Escapado seguro:** envolver con un helper que escape `%`, `_` y `,` (PostgREST usa `,` como separador). En la práctica los `path` no contienen `%`/`_`, pero añadimos `replace(/[%_,]/g, "\\$&")` para robustez.
 
-Archivos a crear:
-- `src/components/transferencias/DisfrazPiezasInline.tsx` (read-only, reutilizable)
-- `src/components/transferencias/MarcarPreparadoDialog.tsx`
-- `src/components/transferencias/VerificarPiezasPopover.tsx`
+5. **Sin cambios** en el `ScanMode` (resuelve por SKU/UUID exacto) ni en la validación `findAlmacenRoot` del cliente al agregar al carrito — esa sigue siendo defensa correcta.
 
-Archivos a editar:
-- `src/components/transferencias/TransferenciaWizard.tsx` — botón "ver piezas" en items del paso 2
-- `src/components/transferencias/TransferenciaDetailDialog.tsx` — expandir filas tab Items + mostrar observación
-- `src/components/transferencias/RecepcionarLoteDialog.tsx` — popover de verificación + columna observación
-- `src/pages/Transferencias.tsx` — badge de discrepancias en cards
-- `src/hooks/useTransferencias.ts` — incluir `observacion` ya está en el tipo; añadir helper `useActualizarObservacionItem`
+### Verificación
 
-## Diagrama de flujo
+- Abrir el wizard, origen = Breña, pestaña Buscar (sin texto) → debe listar 50 disfraces, incluyendo SKUs altos como `DJ-000659`.
+- Escribir `659` → aparece DJ-000659.
+- Pestaña Por ubicación → seleccionar `Almacén Principal (Breña) > TEMPORAL` → preview muestra a DJ-000659.
+- Origen Lince (caso pequeño) sigue funcionando.
 
-```text
-Origen (preparador)          Tránsito          Destino (recepcionista)
-─────────────────────         ────────         ─────────────────────────
-Marcar preparado:                              Recepcionar lote:
-  [✓] Capa                                      [✓] Capa  ← conforme
-  [✓] Sombrero                                  [⚠] Sombrero ← discrepancia
-  [✗] Bastón (FALTA)                            [✓] (Bastón ya marcado FALTA)
-        ↓                                              ↓
-  Guarda observación              →             Suma "RECEP: Sombrero
-  por item                                       roto" al item
-```
+### Fuera de alcance
 
-## Fuera de alcance
-
-- No se modifica la tabla `piezas` ni se crea historial por-pieza-por-transferencia (eso sería una tabla nueva, pesado para 40k unidades).
-- No se bloquea la transferencia si hay faltantes — es informativo, queda en `observacion` y `transferencia_comentarios`.
+- No se tocan RLS, hooks, ni otros módulos.
+- No se cambia el límite de 50 ni el orden por SKU.

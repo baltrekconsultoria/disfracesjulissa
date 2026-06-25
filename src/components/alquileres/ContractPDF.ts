@@ -785,7 +785,7 @@ function drawFirmas(
   setText(doc, RED);
   doc.setFont("helvetica", "italic");
   doc.setFontSize(10.5);
-  doc.text("¡Gracias por su preferencia!", W / 2, y + 26, { align: "center" });
+  doc.text("¡Gracias por su preferencia!", W / 2, y + 24, { align: "center" });
 }
 
 // ============ Payload types ============

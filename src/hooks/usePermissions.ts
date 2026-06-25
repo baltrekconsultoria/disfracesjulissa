@@ -50,8 +50,10 @@ export function usePermissions() {
     queryKey: ["user-permissions", user?.id],
     enabled: !!user && !authLoading,
     queryFn: () => fetchPermissions(user!.id, isAdmin),
-    staleTime: 30000,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
   });
+
 
   const hasPermission = useCallback(
     (module: ModuleKey, action: "read" | "write"): boolean => {

@@ -2,13 +2,12 @@ import { useState, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import AppLayout from "@/components/layout/AppLayout";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,60 +49,46 @@ import ComentarioPromptDialog from "@/components/traslados/ComentarioPromptDialo
 import { format, differenceInDays, subDays, startOfMonth, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 
-type VistaEstado = "pendiente" | "en_transito" | "recepcionado";
+type Vista = "todos" | "pendiente" | "en_transito" | "recepcionado";
 
-const VISTA_LABEL: Record<VistaEstado, string> = {
+const VISTA_LABEL: Record<Vista, string> = {
+  todos: "Todos",
   pendiente: "Pendientes",
   en_transito: "En tránsito",
   recepcionado: "Recepcionados",
 };
 
-const VISTA_DB_STATES: Record<VistaEstado, TrasladoEstado[]> = {
+const VISTA_DB_STATES: Record<Exclude<Vista, "todos">, TrasladoEstado[]> = {
   pendiente: ["pendiente", "preparado"],
   en_transito: ["en_transito", "en_destino"],
   recepcionado: ["recepcionado"],
 };
 
-const ESTADO_COLOR: Record<VistaEstado, string> = {
+const CHIP_COLOR: Record<Vista, string> = {
+  todos: "data-[active=true]:bg-foreground data-[active=true]:text-background",
+  pendiente: "data-[active=true]:bg-warning/15 data-[active=true]:text-warning data-[active=true]:border-warning/50",
+  en_transito: "data-[active=true]:bg-info/15 data-[active=true]:text-info data-[active=true]:border-info/50",
+  recepcionado: "data-[active=true]:bg-success/15 data-[active=true]:text-success data-[active=true]:border-success/50",
+};
+
+const ESTADO_BADGE: Record<Exclude<Vista, "todos">, string> = {
   pendiente: "bg-warning/10 text-warning border-warning/20",
   en_transito: "bg-info/10 text-info border-info/20",
   recepcionado: "bg-success/10 text-success border-success/20",
 };
 
-const KPI_COLOR: Record<VistaEstado, string> = {
-  pendiente: "border-warning/30 hover:border-warning/60 data-[active=true]:bg-warning/10 data-[active=true]:border-warning",
-  en_transito: "border-info/30 hover:border-info/60 data-[active=true]:bg-info/10 data-[active=true]:border-info",
-  recepcionado: "border-success/30 hover:border-success/60 data-[active=true]:bg-success/10 data-[active=true]:border-success",
-};
-
-function dbToVista(estado: TrasladoEstado): VistaEstado | "cancelado" {
+function dbToVista(estado: TrasladoEstado): Exclude<Vista, "todos"> | "cancelado" {
   if (estado === "cancelado") return "cancelado";
   if (estado === "recepcionado") return "recepcionado";
   if (estado === "en_transito" || estado === "en_destino") return "en_transito";
   return "pendiente";
 }
 
-function urgencyColor(fechaLimite: string) {
+function urgencyBorder(fechaLimite: string) {
   const days = differenceInDays(new Date(fechaLimite), new Date());
   if (days < 0) return "border-l-destructive";
   if (days <= 1) return "border-l-warning";
-  return "border-l-primary";
-}
-
-function Stepper({ vista }: { vista: VistaEstado }) {
-  const orden: VistaEstado[] = ["pendiente", "en_transito", "recepcionado"];
-  const idx = orden.indexOf(vista);
-  return (
-    <div className="flex items-center gap-0.5 flex-1 min-w-[60px]">
-      {orden.map((e, i) => (
-        <div
-          key={e}
-          className={`h-1 flex-1 rounded-full ${i <= idx ? "bg-primary" : "bg-muted"}`}
-          title={VISTA_LABEL[e]}
-        />
-      ))}
-    </div>
-  );
+  return "border-l-primary/40";
 }
 
 type DateRange = { from: Date; to: Date; label: string };
@@ -113,15 +98,15 @@ function useTrasladosRange(range: DateRange) {
   const toIso = endOfDay(range.to).toISOString();
 
   const queries = useQueries({
-    queries: (["pendiente", "en_transito", "recepcionado"] as VistaEstado[]).map((vista) => ({
+    queries: (["pendiente", "en_transito", "recepcionado"] as Exclude<Vista, "todos">[]).map((vista) => ({
       queryKey: ["traslados", "vista", vista, fromIso, toIso],
       queryFn: async () => {
         const dbStates = VISTA_DB_STATES[vista];
         const dateField = vista === "recepcionado" ? "fecha_recepcion" : "fecha_solicitud";
-        let q = supabase
+        const { data, error } = await supabase
           .from("traslados")
           .select(
-            "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
+            "*, disfraces(sku, nombre, imagen_url), almacen_origen:ubicaciones!traslados_almacen_origen_id_fkey(nombre), almacen_destino:ubicaciones!traslados_almacen_destino_id_fkey(nombre), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
           )
           .in("estado", dbStates)
           .gte(dateField, fromIso)
@@ -129,42 +114,8 @@ function useTrasladosRange(range: DateRange) {
           .order(vista === "recepcionado" ? "fecha_recepcion" : "fecha_limite", {
             ascending: vista !== "recepcionado",
           });
-        const { data, error } = await q;
         if (error) throw error;
-        const rows = (data ?? []) as any[];
-        const ids = [
-          ...new Set(
-            rows
-              .flatMap((r) => [
-                r.solicitado_por,
-                r.preparado_por,
-                r.trasladado_por,
-                r.recibido_en_destino_por,
-                r.recepcionado_por,
-              ])
-              .filter(Boolean) as string[]
-          ),
-        ];
-        let map: Record<string, string> = {};
-        if (ids.length > 0) {
-          const { data: profs } = await supabase
-            .from("profiles")
-            .select("id, nombre_completo")
-            .in("id", ids);
-          map = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p.nombre_completo]));
-        }
-        return rows.map((r) => ({
-          ...r,
-          solicitante_profile: r.solicitado_por ? { nombre_completo: map[r.solicitado_por] ?? "—" } : null,
-          preparador_profile: r.preparado_por ? { nombre_completo: map[r.preparado_por] ?? "—" } : null,
-          trasladador_profile: r.trasladado_por ? { nombre_completo: map[r.trasladado_por] ?? "—" } : null,
-          receptor_destino_profile: r.recibido_en_destino_por
-            ? { nombre_completo: map[r.recibido_en_destino_por] ?? "—" }
-            : null,
-          recepcionador_profile: r.recepcionado_por
-            ? { nombre_completo: map[r.recepcionado_por] ?? "—" }
-            : null,
-        })) as Traslado[];
+        return (data ?? []) as unknown as Traslado[];
       },
     })),
   });
@@ -177,124 +128,6 @@ function useTrasladosRange(range: DateRange) {
   };
 }
 
-type ActionDialog = { kind: "iniciar"; traslado: Traslado } | null;
-
-function TrasladoCard({
-  t,
-  onRecepcionar,
-  onVerDetalle,
-  onAction,
-}: {
-  t: Traslado;
-  onRecepcionar: (t: Traslado) => void;
-  onVerDetalle: (t: Traslado) => void;
-  onAction: (a: ActionDialog) => void;
-}) {
-  const cancelar = useCancelarTraslado();
-  const vista = dbToVista(t.estado);
-  const days = differenceInDays(new Date(t.fecha_limite), new Date());
-
-  return (
-    <Card className={`border-l-4 ${urgencyColor(t.fecha_limite)}`}>
-      <CardContent className="p-3 space-y-1.5">
-        {/* Línea 1 — SKU + Nombre + Badge */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-mono text-muted-foreground">{t.disfraces?.sku}</span>
-            </div>
-            <p className="text-sm font-medium truncate leading-tight">{t.disfraces?.nombre}</p>
-          </div>
-          {vista !== "cancelado" && (
-            <Badge variant="outline" className={`${ESTADO_COLOR[vista]} text-[10px] shrink-0`}>
-              {VISTA_LABEL[vista]}
-            </Badge>
-          )}
-        </div>
-
-        {/* Línea 2 — Ruta + contrato + cliente, una sola línea */}
-        <div className="text-xs text-muted-foreground truncate flex items-center gap-1">
-          <span className="font-medium text-foreground">{t.almacen_origen?.nombre}</span>
-          <ArrowRight className="h-3 w-3 shrink-0" />
-          <span className="font-medium text-foreground">{t.almacen_destino?.nombre}</span>
-          {t.alquileres && (
-            <>
-              <span>·</span>
-              <span className="truncate">
-                <span className="font-mono">{t.alquileres.numero_contrato}</span>
-                {t.alquileres.clientes?.nombre && ` · ${t.alquileres.clientes.nombre}`}
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Línea 3 — Stepper + fecha límite */}
-        <div className="flex items-center gap-2 pt-0.5">
-          {vista !== "cancelado" && <Stepper vista={vista} />}
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1 shrink-0">
-            <CalendarIcon className="h-3 w-3" />
-            <b className={days < 0 ? "text-destructive" : days <= 1 ? "text-warning" : "text-foreground"}>
-              {format(new Date(t.fecha_limite), "dd/MM")}
-            </b>
-            {days < 0 && <span className="text-destructive">({Math.abs(days)}d)</span>}
-            {days >= 0 && days <= 2 && <span>(en {days}d)</span>}
-          </div>
-        </div>
-
-        {/* Acciones */}
-        <div className="flex gap-1.5 pt-1.5">
-          {vista === "pendiente" && (
-            <Button
-              size="sm"
-              className="flex-1 h-7 text-xs"
-              onClick={() => onAction({ kind: "iniciar", traslado: t })}
-            >
-              <Play className="h-3 w-3 mr-1" /> Iniciar
-            </Button>
-          )}
-          {vista === "en_transito" && (
-            <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => onRecepcionar(t)}>
-              <CheckCircle2 className="h-3 w-3 mr-1" /> Recepcionar
-            </Button>
-          )}
-          {(vista === "recepcionado" || vista === "cancelado") && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="flex-1 h-7 text-xs"
-              onClick={() => onVerDetalle(t)}
-            >
-              <Eye className="h-3 w-3 mr-1" /> Ver detalle
-            </Button>
-          )}
-
-          {vista !== "recepcionado" && vista !== "cancelado" && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" className="h-7 w-7 p-0">
-                  <MoreVertical className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-popover z-50">
-                <DropdownMenuItem onClick={() => onVerDetalle(t)}>
-                  <Eye className="h-3.5 w-3.5 mr-2" /> Ver detalle
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => cancelar.mutate({ id: t.id })}
-                >
-                  <X className="h-3.5 w-3.5 mr-2" /> Cancelar traslado
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function presets(): DateRange[] {
   const now = new Date();
   return [
@@ -305,9 +138,11 @@ function presets(): DateRange[] {
   ];
 }
 
+type ActionDialog = { kind: "iniciar"; traslado: Traslado } | null;
+
 export default function Traslados() {
-  const [tab, setTab] = useState<VistaEstado>("pendiente");
-  const [range, setRange] = useState<DateRange>(presets()[2]); // 30 días
+  const [tab, setTab] = useState<Vista>("todos");
+  const [range, setRange] = useState<DateRange>(presets()[2]);
   const [search, setSearch] = useState("");
   const [recepcionarTarget, setRecepcionarTarget] = useState<Traslado | null>(null);
   const [detalleTarget, setDetalleTarget] = useState<Traslado | null>(null);
@@ -319,10 +154,22 @@ export default function Traslados() {
   const prepararM = useMarcarPreparado();
   const iniciarM = useIniciarTraslado();
   const llegadaM = useConfirmarLlegada();
+  const cancelar = useCancelarTraslado();
 
-  const counts = { pendiente: pendiente.length, en_transito: en_transito.length, recepcionado: recepcionado.length };
+  const counts = {
+    todos: pendiente.length + en_transito.length + recepcionado.length,
+    pendiente: pendiente.length,
+    en_transito: en_transito.length,
+    recepcionado: recepcionado.length,
+  };
 
-  const currentList = tab === "pendiente" ? pendiente : tab === "en_transito" ? en_transito : recepcionado;
+  const all = useMemo(
+    () => [...pendiente, ...en_transito, ...recepcionado],
+    [pendiente, en_transito, recepcionado],
+  );
+
+  const currentList =
+    tab === "todos" ? all : tab === "pendiente" ? pendiente : tab === "en_transito" ? en_transito : recepcionado;
 
   const filtered = useMemo(() => {
     if (!search.trim()) return currentList;
@@ -350,7 +197,6 @@ export default function Traslados() {
     <AppLayout>
       <TooltipProvider>
         <div className="p-6 space-y-4">
-          {/* Header compacto */}
           <div className="flex items-center gap-2">
             <Truck className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-display font-bold">Traslados internos</h1>
@@ -369,7 +215,7 @@ export default function Traslados() {
             </Tooltip>
           </div>
 
-          {/* Barra de filtros */}
+          {/* Toolbar: rango + chips estado + búsqueda */}
           <div className="flex flex-wrap items-center gap-2">
             <Popover open={calOpen} onOpenChange={setCalOpen}>
               <PopoverTrigger asChild>
@@ -409,7 +255,26 @@ export default function Traslados() {
               </PopoverContent>
             </Popover>
 
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(["todos", "pendiente", "en_transito", "recepcionado"] as Vista[]).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  data-active={tab === v}
+                  onClick={() => setTab(v)}
+                  className={cn(
+                    "h-9 px-3 rounded-full border text-xs font-medium transition-colors",
+                    "bg-card text-muted-foreground hover:text-foreground",
+                    CHIP_COLOR[v],
+                  )}
+                >
+                  {VISTA_LABEL[v]}
+                  <span className="ml-1.5 tabular-nums opacity-70">{counts[v]}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="relative flex-1 min-w-[200px] max-w-sm ml-auto">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 placeholder="Buscar SKU, contrato, cliente…"
@@ -434,63 +299,147 @@ export default function Traslados() {
             )}
           </div>
 
-          {/* KPI chips */}
-          <div className="grid grid-cols-3 gap-2">
-            {(["pendiente", "en_transito", "recepcionado"] as VistaEstado[]).map((v) => (
-              <button
-                key={v}
-                type="button"
-                data-active={tab === v}
-                onClick={() => setTab(v)}
-                className={cn(
-                  "rounded-lg border-2 bg-card p-3 text-left transition-all",
-                  KPI_COLOR[v]
-                )}
-              >
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {VISTA_LABEL[v]}
-                </p>
-                <p className="text-2xl font-bold tabular-nums">{counts[v]}</p>
-              </button>
-            ))}
-          </div>
-
-          <Tabs value={tab} onValueChange={(v) => setTab(v as VistaEstado)}>
-            <TabsList className="h-auto">
-              <TabsTrigger value="pendiente">Pendientes ({counts.pendiente})</TabsTrigger>
-              <TabsTrigger value="en_transito">En tránsito ({counts.en_transito})</TabsTrigger>
-              <TabsTrigger value="recepcionado">Recepcionados ({counts.recepcionado})</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value={tab} className="mt-3">
-              {isLoading ? (
-                <p className="text-sm text-muted-foreground py-8 text-center">Cargando…</p>
-              ) : filtered.length === 0 ? (
-                <Card>
-                  <CardContent className="py-12 text-center text-muted-foreground">
-                    <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p>
-                      {search
-                        ? "Sin resultados para la búsqueda."
-                        : "Sin traslados en este rango de fechas."}
-                    </p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {filtered.map((t) => (
-                    <TrasladoCard
-                      key={t.id}
-                      t={t}
-                      onRecepcionar={setRecepcionarTarget}
-                      onVerDetalle={setDetalleTarget}
-                      onAction={setAction}
-                    />
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          </Tabs>
+          {/* Tabla compacta */}
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">Cargando…</p>
+          ) : filtered.length === 0 ? (
+            <div className="border rounded-lg p-12 text-center text-muted-foreground">
+              <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">
+                {search
+                  ? "Sin resultados para la búsqueda."
+                  : "Sin traslados en este rango de fechas."}
+              </p>
+            </div>
+          ) : (
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="h-9 w-[110px]">SKU</TableHead>
+                    <TableHead className="h-9">Disfraz</TableHead>
+                    <TableHead className="h-9">Ruta</TableHead>
+                    <TableHead className="h-9">Contrato</TableHead>
+                    <TableHead className="h-9 w-[130px]">Estado</TableHead>
+                    <TableHead className="h-9 w-[110px]">Fecha</TableHead>
+                    <TableHead className="h-9 w-[140px] text-right">Acciones</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((t) => {
+                    const vista = dbToVista(t.estado);
+                    const days = differenceInDays(new Date(t.fecha_limite), new Date());
+                    return (
+                      <TableRow
+                        key={t.id}
+                        className={cn("border-l-4 cursor-pointer", urgencyBorder(t.fecha_limite))}
+                        onClick={() => setDetalleTarget(t)}
+                      >
+                        <TableCell className="py-2 font-mono text-xs">
+                          {t.disfraces?.sku}
+                        </TableCell>
+                        <TableCell className="py-2 text-sm font-medium max-w-[220px] truncate">
+                          {t.disfraces?.nombre}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="font-medium">{t.almacen_origen?.nombre}</span>
+                            <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                            <span className="font-medium">{t.almacen_destino?.nombre}</span>
+                          </span>
+                        </TableCell>
+                        <TableCell className="py-2 text-xs">
+                          {t.alquileres ? (
+                            <div className="min-w-0">
+                              <span className="font-mono">{t.alquileres.numero_contrato}</span>
+                              {t.alquileres.clientes?.nombre && (
+                                <span className="text-muted-foreground block truncate max-w-[160px]">
+                                  {t.alquileres.clientes.nombre}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2">
+                          {vista !== "cancelado" && (
+                            <Badge variant="outline" className={cn("text-[10px]", ESTADO_BADGE[vista])}>
+                              {VISTA_LABEL[vista]}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarIcon className="h-3 w-3 text-muted-foreground" />
+                            <b
+                              className={cn(
+                                "tabular-nums",
+                                days < 0 ? "text-destructive" : days <= 1 ? "text-warning" : "",
+                              )}
+                            >
+                              {format(new Date(t.fecha_limite), "dd/MM")}
+                            </b>
+                            {days < 0 && (
+                              <span className="text-destructive">({Math.abs(days)}d)</span>
+                            )}
+                          </span>
+                        </TableCell>
+                        <TableCell
+                          className="py-2 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-end gap-1">
+                            {vista === "pendiente" && (
+                              <Button
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={() => setAction({ kind: "iniciar", traslado: t })}
+                              >
+                                <Play className="h-3 w-3 mr-1" /> Iniciar
+                              </Button>
+                            )}
+                            {vista === "en_transito" && (
+                              <Button
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={() => setRecepcionarTarget(t)}
+                              >
+                                <CheckCircle2 className="h-3 w-3 mr-1" /> Recepcionar
+                              </Button>
+                            )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-7 w-7 p-0">
+                                  <MoreVertical className="h-3.5 w-3.5" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="bg-popover z-50">
+                                <DropdownMenuItem onClick={() => setDetalleTarget(t)}>
+                                  <Eye className="h-3.5 w-3.5 mr-2" /> Ver detalle
+                                </DropdownMenuItem>
+                                {vista !== "recepcionado" && vista !== "cancelado" && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() => cancelar.mutate({ id: t.id })}
+                                    >
+                                      <X className="h-3.5 w-3.5 mr-2" /> Cancelar traslado
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </div>
 
         <CompletarTrasladoDialog

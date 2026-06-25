@@ -1,70 +1,60 @@
+## Objetivo
+Hacer los módulos **Traslados** y **Transferencias** más ágiles: vista de lista compacta (no tarjetas), filtro de estado en encabezado, y simplificar Transferencias a solo 3 estados.
 
-# Plan de QA End-to-End
+## 1. Vista de lista compacta (ambos módulos)
 
-Ejecutaré una batería de pruebas automatizadas con Playwright contra el preview local, usando la sesión Supabase ya inyectada. Cada flujo genera screenshots paso a paso y captura errores de consola/red. Los resultados se reportan agrupados por módulo con: ✅ OK / ⚠️ Advertencia / ❌ Falla + evidencia.
+Reemplazar la grid de tarjetas por una **tabla densa** con una fila por traslado/transferencia:
 
-## Alcance de pruebas
+```text
+│ Código    │ Disfraz / Items        │ Ruta              │ Estado      │ Fecha │ Acciones │
+│ DJ-000238 │ DINOSAURIO CABE… (1)   │ Breña → Lince     │ ●Recep.     │ 24/06 │ ⋯        │
+│ TR-000001 │ 3 disfraces            │ Lince → Breña     │ ●Recep.     │ 25/06 │ ⋯        │
+```
 
-### 1. Inventario
-- Listado: filtros (Categoría, Estado, Talla, Ubicación buscable, Subcategorías) — verificar labels y combobox.
-- Click en miniatura abre Detalle del disfraz.
-- Búsqueda por SKU y por nombre.
-- Botón cámara QR aparece en filtro.
+- Una fila ≈ 40px (vs ~140px actual de la tarjeta) → ~3.5x más densidad.
+- Borde izquierdo coloreado según urgencia (rojo/ámbar/normal).
+- Badge de estado compacto.
+- Botón "Ver detalle" + menú ⋯ al final.
+- En móvil (<768px) se mantiene como cards apiladas para evitar scroll horizontal.
 
-### 2. Alquileres (wizard completo)
-- Paso 1: selección multi-disfraz (≥2) por SKU y por nombre.
-- Paso 2: ClientePicker — ingresar DNI existente debe mostrar banner naranja de duplicado; ingresar DNI nuevo permite crear.
-- Paso 3: fechas y precio.
-- Paso 4: resumen con tarjetas Cliente/Disfraces/Fechas + PiezasResumen como chips.
-- Generar contrato PDF: validar encabezado (N° centrado), tabla de disfraces con marco correcto soportando N filas.
-- Firma RECIBÍ única: confirmar que un solo diálogo firma todos los hermanos del contrato y genera 1 movimiento por disfraz.
+## 2. Filtro de estado en encabezado
 
-### 3. Recepción
-- Buscar por DNI → resultados agrupados en tarjeta de cliente.
-- Recibir 1x1: el disfraz desaparece de la lista, no reaparece al refrescar, filtro DNI se mantiene.
-- Verificar que NO se duplica orden de lavandería (idempotencia de `useDevolucionAlquiler`).
+Quitar los **3 KPI grandes** que ocupan toda la fila y reemplazarlos por un **segmented control / chips** en la barra de filtros junto al buscador:
 
-### 4. Lavandería
-- Buscar disfraz por **nombre** (no solo por SKU) — `DisfrazScanSearch` debe sugerir.
-- Buscar por SKU.
-- Botón cámara QR abre escáner.
-- Completar orden → routing a Inventario o Taller según inspección.
+```text
+[📅 30 días] [🔍 Buscar…]  [Todos 17 | Pendientes 0 | Tránsito 0 | Recepcionados 13]
+```
 
-### 5. Taller
-- Búsqueda por nombre y SKU (mismo componente).
-- Categorías de reparación (15).
-- Finalizar orden.
+- Click en cualquier chip filtra la lista instantáneamente.
+- El chip activo se resalta con el color semántico del estado.
+- Mantiene visible el conteo de cada estado sin ocupar una fila completa.
+- Elimina la duplicación KPI + Tabs (hoy son redundantes).
 
-### 6. Transferencias entre almacenes
-- Wizard de creación: los 3 modos (Escaneo, Buscador, Ubicación completa) — incluyendo Breña con muchas ubicaciones (regresión del filtro por path).
-- Marcar Preparado: checklist de piezas con observaciones `FALTA:` — confirmar que el loop "Maximum update depth" NO regresa.
-- Tránsito → Recepción: `VerificarPiezasPopover` con discrepancias `RECEP:`, asignación de ubicación final 1x1, barra de progreso.
-- `DisfrazPiezasInline` muestra piezas en lista y detalle.
+## 3. Transferencias: solo 3 estados
 
-### 7. Movimientos / Trazabilidad
-- Filtros y timeline visual de estados.
-- Botón cámara QR.
+Hoy maneja 4 estados internos (`pendiente → preparado → en_transito → recepcionado`). Unificar a 3 vistas:
 
-### 8. Regresión de performance
-- Medir tiempos de navegación entre rutas tras lazy-loading.
-- Verificar que las consultas cacheadas (ubicaciones, taxonomías, clientes) no se re-disparan al volver a una ruta dentro de 5min.
+| Vista UI       | Estados DB que agrupa                    |
+| -------------- | ---------------------------------------- |
+| Pendiente      | `pendiente`, `preparado`                 |
+| En tránsito    | `en_transito`                            |
+| Recepcionado   | `recepcionado`                           |
 
-## Detalles técnicos
+- No se altera la BD ni el flujo de firmas (preparado sigue existiendo internamente, solo se agrupa visualmente con pendiente igual que ya hace Traslados).
+- El stepper visual del detalle pasa de 4 a 3 pasos.
+- `MarcarPreparadoDialog` y `RecepcionarLoteDialog` siguen iguales.
 
-- Driver: Playwright headless Chromium, viewport 1280×1800, sesión Supabase restaurada vía `LOVABLE_BROWSER_SUPABASE_*`.
-- Scripts bajo `/tmp/browser/qa-e2e/` agrupados por módulo (`01_inventario.py`, `02_alquileres.py`, …).
-- Cada script: captura `console.error`, requests con status ≥ 400, screenshots por paso.
-- Reporte consolidado al final con tabla módulo / paso / estado / evidencia.
+## 4. Detalle de disfraces más corto
 
-## Política ante hallazgos
+En la fila/card resumen ya no se listan piezas. El detalle completo (piezas, ubicaciones, comentarios) sigue disponible al hacer click en "Ver detalle".
 
-- ❌ Fallas críticas (bloquean flujo): pediré confirmación antes de tocar código.
-- ⚠️ Advertencias menores (UI/cosmético): las listo en el reporte para que decidas.
-- No se modificará código durante el QA salvo que apruebes un fix puntual.
+## Archivos a modificar
+- `src/pages/Traslados.tsx` — reemplazar grid de `TrasladoCard` por tabla; mover filtro de estado al header.
+- `src/pages/Transferencias.tsx` — misma transformación + colapsar `preparado` dentro de `pendiente`.
+- Nuevos componentes opcionales: `TrasladoRow.tsx`, `TransferenciaRow.tsx` para mantener limpio el JSX.
 
-## Entregable
-
-Un único informe en chat con:
-1. Resumen ejecutivo (✅/⚠️/❌ por módulo).
-2. Detalle de cada hallazgo con screenshot y traza.
-3. Recomendaciones priorizadas.
+## Lo que NO cambia
+- Hooks (`useTraslados`, `useTransferencias`), lógica de mutaciones, BD, RLS.
+- Diálogos de detalle, recepción, preparado, firmas.
+- Wizard de nueva transferencia.
+- Búsqueda, rango de fechas, cámara QR.

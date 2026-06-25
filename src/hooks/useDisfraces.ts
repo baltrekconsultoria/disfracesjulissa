@@ -269,15 +269,18 @@ export function useUpdateDisfraz() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Disfraz> & { id: string }) => {
+      // Strip joined virtual fields before update
+      const { ubicaciones: _u, created_by_profile: _p, ...cleanUpdates } = updates as any;
       const { data, error } = await supabase
         .from("disfraces")
-        .update(updates)
+        .update(cleanUpdates)
         .eq("id", id)
         .select()
         .single();
       if (error) throw error;
       return data;
     },
+
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["disfraz"] });

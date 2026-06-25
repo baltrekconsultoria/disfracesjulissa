@@ -42,6 +42,8 @@ export const CHILD_TIPO: Record<UbicacionTipo, UbicacionTipo | null> = {
 export function useUbicaciones() {
   return useQuery({
     queryKey: ["ubicaciones"],
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     queryFn: async () => {
       const allData: Ubicacion[] = [];
       let offset = 0;
@@ -68,6 +70,7 @@ export function useUbicaciones() {
     },
   });
 }
+
 
 export function useCreateUbicacion() {
   const qc = useQueryClient();

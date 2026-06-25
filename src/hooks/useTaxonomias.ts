@@ -76,7 +76,9 @@ export function useTaxonomias(tipo: TaxonomiaTipo, opts: UseTaxonomiasOpts = {})
   const { parent, soloActivos = true } = opts;
   return useQuery({
     queryKey: ["taxonomias", tipo, parent ?? null, soloActivos],
-    staleTime: 0,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+
     queryFn: async () => {
       let q = supabase.from("taxonomias").select("*").eq("tipo", tipo);
       if (soloActivos) q = q.eq("activo", true);

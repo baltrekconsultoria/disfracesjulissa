@@ -27,6 +27,8 @@ export interface ClienteInsert {
 export function useClientes(search?: string) {
   return useQuery({
     queryKey: ["clientes", search],
+    staleTime: 2 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     queryFn: async () => {
       let query = supabase
         .from("clientes")
@@ -44,6 +46,7 @@ export function useClientes(search?: string) {
     },
   });
 }
+
 
 export function useClienteByDni(dni: string | null | undefined) {
   const clean = (dni ?? "").trim();

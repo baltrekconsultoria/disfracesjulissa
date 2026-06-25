@@ -624,21 +624,22 @@ function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, dev
 function drawCondiciones(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const lineH = 2.7;
-  const itemGap = 0.6;
+  const lineH = 2.6;
+  const itemGap = 0.3;
 
   let cursor = y;
 
   setText(doc, RED);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("CONDICIONES:", M, cursor);
+  doc.text("TÉRMINOS Y CONDICIONES", M, cursor);
+  cursor += 3.4;
 
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
-  doc.text("Sres. Clientes.", M + 32, cursor);
-  cursor += 3.6;
+  doc.text("Sres. Clientes.", M, cursor);
+  cursor += 3.2;
 
   setText(doc, NAVY);
   doc.setFontSize(6.8);

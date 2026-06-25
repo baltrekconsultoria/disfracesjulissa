@@ -1,50 +1,70 @@
-## Diagnóstico
 
-DJ-000659 sí existe, está activo, en estado `disponible`, ubicado en `Almacén Principal (Breña) > TEMPORAL`. Debería aparecer.
+# Plan de QA End-to-End
 
-**Causa raíz:** El almacén de Breña tiene **1 520 ubicaciones descendientes**. El wizard arma la lista completa de esos IDs y la envía como filtro `.in("ubicacion_id", [1520 ids...])` a Supabase. La URL resultante (PostgREST usa querystring) **excede el límite del servidor** y la respuesta vuelve vacía sin error visible — por eso muestra "0 resultado(s)" tanto en la pestaña **Buscar** como en **Por ubicación**. Los almacenes pequeños (p. ej. Lince) funcionan porque caben en la URL.
+Ejecutaré una batería de pruebas automatizadas con Playwright contra el preview local, usando la sesión Supabase ya inyectada. Cada flujo genera screenshots paso a paso y captura errores de consola/red. Los resultados se reportan agrupados por módulo con: ✅ OK / ⚠️ Advertencia / ❌ Falla + evidencia.
 
-## Plan de arreglo
+## Alcance de pruebas
 
-Reemplazar el filtro masivo de IDs por un filtro server-side sobre la **ruta** de la ubicación, que PostgREST sí soporta vía embebido `!inner` + `like`.
+### 1. Inventario
+- Listado: filtros (Categoría, Estado, Talla, Ubicación buscable, Subcategorías) — verificar labels y combobox.
+- Click en miniatura abre Detalle del disfraz.
+- Búsqueda por SKU y por nombre.
+- Botón cámara QR aparece en filtro.
 
-### Cambio único: `src/components/transferencias/TransferenciaWizard.tsx`
+### 2. Alquileres (wizard completo)
+- Paso 1: selección multi-disfraz (≥2) por SKU y por nombre.
+- Paso 2: ClientePicker — ingresar DNI existente debe mostrar banner naranja de duplicado; ingresar DNI nuevo permite crear.
+- Paso 3: fechas y precio.
+- Paso 4: resumen con tarjetas Cliente/Disfraces/Fechas + PiezasResumen como chips.
+- Generar contrato PDF: validar encabezado (N° centrado), tabla de disfraces con marco correcto soportando N filas.
+- Firma RECIBÍ única: confirmar que un solo diálogo firma todos los hermanos del contrato y genera 1 movimiento por disfraz.
 
-1. **Obtener el nombre del almacén origen** (ya disponible vía `almacenes.find(a => a.id === origenId)?.nombre`). Pasarlo como prop `origenPath` a `SearchMode` y `LocationMode` (para el caso "almacén entero").
+### 3. Recepción
+- Buscar por DNI → resultados agrupados en tarjeta de cliente.
+- Recibir 1x1: el disfraz desaparece de la lista, no reaparece al refrescar, filtro DNI se mantiene.
+- Verificar que NO se duplica orden de lavandería (idempotencia de `useDevolucionAlquiler`).
 
-2. **`SearchMode` — reemplazar el cálculo de `ubicacionIdsBajoOrigen` y la query:**
-   ```ts
-   supabase
-     .from("disfraces")
-     .select("id, sku, nombre, talla, ubicacion_id, estado_alquiler, ubicaciones!inner(path)")
-     .eq("activo", true)
-     .like("ubicaciones.path", `${origenNombre}%`)
-     .not("estado_alquiler", "in", "(alquilado,reservado,de_baja)")
-     .order("sku")
-     .limit(50)
-   ```
-   Eliminar el `useMemo` que arma los 1 520 IDs (ya no se necesita).
+### 4. Lavandería
+- Buscar disfraz por **nombre** (no solo por SKU) — `DisfrazScanSearch` debe sugerir.
+- Buscar por SKU.
+- Botón cámara QR abre escáner.
+- Completar orden → routing a Inventario o Taller según inspección.
 
-3. **`LocationMode` — mismo patrón pero anclado al nodo seleccionado:**
-   - Tomar `selectedPath` del nodo elegido (ya está en `opciones`).
-   - Sustituir el cálculo recursivo de `descendants` y el `.in(...)` por:
-     ```ts
-     .like("ubicaciones.path", `${selectedPath}%`)
-     ```
-   - Si `selected` es el almacén entero, usar `origenNombre`.
+### 5. Taller
+- Búsqueda por nombre y SKU (mismo componente).
+- Categorías de reparación (15).
+- Finalizar orden.
 
-4. **Escapado seguro:** envolver con un helper que escape `%`, `_` y `,` (PostgREST usa `,` como separador). En la práctica los `path` no contienen `%`/`_`, pero añadimos `replace(/[%_,]/g, "\\$&")` para robustez.
+### 6. Transferencias entre almacenes
+- Wizard de creación: los 3 modos (Escaneo, Buscador, Ubicación completa) — incluyendo Breña con muchas ubicaciones (regresión del filtro por path).
+- Marcar Preparado: checklist de piezas con observaciones `FALTA:` — confirmar que el loop "Maximum update depth" NO regresa.
+- Tránsito → Recepción: `VerificarPiezasPopover` con discrepancias `RECEP:`, asignación de ubicación final 1x1, barra de progreso.
+- `DisfrazPiezasInline` muestra piezas en lista y detalle.
 
-5. **Sin cambios** en el `ScanMode` (resuelve por SKU/UUID exacto) ni en la validación `findAlmacenRoot` del cliente al agregar al carrito — esa sigue siendo defensa correcta.
+### 7. Movimientos / Trazabilidad
+- Filtros y timeline visual de estados.
+- Botón cámara QR.
 
-### Verificación
+### 8. Regresión de performance
+- Medir tiempos de navegación entre rutas tras lazy-loading.
+- Verificar que las consultas cacheadas (ubicaciones, taxonomías, clientes) no se re-disparan al volver a una ruta dentro de 5min.
 
-- Abrir el wizard, origen = Breña, pestaña Buscar (sin texto) → debe listar 50 disfraces, incluyendo SKUs altos como `DJ-000659`.
-- Escribir `659` → aparece DJ-000659.
-- Pestaña Por ubicación → seleccionar `Almacén Principal (Breña) > TEMPORAL` → preview muestra a DJ-000659.
-- Origen Lince (caso pequeño) sigue funcionando.
+## Detalles técnicos
 
-### Fuera de alcance
+- Driver: Playwright headless Chromium, viewport 1280×1800, sesión Supabase restaurada vía `LOVABLE_BROWSER_SUPABASE_*`.
+- Scripts bajo `/tmp/browser/qa-e2e/` agrupados por módulo (`01_inventario.py`, `02_alquileres.py`, …).
+- Cada script: captura `console.error`, requests con status ≥ 400, screenshots por paso.
+- Reporte consolidado al final con tabla módulo / paso / estado / evidencia.
 
-- No se tocan RLS, hooks, ni otros módulos.
-- No se cambia el límite de 50 ni el orden por SKU.
+## Política ante hallazgos
+
+- ❌ Fallas críticas (bloquean flujo): pediré confirmación antes de tocar código.
+- ⚠️ Advertencias menores (UI/cosmético): las listo en el reporte para que decidas.
+- No se modificará código durante el QA salvo que apruebes un fix puntual.
+
+## Entregable
+
+Un único informe en chat con:
+1. Resumen ejecutivo (✅/⚠️/❌ por módulo).
+2. Detalle de cada hallazgo con screenshot y traza.
+3. Recomendaciones priorizadas.

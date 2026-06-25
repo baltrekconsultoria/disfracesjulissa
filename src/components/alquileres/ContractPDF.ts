@@ -624,21 +624,22 @@ function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, dev
 function drawCondiciones(doc: jsPDF, y: number) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const lineH = 2.7;
-  const itemGap = 0.6;
+  const lineH = 2.6;
+  const itemGap = 0.3;
 
   let cursor = y;
 
   setText(doc, RED);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("CONDICIONES:", M, cursor);
+  doc.text("TÉRMINOS Y CONDICIONES", M, cursor);
+  cursor += 3.4;
 
   setText(doc, NAVY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
-  doc.text("Sres. Clientes.", M + 32, cursor);
-  cursor += 3.6;
+  doc.text("Sres. Clientes.", M, cursor);
+  cursor += 3.2;
 
   setText(doc, NAVY);
   doc.setFontSize(6.8);
@@ -680,6 +681,15 @@ function drawFirmas(
   const M = 12;
   const leftCx = M + 50;
   const rightCx = W - M - 50;
+
+  // Nota de conformidad sobre las firmas
+  setText(doc, SOFT);
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(6.8);
+  const nota = "Al firmar, el cliente declara haber leído y aceptado los Términos y Condiciones del presente contrato en señal de conformidad.";
+  const notaLines = doc.splitTextToSize(nota, W - 2 * M) as string[];
+  notaLines.forEach((ln, k) => doc.text(ln, W / 2, y - 5 + k * 2.6, { align: "center" }));
+
 
   const drawSide = (
     cx: number,
@@ -775,7 +785,7 @@ function drawFirmas(
   setText(doc, RED);
   doc.setFont("helvetica", "italic");
   doc.setFontSize(10.5);
-  doc.text("¡Gracias por su preferencia!", W / 2, y + 26, { align: "center" });
+  doc.text("¡Gracias por su preferencia!", W / 2, y + 24, { align: "center" });
 }
 
 // ============ Payload types ============

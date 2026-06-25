@@ -682,6 +682,15 @@ function drawFirmas(
   const leftCx = M + 50;
   const rightCx = W - M - 50;
 
+  // Nota de conformidad sobre las firmas
+  setText(doc, SOFT);
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(6.8);
+  const nota = "Al firmar, el cliente declara haber leído y aceptado los Términos y Condiciones del presente contrato en señal de conformidad.";
+  const notaLines = doc.splitTextToSize(nota, W - 2 * M) as string[];
+  notaLines.forEach((ln, k) => doc.text(ln, W / 2, y - 5 + k * 2.6, { align: "center" }));
+
+
   const drawSide = (
     cx: number,
     titulo: "Aceptado" | "Recibí",

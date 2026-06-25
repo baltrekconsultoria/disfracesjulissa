@@ -24,9 +24,11 @@ interface Props {
 
 /** Marcar preparado con checklist pieza por pieza. */
 export default function MarcarPreparadoDialog({ open, onClose, transferencia }: Props) {
-  const { data: items = [] } = useTransferenciaItems(transferencia?.id ?? null);
+  const { data: itemsData } = useTransferenciaItems(transferencia?.id ?? null);
+  const items = useMemo(() => itemsData ?? [], [itemsData]);
   const disfrazIds = useMemo(() => items.map((i) => i.disfraz_id), [items]);
-  const { data: piezasMap = {}, isLoading: loadingPiezas } = usePiezasDeTransferencia(disfrazIds);
+  const { data: piezasData, isLoading: loadingPiezas } = usePiezasDeTransferencia(disfrazIds);
+  const piezasMap = useMemo(() => piezasData ?? {}, [piezasData]);
   const prep = useMarcarPreparadoTrans();
   const updObs = useActualizarObservacionItem();
 
@@ -34,23 +36,37 @@ export default function MarcarPreparadoDialog({ open, onClose, transferencia }: 
   const [check, setCheck] = useState<Record<string, Record<string, boolean>>>({});
   const [comentario, setComentario] = useState("");
 
+  // Reset al abrir/cerrar o cambiar de transferencia
   useEffect(() => {
     if (!open) {
       setCheck({});
       setComentario("");
-      return;
     }
-    // Default: todas incluidas
-    const init: Record<string, Record<string, boolean>> = {};
-    items.forEach((it) => {
-      const piezas = piezasMap[it.disfraz_id] ?? [];
-      init[it.id] = {};
-      piezas.forEach((p: any) => {
-        init[it.id][p.id] = true;
+  }, [open, transferencia?.id]);
+
+  // Inicializa los checks cuando llegan items/piezas — solo añade entradas que faltan
+  useEffect(() => {
+    if (!open) return;
+    setCheck((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      items.forEach((it) => {
+        const piezas = piezasMap[it.disfraz_id] ?? [];
+        if (!next[it.id]) {
+          next[it.id] = {};
+          changed = true;
+        }
+        piezas.forEach((p: any) => {
+          if (next[it.id][p.id] === undefined) {
+            next[it.id] = { ...next[it.id], [p.id]: true };
+            changed = true;
+          }
+        });
       });
+      return changed ? next : prev;
     });
-    setCheck(init);
   }, [open, items, piezasMap]);
+
 
   const faltantesPorItem = useMemo(() => {
     const m: Record<string, string[]> = {};

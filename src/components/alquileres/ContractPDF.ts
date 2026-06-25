@@ -654,6 +654,17 @@ function drawCondiciones(doc: jsPDF, y: number) {
     txt.forEach((ln, k) => doc.text(ln, M + 7, cursor + k * lineH));
     cursor += txt.length * lineH + itemGap;
   });
+
+  // Nota de conformidad (negro, negrita) justo debajo del punto 5
+  cursor += 1.5;
+  setText(doc, TEXT);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  const nota = "Al firmar, el cliente declara haber leído y aceptado los Términos y Condiciones del presente contrato en señal de conformidad.";
+  const notaLines = doc.splitTextToSize(nota, W - 2 * M) as string[];
+  notaLines.forEach((ln, k) => doc.text(ln, W / 2, cursor + k * 2.8, { align: "center" }));
+  cursor += notaLines.length * 2.8;
+
   return cursor + 1;
 }
 

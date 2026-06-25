@@ -106,7 +106,7 @@ function useTrasladosRange(range: DateRange) {
         const { data, error } = await supabase
           .from("traslados")
           .select(
-            "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
+            "*, disfraces(sku, nombre, imagen_url), almacen_origen:ubicaciones!traslados_almacen_origen_id_fkey(nombre), almacen_destino:ubicaciones!traslados_almacen_destino_id_fkey(nombre), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
           )
           .in("estado", dbStates)
           .gte(dateField, fromIso)
@@ -115,7 +115,7 @@ function useTrasladosRange(range: DateRange) {
             ascending: vista !== "recepcionado",
           });
         if (error) throw error;
-        return (data ?? []) as Traslado[];
+        return (data ?? []) as unknown as Traslado[];
       },
     })),
   });

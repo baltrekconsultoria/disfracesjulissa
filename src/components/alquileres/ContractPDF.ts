@@ -1318,7 +1318,7 @@ export function generarContratoPDFByNumero(
   void (async () => {
     const { data, error } = await supabase
       .from("alquileres")
-      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
       .eq("numero_contrato", numeroContrato)
       .order("created_at", { ascending: true });
     if (error || !data || data.length === 0) return;

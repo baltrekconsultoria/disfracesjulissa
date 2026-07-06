@@ -608,7 +608,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 )}
               </div>
             )}
-            {cliente && !cliente.acepta_datos_personales && (
+            {cliente && !cliente.acepta_datos_personales_at && (
               <ConsentDatosPanel
                 cliente={cliente}
                 onGranted={(updated) => {
@@ -618,17 +618,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               />
             )}
             {isFinalize && cliente ? (
-              cliente.acepta_datos_personales ? (
+              cliente.acepta_datos_personales_at ? (
                 <div className="rounded-md border p-3 space-y-1 text-sm">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Cliente (editable abajo)</p>
                   <p><b>{cliente.nombre}</b></p>
                   <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
-                  <p className="text-xs text-success flex items-center gap-1 mt-1">
-                    <ShieldCheck className="h-3 w-3" /> Consentimiento de datos otorgado
-                    {cliente.acepta_datos_personales_at
-                      ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
-                      : ""}
-                  </p>
+                  <ConsentEstadoLinea cliente={cliente} />
                   <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)}>
                     Continuar
                   </Button>
@@ -639,22 +634,17 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <ClientePicker
                   onSelect={(c) => {
                     setCliente(c);
-                    if (c.acepta_datos_personales) setStep(3);
+                    if (c.acepta_datos_personales_at) setStep(3);
                   }}
                 />
               )
             )}
-            {cliente && !isFinalize && cliente.acepta_datos_personales && (
+            {cliente && !isFinalize && cliente.acepta_datos_personales_at && (
               <div className="rounded-md border p-3 text-sm space-y-1">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Cliente</p>
                 <p><b>{cliente.nombre}</b></p>
                 <p className="text-xs text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
-                <p className="text-xs text-success flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" /> Consentimiento de datos otorgado
-                  {cliente.acepta_datos_personales_at
-                    ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
-                    : ""}
-                </p>
+                <ConsentEstadoLinea cliente={cliente} />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
                   <Button size="sm" onClick={() => setStep(3)}>Continuar →</Button>

@@ -1015,6 +1015,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
       telefono: a.clientes?.telefono ?? null,
       direccion: a.clientes?.direccion ?? null,
       dni: a.clientes?.dni ?? null,
+      acepta_datos_personales: a.clientes?.acepta_datos_personales ?? null,
     },
     garantia_tipo: a.garantia_tipo ?? null,
     medio_pago: a.medio_pago ?? null,

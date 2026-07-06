@@ -712,9 +712,10 @@ function drawFirmas(
     // Imagen de firma sobre la línea
     if (firma) {
       try {
-        const boxW = 70;
-        const boxH = 18;
-        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH, boxW, boxH, undefined, "FAST");
+        const boxW = 60;
+        const boxH = 22;
+        // Bottom 4mm por debajo de la línea → el trazo se apoya visualmente sobre la línea
+        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH + 4, boxW, boxH, undefined, "FAST");
       } catch { /* ignore */ }
     }
 

@@ -913,7 +913,74 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   );
 }
 
-function PiezasResumen({ disfrazId }: { disfrazId: string }) {
+function ConsentDatosPanel({
+  cliente,
+  onGranted,
+}: {
+  cliente: Cliente;
+  onGranted: (updated: Cliente) => void;
+}) {
+  const [acepta, setAcepta] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const confirmar = async () => {
+    if (!acepta) return;
+    setSaving(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from("clientes")
+        .update({
+          acepta_datos_personales: true,
+          acepta_datos_personales_at: nowIso,
+          acepta_datos_personales_version: CONSENT_DATOS_VERSION,
+        } as any)
+        .eq("id", cliente.id)
+        .select()
+        .single();
+      if (error) throw error;
+      toast.success("Consentimiento registrado");
+      onGranted(data as unknown as Cliente);
+    } catch (e: any) {
+      toast.error("No se pudo registrar el consentimiento: " + (e?.message ?? ""));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-md border border-warning/40 bg-warning/5 p-3 space-y-2">
+      <div className="flex items-start gap-2 text-xs">
+        <ShieldCheck className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+        <p>
+          <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> Antes de continuar, el cliente
+          <b> {cliente.nombre}</b> debe autorizar que Disfraces Comercial Julissa S.A.C. trate sus
+          datos personales para la gestión del servicio y comunicaciones relacionadas.
+        </p>
+      </div>
+      <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
+        <Checkbox
+          checked={acepta}
+          onCheckedChange={(v) => setAcepta(v === true)}
+          className="mt-0.5"
+        />
+        <span>
+          El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
+          (cláusula 6 del contrato).
+        </span>
+      </label>
+      <div className="flex justify-end">
+        <Button size="sm" onClick={confirmar} disabled={!acepta || saving}>
+          {saving ? "Guardando…" : "Registrar consentimiento"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+import type { Cliente } from "@/hooks/useClientes";
+
+
   const { data: piezas = [], isLoading } = usePiezas(disfrazId);
 
   if (isLoading) {

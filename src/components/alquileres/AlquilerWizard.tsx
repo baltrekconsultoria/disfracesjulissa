@@ -22,7 +22,7 @@ import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import FirmaClienteDialog from "./FirmaClienteDialog";
-import type { Cliente } from "@/hooks/useClientes";
+
 import { toast } from "sonner";
 import {
   readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft,

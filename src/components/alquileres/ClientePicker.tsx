@@ -65,6 +65,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const resetNuevo = () => {
     setNuevo({ nombre: "", dni: "", telefono: "", direccion: "" });
     setForzarDuplicado(false);
+    setAceptaDatos(false);
   };
 
   const submitNuevo = async () => {
@@ -78,12 +79,19 @@ export default function ClientePicker({ onSelect }: Props) {
       toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
       return;
     }
+    if (!aceptaDatos) {
+      toast.error("El cliente debe autorizar el tratamiento de sus datos personales (cláusula 6).");
+      return;
+    }
     try {
       const created = await createCliente.mutateAsync({
         nombre: nuevo.nombre.toUpperCase().trim(),
         dni: dni || null,
         telefono: nuevo.telefono.trim() || null,
         direccion: nuevo.direccion.toUpperCase().trim() || null,
+        acepta_datos_personales: true,
+        acepta_datos_personales_at: new Date().toISOString(),
+        acepta_datos_personales_version: CONSENT_DATOS_VERSION,
       });
       onSelect(created as Cliente);
     } catch {

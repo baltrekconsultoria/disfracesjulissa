@@ -772,6 +772,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 {cliente.dni ? `DNI ${cliente.dni}` : "Sin DNI"}
                 {cliente.telefono ? ` · ${cliente.telefono}` : ""}
               </p>
+              {cliente.acepta_datos_personales && (
+                <p className="text-xs text-success flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3" />
+                  Cláusula 6 – Protección de Datos: aceptada
+                  {cliente.acepta_datos_personales_at
+                    ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
+                    : ""}
+                </p>
+              )}
             </div>
 
             {/* Disfraces */}

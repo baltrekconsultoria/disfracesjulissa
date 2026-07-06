@@ -869,7 +869,7 @@ async function drawFirmas(
 // ============ Payload types ============
 export interface ContractData {
   numero_contrato: string;
-  cliente: { nombre: string; telefono?: string|null; direccion?: string|null; dni?: string|null };
+  cliente: { nombre: string; telefono?: string|null; direccion?: string|null; dni?: string|null; acepta_datos_personales?: boolean|null };
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;

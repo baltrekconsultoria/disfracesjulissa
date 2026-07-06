@@ -677,7 +677,7 @@ function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, dev
   return y + H;
 }
 
-function drawCondiciones(doc: jsPDF, y: number) {
+function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 2.6;
@@ -700,6 +700,14 @@ function drawCondiciones(doc: jsPDF, y: number) {
   setText(doc, NAVY);
   doc.setFontSize(6.8);
 
+  const clausulaProtDatos =
+    aceptaDatos === true
+      ? CLAUSULA_PROT_DATOS_SI
+      : aceptaDatos === false
+        ? CLAUSULA_PROT_DATOS_NO
+        : CLAUSULA_PROT_DATOS_PENDIENTE;
+  const CLAUSULAS = [...CLAUSULAS_BASE, clausulaProtDatos];
+
   CLAUSULAS.forEach((cl, i) => {
     const num = `${i + 1}.`;
     doc.setFont("helvetica", "normal");
@@ -710,6 +718,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
     txt.forEach((ln, k) => doc.text(ln, M + 7, cursor + k * lineH));
     cursor += txt.length * lineH + itemGap;
   });
+
 
   // Nota de conformidad (negro, negrita) justo debajo del punto 5
   cursor += 1.5;

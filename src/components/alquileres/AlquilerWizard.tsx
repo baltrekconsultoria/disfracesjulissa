@@ -978,7 +978,7 @@ function ConsentDatosPanel({
   );
 }
 
-import type { Cliente } from "@/hooks/useClientes";
+function PiezasResumen({ disfrazId }: { disfrazId: string }) {
 
 
   const { data: piezas = [], isLoading } = usePiezas(disfrazId);

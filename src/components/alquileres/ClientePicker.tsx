@@ -35,7 +35,7 @@ export default function ClientePicker({ onSelect }: Props) {
     direccion: "",
   });
   const [forzarDuplicado, setForzarDuplicado] = useState(false);
-  const [aceptaDatos, setAceptaDatos] = useState(false);
+  const [aceptaDatos, setAceptaDatos] = useState<"si" | "no" | null>(null);
 
   // Debounced lookups
   const dniDebounced = useDebounce(nuevo.dni.trim(), 350);

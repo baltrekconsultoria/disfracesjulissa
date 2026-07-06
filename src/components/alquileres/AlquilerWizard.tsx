@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CONSENT_DATOS_VERSION } from "@/hooks/useClientes";
+import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
 import { format as formatDate } from "date-fns";
 import DisfrazPicker from "./DisfrazPicker";

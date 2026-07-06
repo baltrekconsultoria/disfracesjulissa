@@ -227,6 +227,9 @@ export type Database = {
       }
       clientes: {
         Row: {
+          acepta_datos_personales: boolean
+          acepta_datos_personales_at: string | null
+          acepta_datos_personales_version: string | null
           activo: boolean
           created_at: string
           direccion: string | null
@@ -239,6 +242,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          acepta_datos_personales?: boolean
+          acepta_datos_personales_at?: string | null
+          acepta_datos_personales_version?: string | null
           activo?: boolean
           created_at?: string
           direccion?: string | null
@@ -251,6 +257,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          acepta_datos_personales?: boolean
+          acepta_datos_personales_at?: string | null
+          acepta_datos_personales_version?: string | null
           activo?: boolean
           created_at?: string
           direccion?: string | null

@@ -1272,7 +1272,7 @@ export function generarContratoPDFFromAlquileres(
     }
 
     y = drawCondiciones(doc, y);
-    drawFirmas(doc, Math.max(y + 4, 268), {
+    await drawFirmas(doc, Math.max(y + 4, 268), {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,
       clienteDni: c0.cliente.dni ?? null,

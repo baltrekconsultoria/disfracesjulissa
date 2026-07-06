@@ -65,7 +65,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const resetNuevo = () => {
     setNuevo({ nombre: "", dni: "", telefono: "", direccion: "" });
     setForzarDuplicado(false);
-    setAceptaDatos(false);
+    setAceptaDatos(null);
   };
 
   const submitNuevo = async () => {

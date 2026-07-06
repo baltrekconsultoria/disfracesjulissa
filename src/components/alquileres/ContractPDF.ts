@@ -991,7 +991,7 @@ export interface AlquilerForPDF {
   recoge_doc_numero?: string|null;
   recoge_relacion?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
-  clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
+  clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null; acepta_datos_personales?: boolean|null } | null;
 }
 
 async function fetchPiezas(disfrazId: string): Promise<string[]> {

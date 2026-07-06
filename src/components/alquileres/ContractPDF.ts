@@ -51,6 +51,54 @@ async function loadAsset(url: string): Promise<string> {
   return data;
 }
 
+// ============ Trim signature PNG to its ink bounding box ============
+async function trimSignature(dataUrl: string): Promise<{ dataUrl: string; w: number; h: number } | null> {
+  try {
+    const img: HTMLImageElement = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = dataUrl;
+    });
+    const cw = img.naturalWidth, ch = img.naturalHeight;
+    if (!cw || !ch) return null;
+    const c = document.createElement("canvas");
+    c.width = cw; c.height = ch;
+    const cx = c.getContext("2d");
+    if (!cx) return null;
+    cx.drawImage(img, 0, 0);
+    const px = cx.getImageData(0, 0, cw, ch).data;
+    let minX = cw, minY = ch, maxX = -1, maxY = -1;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const i = (y * cw + x) * 4;
+        const a = px[i + 3];
+        const isInk = a > 20 && !(px[i] > 240 && px[i + 1] > 240 && px[i + 2] > 240);
+        if (isInk) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    const pad = 6;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(cw - 1, maxX + pad);
+    maxY = Math.min(ch - 1, maxY + pad);
+    const w = maxX - minX + 1;
+    const h = maxY - minY + 1;
+    const out = document.createElement("canvas");
+    out.width = w; out.height = h;
+    out.getContext("2d")!.drawImage(c, minX, minY, w, h, 0, 0, w, h);
+    return { dataUrl: out.toDataURL("image/png"), w, h };
+  } catch {
+    return null;
+  }
+}
+
 // ============ Helpers ============
 const fmt = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -671,7 +719,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(
+async function drawFirmas(
   doc: jsPDF,
   y: number,
   opts?: {
@@ -694,28 +742,33 @@ function drawFirmas(
   const leftCx = M + 50;
   const rightCx = W - M - 50;
 
-  // (Nota de conformidad movida al bloque de cláusulas, debajo del punto 5)
-
-
-
+  // Pre-recortar firmas para eliminar el espacio en blanco del pad
+  const [trimAceptado, trimRecibi] = await Promise.all([
+    opts?.firmaClienteDataUrl ? trimSignature(opts.firmaClienteDataUrl) : Promise.resolve(null),
+    opts?.firmaRecibiDataUrl ? trimSignature(opts.firmaRecibiDataUrl) : Promise.resolve(null),
+  ]);
 
   const drawSide = (
     cx: number,
     titulo: "Aceptado" | "Recibí",
-    firma: string | null | undefined,
+    firmaTrim: { dataUrl: string; w: number; h: number } | null,
     nombre: string | null | undefined,
     docTipo: string | null | undefined,
     docNumero: string | null | undefined,
     relacion: string | null | undefined,
     firmaAt: string | null | undefined,
   ) => {
-    // Imagen de firma sobre la línea
-    if (firma) {
+    // Imagen de firma: centrada horizontalmente sobre la línea y apoyada sobre ella
+    if (firmaTrim) {
       try {
-        const boxW = 60;
-        const boxH = 22;
-        // Bottom 4mm por debajo de la línea → el trazo se apoya visualmente sobre la línea
-        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH + 4, boxW, boxH, undefined, "FAST");
+        const maxW = 58;
+        const maxH = 16;
+        const aspect = firmaTrim.w / firmaTrim.h;
+        let w = maxW;
+        let h = w / aspect;
+        if (h > maxH) { h = maxH; w = h * aspect; }
+        // Bottom 1.5mm por debajo de la línea → el trazo se apoya visualmente sobre ella
+        doc.addImage(firmaTrim.dataUrl, "PNG", cx - w / 2, y - h + 1.5, w, h, undefined, "FAST");
       } catch { /* ignore */ }
     }
 
@@ -757,13 +810,13 @@ function drawFirmas(
     }
 
     // Timestamp de firma (fecha y hora exacta)
-    if (firmaAt && firma) {
+    if (firmaAt && firmaTrim) {
       setText(doc, SOFT);
       doc.setFont("helvetica", "italic");
       doc.setFontSize(7);
       const prefix = titulo === "Aceptado" ? "Firmado" : "Recibido";
       doc.text(`${prefix}: ${fmtFechaHora(firmaAt)}`, cx, lineY, { align: "center" });
-    } else if (titulo === "Recibí" && !firma) {
+    } else if (titulo === "Recibí" && !firmaTrim) {
       setText(doc, SOFT);
       doc.setFont("helvetica", "italic");
       doc.setFontSize(6.8);
@@ -773,7 +826,7 @@ function drawFirmas(
 
   drawSide(
     leftCx, "Aceptado",
-    opts?.firmaClienteDataUrl ?? null,
+    trimAceptado,
     opts?.clienteNombre ?? null,
     "DNI",
     opts?.clienteDni ?? null,
@@ -782,7 +835,7 @@ function drawFirmas(
   );
   drawSide(
     rightCx, "Recibí",
-    opts?.firmaRecibiDataUrl ?? null,
+    trimRecibi,
     opts?.recogeNombre ?? opts?.clienteNombre ?? null,
     opts?.recogeDocTipo ?? "DNI",
     opts?.recogeDocNumero ?? opts?.clienteDni ?? null,
@@ -873,7 +926,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
   y = drawCondiciones(doc, y);
-  drawFirmas(doc, Math.max(y + 4, 268), {
+  await drawFirmas(doc, Math.max(y + 4, 268), {
     firmaClienteDataUrl: c.firma_cliente ?? null,
     clienteNombre: c.cliente.nombre ?? null,
     clienteDni: c.cliente.dni ?? null,
@@ -1219,7 +1272,7 @@ export function generarContratoPDFFromAlquileres(
     }
 
     y = drawCondiciones(doc, y);
-    drawFirmas(doc, Math.max(y + 4, 268), {
+    await drawFirmas(doc, Math.max(y + 4, 268), {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,
       clienteDni: c0.cliente.dni ?? null,

@@ -719,7 +719,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
 
 
 
-function drawFirmas(
+async function drawFirmas(
   doc: jsPDF,
   y: number,
   opts?: {
@@ -742,28 +742,33 @@ function drawFirmas(
   const leftCx = M + 50;
   const rightCx = W - M - 50;
 
-  // (Nota de conformidad movida al bloque de cláusulas, debajo del punto 5)
-
-
-
+  // Pre-recortar firmas para eliminar el espacio en blanco del pad
+  const [trimAceptado, trimRecibi] = await Promise.all([
+    opts?.firmaClienteDataUrl ? trimSignature(opts.firmaClienteDataUrl) : Promise.resolve(null),
+    opts?.firmaRecibiDataUrl ? trimSignature(opts.firmaRecibiDataUrl) : Promise.resolve(null),
+  ]);
 
   const drawSide = (
     cx: number,
     titulo: "Aceptado" | "Recibí",
-    firma: string | null | undefined,
+    firmaTrim: { dataUrl: string; w: number; h: number } | null,
     nombre: string | null | undefined,
     docTipo: string | null | undefined,
     docNumero: string | null | undefined,
     relacion: string | null | undefined,
     firmaAt: string | null | undefined,
   ) => {
-    // Imagen de firma sobre la línea
-    if (firma) {
+    // Imagen de firma: centrada horizontalmente sobre la línea y apoyada sobre ella
+    if (firmaTrim) {
       try {
-        const boxW = 60;
-        const boxH = 22;
-        // Bottom 4mm por debajo de la línea → el trazo se apoya visualmente sobre la línea
-        doc.addImage(firma, "PNG", cx - boxW / 2, y - boxH + 4, boxW, boxH, undefined, "FAST");
+        const maxW = 58;
+        const maxH = 16;
+        const aspect = firmaTrim.w / firmaTrim.h;
+        let w = maxW;
+        let h = w / aspect;
+        if (h > maxH) { h = maxH; w = h * aspect; }
+        // Bottom 1.5mm por debajo de la línea → el trazo se apoya visualmente sobre ella
+        doc.addImage(firmaTrim.dataUrl, "PNG", cx - w / 2, y - h + 1.5, w, h, undefined, "FAST");
       } catch { /* ignore */ }
     }
 
@@ -805,13 +810,13 @@ function drawFirmas(
     }
 
     // Timestamp de firma (fecha y hora exacta)
-    if (firmaAt && firma) {
+    if (firmaAt && firmaTrim) {
       setText(doc, SOFT);
       doc.setFont("helvetica", "italic");
       doc.setFontSize(7);
       const prefix = titulo === "Aceptado" ? "Firmado" : "Recibido";
       doc.text(`${prefix}: ${fmtFechaHora(firmaAt)}`, cx, lineY, { align: "center" });
-    } else if (titulo === "Recibí" && !firma) {
+    } else if (titulo === "Recibí" && !firmaTrim) {
       setText(doc, SOFT);
       doc.setFont("helvetica", "italic");
       doc.setFontSize(6.8);
@@ -821,7 +826,7 @@ function drawFirmas(
 
   drawSide(
     leftCx, "Aceptado",
-    opts?.firmaClienteDataUrl ?? null,
+    trimAceptado,
     opts?.clienteNombre ?? null,
     "DNI",
     opts?.clienteDni ?? null,
@@ -830,7 +835,7 @@ function drawFirmas(
   );
   drawSide(
     rightCx, "Recibí",
-    opts?.firmaRecibiDataUrl ?? null,
+    trimRecibi,
     opts?.recogeNombre ?? opts?.clienteNombre ?? null,
     opts?.recogeDocTipo ?? "DNI",
     opts?.recogeDocNumero ?? opts?.clienteDni ?? null,

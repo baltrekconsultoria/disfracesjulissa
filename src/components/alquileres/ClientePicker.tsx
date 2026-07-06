@@ -231,6 +231,29 @@ export default function ClientePicker({ onSelect }: Props) {
             />
           </div>
         </div>
+
+        <div className="rounded-md border border-primary/30 bg-primary/5 p-3 space-y-2">
+          <div className="flex items-start gap-2 text-xs">
+            <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-foreground">
+              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> El cliente autoriza a
+              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión
+              del servicio y comunicaciones relacionadas.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
+            <Checkbox
+              checked={aceptaDatos}
+              onCheckedChange={(v) => setAceptaDatos(v === true)}
+              className="mt-0.5"
+            />
+            <span>
+              El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
+              conforme a la cláusula 6 del contrato.
+            </span>
+          </label>
+        </div>
+
         <div className="flex gap-2 justify-end">
           <Button
             variant="outline"
@@ -243,7 +266,7 @@ export default function ClientePicker({ onSelect }: Props) {
           </Button>
           <Button
             onClick={submitNuevo}
-            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea}
+            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || !aceptaDatos}
           >
             Crear y seleccionar
           </Button>

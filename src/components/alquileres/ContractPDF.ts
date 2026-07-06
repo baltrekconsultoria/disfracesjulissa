@@ -1288,7 +1288,7 @@ export function generarContratoPDFFromAlquileres(
       y += bannerH + 2;
     }
 
-    y = drawCondiciones(doc, y);
+    y = drawCondiciones(doc, y, c0.cliente.acepta_datos_personales ?? null);
     await drawFirmas(doc, Math.max(y + 4, 268), {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,

@@ -608,7 +608,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 )}
               </div>
             )}
-            {cliente && !cliente.acepta_datos_personales && (
+            {cliente && !cliente.acepta_datos_personales_at && (
               <ConsentDatosPanel
                 cliente={cliente}
                 onGranted={(updated) => {
@@ -618,17 +618,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               />
             )}
             {isFinalize && cliente ? (
-              cliente.acepta_datos_personales ? (
+              cliente.acepta_datos_personales_at ? (
                 <div className="rounded-md border p-3 space-y-1 text-sm">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Cliente (editable abajo)</p>
                   <p><b>{cliente.nombre}</b></p>
                   <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
-                  <p className="text-xs text-success flex items-center gap-1 mt-1">
-                    <ShieldCheck className="h-3 w-3" /> Consentimiento de datos otorgado
-                    {cliente.acepta_datos_personales_at
-                      ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
-                      : ""}
-                  </p>
+                  <ConsentEstadoLinea cliente={cliente} />
                   <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)}>
                     Continuar
                   </Button>
@@ -639,22 +634,17 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <ClientePicker
                   onSelect={(c) => {
                     setCliente(c);
-                    if (c.acepta_datos_personales) setStep(3);
+                    if (c.acepta_datos_personales_at) setStep(3);
                   }}
                 />
               )
             )}
-            {cliente && !isFinalize && cliente.acepta_datos_personales && (
+            {cliente && !isFinalize && cliente.acepta_datos_personales_at && (
               <div className="rounded-md border p-3 text-sm space-y-1">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Cliente</p>
                 <p><b>{cliente.nombre}</b></p>
                 <p className="text-xs text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
-                <p className="text-xs text-success flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" /> Consentimiento de datos otorgado
-                  {cliente.acepta_datos_personales_at
-                    ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
-                    : ""}
-                </p>
+                <ConsentEstadoLinea cliente={cliente} />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
                   <Button size="sm" onClick={() => setStep(3)}>Continuar →</Button>
@@ -772,15 +762,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 {cliente.dni ? `DNI ${cliente.dni}` : "Sin DNI"}
                 {cliente.telefono ? ` · ${cliente.telefono}` : ""}
               </p>
-              {cliente.acepta_datos_personales && (
-                <p className="text-xs text-success flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" />
-                  Cláusula 6 – Protección de Datos: aceptada
-                  {cliente.acepta_datos_personales_at
-                    ? ` el ${new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE")}`
-                    : ""}
-                </p>
-              )}
+              <ConsentEstadoLinea cliente={cliente} />
+
             </div>
 
             {/* Disfraces */}
@@ -922,6 +905,28 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   );
 }
 
+function ConsentEstadoLinea({ cliente }: { cliente: Cliente }) {
+  if (!cliente.acepta_datos_personales_at) return null;
+  const fecha = new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE");
+  if (cliente.acepta_datos_personales) {
+    return (
+      <p className="text-xs text-success flex items-start gap-1 mt-1">
+        <ShieldCheck className="h-3 w-3 mt-0.5 shrink-0" />
+        <span>Cláusula 6 – Protección de Datos: autorizada el {fecha}.</span>
+      </p>
+    );
+  }
+  return (
+    <p className="text-xs text-muted-foreground flex items-start gap-1 mt-1">
+      <ShieldCheck className="h-3 w-3 mt-0.5 shrink-0" />
+      <span>
+        Cláusula 6 – Protección de Datos: <b>no autorizada</b> el {fecha}. Los datos se usan solo para
+        ejecutar el contrato (Art. 14.5 Ley N° 29733). No se enviarán comunicaciones comerciales.
+      </span>
+    </p>
+  );
+}
+
 function ConsentDatosPanel({
   cliente,
   onGranted,
@@ -929,18 +934,19 @@ function ConsentDatosPanel({
   cliente: Cliente;
   onGranted: (updated: Cliente) => void;
 }) {
-  const [acepta, setAcepta] = useState(false);
+  const [respuesta, setRespuesta] = useState<"si" | "no" | null>(null);
   const [saving, setSaving] = useState(false);
 
   const confirmar = async () => {
-    if (!acepta) return;
+    if (respuesta === null) return;
     setSaving(true);
     try {
       const nowIso = new Date().toISOString();
+      const acepta = respuesta === "si";
       const { data, error } = await supabase
         .from("clientes")
         .update({
-          acepta_datos_personales: true,
+          acepta_datos_personales: acepta,
           acepta_datos_personales_at: nowIso,
           acepta_datos_personales_version: CONSENT_DATOS_VERSION,
         } as any)
@@ -948,10 +954,10 @@ function ConsentDatosPanel({
         .select()
         .single();
       if (error) throw error;
-      toast.success("Consentimiento registrado");
+      toast.success(acepta ? "Consentimiento registrado" : "Respuesta registrada: no autoriza");
       onGranted(data as unknown as Cliente);
     } catch (e: any) {
-      toast.error("No se pudo registrar el consentimiento: " + (e?.message ?? ""));
+      toast.error("No se pudo registrar la respuesta: " + (e?.message ?? ""));
     } finally {
       setSaving(false);
     }
@@ -962,30 +968,51 @@ function ConsentDatosPanel({
       <div className="flex items-start gap-2 text-xs">
         <ShieldCheck className="h-4 w-4 text-warning shrink-0 mt-0.5" />
         <p>
-          <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> Antes de continuar, el cliente
-          <b> {cliente.nombre}</b> debe autorizar que Disfraces Comercial Julissa S.A.C. trate sus
-          datos personales para la gestión del servicio y comunicaciones relacionadas.
+          <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> Consulta al cliente
+          <b> {cliente.nombre}</b> si autoriza a Disfraces Comercial Julissa S.A.C. a tratar sus
+          datos personales para comunicaciones relacionadas al servicio. Si <b>no autoriza</b>,
+          el contrato igual puede continuar: los datos se usarán solo para su ejecución
+          (Art. 14.5 Ley N° 29733).
         </p>
       </div>
-      <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
-        <Checkbox
-          checked={acepta}
-          onCheckedChange={(v) => setAcepta(v === true)}
-          className="mt-0.5"
-        />
-        <span>
-          El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
-          (cláusula 6 del contrato).
-        </span>
-      </label>
+
+      <div className="space-y-1.5">
+        <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+          <input
+            type="radio"
+            name={`consent-${cliente.id}`}
+            checked={respuesta === "si"}
+            onChange={() => setRespuesta("si")}
+            className="mt-0.5"
+          />
+          <span>
+            <b>Sí autoriza</b> el tratamiento de sus datos personales (cláusula 6).
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+          <input
+            type="radio"
+            name={`consent-${cliente.id}`}
+            checked={respuesta === "no"}
+            onChange={() => setRespuesta("no")}
+            className="mt-0.5"
+          />
+          <span>
+            <b>No autoriza.</b> Continuar solo para ejecutar el contrato. No se enviarán
+            comunicaciones comerciales.
+          </span>
+        </label>
+      </div>
+
       <div className="flex justify-end">
-        <Button size="sm" onClick={confirmar} disabled={!acepta || saving}>
-          {saving ? "Guardando…" : "Registrar consentimiento"}
+        <Button size="sm" onClick={confirmar} disabled={respuesta === null || saving}>
+          {saving ? "Guardando…" : "Registrar respuesta"}
         </Button>
       </div>
     </div>
   );
 }
+
 
 function PiezasResumen({ disfrazId }: { disfrazId: string }) {
 

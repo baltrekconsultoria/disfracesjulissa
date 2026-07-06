@@ -27,14 +27,21 @@ const TEXT: [number, number, number] = [25, 25, 35];
 const LIGHT_BORDER: [number, number, number] = [200, 205, 220];
 
 // ============ Cláusulas oficiales del contrato ============
-const CLAUSULAS = [
+// Cláusula 6 se genera dinámicamente según el consentimiento del cliente.
+const CLAUSULAS_BASE = [
   'Al retirar el disfraz, deberá dejar en garantía su DNI, brevete o pasaporte vigentes y personales, mas recibo de luz y agua. Si Ud. no acepta esta condición no podremos realizar el contrato.',
   'Al realizar su contrato Ud. debe estar seguro del disfraz que va a alquilar, la empresa no se responsabiliza por cambios ni devoluciones, por lo tanto, no se devolverá dinero, aunque solo lo haya separado. Podremos hacer valer el monto que ha dejado del alquiler para otra oportunidad. (Por tiempo indefinido).',
   'El alquiler es solo por 24 horas, en este contrato se indica la fecha de devolución del disfraz. En caso de retraso en la entrega del traje en las fechas acordadas, se cobrará el mismo valor del alquiler acordado o el 50% de este, por día de retraso, (previa autorización de gerencia) comprometiéndose el cliente a abonarlo, a la firma de este contrato.',
   'Dentro del precio del alquiler se incluye solo el servicio de lavado de las prendas post-uso, excluidos por tanto los rotos, desgarros o aquellas manchas que no puedan eliminarse con facilidad. Estos desperfectos que sean subsanables o reparables mediante un servicio de compostura, deberá ser cobrado según las condiciones de la prenda, comprometiéndose el cliente a abonarlo. En aquellos casos en los que los desperfectos o el estado del disfraz a su entrega hagan imposible su uso posterior, el cliente deberá pagar el valor íntegro del traje, descontando el precio pagado por su alquiler.',
   'El Cliente es responsable de la custodia del disfraz desde su recepción hasta su entrega en nuestra tienda. Por ello, el Cliente responderá en caso de la pérdida, robo o extravío del disfraz alquilado. En estos casos y mediante la firma de este contrato, el cliente autoriza expresamente a "Disfraces Comercial Julissa S.A.C" con RUC: 20451717368 a cobrar el precio íntegro del disfraz o la prenda. A este precio se le restaría el precio del alquiler que haya pagado por el disfraz o la prenda.',
-  'Protección de Datos. El cliente autoriza a Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión del servicio y comunicaciones relacionadas, conforme a la Ley N° 29733 de Protección de Datos Personales.',
 ];
+
+const CLAUSULA_PROT_DATOS_SI =
+  'Protección de Datos (Ley N° 29733). El cliente autoriza expresamente a Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión del servicio y comunicaciones relacionadas.';
+const CLAUSULA_PROT_DATOS_NO =
+  'Protección de Datos (Ley N° 29733). El cliente NO autoriza el uso de sus datos personales para comunicaciones comerciales. Los datos se tratarán únicamente para la ejecución del presente contrato conforme al Art. 14.5 de la Ley N° 29733.';
+const CLAUSULA_PROT_DATOS_PENDIENTE =
+  'Protección de Datos (Ley N° 29733). El cliente será consultado sobre el tratamiento de sus datos personales para comunicaciones relacionadas al servicio. En cualquier caso, los datos se tratarán al menos para la ejecución del presente contrato (Art. 14.5 Ley N° 29733).';
 
 // ============ Asset cache ============
 const _assetCache: Record<string, string> = {};
@@ -670,7 +677,7 @@ function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, dev
   return y + H;
 }
 
-function drawCondiciones(doc: jsPDF, y: number) {
+function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 2.6;
@@ -693,6 +700,14 @@ function drawCondiciones(doc: jsPDF, y: number) {
   setText(doc, NAVY);
   doc.setFontSize(6.8);
 
+  const clausulaProtDatos =
+    aceptaDatos === true
+      ? CLAUSULA_PROT_DATOS_SI
+      : aceptaDatos === false
+        ? CLAUSULA_PROT_DATOS_NO
+        : CLAUSULA_PROT_DATOS_PENDIENTE;
+  const CLAUSULAS = [...CLAUSULAS_BASE, clausulaProtDatos];
+
   CLAUSULAS.forEach((cl, i) => {
     const num = `${i + 1}.`;
     doc.setFont("helvetica", "normal");
@@ -703,6 +718,7 @@ function drawCondiciones(doc: jsPDF, y: number) {
     txt.forEach((ln, k) => doc.text(ln, M + 7, cursor + k * lineH));
     cursor += txt.length * lineH + itemGap;
   });
+
 
   // Nota de conformidad (negro, negrita) justo debajo del punto 5
   cursor += 1.5;
@@ -853,7 +869,7 @@ async function drawFirmas(
 // ============ Payload types ============
 export interface ContractData {
   numero_contrato: string;
-  cliente: { nombre: string; telefono?: string|null; direccion?: string|null; dni?: string|null };
+  cliente: { nombre: string; telefono?: string|null; direccion?: string|null; dni?: string|null; acepta_datos_personales?: boolean|null };
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
   garantia_monto?: number|null;
@@ -925,7 +941,7 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   }
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
-  y = drawCondiciones(doc, y);
+  y = drawCondiciones(doc, y, c.cliente.acepta_datos_personales ?? null);
   await drawFirmas(doc, Math.max(y + 4, 268), {
     firmaClienteDataUrl: c.firma_cliente ?? null,
     clienteNombre: c.cliente.nombre ?? null,
@@ -975,7 +991,7 @@ export interface AlquilerForPDF {
   recoge_doc_numero?: string|null;
   recoge_relacion?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
-  clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null } | null;
+  clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null; acepta_datos_personales?: boolean|null } | null;
 }
 
 async function fetchPiezas(disfrazId: string): Promise<string[]> {
@@ -999,6 +1015,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
       telefono: a.clientes?.telefono ?? null,
       direccion: a.clientes?.direccion ?? null,
       dni: a.clientes?.dni ?? null,
+      acepta_datos_personales: a.clientes?.acepta_datos_personales ?? null,
     },
     garantia_tipo: a.garantia_tipo ?? null,
     medio_pago: a.medio_pago ?? null,
@@ -1271,7 +1288,7 @@ export function generarContratoPDFFromAlquileres(
       y += bannerH + 2;
     }
 
-    y = drawCondiciones(doc, y);
+    y = drawCondiciones(doc, y, c0.cliente.acepta_datos_personales ?? null);
     await drawFirmas(doc, Math.max(y + 4, 268), {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,
@@ -1301,7 +1318,7 @@ export function generarContratoPDFByNumero(
   void (async () => {
     const { data, error } = await supabase
       .from("alquileres")
-      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
       .eq("numero_contrato", numeroContrato)
       .order("created_at", { ascending: true });
     if (error || !data || data.length === 0) return;

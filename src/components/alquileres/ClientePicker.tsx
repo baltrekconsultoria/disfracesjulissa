@@ -35,7 +35,7 @@ export default function ClientePicker({ onSelect }: Props) {
     direccion: "",
   });
   const [forzarDuplicado, setForzarDuplicado] = useState(false);
-  const [aceptaDatos, setAceptaDatos] = useState(false);
+  const [aceptaDatos, setAceptaDatos] = useState<"si" | "no" | null>(null);
 
   // Debounced lookups
   const dniDebounced = useDebounce(nuevo.dni.trim(), 350);
@@ -65,7 +65,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const resetNuevo = () => {
     setNuevo({ nombre: "", dni: "", telefono: "", direccion: "" });
     setForzarDuplicado(false);
-    setAceptaDatos(false);
+    setAceptaDatos(null);
   };
 
   const submitNuevo = async () => {
@@ -79,18 +79,19 @@ export default function ClientePicker({ onSelect }: Props) {
       toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
       return;
     }
-    if (!aceptaDatos) {
-      toast.error("El cliente debe autorizar el tratamiento de sus datos personales (cláusula 6).");
+    if (aceptaDatos === null) {
+      toast.error("Debe registrar la respuesta del cliente a la cláusula 6 (Sí o No autoriza).");
       return;
     }
     try {
+      const nowIso = new Date().toISOString();
       const created = await createCliente.mutateAsync({
         nombre: nuevo.nombre.toUpperCase().trim(),
         dni: dni || null,
         telefono: nuevo.telefono.trim() || null,
         direccion: nuevo.direccion.toUpperCase().trim() || null,
-        acepta_datos_personales: true,
-        acepta_datos_personales_at: new Date().toISOString(),
+        acepta_datos_personales: aceptaDatos === "si",
+        acepta_datos_personales_at: nowIso,
         acepta_datos_personales_version: CONSENT_DATOS_VERSION,
       });
       onSelect(created as Cliente);
@@ -236,20 +237,36 @@ export default function ClientePicker({ onSelect }: Props) {
           <div className="flex items-start gap-2 text-xs">
             <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-foreground">
-              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> El cliente autoriza a
-              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión
-              del servicio y comunicaciones relacionadas.
+              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> ¿El cliente autoriza a
+              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para
+              comunicaciones relacionadas al servicio? Si <b>no autoriza</b>, el contrato igual
+              puede continuar: los datos se usarán únicamente para su ejecución
+              (Art. 14.5 Ley N° 29733).
             </p>
           </div>
-          <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
-            <Checkbox
-              checked={aceptaDatos}
-              onCheckedChange={(v) => setAceptaDatos(v === true)}
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+            <input
+              type="radio"
+              name="consent-nuevo-cliente"
+              checked={aceptaDatos === "si"}
+              onChange={() => setAceptaDatos("si")}
               className="mt-0.5"
             />
             <span>
-              El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
-              conforme a la cláusula 6 del contrato.
+              <b>Sí autoriza</b> el tratamiento de sus datos personales (cláusula 6 del contrato).
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+            <input
+              type="radio"
+              name="consent-nuevo-cliente"
+              checked={aceptaDatos === "no"}
+              onChange={() => setAceptaDatos("no")}
+              className="mt-0.5"
+            />
+            <span>
+              <b>No autoriza.</b> Continuar solo para ejecutar el contrato. No se enviarán
+              comunicaciones comerciales.
             </span>
           </label>
         </div>
@@ -266,7 +283,7 @@ export default function ClientePicker({ onSelect }: Props) {
           </Button>
           <Button
             onClick={submitNuevo}
-            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || !aceptaDatos}
+            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || aceptaDatos === null}
           >
             Crear y seleccionar
           </Button>

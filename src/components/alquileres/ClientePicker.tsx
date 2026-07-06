@@ -8,10 +8,12 @@ import {
   useClienteByDni,
   useClientesByTelefono,
   useClientesByNombre,
+  CONSENT_DATOS_VERSION,
   type Cliente,
 } from "@/hooks/useClientes";
 import { useDebounce } from "@/hooks/useDebounce";
-import { Search, UserPlus, User, AlertTriangle, Info, Check } from "lucide-react";
+import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 
 interface Props {

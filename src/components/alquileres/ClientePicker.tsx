@@ -8,10 +8,12 @@ import {
   useClienteByDni,
   useClientesByTelefono,
   useClientesByNombre,
+  CONSENT_DATOS_VERSION,
   type Cliente,
 } from "@/hooks/useClientes";
 import { useDebounce } from "@/hooks/useDebounce";
-import { Search, UserPlus, User, AlertTriangle, Info, Check } from "lucide-react";
+import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 
 interface Props {
@@ -33,6 +35,7 @@ export default function ClientePicker({ onSelect }: Props) {
     direccion: "",
   });
   const [forzarDuplicado, setForzarDuplicado] = useState(false);
+  const [aceptaDatos, setAceptaDatos] = useState(false);
 
   // Debounced lookups
   const dniDebounced = useDebounce(nuevo.dni.trim(), 350);
@@ -62,6 +65,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const resetNuevo = () => {
     setNuevo({ nombre: "", dni: "", telefono: "", direccion: "" });
     setForzarDuplicado(false);
+    setAceptaDatos(false);
   };
 
   const submitNuevo = async () => {
@@ -75,12 +79,19 @@ export default function ClientePicker({ onSelect }: Props) {
       toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
       return;
     }
+    if (!aceptaDatos) {
+      toast.error("El cliente debe autorizar el tratamiento de sus datos personales (cláusula 6).");
+      return;
+    }
     try {
       const created = await createCliente.mutateAsync({
         nombre: nuevo.nombre.toUpperCase().trim(),
         dni: dni || null,
         telefono: nuevo.telefono.trim() || null,
         direccion: nuevo.direccion.toUpperCase().trim() || null,
+        acepta_datos_personales: true,
+        acepta_datos_personales_at: new Date().toISOString(),
+        acepta_datos_personales_version: CONSENT_DATOS_VERSION,
       });
       onSelect(created as Cliente);
     } catch {
@@ -220,6 +231,29 @@ export default function ClientePicker({ onSelect }: Props) {
             />
           </div>
         </div>
+
+        <div className="rounded-md border border-primary/30 bg-primary/5 p-3 space-y-2">
+          <div className="flex items-start gap-2 text-xs">
+            <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-foreground">
+              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> El cliente autoriza a
+              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión
+              del servicio y comunicaciones relacionadas.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
+            <Checkbox
+              checked={aceptaDatos}
+              onCheckedChange={(v) => setAceptaDatos(v === true)}
+              className="mt-0.5"
+            />
+            <span>
+              El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
+              conforme a la cláusula 6 del contrato.
+            </span>
+          </label>
+        </div>
+
         <div className="flex gap-2 justify-end">
           <Button
             variant="outline"
@@ -232,7 +266,7 @@ export default function ClientePicker({ onSelect }: Props) {
           </Button>
           <Button
             onClick={submitNuevo}
-            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea}
+            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || !aceptaDatos}
           >
             Crear y seleccionar
           </Button>

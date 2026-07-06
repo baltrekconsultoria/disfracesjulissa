@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+export const CONSENT_DATOS_VERSION = "v1-2026-07";
+
 export interface Cliente {
   id: string;
   nombre: string;
@@ -13,6 +15,9 @@ export interface Cliente {
   activo: boolean;
   created_at: string;
   updated_at: string;
+  acepta_datos_personales?: boolean | null;
+  acepta_datos_personales_at?: string | null;
+  acepta_datos_personales_version?: string | null;
 }
 
 export interface ClienteInsert {
@@ -22,6 +27,9 @@ export interface ClienteInsert {
   email?: string | null;
   direccion?: string | null;
   notas?: string | null;
+  acepta_datos_personales?: boolean;
+  acepta_datos_personales_at?: string | null;
+  acepta_datos_personales_version?: string | null;
 }
 
 export function useClientes(search?: string) {

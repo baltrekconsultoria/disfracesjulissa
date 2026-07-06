@@ -51,6 +51,54 @@ async function loadAsset(url: string): Promise<string> {
   return data;
 }
 
+// ============ Trim signature PNG to its ink bounding box ============
+async function trimSignature(dataUrl: string): Promise<{ dataUrl: string; w: number; h: number } | null> {
+  try {
+    const img: HTMLImageElement = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = dataUrl;
+    });
+    const cw = img.naturalWidth, ch = img.naturalHeight;
+    if (!cw || !ch) return null;
+    const c = document.createElement("canvas");
+    c.width = cw; c.height = ch;
+    const cx = c.getContext("2d");
+    if (!cx) return null;
+    cx.drawImage(img, 0, 0);
+    const px = cx.getImageData(0, 0, cw, ch).data;
+    let minX = cw, minY = ch, maxX = -1, maxY = -1;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const i = (y * cw + x) * 4;
+        const a = px[i + 3];
+        const isInk = a > 20 && !(px[i] > 240 && px[i + 1] > 240 && px[i + 2] > 240);
+        if (isInk) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return null;
+    const pad = 6;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(cw - 1, maxX + pad);
+    maxY = Math.min(ch - 1, maxY + pad);
+    const w = maxX - minX + 1;
+    const h = maxY - minY + 1;
+    const out = document.createElement("canvas");
+    out.width = w; out.height = h;
+    out.getContext("2d")!.drawImage(c, minX, minY, w, h, 0, 0, w, h);
+    return { dataUrl: out.toDataURL("image/png"), w, h };
+  } catch {
+    return null;
+  }
+}
+
 // ============ Helpers ============
 const fmt = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";

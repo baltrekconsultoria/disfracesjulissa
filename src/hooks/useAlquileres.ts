@@ -172,7 +172,7 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)"
         )
         .eq("id", id!)
         .single();
@@ -600,7 +600,7 @@ export function useGenerarContrato() {
         .from("alquileres")
         .update(update)
         .eq("id", p.id)
-        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion)")
+        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
         .single();
       if (error) throw error;
       return data as any;
@@ -729,7 +729,7 @@ export function useFirmarRecibi() {
       // 5. Devolver fila representativa
       const { data: row, error: rowErr } = await supabase
         .from("alquileres")
-        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion)")
+        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
         .eq("id", p.id)
         .single();
       if (rowErr) throw rowErr;

@@ -237,20 +237,36 @@ export default function ClientePicker({ onSelect }: Props) {
           <div className="flex items-start gap-2 text-xs">
             <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-foreground">
-              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> El cliente autoriza a
-              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para la gestión
-              del servicio y comunicaciones relacionadas.
+              <b>Cláusula 6 – Protección de Datos (Ley N° 29733).</b> ¿El cliente autoriza a
+              Disfraces Comercial Julissa S.A.C. a tratar sus datos personales para
+              comunicaciones relacionadas al servicio? Si <b>no autoriza</b>, el contrato igual
+              puede continuar: los datos se usarán únicamente para su ejecución
+              (Art. 14.5 Ley N° 29733).
             </p>
           </div>
-          <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
-            <Checkbox
-              checked={aceptaDatos}
-              onCheckedChange={(v) => setAceptaDatos(v === true)}
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+            <input
+              type="radio"
+              name="consent-nuevo-cliente"
+              checked={aceptaDatos === "si"}
+              onChange={() => setAceptaDatos("si")}
               className="mt-0.5"
             />
             <span>
-              El cliente <b>autoriza expresamente</b> el tratamiento de sus datos personales
-              conforme a la cláusula 6 del contrato.
+              <b>Sí autoriza</b> el tratamiento de sus datos personales (cláusula 6 del contrato).
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-xs cursor-pointer select-none rounded border border-transparent hover:border-border p-1.5">
+            <input
+              type="radio"
+              name="consent-nuevo-cliente"
+              checked={aceptaDatos === "no"}
+              onChange={() => setAceptaDatos("no")}
+              className="mt-0.5"
+            />
+            <span>
+              <b>No autoriza.</b> Continuar solo para ejecutar el contrato. No se enviarán
+              comunicaciones comerciales.
             </span>
           </label>
         </div>
@@ -267,7 +283,7 @@ export default function ClientePicker({ onSelect }: Props) {
           </Button>
           <Button
             onClick={submitNuevo}
-            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || !aceptaDatos}
+            disabled={!nuevo.nombre.trim() || createCliente.isPending || dniBloquea || aceptaDatos === null}
           >
             Crear y seleccionar
           </Button>

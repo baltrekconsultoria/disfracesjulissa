@@ -21,6 +21,7 @@ const Catalogos = lazy(() => import("./pages/Catalogos"));
 const Alquileres = lazy(() => import("./pages/Alquileres"));
 const Traslados = lazy(() => import("./pages/Traslados"));
 const Transferencias = lazy(() => import("./pages/Transferencias"));
+const KommoTest = lazy(() => import("./pages/KommoTest"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient({
@@ -64,6 +65,7 @@ const App = () => (
             <Route path="/alquileres" element={<ProtectedRoute requiredModule="alquileres"><Alquileres /></ProtectedRoute>} />
             <Route path="/traslados" element={<ProtectedRoute requiredModule="traslados"><Traslados /></ProtectedRoute>} />
             <Route path="/transferencias" element={<ProtectedRoute requiredModule="transferencias"><Transferencias /></ProtectedRoute>} />
+            <Route path="/kommo-test" element={<ProtectedRoute><KommoTest /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

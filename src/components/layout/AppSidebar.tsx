@@ -1,7 +1,7 @@
 import {
   Package, LayoutDashboard, Truck, ClipboardCheck, Sparkles,
   Wrench, QrCode, Building2, Users, LogOut, Activity, ListChecks,
-  FileText, ArrowLeftRight, PackageCheck,
+  FileText, ArrowLeftRight, PackageCheck, Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -34,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: Sparkles, label: "Lavandería", href: "/lavanderia", disabled: false, module: "lavanderia" },
   { icon: Wrench, label: "Taller", href: "/taller", disabled: false, module: "taller" },
   { icon: QrCode, label: "Trazabilidad QR", href: "/trazabilidad", disabled: false },
+  { icon: Zap, label: "Prueba Kommo", href: "/kommo-test", disabled: false, adminOnly: true },
 ];
 
 /** Reusable sidebar content – used both in desktop aside and mobile sheet */

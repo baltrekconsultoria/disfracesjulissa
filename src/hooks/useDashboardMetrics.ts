@@ -37,27 +37,21 @@ export function useDashboardMetrics(from: Date, to: Date) {
   return useQuery({
     queryKey: ["dashboard-metrics", from.toISOString(), to.toISOString()],
     queryFn: async (): Promise<DashboardMetrics> => {
-      const { data, error } = await supabase.functions.invoke("dashboard-metrics", {
-        body: null,
-        method: "GET" as any,
-        // pasar como query params
-        headers: {},
+      // supabase.functions.invoke no soporta query params, por eso llamamos
+      // directamente al endpoint enviando siempre el rango seleccionado.
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/dashboard-metrics?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+      const session = (await supabase.auth.getSession()).data.session;
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`,
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        },
       });
-      // supabase.functions.invoke no soporta query params nativos,
-      // así que llamamos directamente:
-      if (error || !data) {
-        const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/dashboard-metrics?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-        const session = (await supabase.auth.getSession()).data.session;
-        const res = await fetch(url, {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          },
-        });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        return res.json();
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        throw new Error(`Error ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`);
       }
-      return data as DashboardMetrics;
+      return (await res.json()) as DashboardMetrics;
     },
     staleTime: 60_000,
   });

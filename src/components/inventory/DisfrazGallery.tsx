@@ -11,6 +11,7 @@ import {
 } from "@/hooks/useDisfrazFotos";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
+import { thumbUrl, resizedUrl } from "@/lib/imageUrl";
 
 interface Props {
   disfrazId: string;
@@ -60,7 +61,7 @@ export default function DisfrazGallery({ disfrazId, sku, nombre }: Props) {
         ) : active ? (
           <>
             <img
-              src={active.url}
+              src={resizedUrl(active.url, 800)}
               alt={nombre}
               loading="lazy"
               className="absolute inset-0 w-full h-full object-contain cursor-zoom-in"
@@ -121,7 +122,7 @@ export default function DisfrazGallery({ disfrazId, sku, nombre }: Props) {
               )}
               style={{ background: CHECKER_BG }}
             >
-              <img src={f.url} alt="" loading="lazy" className="h-full w-full object-contain" />
+              <img src={thumbUrl(f.url, 112)} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
               {f.es_principal && (
                 <Star className="absolute bottom-0.5 right-0.5 h-3 w-3 fill-primary text-primary drop-shadow" />
               )}

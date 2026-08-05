@@ -95,6 +95,50 @@ Firma en el aplicativo
 
 No se necesita comprar servidores ni almacenamiento adicional: el aplicativo ya tiene backend y almacenamiento.
 
+## Lista de tareas para Monday (copiar/pegar)
+
+Columnas sugeridas en el tablero: Tarea | Responsable | Grupo | Duración | Depende de | Estado
+
+**Grupo 1 — Definiciones y accesos (Días 1-2)**
+1. Confirmar qué integración de WhatsApp está conectada a Kommo — Dueño del negocio — 1 día — sin dependencia
+2. Confirmar si esa integración permite enviar archivos PDF por automatización — Dueño del negocio / proveedor — 1 día — depende de 1
+3. Crear campos personalizados del lead en Kommo y entregar los IDs — Administrador de Kommo — 1 día — sin dependencia
+4. Definir pipeline y etapa donde caerán los contratos — Administrador de Kommo — 0.5 día — depende de 3
+5. Generar token de larga duración con permisos de leads, contactos, archivos y notas — Administrador de Kommo — 0.5 día — sin dependencia
+6. Cargar el token y los IDs en el aplicativo como secretos — Lovable — 0.5 día — depende de 3 y 5
+7. Definir formato de teléfono (+51) usado en Kommo — Administrador de Kommo — 0.5 día — sin dependencia
+
+**Grupo 2 — Aplicativo: guardar el contrato (Días 3-6)**
+8. Crear almacenamiento privado de contratos con acceso restringido — Lovable — 1 día — sin dependencia
+9. Guardar el PDF automáticamente al confirmar la firma — Lovable — 1 día — depende de 8
+10. Registrar en el alquiler la ruta del PDF, la fecha de envío y el lead de Kommo — Lovable — 0.5 día — depende de 9
+11. Crear la tabla de cola de envíos (estado, intentos, error) — Lovable — 1 día — depende de 10
+12. Validar formato de celular peruano al registrar/editar clientes — Lovable — 0.5 día — sin dependencia
+
+**Grupo 3 — Integración con Kommo (Días 7-11)**
+13. Función que busca o crea el contacto en Kommo por celular/DNI — Lovable — 1.5 días — depende de 6
+14. Función que crea/actualiza el lead y lo mueve a la etapa definida — Lovable — 1 día — depende de 13
+15. Función que sube el PDF a Kommo y lo adjunta al lead — Lovable — 1.5 días — depende de 14
+16. Llenar los campos personalizados del lead (N° contrato, fechas, total, saldo) — Lovable — 0.5 día — depende de 15
+17. Disparo automático al confirmar la firma — Lovable — 0.5 día — depende de 16
+18. Reintentos automáticos programados para envíos fallidos — Lovable — 1 día — depende de 17
+
+**Grupo 4 — WhatsApp (Días 12-13)**
+19. Redactar el texto del mensaje de envío del contrato — Dueño del negocio + Lovable — 0.5 día — sin dependencia
+20. Crear la plantilla de WhatsApp con documento adjunto y enviarla a aprobación de Meta — Administrador de Kommo / proveedor — 1 día (+ espera de aprobación) — depende de 19
+21. Configurar el Salesbot/disparador en Kommo que envía el mensaje al recibir el contrato — Administrador de Kommo — 1 día — depende de 15 y 20
+22. Verificar cobertura del costo por conversación iniciada — Dueño del negocio — 0.5 día — depende de 20
+
+**Grupo 5 — Monitoreo, pruebas y salida a producción (Días 13-15)**
+23. Badge "Enviado / Pendiente / Error" en el módulo de Alquileres — Lovable — 0.5 día — depende de 11
+24. Pantalla de monitoreo de envíos con botón "Reenviar" — Lovable — 1 día — depende de 23
+25. Prueba end-to-end: contrato con 1 disfraz — Lovable + mostrador — 0.5 día — depende de 21
+26. Prueba end-to-end: contrato con varios disfraces — Lovable + mostrador — 0.5 día — depende de 25
+27. Prueba con cliente nuevo y con cliente ya existente en Kommo — Lovable + mostrador — 0.5 día — depende de 25
+28. Prueba de casos de error: celular inválido y Kommo sin respuesta — Lovable — 0.5 día — depende de 25
+29. Capacitación al equipo de mostrador (guía de 1 página) — Supervisor de tienda + Lovable — 0.5 día — depende de 26
+30. Activación en producción y monitoreo del primer día — Lovable + Dueño del negocio — 1 día — depende de 29
+
 
 ## Legal
 

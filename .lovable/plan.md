@@ -64,18 +64,37 @@ Firma en el aplicativo
    -> el aplicativo marca "Contrato enviado"
 ```
 
-## Plan de 15 días
+## Plan de 15 días con responsable
 
-- **Días 1-2 — Definiciones y accesos.** Confirmar puntos B y C, crear campos personalizados en Kommo, validar permisos del token.
-- **Días 3-4 — Guardar el contrato.** Bucket privado, subida al firmar, botón para reabrir el PDF desde el detalle del alquiler.
-- **Días 5-6 — Registro de envíos.** Tabla `kommo_envios` con estados y reintentos.
-- **Días 7-8 — Identificación del cliente.** `kommo-sync-lead` y guardado de IDs de Kommo en el cliente.
-- **Días 9-10 — Envío a Kommo.** `kommo-send-contrato` con manejo de errores reales de Kommo y reintentos.
-- **Día 11 — Automatización.** Disparo al confirmar la firma; botón "Reenviar" solo de respaldo.
-- **Día 12 — Salida a WhatsApp.** Salesbot/disparador en Kommo, texto del mensaje y horario.
-- **Día 13 — Visibilidad.** Badge de estado en Alquileres y pantalla de monitoreo.
-- **Día 14 — Pruebas end-to-end.** 1 disfraz, multi-disfraz, cliente nuevo/existente, celular inválido, Kommo caído, PDF legible en el WhatsApp real.
-- **Día 15 — Producción.** Activación, guía corta al equipo, monitoreo del primer día.
+| Día | Actividad | Responsable | Qué usa / necesita |
+|---|---|---|---|
+| 1 | Definir qué integración de WhatsApp está conectada a Kommo y si permite enviar PDF | Dueño del negocio + soporte del proveedor | Cuenta Kommo, panel del proveedor de WhatsApp |
+| 1-2 | Crear campos personalizados en el lead y pasar los IDs | Administrador de Kommo | Kommo: Ajustes > Campos personalizados |
+| 2 | Generar token de larga duración con permisos de leads, contactos, archivos y notas | Administrador de Kommo | Kommo: Ajustes > Integraciones |
+| 2 | Cargar ese token en el aplicativo como secreto | Yo (Lovable) | Secretos del backend |
+| 3-4 | Bucket privado de contratos + guardar el PDF al firmar | Yo (Lovable) | Almacenamiento del aplicativo |
+| 5-6 | Tabla de envíos con estados, intentos y errores | Yo (Lovable) | Base de datos |
+| 7-8 | Función que busca o crea contacto y lead en Kommo por celular/DNI | Yo (Lovable) | API v4 de Kommo |
+| 9-10 | Función que sube el PDF a Kommo, lo adjunta al lead y llena los campos | Yo (Lovable) | API v4 de Kommo (files + notes) |
+| 11 | Disparo automático al confirmar la firma + reintentos programados | Yo (Lovable) | Backend del aplicativo |
+| 12 | Crear el Salesbot/disparador que envía el mensaje por WhatsApp | Administrador de Kommo (con mi guía del texto) | Kommo: Salesbot / Automatizaciones |
+| 12 | Crear y enviar a aprobación la plantilla de WhatsApp con documento adjunto | Administrador de Kommo o el proveedor | Meta Business Manager |
+| 13 | Badge de estado y pantalla de monitoreo de envíos | Yo (Lovable) | Aplicativo |
+| 14 | Pruebas end-to-end con un celular real del negocio | Yo + una persona de mostrador | Celular con WhatsApp, contratos de prueba |
+| 15 | Activación en producción y capacitación corta al equipo | Yo + supervisor de tienda | Guía de 1 página |
+
+## Qué hay que comprar o contratar
+
+| Ítem | Quién lo contrata | Nota |
+|---|---|---|
+| Plan de Kommo que incluya Salesbot/automatizaciones | Dueño del negocio | Los planes básicos no permiten disparadores automáticos |
+| Integración de WhatsApp Business API dentro de Kommo (proveedor oficial) | Dueño del negocio | Necesario para enviar PDF automáticamente y de forma estable |
+| Número de WhatsApp Business dedicado y verificado | Dueño del negocio | No debe usarse en la app de WhatsApp normal en el celular |
+| Saldo/crédito para conversaciones iniciadas por el negocio (Meta) | Dueño del negocio | Se paga por conversación iniciada con plantilla |
+| Desarrollo en el aplicativo | Ya incluido | Lo hago yo aquí, sin costo extra de herramientas |
+
+No se necesita comprar servidores ni almacenamiento adicional: el aplicativo ya tiene backend y almacenamiento.
+
 
 ## Legal
 

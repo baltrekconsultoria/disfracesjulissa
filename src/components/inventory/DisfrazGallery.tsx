@@ -11,6 +11,7 @@ import {
 } from "@/hooks/useDisfrazFotos";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
+import { thumbUrl, resizedUrl } from "@/lib/imageUrl";
 
 interface Props {
   disfrazId: string;

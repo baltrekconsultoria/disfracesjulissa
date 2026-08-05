@@ -34,6 +34,7 @@ import type {
   SortColumn, SortDirection,
 } from "@/hooks/useDisfraces";
 import { cn } from "@/lib/utils";
+import { thumbUrl } from "@/lib/imageUrl";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -583,7 +584,7 @@ export default function InventoryList() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  data?.data.map((d) => (
+                  data?.data.map((d, rowIdx) => (
                     <TableRow
                       key={d.id}
                       className={cn(
@@ -604,10 +605,16 @@ export default function InventoryList() {
                             title="Ver detalle"
                           >
                             <img
-                              src={d.imagen_url}
+                              src={thumbUrl(d.imagen_url, 80)}
                               alt={d.nombre}
-                              className="h-full w-full object-cover"
-                              loading="lazy"
+                              width={80}
+                              height={80}
+                              decoding="async"
+                              className="h-full w-full object-cover opacity-0 transition-opacity duration-200 data-[loaded=true]:opacity-100"
+                              loading={rowIdx < 8 ? "eager" : "lazy"}
+                              // @ts-expect-error fetchpriority es válido en HTML
+                              fetchpriority={rowIdx < 8 ? "high" : "auto"}
+                              onLoad={(e) => e.currentTarget.setAttribute("data-loaded", "true")}
                             />
                           </button>
                         ) : (

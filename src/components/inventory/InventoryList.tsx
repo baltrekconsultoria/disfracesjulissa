@@ -276,15 +276,24 @@ export default function InventoryList() {
   }, [queryClient, refocusSearch]);
 
   /**
-   * Core scan handler — triggers ONLY on Enter/Tab/NumpadEnter.
+   * Enter/Tab: si es QR/UUID o SKU exacto → escaneo (abre ficha).
+   * Si es texto libre → aplica el filtro de inmediato y lo mantiene.
    */
   const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" && e.key !== "Tab") return;
     const raw = (e.target as HTMLInputElement).value.trim();
     if (!raw) return;
     e.preventDefault();
-    await processScanRaw(raw);
+    const isScan = !!extractDisfrazIdFromScan(raw) || /^DJ-?\d+$/i.test(raw);
+    if (isScan) {
+      await processScanRaw(raw);
+      return;
+    }
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setSearchText(raw);
+    setPage(0);
   }, [processScanRaw]);
+
 
   const search = useDebounce(searchText, 350);
 

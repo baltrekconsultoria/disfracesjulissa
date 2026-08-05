@@ -237,7 +237,7 @@ export default function InventoryList() {
         toast.error("Error al buscar el disfraz escaneado");
       } finally {
         setDetailLoading(false);
-        clearAndRefocus();
+        refocusSearch();
       }
       return;
     }
@@ -271,9 +271,9 @@ export default function InventoryList() {
       toast.error("Error al buscar por SKU");
     } finally {
       setDetailLoading(false);
-      clearAndRefocus();
+      refocusSearch();
     }
-  }, [queryClient, clearAndRefocus]);
+  }, [queryClient, refocusSearch]);
 
   /**
    * Core scan handler — triggers ONLY on Enter/Tab/NumpadEnter.
@@ -330,7 +330,7 @@ export default function InventoryList() {
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
   const resetFilters = () => {
-    clearAndRefocus(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
+    clearSearch(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setSubcategoriasFilter([]); setPage(0);
   };
 

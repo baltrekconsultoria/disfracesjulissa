@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
-  AlertTriangle, ImageIcon, Cloud, Check, ChevronsUpDown,
+  AlertTriangle, ImageIcon, Cloud, Check, ChevronsUpDown, X,
 } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import SyncDriveDialog from "./SyncDriveDialog";
@@ -144,20 +144,29 @@ export default function InventoryList() {
   const [searchText, setSearchText] = useState(""); // only for manual text search
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearAndRefocus = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.value = "";
-    }
+  /** Re-focus (and select) the search input WITHOUT clearing the active filter. */
+  const refocusSearch = useCallback(() => {
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }, 80);
+  }, []);
+
+  /** Explicit clear — only from the X button or "Limpiar filtros". */
+  const clearSearch = useCallback(() => {
+    if (searchInputRef.current) searchInputRef.current.value = "";
     setSearchText("");
+    setPage(0);
     setTimeout(() => searchInputRef.current?.focus(), 80);
   }, []);
 
-  // Re-focus scanner input when detail modal closes
+  // Re-focus scanner input when detail modal closes (filter is preserved)
   const handleDetailClose = useCallback(() => {
     setDetailDisfraz(null);
     setDetailLoading(false);
-    clearAndRefocus();
-  }, [clearAndRefocus]);
+    refocusSearch();
+  }, [refocusSearch]);
+
 
   // Auto-focus on mount
   useEffect(() => {
@@ -228,7 +237,7 @@ export default function InventoryList() {
         toast.error("Error al buscar el disfraz escaneado");
       } finally {
         setDetailLoading(false);
-        clearAndRefocus();
+        refocusSearch();
       }
       return;
     }
@@ -262,20 +271,29 @@ export default function InventoryList() {
       toast.error("Error al buscar por SKU");
     } finally {
       setDetailLoading(false);
-      clearAndRefocus();
+      refocusSearch();
     }
-  }, [queryClient, clearAndRefocus]);
+  }, [queryClient, refocusSearch]);
 
   /**
-   * Core scan handler — triggers ONLY on Enter/Tab/NumpadEnter.
+   * Enter/Tab: si es QR/UUID o SKU exacto → escaneo (abre ficha).
+   * Si es texto libre → aplica el filtro de inmediato y lo mantiene.
    */
   const handleScanKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" && e.key !== "Tab") return;
     const raw = (e.target as HTMLInputElement).value.trim();
     if (!raw) return;
     e.preventDefault();
-    await processScanRaw(raw);
+    const isScan = !!extractDisfrazIdFromScan(raw) || /^DJ-?\d+$/i.test(raw);
+    if (isScan) {
+      await processScanRaw(raw);
+      return;
+    }
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setSearchText(raw);
+    setPage(0);
   }, [processScanRaw]);
+
 
   const search = useDebounce(searchText, 350);
 
@@ -321,7 +339,7 @@ export default function InventoryList() {
   const handleCreate = () => { setEditingDisfraz(null); setFormOpen(true); };
 
   const resetFilters = () => {
-    clearAndRefocus(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
+    clearSearch(); setCategoriaFilter(""); setEstadoAlquilerFilter("");
     setTallaInput(""); setUbicacionFilter(""); setSubcategoriasFilter([]); setPage(0);
   };
 
@@ -360,12 +378,23 @@ export default function InventoryList() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Buscar SKU, nombre o escanear QR..."
-            className="pl-9"
+            className="pl-9 pr-9"
             onChange={handleSearchChange}
             onKeyDown={handleScanKeyDown}
             ref={searchInputRef}
             autoFocus
           />
+          {searchText && (
+            <button
+              type="button"
+              aria-label="Limpiar búsqueda"
+              onClick={clearSearch}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+
         </div>
         <CameraScanButton onScan={(raw) => processScanRaw(raw)} />
 

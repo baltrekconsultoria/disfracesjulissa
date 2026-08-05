@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Search, Plus, Filter, ChevronLeft, ChevronRight, Package,
   ArrowUpDown, ArrowUp, ArrowDown, Pencil, Eye, Trash2,
-  AlertTriangle, ImageIcon, Cloud, Check, ChevronsUpDown,
+  AlertTriangle, ImageIcon, Cloud, Check, ChevronsUpDown, X,
 } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import SyncDriveDialog from "./SyncDriveDialog";

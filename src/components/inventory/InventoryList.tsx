@@ -144,20 +144,29 @@ export default function InventoryList() {
   const [searchText, setSearchText] = useState(""); // only for manual text search
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearAndRefocus = useCallback(() => {
-    if (searchInputRef.current) {
-      searchInputRef.current.value = "";
-    }
+  /** Re-focus (and select) the search input WITHOUT clearing the active filter. */
+  const refocusSearch = useCallback(() => {
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }, 80);
+  }, []);
+
+  /** Explicit clear — only from the X button or "Limpiar filtros". */
+  const clearSearch = useCallback(() => {
+    if (searchInputRef.current) searchInputRef.current.value = "";
     setSearchText("");
+    setPage(0);
     setTimeout(() => searchInputRef.current?.focus(), 80);
   }, []);
 
-  // Re-focus scanner input when detail modal closes
+  // Re-focus scanner input when detail modal closes (filter is preserved)
   const handleDetailClose = useCallback(() => {
     setDetailDisfraz(null);
     setDetailLoading(false);
-    clearAndRefocus();
-  }, [clearAndRefocus]);
+    refocusSearch();
+  }, [refocusSearch]);
+
 
   // Auto-focus on mount
   useEffect(() => {

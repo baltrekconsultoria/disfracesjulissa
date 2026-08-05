@@ -378,12 +378,23 @@ export default function InventoryList() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Buscar SKU, nombre o escanear QR..."
-            className="pl-9"
+            className="pl-9 pr-9"
             onChange={handleSearchChange}
             onKeyDown={handleScanKeyDown}
             ref={searchInputRef}
             autoFocus
           />
+          {searchText && (
+            <button
+              type="button"
+              aria-label="Limpiar búsqueda"
+              onClick={clearSearch}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+
         </div>
         <CameraScanButton onScan={(raw) => processScanRaw(raw)} />
 

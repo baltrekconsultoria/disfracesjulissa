@@ -7,6 +7,7 @@ import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-re
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
+import KommoEnvioStatus from "./KommoEnvioStatus";
 import { format } from "date-fns";
 
 interface Props {

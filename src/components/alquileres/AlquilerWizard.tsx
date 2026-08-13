@@ -21,6 +21,7 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
+import { enviarContratoAKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 
 import { toast } from "sonner";

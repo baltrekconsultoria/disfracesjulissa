@@ -10,9 +10,18 @@ export interface EnvioKommoResult {
   pdfPath?: string;
 }
 
+/** Ruta estable e idempotente del snapshot del contrato por momento. */
+export function contratoPdfPath(numeroContrato: string, tipo: MomentoContrato): string {
+  return `${numeroContrato}/${tipo}.pdf`;
+}
+
 /**
- * Persiste el PDF del contrato en el bucket privado `contratos`, registra el envío
- * en la cola `kommo_envios` y dispara la edge function que lo publica en Kommo.
+ * Disparo INICIAL de un momento del contrato: genera el snapshot PDF (una sola vez por
+ * momento, ruta estable con upsert), registra el envío en `kommo_envios` y dispara la
+ * edge function que lo adjunta al lead de Kommo.
+ *
+ * Los reintentos NO deben usar esta función: deben invocar el envío existente por
+ * `envio_id` (ver `useReenviarKommo`), reutilizando el `pdf_path` ya registrado.
  *
  * Nunca lanza: cualquier fallo se devuelve como { ok: false } para no bloquear
  * el flujo de firma del cliente.
@@ -30,9 +39,8 @@ export async function enviarContratoAKommo(
     if (!built) return { ok: false, message: "No se pudo generar el PDF del contrato." };
     const { blob, rows } = built;
 
-    // 2. Persistencia en el bucket privado.
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const pdfPath = `${numeroContrato}/${tipo}-${stamp}.pdf`;
+    // 2. Snapshot idempotente en el bucket privado (ruta estable, sin timestamp).
+    const pdfPath = contratoPdfPath(numeroContrato, tipo);
     const { error: upErr } = await supabase.storage
       .from("contratos")
       .upload(pdfPath, blob, { contentType: "application/pdf", upsert: true });
@@ -58,7 +66,7 @@ export async function enviarContratoAKommo(
       .single();
     if (envErr) throw envErr;
 
-    // 4. Disparo asíncrono (los errores quedan registrados en la cola).
+    // 4. Disparo (los errores quedan registrados en la cola para reintento).
     const { data, error } = await supabase.functions.invoke("kommo-send-contrato", {
       body: { envio_id: (envio as any).id },
     });

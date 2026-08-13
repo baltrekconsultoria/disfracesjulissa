@@ -226,6 +226,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
     // Re-print contract with both signatures (incluye todos los disfraces del contrato)
     generarContratoPDFByNumero(updated.numero_contrato);
+    // Segundo envío del mismo contrato: momento RECIBÍ (un solo PDF grupal)
+    void enviarContratoAKommo(updated.numero_contrato, "RECIBI");
     handleClose();
   };
 

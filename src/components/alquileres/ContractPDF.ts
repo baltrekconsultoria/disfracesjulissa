@@ -956,12 +956,18 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   });
 
 
+  return doc;
+}
+
+async function generarContratoPDFAsync(c: ContractData): Promise<void> {
+  const doc = await buildContratoDocSingle(c);
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
 }
 
 export function generarContratoPDF(c: ContractData): void {
   void generarContratoPDFAsync(c);
 }
+
 
 // (PROFORMA eliminado: el contrato único cubre los dos momentos ACEPTADO/RECIBÍ)
 

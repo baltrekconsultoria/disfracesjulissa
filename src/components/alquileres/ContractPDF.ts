@@ -1214,19 +1214,19 @@ function measureOrDrawTabla(
 }
 
 /**
- * PDF multi-disfraz: TODAS las prendas en UNA SOLA hoja A4.
- * Mantiene el resto del layout (cliente, montos, garantía, fechas, condiciones, firmas).
+ * Construye el documento del contrato (1 o N disfraces) sin descargarlo.
+ * Es la única fuente de verdad del PDF: descarga y persistencia usan esto.
  */
-export function generarContratoPDFFromAlquileres(
+async function buildContratoDoc(
   rows: AlquilerForPDF[],
   extra?: { notas_traslado?: string|null }
-): void {
-  if (!rows.length) return;
+): Promise<jsPDF | null> {
+  if (!rows.length) return null;
   if (rows.length === 1) {
-    generarContratoPDFFromAlquiler(rows[0], extra);
-    return;
+    const b = await baseFromAlquiler(rows[0]);
+    return buildContratoDocSingle({ ...b, notas_traslado: extra?.notas_traslado ?? null });
   }
-  void (async () => {
+  {
     const bases = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
     const [logo, jacket, whatsapp] = await Promise.all([
       loadAsset(logoUrl),

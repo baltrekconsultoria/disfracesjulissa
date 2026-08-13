@@ -425,6 +425,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         firma_cliente: firmaDataUrl ?? undefined,
       });
       generarContratoPDFByNumero(updated.numero_contrato);
+      void enviarContratoAKommo(updated.numero_contrato, "ACEPTADO");
       handleClose();
     } catch { /* toast handled in hook */ }
   };

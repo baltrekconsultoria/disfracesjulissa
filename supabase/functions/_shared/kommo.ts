@@ -104,16 +104,29 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
   }
 
   const dniFieldId = envNumber('KOMMO_FIELD_DNI');
-  const customFields = () => {
-    const custom: any[] = [{ field_code: 'PHONE', values: [{ value: phone, enum_code: 'MOB' }] }];
-    if (dniFieldId && input.dni) custom.push({ field_id: dniFieldId, values: [{ value: String(input.dni) }] });
-    return custom;
+  const phoneField = { field_code: 'PHONE', values: [{ value: phone, enum_code: 'MOB' }] };
+  const dniField = dniFieldId && input.dni
+    ? { field_id: dniFieldId, values: [{ value: String(input.dni) }] }
+    : null;
+
+  /** Actualiza SOLO el DNI (y el teléfono normalizado) de un contacto ya existente. */
+  const syncExisting = async (contactId: number) => {
+    if (!dniField) return;
+    try {
+      await kommoFetch(cfg, `/api/v4/contacts/${contactId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ custom_fields_values: [dniField, phoneField] }),
+      });
+    } catch { /* el DNI es informativo: no bloquea el envío del contrato */ }
   };
 
   if (input.cachedContactId) {
     try {
       const { data } = await kommoFetch(cfg, `/api/v4/contacts/${input.cachedContactId}`);
-      if (data?.id) return Number(data.id);
+      if (data?.id) {
+        await syncExisting(Number(data.id));
+        return Number(data.id);
+      }
     } catch { /* el contacto pudo eliminarse: seguimos con la búsqueda por teléfono */ }
   }
 
@@ -123,16 +136,21 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
     `/api/v4/contacts?query=${encodeURIComponent(phone)}&limit=1`,
   );
   const found = search?._embedded?.contacts?.[0];
-  if (found?.id) return Number(found.id);
+  if (found?.id) {
+    await syncExisting(Number(found.id));
+    return Number(found.id);
+  }
 
+  const custom = dniField ? [phoneField, dniField] : [phoneField];
   const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
     method: 'POST',
-    body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: customFields() }]),
+    body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: custom }]),
   });
   const id = data?._embedded?.contacts?.[0]?.id;
   if (!id) throw new KommoError('Kommo no devolvió el contacto creado.');
   return Number(id);
 }
+
 
 export interface LeadInput {
   contactId: number;

@@ -56,8 +56,9 @@ export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO
   return (
     <section>
       <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">
-        Envío a Kommo (WhatsApp)
+        Integración Kommo
       </h3>
+
       <div className="rounded-md border divide-y">
         {momentos.map((m) => {
           const envio = envios?.find((e) => e.tipo === m);

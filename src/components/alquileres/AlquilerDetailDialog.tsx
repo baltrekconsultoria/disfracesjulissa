@@ -192,6 +192,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               </section>
             )}
 
+            {alquiler.contrato_generado_at && (
+              <KommoEnvioStatus
+                numeroContrato={alquiler.numero_contrato}
+                momentos={alquiler.firma_recibi ? ["ACEPTADO", "RECIBI"] : ["ACEPTADO"]}
+              />
+            )}
+
             <Separator />
             <p className="text-xs text-muted-foreground">
               {modo === "pendiente_aceptado"

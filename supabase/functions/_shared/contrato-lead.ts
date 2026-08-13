@@ -93,13 +93,15 @@ export async function resolveLeadForContrato(
   }
 
   const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
+  // Sin status inicial: Kommo usa el estado por defecto del pipeline y las etapas por
+  // evento (KOMMO_STAGE_ACEPTADO_ID / KOMMO_STAGE_ENTREGADO_ID) mueven el lead después.
   const leadId = await createLead(cfg, {
     contactId,
     name: nombreLead,
     price: ctx.total,
     pipelineId: envNumber('KOMMO_PIPELINE_ID'),
-    statusId: envNumber('KOMMO_STATUS_ID'),
   });
+
 
   await persistIds(admin, ctx, contactId, leadId);
   return { contactId, leadId, created: true };

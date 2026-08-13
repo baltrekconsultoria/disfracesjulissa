@@ -104,16 +104,29 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
   }
 
   const dniFieldId = envNumber('KOMMO_FIELD_DNI');
-  const customFields = () => {
-    const custom: any[] = [{ field_code: 'PHONE', values: [{ value: phone, enum_code: 'MOB' }] }];
-    if (dniFieldId && input.dni) custom.push({ field_id: dniFieldId, values: [{ value: String(input.dni) }] });
-    return custom;
+  const phoneField = { field_code: 'PHONE', values: [{ value: phone, enum_code: 'MOB' }] };
+  const dniField = dniFieldId && input.dni
+    ? { field_id: dniFieldId, values: [{ value: String(input.dni) }] }
+    : null;
+
+  /** Actualiza SOLO el DNI (y el teléfono normalizado) de un contacto ya existente. */
+  const syncExisting = async (contactId: number) => {
+    if (!dniField) return;
+    try {
+      await kommoFetch(cfg, `/api/v4/contacts/${contactId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ custom_fields_values: [dniField, phoneField] }),
+      });
+    } catch { /* el DNI es informativo: no bloquea el envío del contrato */ }
   };
 
   if (input.cachedContactId) {
     try {
       const { data } = await kommoFetch(cfg, `/api/v4/contacts/${input.cachedContactId}`);
-      if (data?.id) return Number(data.id);
+      if (data?.id) {
+        await syncExisting(Number(data.id));
+        return Number(data.id);
+      }
     } catch { /* el contacto pudo eliminarse: seguimos con la búsqueda por teléfono */ }
   }
 
@@ -123,16 +136,21 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
     `/api/v4/contacts?query=${encodeURIComponent(phone)}&limit=1`,
   );
   const found = search?._embedded?.contacts?.[0];
-  if (found?.id) return Number(found.id);
+  if (found?.id) {
+    await syncExisting(Number(found.id));
+    return Number(found.id);
+  }
 
+  const custom = dniField ? [phoneField, dniField] : [phoneField];
   const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
     method: 'POST',
-    body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: customFields() }]),
+    body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: custom }]),
   });
   const id = data?._embedded?.contacts?.[0]?.id;
   if (!id) throw new KommoError('Kommo no devolvió el contacto creado.');
   return Number(id);
 }
+
 
 export interface LeadInput {
   contactId: number;
@@ -199,26 +217,22 @@ export async function addLeadNote(cfg: KommoConfig, leadId: number, text: string
   });
 }
 
-/** Nota de tipo adjunto, según documentación oficial de notas de Kommo. */
+/** Nota de tipo adjunto. `version_uuid` es opcional: solo se envía si es un UUID de versión real. */
 export async function addLeadAttachmentNote(
   cfg: KommoConfig,
   leadId: number,
   file: UploadedFile,
   fileName: string,
 ): Promise<void> {
+  const params: Record<string, unknown> = { file_uuid: file.uuid, file_name: fileName };
+  if (file.versionUuid) params.version_uuid = file.versionUuid;
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/notes`, {
     method: 'POST',
-    body: JSON.stringify([{
-      note_type: 'attachment',
-      params: {
-        file_uuid: file.uuid,
-        version_uuid: file.versionUuid ?? file.uuid,
-        file_name: fileName,
-      },
-    }]),
+    body: JSON.stringify([{ note_type: 'attachment', params }]),
   });
 }
 
+/** `uuid` = UUID del archivo; `versionUuid` = UUID de la versión subida (nunca se intercambian). */
 export interface UploadedFile { uuid: string; versionUuid: string | null }
 
 /** Resuelve el host del Files API tal y como lo indica la cuenta (nunca se construye a mano). */
@@ -247,24 +261,66 @@ async function driveFetch(url: string, cfg: KommoConfig, init: RequestInit = {})
   return data;
 }
 
-function pickUuids(payload: any): { uuid: string | null; versionUuid: string | null } {
-  if (!payload || typeof payload !== 'object') return { uuid: null, versionUuid: null };
-  const uuid = payload.uuid ?? payload.file_uuid ?? payload._embedded?.file?.uuid ?? null;
-  const versionUuid =
-    payload.version_uuid ??
-    payload.version?.uuid ??
-    payload._embedded?.versions?.[0]?.uuid ??
-    payload.metadata?.version_uuid ??
-    null;
-  return {
-    uuid: uuid ? String(uuid) : null,
-    versionUuid: versionUuid ? String(versionUuid) : null,
-  };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Lista de archivos devuelta por el Files API (formato HAL o array plano). */
+function filesFromListing(payload: any): any[] {
+  if (Array.isArray(payload)) return payload;
+  const embedded = payload?._embedded?.files;
+  if (Array.isArray(embedded)) return embedded;
+  return [];
+}
+
+/** UUIDs de versión conocidos de un archivo devuelto por el Files API. */
+function versionUuidsOf(file: any): string[] {
+  const out: string[] = [];
+  const push = (v: unknown) => { if (v) out.push(String(v)); };
+  push(file?.version_uuid);
+  push(file?.version?.uuid);
+  push(file?._embedded?.versions?.[0]?.uuid);
+  if (Array.isArray(file?.versions)) file.versions.forEach((v: any) => push(v?.uuid));
+  return out;
+}
+
+/**
+ * El endpoint de subida devuelve el UUID de la VERSIÓN, no del archivo.
+ * Resolvemos el file_uuid con el listado oficial filtrando por el nombre (único por
+ * contrato + momento) y confirmando que su versión activa es la recién subida.
+ */
+async function resolveFileUuidByVersion(
+  driveUrl: string,
+  cfg: KommoConfig,
+  fileName: string,
+  versionUuid: string,
+): Promise<string> {
+  for (let intento = 0; intento < 3; intento++) {
+    if (intento > 0) await sleep(700 * intento);
+    let listing: any;
+    try {
+      listing = await driveFetch(
+        `${driveUrl}/v1.0/files?filter[name]=${encodeURIComponent(fileName)}&limit=50`,
+        cfg,
+      );
+    } catch (e) {
+      if (intento === 2) throw e;
+      continue;
+    }
+    const candidatos = filesFromListing(listing).filter((f) => String(f?.name ?? '') === fileName);
+    const exacto = candidatos.find((f) => versionUuidsOf(f).includes(versionUuid));
+    const uuid = exacto?.uuid ?? exacto?.file_uuid;
+    if (uuid) return String(uuid);
+  }
+  throw new KommoError(
+    `No se pudo resolver el file_uuid del archivo "${fileName}" en el Drive de Kommo (versión ${versionUuid}). Reintente en unos minutos.`,
+    0,
+    true,
+  );
 }
 
 /**
  * Sube un archivo al Drive de Kommo siguiendo el flujo oficial:
- * sesión → subida por partes respetando max_part_size → resolución de file/version uuid.
+ * sesión → partes multipart respetando max_part_size → resolución del file uuid a partir
+ * del uuid de versión devuelto por la última parte.
  */
 export async function uploadFile(
   cfg: KommoConfig,
@@ -284,6 +340,15 @@ export async function uploadFile(
     }),
   });
 
+  const maxFile = Number(session?.max_file_size);
+  if (Number.isFinite(maxFile) && maxFile > 0 && bytes.byteLength > maxFile) {
+    throw new KommoError(
+      `El PDF (${(bytes.byteLength / 1048576).toFixed(2)} MB) supera el máximo permitido por Kommo (${(maxFile / 1048576).toFixed(2)} MB).`,
+      0,
+      false,
+    );
+  }
+
   let nextUrl: string | null = session?.upload_url ?? null;
   if (!nextUrl) throw new KommoError('Kommo Files API no devolvió upload_url para la sesión.');
 
@@ -294,40 +359,23 @@ export async function uploadFile(
   let offset = 0;
   while (offset < bytes.byteLength) {
     if (!nextUrl) throw new KommoError('Kommo Files API no devolvió next_url para la siguiente parte.');
-    const chunk = bytes.subarray(offset, Math.min(offset + partSize, bytes.byteLength));
-    last = await driveFetch(nextUrl, cfg, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: chunk,
-    });
+    const chunk = bytes.slice(offset, Math.min(offset + partSize, bytes.byteLength));
+    const form = new FormData();
+    // Sin Content-Type manual: fetch añade el boundary del multipart.
+    form.append('file', new Blob([chunk], { type: contentType }), fileName);
+    last = await driveFetch(nextUrl, cfg, { method: 'POST', body: form });
     offset += chunk.byteLength;
     nextUrl = last?.next_url ?? null;
   }
 
-  let { uuid, versionUuid } = pickUuids(last);
-  if (!uuid) {
-    const fromSession = pickUuids(session);
-    uuid = fromSession.uuid;
-    versionUuid = versionUuid ?? fromSession.versionUuid;
-  }
-
-  // Si solo tenemos la versión, resolvemos el archivo con el endpoint oficial de metadatos.
-  if (!uuid && versionUuid) {
-    const meta = await driveFetch(`${driveUrl}/v1.0/files/${versionUuid}`, cfg);
-    const resolved = pickUuids(meta);
-    uuid = resolved.uuid;
-    versionUuid = resolved.versionUuid ?? versionUuid;
-  }
-  if (!uuid) throw new KommoError('Kommo Files API no devolvió el uuid del archivo subido.');
-
+  // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.
+  const versionUuid = last?.uuid ?? last?.version_uuid ?? null;
   if (!versionUuid) {
-    try {
-      const meta = await driveFetch(`${driveUrl}/v1.0/files/${uuid}`, cfg);
-      versionUuid = pickUuids(meta).versionUuid;
-    } catch { /* la versión es opcional para adjuntar el archivo */ }
+    throw new KommoError('Kommo Files API no devolvió el uuid de la versión subida.');
   }
 
-  return { uuid, versionUuid };
+  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, String(versionUuid));
+  return { uuid: fileUuid, versionUuid: String(versionUuid) };
 }
 
 /** Adjunta el archivo al lead con el método oficial (PUT). */
@@ -338,17 +386,19 @@ export async function attachFileToLead(cfg: KommoConfig, leadId: number, fileUui
   });
 }
 
-/** Verifica que el archivo quedó realmente vinculado al lead. */
+/**
+ * Verifica con el GET oficial que el archivo quedó realmente vinculado al lead.
+ * Sin confirmación explícita devuelve false: el envío debe quedar en error.
+ */
 export async function leadHasFile(cfg: KommoConfig, leadId: number, fileUuid: string): Promise<boolean> {
-  try {
-    const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}/files`);
-    const files: any[] = data?._embedded?.files ?? [];
-    if (!files.length) return false;
-    return files.some((f) => String(f?.uuid ?? f?.file_uuid) === fileUuid);
-  } catch {
-    // Si no podemos verificar, no bloqueamos: el PUT ya respondió correctamente.
-    return true;
-  }
+  const { status, data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}/files`);
+  if (status === 204 || !data) return false;
+  const files = filesFromListing(data);
+  if (!files.length) return false;
+  return files.some((f) => {
+    const uuid = f?.file_uuid ?? f?.uuid ?? f?._embedded?.file?.uuid;
+    return uuid ? String(uuid) === fileUuid : false;
+  });
 }
 
 export function envNumber(name: string): number | null {
@@ -357,3 +407,4 @@ export function envNumber(name: string): number | null {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
+

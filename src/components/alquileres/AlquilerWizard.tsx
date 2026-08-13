@@ -390,6 +390,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         .map((d) => `${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
         .join(" · ");
       generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
+      // Envío automático a Kommo (no bloquea el flujo de firma)
+      void enviarContratoAKommo(res.numero_contrato, "ACEPTADO", { notas_traslado: trasladoNotes || null });
 
       clearAlquilerDraft(userId);
       reset();

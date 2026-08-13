@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buildContratoBlobByNumero } from "@/components/alquileres/ContractPDF";
+import { toast } from "sonner";
 
 export type MomentoContrato = "ACEPTADO" | "RECIBI";
 
@@ -130,4 +131,23 @@ export async function enviarContratoAKommo(
     console.error("enviarContratoAKommo:", message);
     return { ok: false, message };
   }
+}
+
+/**
+ * Disparo no bloqueante usado tras las firmas: nunca revierte la operación, pero avisa
+ * al operador con un toast si el envío a Kommo quedó pendiente o en error.
+ */
+export function dispararEnvioKommo(
+  numeroContrato: string,
+  tipo: MomentoContrato,
+  extra?: { notas_traslado?: string | null },
+): void {
+  void enviarContratoAKommo(numeroContrato, tipo, extra).then((res) => {
+    if (!res.ok) {
+      toast.warning(
+        `Contrato guardado correctamente, pero el envío a Kommo quedó pendiente: ${res.message ?? "error desconocido"}`,
+        { duration: 8000 },
+      );
+    }
+  });
 }

@@ -21,6 +21,7 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
+import { enviarContratoAKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 
 import { toast } from "sonner";
@@ -390,6 +391,8 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         .map((d) => `${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
         .join(" · ");
       generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
+      // Envío automático a Kommo (no bloquea el flujo de firma)
+      void enviarContratoAKommo(res.numero_contrato, "ACEPTADO", { notas_traslado: trasladoNotes || null });
 
       clearAlquilerDraft(userId);
       reset();
@@ -422,6 +425,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         firma_cliente: firmaDataUrl ?? undefined,
       });
       generarContratoPDFByNumero(updated.numero_contrato);
+      void enviarContratoAKommo(updated.numero_contrato, "ACEPTADO");
       handleClose();
     } catch { /* toast handled in hook */ }
   };

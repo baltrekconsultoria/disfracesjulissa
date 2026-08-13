@@ -902,7 +902,7 @@ export interface ContractData {
 }
 
 // ============ CONTRATO ============
-async function generarContratoPDFAsync(c: ContractData): Promise<void> {
+async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
@@ -956,12 +956,18 @@ async function generarContratoPDFAsync(c: ContractData): Promise<void> {
   });
 
 
+  return doc;
+}
+
+async function generarContratoPDFAsync(c: ContractData): Promise<void> {
+  const doc = await buildContratoDocSingle(c);
   doc.save(`Contrato-${c.numero_contrato}.pdf`);
 }
 
 export function generarContratoPDF(c: ContractData): void {
   void generarContratoPDFAsync(c);
 }
+
 
 // (PROFORMA eliminado: el contrato único cubre los dos momentos ACEPTADO/RECIBÍ)
 
@@ -1208,19 +1214,19 @@ function measureOrDrawTabla(
 }
 
 /**
- * PDF multi-disfraz: TODAS las prendas en UNA SOLA hoja A4.
- * Mantiene el resto del layout (cliente, montos, garantía, fechas, condiciones, firmas).
+ * Construye el documento del contrato (1 o N disfraces) sin descargarlo.
+ * Es la única fuente de verdad del PDF: descarga y persistencia usan esto.
  */
-export function generarContratoPDFFromAlquileres(
+async function buildContratoDoc(
   rows: AlquilerForPDF[],
   extra?: { notas_traslado?: string|null }
-): void {
-  if (!rows.length) return;
+): Promise<jsPDF | null> {
+  if (!rows.length) return null;
   if (rows.length === 1) {
-    generarContratoPDFFromAlquiler(rows[0], extra);
-    return;
+    const b = await baseFromAlquiler(rows[0]);
+    return buildContratoDocSingle({ ...b, notas_traslado: extra?.notas_traslado ?? null });
   }
-  void (async () => {
+  {
     const bases = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
     const [logo, jacket, whatsapp] = await Promise.all([
       loadAsset(logoUrl),
@@ -1302,13 +1308,37 @@ export function generarContratoPDFFromAlquileres(
       firmaRecibiAt: c0.firma_recibi_at ?? null,
     });
 
-    doc.save(`Contrato-${numero}.pdf`);
+    void numero;
+    return doc;
+  }
+}
+
+/**
+ * PDF multi-disfraz: TODAS las prendas en UNA SOLA hoja A4.
+ */
+export function generarContratoPDFFromAlquileres(
+  rows: AlquilerForPDF[],
+  extra?: { notas_traslado?: string|null }
+): void {
+  if (!rows.length) return;
+  void (async () => {
+    const doc = await buildContratoDoc(rows, extra);
+    doc?.save(`Contrato-${rows[0].numero_contrato}.pdf`);
   })();
+}
+
+async function fetchContratoRows(numeroContrato: string): Promise<AlquilerForPDF[]> {
+  const { data, error } = await supabase
+    .from("alquileres")
+    .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
+    .eq("numero_contrato", numeroContrato)
+    .order("created_at", { ascending: true });
+  if (error || !data) return [];
+  return data as unknown as AlquilerForPDF[];
 }
 
 /**
  * Reimpresión por numero_contrato: obtiene todas las filas del contrato y delega.
- * Si solo existe 1 disfraz, llama al PDF single (idéntico al actual).
  */
 export function generarContratoPDFByNumero(
   numeroContrato: string,
@@ -1316,12 +1346,24 @@ export function generarContratoPDFByNumero(
 ): void {
   if (!numeroContrato) return;
   void (async () => {
-    const { data, error } = await supabase
-      .from("alquileres")
-      .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
-      .eq("numero_contrato", numeroContrato)
-      .order("created_at", { ascending: true });
-    if (error || !data || data.length === 0) return;
-    generarContratoPDFFromAlquileres(data as unknown as AlquilerForPDF[], extra);
+    const rows = await fetchContratoRows(numeroContrato);
+    if (!rows.length) return;
+    generarContratoPDFFromAlquileres(rows, extra);
   })();
+}
+
+/**
+ * Genera el Blob del contrato completo (todos los disfraces del número de contrato)
+ * leyendo el estado actual de la base de datos. Usado para persistir el PDF.
+ */
+export async function buildContratoBlobByNumero(
+  numeroContrato: string,
+  extra?: { notas_traslado?: string|null }
+): Promise<{ blob: Blob; rows: AlquilerForPDF[] } | null> {
+  if (!numeroContrato) return null;
+  const rows = await fetchContratoRows(numeroContrato);
+  if (!rows.length) return null;
+  const doc = await buildContratoDoc(rows, extra);
+  if (!doc) return null;
+  return { blob: doc.output("blob"), rows };
 }

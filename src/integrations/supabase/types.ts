@@ -45,6 +45,7 @@ export type Database = {
           garantia_titular_nombre: string | null
           garantia_titular_relacion: string | null
           id: string
+          kommo_lead_id: number | null
           medio_pago: string | null
           monto: number | null
           notas: string | null
@@ -89,6 +90,7 @@ export type Database = {
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string
+          kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
           notas?: string | null
@@ -133,6 +135,7 @@ export type Database = {
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string
+          kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
           notas?: string | null
@@ -236,6 +239,8 @@ export type Database = {
           dni: string | null
           email: string | null
           id: string
+          kommo_contact_id: number | null
+          kommo_lead_id: number | null
           nombre: string
           notas: string | null
           telefono: string | null
@@ -251,6 +256,8 @@ export type Database = {
           dni?: string | null
           email?: string | null
           id?: string
+          kommo_contact_id?: number | null
+          kommo_lead_id?: number | null
           nombre: string
           notas?: string | null
           telefono?: string | null
@@ -266,6 +273,8 @@ export type Database = {
           dni?: string | null
           email?: string | null
           id?: string
+          kommo_contact_id?: number | null
+          kommo_lead_id?: number | null
           nombre?: string
           notas?: string | null
           telefono?: string | null
@@ -516,6 +525,91 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      kommo_envios: {
+        Row: {
+          alquiler_id: string | null
+          cliente_id: string | null
+          created_at: string
+          enviado_kommo_at: string | null
+          estado: Database["public"]["Enums"]["kommo_envio_estado"]
+          id: string
+          intentos: number
+          kommo_contact_id: number | null
+          kommo_file_uuid: string | null
+          kommo_lead_id: number | null
+          kommo_version_uuid: string | null
+          numero_contrato: string
+          pdf_path: string | null
+          respuesta: Json
+          tipo: Database["public"]["Enums"]["kommo_envio_tipo"]
+          ultimo_error: string | null
+          ultimo_intento_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          alquiler_id?: string | null
+          cliente_id?: string | null
+          created_at?: string
+          enviado_kommo_at?: string | null
+          estado?: Database["public"]["Enums"]["kommo_envio_estado"]
+          id?: string
+          intentos?: number
+          kommo_contact_id?: number | null
+          kommo_file_uuid?: string | null
+          kommo_lead_id?: number | null
+          kommo_version_uuid?: string | null
+          numero_contrato: string
+          pdf_path?: string | null
+          respuesta?: Json
+          tipo: Database["public"]["Enums"]["kommo_envio_tipo"]
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          alquiler_id?: string | null
+          cliente_id?: string | null
+          created_at?: string
+          enviado_kommo_at?: string | null
+          estado?: Database["public"]["Enums"]["kommo_envio_estado"]
+          id?: string
+          intentos?: number
+          kommo_contact_id?: number | null
+          kommo_file_uuid?: string | null
+          kommo_lead_id?: number | null
+          kommo_version_uuid?: string | null
+          numero_contrato?: string
+          pdf_path?: string | null
+          respuesta?: Json
+          tipo?: Database["public"]["Enums"]["kommo_envio_tipo"]
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_envios_alquiler_id_fkey"
+            columns: ["alquiler_id"]
+            isOneToOne: false
+            referencedRelation: "alquileres"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kommo_envios_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kommo_envios_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       movimientos: {
         Row: {
@@ -1545,6 +1639,8 @@ export type Database = {
         | "nuevo"
         | "canje"
       disfraz_genero: "masculino" | "femenino" | "unisex" | "adulto" | "niño"
+      kommo_envio_estado: "pendiente" | "procesando" | "enviado_kommo" | "error"
+      kommo_envio_tipo: "ACEPTADO" | "RECIBI"
       movimiento_tipo:
         | "entrada"
         | "salida"
@@ -1758,6 +1854,8 @@ export const Constants = {
         "canje",
       ],
       disfraz_genero: ["masculino", "femenino", "unisex", "adulto", "niño"],
+      kommo_envio_estado: ["pendiente", "procesando", "enviado_kommo", "error"],
+      kommo_envio_tipo: ["ACEPTADO", "RECIBI"],
       movimiento_tipo: [
         "entrada",
         "salida",

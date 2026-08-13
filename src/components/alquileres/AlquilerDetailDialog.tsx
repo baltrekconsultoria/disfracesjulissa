@@ -7,6 +7,7 @@ import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-re
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
+import KommoEnvioStatus from "./KommoEnvioStatus";
 import { format } from "date-fns";
 
 interface Props {
@@ -190,6 +191,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Notas internas</h3>
                 <div className="rounded-md border p-3 whitespace-pre-wrap">{alquiler.notas}</div>
               </section>
+            )}
+
+            {alquiler.contrato_generado_at && (
+              <KommoEnvioStatus
+                numeroContrato={alquiler.numero_contrato}
+                momentos={alquiler.firma_recibi ? ["ACEPTADO", "RECIBI"] : ["ACEPTADO"]}
+              />
             )}
 
             <Separator />

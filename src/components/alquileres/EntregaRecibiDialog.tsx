@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import { useFirmarRecibi, type Alquiler, GARANTIA_TIPOS, type GarantiaTipo } from "@/hooks/useAlquileres";
 import { generarContratoPDFByNumero } from "./ContractPDF";
+import { enviarContratoAKommo } from "@/lib/kommoContrato";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -225,6 +226,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
     // Re-print contract with both signatures (incluye todos los disfraces del contrato)
     generarContratoPDFByNumero(updated.numero_contrato);
+    // Segundo envío del mismo contrato: momento RECIBÍ (un solo PDF grupal)
+    void enviarContratoAKommo(updated.numero_contrato, "RECIBI");
     handleClose();
   };
 

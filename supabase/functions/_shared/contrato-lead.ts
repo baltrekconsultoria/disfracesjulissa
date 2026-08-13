@@ -1,0 +1,144 @@
+// Lógica compartida: resolver (o crear) el contacto + lead de Kommo de un contrato.
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import {
+  type KommoConfig,
+  createLead,
+  envNumber,
+  findOrCreateContact,
+  leadExists,
+} from './kommo.ts';
+
+export interface ContratoContext {
+  numeroContrato: string;
+  clienteId: string | null;
+  clienteNombre: string;
+  clienteDni: string | null;
+  clienteTelefono: string | null;
+  total: number | null;
+  disfraces: { sku: string; nombre: string; talla: string | null }[];
+  fechaRecoge: string | null;
+  fechaDevuelve: string | null;
+  alquilerIds: string[];
+}
+
+export async function loadContratoContext(
+  admin: SupabaseClient,
+  numeroContrato: string,
+): Promise<ContratoContext> {
+  const { data, error } = await admin
+    .from('alquileres')
+    .select('id, cliente_id, total, fecha_recoge, fecha_devuelve, created_at, disfraces(sku, nombre, talla), clientes(id, nombre, dni, telefono, kommo_contact_id, kommo_lead_id)')
+    .eq('numero_contrato', numeroContrato)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error(`Contrato ${numeroContrato} no encontrado.`);
+
+  const first: any = data[0];
+  return {
+    numeroContrato,
+    clienteId: first.cliente_id ?? null,
+    clienteNombre: first.clientes?.nombre ?? 'CLIENTE',
+    clienteDni: first.clientes?.dni ?? null,
+    clienteTelefono: first.clientes?.telefono ?? null,
+    total: first.total ?? null,
+    fechaRecoge: first.fecha_recoge ?? null,
+    fechaDevuelve: first.fecha_devuelve ?? null,
+    disfraces: data.map((r: any) => ({
+      sku: r.disfraces?.sku ?? '—',
+      nombre: r.disfraces?.nombre ?? '—',
+      talla: r.disfraces?.talla ?? null,
+    })),
+    alquilerIds: data.map((r: any) => r.id),
+  };
+}
+
+export interface ResolvedLead { contactId: number; leadId: number; created: boolean }
+
+/** Reutiliza el lead del contrato entre los momentos ACEPTADO y RECIBÍ. */
+export async function resolveLeadForContrato(
+  admin: SupabaseClient,
+  cfg: KommoConfig,
+  ctx: ContratoContext,
+): Promise<ResolvedLead> {
+  // 1. ¿Ya existe un envío previo del mismo contrato con lead?
+  const { data: previos } = await admin
+    .from('kommo_envios')
+    .select('kommo_contact_id, kommo_lead_id')
+    .eq('numero_contrato', ctx.numeroContrato)
+    .not('kommo_lead_id', 'is', null)
+    .limit(1);
+
+  let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
+  const cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
+
+  if (!cachedContactId && ctx.clienteId) {
+    const { data: cli } = await admin
+      .from('clientes')
+      .select('kommo_contact_id')
+      .eq('id', ctx.clienteId)
+      .maybeSingle();
+    cachedContactId = (cli as any)?.kommo_contact_id ?? null;
+  }
+
+  const contactId = await findOrCreateContact(cfg, {
+    nombre: ctx.clienteNombre,
+    telefono: ctx.clienteTelefono,
+    dni: ctx.clienteDni,
+    cachedContactId,
+  });
+
+  if (cachedLeadId && (await leadExists(cfg, cachedLeadId))) {
+    await persistIds(admin, ctx, contactId, cachedLeadId);
+    return { contactId, leadId: cachedLeadId, created: false };
+  }
+
+  const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
+  const leadId = await createLead(cfg, {
+    contactId,
+    name: nombreLead,
+    price: ctx.total,
+    pipelineId: envNumber('KOMMO_PIPELINE_ID'),
+    statusId: envNumber('KOMMO_STATUS_ID'),
+  });
+
+  await persistIds(admin, ctx, contactId, leadId);
+  return { contactId, leadId, created: true };
+}
+
+async function persistIds(
+  admin: SupabaseClient,
+  ctx: ContratoContext,
+  contactId: number,
+  leadId: number,
+): Promise<void> {
+  if (ctx.clienteId) {
+    await admin
+      .from('clientes')
+      .update({ kommo_contact_id: contactId, kommo_lead_id: leadId })
+      .eq('id', ctx.clienteId);
+  }
+  if (ctx.alquilerIds.length) {
+    await admin.from('alquileres').update({ kommo_lead_id: leadId }).in('id', ctx.alquilerIds);
+  }
+}
+
+export function buildResumenContrato(ctx: ContratoContext, tipo: 'ACEPTADO' | 'RECIBI'): string {
+  const fmt = (d: string | null) =>
+    d ? new Date(d).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const items = ctx.disfraces
+    .map((d, i) => `${i + 1}. ${d.sku} — ${d.nombre}${d.talla ? ` (Talla ${d.talla})` : ''}`)
+    .join('\n');
+  const titulo = tipo === 'ACEPTADO'
+    ? 'Contrato aceptado y firmado por el cliente'
+    : 'Entrega confirmada (firma RECIBÍ)';
+  return [
+    titulo,
+    `N° de contrato: ${ctx.numeroContrato}`,
+    `Cliente: ${ctx.clienteNombre}${ctx.clienteDni ? ` (DNI ${ctx.clienteDni})` : ''}`,
+    `Recoge: ${fmt(ctx.fechaRecoge)}  |  Devuelve: ${fmt(ctx.fechaDevuelve)}`,
+    ctx.total != null ? `Total: S/ ${Number(ctx.total).toFixed(2)}` : null,
+    '',
+    `Disfraces (${ctx.disfraces.length}):`,
+    items,
+  ].filter(Boolean).join('\n');
+}

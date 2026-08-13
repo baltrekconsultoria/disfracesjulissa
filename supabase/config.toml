@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.admin-reset-password]
 verify_jwt = false
+
+[functions.kommo-sync-lead]
+verify_jwt = true
+
+[functions.kommo-send-contrato]
+verify_jwt = true

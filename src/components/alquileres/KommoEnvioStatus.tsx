@@ -1,7 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw, Send } from "lucide-react";
-import { useKommoEnvios, useRegenerarEnvioKommo, type KommoEnvio } from "@/hooks/useKommoEnvios";
+import {
+  useKommoEnvios,
+  useRegenerarEnvioKommo,
+  useReenviarKommo,
+  type KommoEnvio,
+} from "@/hooks/useKommoEnvios";
+import { usePermissions } from "@/hooks/usePermissions";
 import type { MomentoContrato } from "@/lib/kommoContrato";
 
 const LABEL: Record<MomentoContrato, string> = {
@@ -23,15 +29,27 @@ function estadoBadge(e?: KommoEnvio) {
   }
 }
 
+function fechaCorta(iso?: string | null) {
+  if (!iso) return null;
+  return new Date(iso).toLocaleString("es-PE", {
+    timeZone: "America/Lima",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
 interface Props {
   numeroContrato?: string | null;
-  /** Momentos aplicables según el estado del contrato. */
+  /** Momentos aplicables según el estado del contrato (RECIBÍ solo si ya hay firma). */
   momentos?: MomentoContrato[];
 }
 
-export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO", "RECIBI"] }: Props) {
+export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO"] }: Props) {
   const { data: envios, isLoading } = useKommoEnvios(numeroContrato);
-  const reenviar = useRegenerarEnvioKommo();
+  const { hasPermission } = usePermissions();
+  const puedeGestionar = hasPermission("alquileres", "write");
+  const enviar = useRegenerarEnvioKommo();
+  const reintentar = useReenviarKommo();
 
   if (!numeroContrato) return null;
 
@@ -43,38 +61,60 @@ export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO
       <div className="rounded-md border divide-y">
         {momentos.map((m) => {
           const envio = envios?.find((e) => e.tipo === m);
-          const pendiente = reenviar.isPending && reenviar.variables?.tipo === m;
+          const trabajando =
+            (enviar.isPending && enviar.variables?.tipo === m) ||
+            (reintentar.isPending && reintentar.variables?.envioId === envio?.id);
+          // Reintento solo para pendiente/error; enviado y procesando no muestran acción.
+          const puedeReintentar = Boolean(envio) && (envio!.estado === "pendiente" || envio!.estado === "error");
+          const puedeEnviar = !envio;
+          const mostrarBoton = puedeGestionar && (puedeEnviar || puedeReintentar);
+          const ultimo = fechaCorta(envio?.ultimo_intento_at ?? envio?.enviado_kommo_at);
+
           return (
             <div key={m} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="flex-1 truncate">{LABEL[m]}</span>
+              <div className="flex-1 min-w-0">
+                <span className="block truncate">{LABEL[m]}</span>
+                {ultimo && (
+                  <span className="block text-[11px] text-muted-foreground">
+                    Último intento: {ultimo}
+                    {envio?.intentos ? ` · ${envio.intentos}/5` : ""}
+                  </span>
+                )}
+              </div>
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
               ) : (
                 estadoBadge(envio)
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2"
-                disabled={pendiente}
-                onClick={() => reenviar.mutate({ numeroContrato, tipo: m })}
-              >
-                {pendiente ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : envio ? (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                <span className="ml-1 hidden sm:inline">{envio ? "Reenviar" : "Enviar"}</span>
-              </Button>
+              {mostrarBoton && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2"
+                  disabled={trabajando}
+                  onClick={() =>
+                    puedeReintentar
+                      ? reintentar.mutate({ envioId: envio!.id, numeroContrato })
+                      : enviar.mutate({ numeroContrato, tipo: m })
+                  }
+                >
+                  {trabajando ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : puedeReintentar ? (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span className="ml-1 hidden sm:inline">{puedeReintentar ? "Reintentar" : "Enviar"}</span>
+                </Button>
+              )}
             </div>
           );
         })}
       </div>
-      {envios?.some((e) => e.estado === "error" && e.ultimo_error) && (
-        <p className="text-xs text-destructive mt-1 break-words">
-          {envios.find((e) => e.estado === "error")?.ultimo_error}
+      {envios?.some((e) => e.ultimo_error) && (
+        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
+          {envios.find((e) => e.ultimo_error)?.ultimo_error}
         </p>
       )}
     </section>

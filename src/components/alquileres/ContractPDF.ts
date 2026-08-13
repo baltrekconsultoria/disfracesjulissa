@@ -902,7 +902,7 @@ export interface ContractData {
 }
 
 // ============ CONTRATO ============
-async function generarContratoPDFAsync(c: ContractData): Promise<void> {
+async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),

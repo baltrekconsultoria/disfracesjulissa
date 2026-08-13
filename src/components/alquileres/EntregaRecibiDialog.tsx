@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import { useFirmarRecibi, type Alquiler, GARANTIA_TIPOS, type GarantiaTipo } from "@/hooks/useAlquileres";
 import { generarContratoPDFByNumero } from "./ContractPDF";
+import { enviarContratoAKommo } from "@/lib/kommoContrato";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 

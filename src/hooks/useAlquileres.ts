@@ -534,6 +534,103 @@ export function useDevolucionAlquiler() {
   });
 }
 
+/**
+ * Ingreso de un disfraz SIN contrato asociado (no genera ningún alquiler).
+ * Registra inspección de piezas, movimiento de entrada y envío a lavandería.
+ */
+export function useIngresoSinContrato() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      disfrazId,
+      comentarios,
+      piezasInspeccion,
+      prioridad,
+    }: {
+      disfrazId: string;
+      comentarios?: string;
+      piezasInspeccion?: PiezaInspeccion[];
+      prioridad?: OrdenPrioridad;
+    }) => {
+      const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;
+
+      let notasFinales = comentarios || "";
+      if (hayDanos && piezasInspeccion) {
+        const dañadas = piezasInspeccion
+          .filter((p) => p.estado === "dañado")
+          .map((p) => `• ${p.observacion || "Dañado"}`)
+          .join("\n");
+        notasFinales += (notasFinales ? "\n" : "") + "DAÑOS:\n" + dañadas;
+      }
+
+      if (piezasInspeccion && piezasInspeccion.length > 0) {
+        for (const pieza of piezasInspeccion) {
+          await supabase
+            .from("piezas")
+            .update({
+              estado_pieza: pieza.estado === "dañado" ? "dañado" : "ok",
+              observaciones: pieza.observacion || null,
+            } as any)
+            .eq("id", pieza.id);
+        }
+      }
+
+      // Estado operativo del disfraz (nunca toca contratos)
+      await supabase
+        .from("disfraces")
+        .update({ estado_alquiler: hayDanos ? "observado" : "devuelto" } as any)
+        .eq("id", disfrazId);
+
+      await supabase.from("movimientos").insert({
+        disfraz_id: disfrazId,
+        tipo: "entrada",
+        motivo: `Ingreso sin contrato${hayDanos ? " (con daños)" : ""}${comentarios ? ` — ${comentarios}` : ""}`,
+      } as any);
+
+      // Lavandería: reutilizar orden abierta si ya existe
+      const { data: lavExistente } = await supabase
+        .from("ordenes_lavanderia")
+        .select("id")
+        .eq("disfraz_id", disfrazId)
+        .in("estado", ["pendiente", "en_proceso"])
+        .limit(1);
+
+      if (lavExistente && lavExistente.length > 0) {
+        return { reused: true } as any;
+      }
+
+      await supabase.from("ordenes_lavanderia").insert({
+        disfraz_id: disfrazId,
+        estado: "pendiente",
+        prioridad: prioridad || (hayDanos ? "alta" : "media"),
+        comentarios_recepcion: notasFinales || null,
+        origen: "recepcion_sin_contrato",
+      } as any);
+
+      await supabase.from("movimientos").insert({
+        disfraz_id: disfrazId,
+        tipo: "envio_lavanderia",
+        motivo: "Auto desde ingreso sin contrato",
+      } as any);
+
+      return { reused: false } as any;
+    },
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["movimientos"] });
+      qc.invalidateQueries({ queryKey: ["piezas"] });
+      qc.invalidateQueries({ queryKey: ["lavanderia"] });
+      qc.invalidateQueries({ queryKey: ["alquiler-activo-busqueda"] });
+      if (res?.reused) {
+        toast.info("Ingreso registrado — ya existía una orden de lavandería abierta");
+      } else {
+        toast.success("Ingreso registrado y enviado a lavandería");
+      }
+    },
+    onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
 export interface GenerarContratoPayload {
   id: string;
   fecha_recoge?: string | null;

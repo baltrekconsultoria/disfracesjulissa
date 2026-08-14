@@ -737,6 +737,8 @@ export interface FirmarRecibiPayload {
   garantia_tipo?: string | null;
   /** Monto en efectivo si dejó efectivo como garantía */
   garantia?: number | null;
+  /** Permite entregar aunque el traslado interno no esté recepcionado (confirmado por el operador). */
+  forzar_traslado_pendiente?: boolean;
 }
 
 export function useFirmarRecibi() {

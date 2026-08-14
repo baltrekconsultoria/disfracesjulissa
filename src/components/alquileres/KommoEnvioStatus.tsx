@@ -163,11 +163,55 @@ export default function KommoEnvioStatus({
           );
         })}
       </div>
-      {envios?.some((e) => e.ultimo_error) && (
-        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
-          {envios.find((e) => e.ultimo_error)?.ultimo_error}
-        </p>
+      {envioTelefono && (
+        <div className="mt-1 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning flex items-start gap-2">
+          <Phone className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p>
+              El contrato es válido; solo falta el envío por WhatsApp: el cliente no tiene un celular
+              peruano válido (9 dígitos que empiezan en 9).
+            </p>
+            {puedeGestionar && clienteId && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 mt-1"
+                onClick={() => { setTel(clienteTelefono ?? ""); setTelDialog(true); }}
+              >
+                Actualizar teléfono
+              </Button>
+            )}
+          </div>
+        </div>
       )}
+      {otroError && (
+        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">{otroError.ultimo_error}</p>
+      )}
+
+      <Dialog open={telDialog} onOpenChange={setTelDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Actualizar celular del cliente</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label className="text-xs">Celular (9 dígitos, empieza en 9)</Label>
+            <Input
+              value={tel}
+              inputMode="numeric"
+              maxLength={12}
+              onChange={(e) => setTel(e.target.value)}
+              placeholder="9XXXXXXXX"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTelDialog(false)}>Cancelar</Button>
+            <Button onClick={guardarTelefono} disabled={guardando}>
+              {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

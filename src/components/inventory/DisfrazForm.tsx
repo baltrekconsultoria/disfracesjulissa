@@ -336,15 +336,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
           }
 
-          // Auto-create alquiler solo si la unidad arranca como "alquilado" (típicamente solo cantidad=1)
-          if (finalEstado === "alquilado" && form.cliente_id) {
-            await supabase.from("alquileres").insert({
-              disfraz_id: created.id,
-              cliente_id: form.cliente_id,
-              estado: "activo",
-              monto: parseFloat(form.precio_alquiler) || null,
-              notas: "Alquiler creado desde alta de inventario",
-            } as any);
+          // Sin creación de contratos desde el alta: solo se registra el movimiento.
+          if (finalEstado === "alquilado") {
             await supabase.from("movimientos").insert({
               disfraz_id: created.id,
               tipo: "salida",

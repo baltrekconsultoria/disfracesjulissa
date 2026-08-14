@@ -222,6 +222,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       garantia_tipo: garantiaTipos.join(",") || null,
       garantia_doc: docFinal,
       garantia: Number(garantiaMonto) || null,
+      forzar_traslado_pendiente: trasladoBloquea,
     });
 
     // Re-print contract with both signatures (incluye todos los disfraces del contrato)

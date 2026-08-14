@@ -175,9 +175,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         if (!p.nombre_pieza.trim()) errs[`pieza_${i}`] = `Pieza ${i + 1}: nombre requerido`;
       });
     }
-    if (step === 3 && form.estado_alquiler === "alquilado" && !form.cliente_id) {
-      errs.cliente_id = "Debe seleccionar un cliente para el alquiler";
-    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };

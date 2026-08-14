@@ -98,6 +98,17 @@ export function useCreateOrdenLavanderia() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (orden: OrdenLavanderiaInsert) => {
+      // Evitar duplicados: si ya hay una orden abierta para este disfraz, reutilizarla
+      const { data: abierta } = await supabase
+        .from("ordenes_lavanderia")
+        .select("*")
+        .eq("disfraz_id", orden.disfraz_id)
+        .in("estado", ["pendiente", "en_proceso"])
+        .limit(1);
+      if (abierta && abierta.length > 0) {
+        return { ...(abierta[0] as any), _reused: true };
+      }
+
       const { data, error } = await supabase
         .from("ordenes_lavanderia")
         .insert(orden as any)

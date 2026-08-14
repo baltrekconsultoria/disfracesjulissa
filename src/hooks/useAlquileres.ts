@@ -129,6 +129,9 @@ export function useAlquileres(params: AlquilerFetchParams) {
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
+      } else {
+        // Los contratos anulados solo se ven si se filtran explícitamente
+        query = query.neq("estado", "anulado");
       }
 
       if (disfrazIds) {

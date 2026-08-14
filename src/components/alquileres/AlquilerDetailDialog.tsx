@@ -261,6 +261,31 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog open={confirmTraslado} onOpenChange={setConfirmTraslado}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Truck className="h-5 w-5 text-warning" /> Traslado interno pendiente
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              El disfraz aún figura en traslado (estado: {traslado?.estado ?? "pendiente"}) hacia {almacenDestino}.
+              ¿Confirmas que ya está físicamente en el almacén de entrega? Se dejará constancia en las notas internas del contrato.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmTraslado(false);
+                if (alquiler) onEntregar?.(alquiler as Alquiler);
+              }}
+            >
+              Sí, continuar con la entrega
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

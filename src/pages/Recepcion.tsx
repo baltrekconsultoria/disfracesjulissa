@@ -212,15 +212,24 @@ export default function Recepcion() {
 
   const handleRegistrarIngreso = async () => {
     if (!selectedAlquiler) return;
-    await devolucion.mutateAsync({
-      id: selectedAlquiler.id,
-      disfrazId: selectedAlquiler.disfraz_id,
-      fechaDevolucionReal: fechaDevolucion.toISOString(),
-      comentarios,
-      piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
-      cobroAdicional,
-      prioridad,
-    });
+    if (selectedAlquiler.__sinContrato) {
+      await ingresoSinContrato.mutateAsync({
+        disfrazId: selectedAlquiler.disfraz_id,
+        comentarios,
+        piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
+        prioridad,
+      });
+    } else {
+      await devolucion.mutateAsync({
+        id: selectedAlquiler.id,
+        disfrazId: selectedAlquiler.disfraz_id,
+        fechaDevolucionReal: fechaDevolucion.toISOString(),
+        comentarios,
+        piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
+        cobroAdicional,
+        prioridad,
+      });
+    }
     setSelectedAlquiler(null);
     setComentarios("");
     setFechaDevolucion(new Date());

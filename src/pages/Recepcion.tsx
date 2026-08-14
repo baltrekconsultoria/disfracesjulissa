@@ -584,10 +584,14 @@ export default function Recepcion() {
                   className="w-full"
                   size="lg"
                   onClick={handleRegistrarIngreso}
-                  disabled={devolucion.isPending}
+                  disabled={devolucion.isPending || ingresoSinContrato.isPending}
                 >
                   <PackageCheck className="h-4 w-4 mr-2" />
-                  {devolucion.isPending ? "Registrando..." : "Confirmar Devolución"}
+                  {devolucion.isPending || ingresoSinContrato.isPending
+                    ? "Registrando..."
+                    : selectedAlquiler.__sinContrato
+                      ? "Confirmar Ingreso sin contrato"
+                      : "Confirmar Devolución"}
                 </Button>
               </div>
             )}

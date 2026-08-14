@@ -175,9 +175,6 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
         if (!p.nombre_pieza.trim()) errs[`pieza_${i}`] = `Pieza ${i + 1}: nombre requerido`;
       });
     }
-    if (step === 3 && form.estado_alquiler === "alquilado" && !form.cliente_id) {
-      errs.cliente_id = "Debe seleccionar un cliente para el alquiler";
-    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -278,19 +275,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
-        // Auto-create alquiler when changing to "alquilado"
-        // Alquiler creation is now handled by database trigger (trg_sync_disfraz_alquiler)
-        // Client-side "best effort" as backup — trigger guarantees it regardless
+        // Los contratos NO se crean desde Inventario: solo desde el módulo Alquileres.
+        // Aquí únicamente se deja constancia del movimiento.
         if (finalEstado === "alquilado" && previousEstado !== "alquilado") {
-          if (form.cliente_id) {
-            await supabase.from("alquileres").upsert({
-              disfraz_id: disfrazId,
-              cliente_id: form.cliente_id,
-              estado: "activo",
-              monto: parseFloat(form.precio_alquiler) || null,
-              notas: "Alquiler creado desde inventario",
-            } as any, { onConflict: "disfraz_id", ignoreDuplicates: true });
-          }
           await supabase.from("movimientos").insert({
             disfraz_id: disfrazId,
             tipo: "salida",
@@ -346,15 +333,8 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
             await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: p.nombre_pieza, estado_pieza: p.estado_pieza, observaciones: p.observaciones || null, orden: i });
           }
 
-          // Auto-create alquiler solo si la unidad arranca como "alquilado" (típicamente solo cantidad=1)
-          if (finalEstado === "alquilado" && form.cliente_id) {
-            await supabase.from("alquileres").insert({
-              disfraz_id: created.id,
-              cliente_id: form.cliente_id,
-              estado: "activo",
-              monto: parseFloat(form.precio_alquiler) || null,
-              notas: "Alquiler creado desde alta de inventario",
-            } as any);
+          // Sin creación de contratos desde el alta: solo se registra el movimiento.
+          if (finalEstado === "alquilado") {
             await supabase.from("movimientos").insert({
               disfraz_id: created.id,
               tipo: "salida",
@@ -671,38 +651,14 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 ))}
               </RadioGroup>
 
-              {/* Client selector when alquilado */}
+              {/* Aviso: los contratos se generan solo desde Alquileres */}
               {form.estado_alquiler === "alquilado" && (
-                <div className="mt-4 p-4 rounded-lg border-2 border-warning/30 bg-warning/5 space-y-3">
-                  <Label className="text-sm font-semibold">Cliente para el alquiler *</Label>
-                  <p className="text-xs text-muted-foreground">Selecciona el cliente al que se alquila este disfraz.</p>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Buscar cliente por nombre o DNI..."
-                      value={clienteSearch}
-                      onChange={(e) => setClienteSearch(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                  {clientes && clientes.length > 0 && (
-                    <div className="border rounded-md max-h-36 overflow-y-auto divide-y">
-                      {clientes.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          className={`w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors ${form.cliente_id === c.id ? "bg-primary/10 font-medium" : ""}`}
-                          onClick={() => { set("cliente_id", c.id); setClienteSearch(c.nombre); }}
-                        >
-                          {c.nombre} {c.dni ? `(${c.dni})` : ""}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {form.cliente_id && (
-                    <p className="text-xs text-success font-medium">✓ Cliente seleccionado</p>
-                  )}
-                  {errors.cliente_id && <p className="text-xs text-destructive">{errors.cliente_id}</p>}
+                <div className="mt-4 p-4 rounded-lg border-2 border-warning/30 bg-warning/5 space-y-1">
+                  <p className="text-sm font-semibold text-warning">Este estado no genera contrato</p>
+                  <p className="text-xs text-muted-foreground">
+                    Para alquilar este disfraz use el módulo <b>Alquileres</b>: allí se registra el cliente,
+                    el contrato y la firma. Marcarlo aquí solo cambia el estado operativo.
+                  </p>
                 </div>
               )}
 

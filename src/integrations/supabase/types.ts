@@ -1614,6 +1614,7 @@ export type Database = {
         | "vencido"
         | "observado"
         | "perdido"
+        | "anulado"
       app_role: "admin" | "usuario"
       audit_accion: "CREATE" | "UPDATE" | "SOFT_DELETE"
       disfraz_categoria:
@@ -1826,6 +1827,7 @@ export const Constants = {
         "vencido",
         "observado",
         "perdido",
+        "anulado",
       ],
       app_role: ["admin", "usuario"],
       audit_accion: ["CREATE", "UPDATE", "SOFT_DELETE"],

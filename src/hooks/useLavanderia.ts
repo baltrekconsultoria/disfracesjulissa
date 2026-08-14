@@ -98,6 +98,17 @@ export function useCreateOrdenLavanderia() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (orden: OrdenLavanderiaInsert) => {
+      // Evitar duplicados: si ya hay una orden abierta para este disfraz, reutilizarla
+      const { data: abierta } = await supabase
+        .from("ordenes_lavanderia")
+        .select("*")
+        .eq("disfraz_id", orden.disfraz_id)
+        .in("estado", ["pendiente", "en_proceso"])
+        .limit(1);
+      if (abierta && abierta.length > 0) {
+        return { ...(abierta[0] as any), _reused: true };
+      }
+
       const { data, error } = await supabase
         .from("ordenes_lavanderia")
         .insert(orden as any)
@@ -115,11 +126,15 @@ export function useCreateOrdenLavanderia() {
 
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["lavanderia"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Enviado a lavandería");
+      if (res?._reused) {
+        toast.info("Este disfraz ya tenía una orden de lavandería abierta");
+      } else {
+        toast.success("Enviado a lavandería");
+      }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

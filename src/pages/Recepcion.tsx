@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
-import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
+import { useAlquileres, useDevolucionAlquiler, useIngresoSinContrato, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
@@ -158,6 +158,7 @@ export default function Recepcion() {
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
   const devolucion = useDevolucionAlquiler();
+  const ingresoSinContrato = useIngresoSinContrato();
 
   // Load piezas for selected alquiler's disfraz
   const { data: piezas, isLoading: loadingPiezas } = usePiezasByDisfraz(selectedAlquiler?.disfraz_id ?? null);
@@ -211,15 +212,24 @@ export default function Recepcion() {
 
   const handleRegistrarIngreso = async () => {
     if (!selectedAlquiler) return;
-    await devolucion.mutateAsync({
-      id: selectedAlquiler.id,
-      disfrazId: selectedAlquiler.disfraz_id,
-      fechaDevolucionReal: fechaDevolucion.toISOString(),
-      comentarios,
-      piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
-      cobroAdicional,
-      prioridad,
-    });
+    if (selectedAlquiler.__sinContrato) {
+      await ingresoSinContrato.mutateAsync({
+        disfrazId: selectedAlquiler.disfraz_id,
+        comentarios,
+        piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
+        prioridad,
+      });
+    } else {
+      await devolucion.mutateAsync({
+        id: selectedAlquiler.id,
+        disfrazId: selectedAlquiler.disfraz_id,
+        fechaDevolucionReal: fechaDevolucion.toISOString(),
+        comentarios,
+        piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
+        cobroAdicional,
+        prioridad,
+      });
+    }
     setSelectedAlquiler(null);
     setComentarios("");
     setFechaDevolucion(new Date());
@@ -360,6 +370,26 @@ export default function Recepcion() {
                     {!disfrazEscaneado.alquilerActivo && !disfrazEscaneado.ultimoAlquiler && (
                       <p className="text-xs text-muted-foreground">Este disfraz no tiene historial de alquileres.</p>
                     )}
+
+                    {!disfrazEscaneado.alquilerActivo && (
+                      <Button
+                        className="w-full mt-1"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleSelectAlquiler({
+                            __sinContrato: true,
+                            id: null,
+                            disfraz_id: disfrazEscaneado.disfraz.id,
+                            disfraz: disfrazEscaneado.disfraz,
+                            clientes: null,
+                          })
+                        }
+                      >
+                        <PackageCheck className="h-4 w-4 mr-2" />
+                        Registrar ingreso sin contrato
+                      </Button>
+                    )}
                   </div>
                 )}
 
@@ -473,6 +503,23 @@ export default function Recepcion() {
                           {u?.clientes?.nombre && (
                             <p className="text-xs text-muted-foreground">Último cliente: {u.clientes.nombre}{u.clientes.telefono ? ` · Tel: ${u.clientes.telefono}` : ""}</p>
                           )}
+                          <Button
+                            className="w-full mt-1"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              handleSelectAlquiler({
+                                __sinContrato: true,
+                                id: null,
+                                disfraz_id: item.disfraz.id,
+                                disfraz: item.disfraz,
+                                clientes: null,
+                              })
+                            }
+                          >
+                            <PackageCheck className="h-4 w-4 mr-2" />
+                            Registrar ingreso sin contrato
+                          </Button>
                         </div>
                       );
                     })}
@@ -491,20 +538,28 @@ export default function Recepcion() {
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="font-semibold">{selectedAlquiler.disfraz?.sku} — {selectedAlquiler.disfraz?.nombre}</p>
-                      <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                        <User className="h-3.5 w-3.5" /> {selectedAlquiler.clientes?.nombre}
-                        {selectedAlquiler.clientes?.telefono && ` · Tel: ${selectedAlquiler.clientes.telefono}`}
-                      </p>
+                      {selectedAlquiler.__sinContrato ? (
+                        <p className="text-sm text-info flex items-center gap-1 mt-1">
+                          <Info className="h-3.5 w-3.5" /> Ingreso sin contrato — no se generará ningún alquiler
+                        </p>
+                      ) : (
+                        <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
+                          <User className="h-3.5 w-3.5" /> {selectedAlquiler.clientes?.nombre}
+                          {selectedAlquiler.clientes?.telefono && ` · Tel: ${selectedAlquiler.clientes.telefono}`}
+                        </p>
+                      )}
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setSelectedAlquiler(null)}>Cambiar</Button>
                   </div>
-                  <div className="flex gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {format(new Date(selectedAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}</span>
-                    {selectedAlquiler.fecha_devolucion_esperada && (
-                      <span>Dev. esperada: {format(new Date(selectedAlquiler.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
-                    )}
-                    {selectedAlquiler.monto && <span>Monto: S/ {selectedAlquiler.monto}</span>}
-                  </div>
+                  {!selectedAlquiler.__sinContrato && (
+                    <div className="flex gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {format(new Date(selectedAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}</span>
+                      {selectedAlquiler.fecha_devolucion_esperada && (
+                        <span>Dev. esperada: {format(new Date(selectedAlquiler.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
+                      )}
+                      {selectedAlquiler.monto && <span>Monto: S/ {selectedAlquiler.monto}</span>}
+                    </div>
+                  )}
                 </div>
 
                 {/* Piezas checklist */}
@@ -576,10 +631,14 @@ export default function Recepcion() {
                   className="w-full"
                   size="lg"
                   onClick={handleRegistrarIngreso}
-                  disabled={devolucion.isPending}
+                  disabled={devolucion.isPending || ingresoSinContrato.isPending}
                 >
                   <PackageCheck className="h-4 w-4 mr-2" />
-                  {devolucion.isPending ? "Registrando..." : "Confirmar Devolución"}
+                  {devolucion.isPending || ingresoSinContrato.isPending
+                    ? "Registrando..."
+                    : selectedAlquiler.__sinContrato
+                      ? "Confirmar Ingreso sin contrato"
+                      : "Confirmar Devolución"}
                 </Button>
               </div>
             )}

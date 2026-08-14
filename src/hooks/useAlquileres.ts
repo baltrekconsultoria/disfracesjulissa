@@ -784,7 +784,7 @@ export function useFirmarRecibi() {
       // 2. Cargar todos los hermanos del contrato y filtrar elegibles
       const { data: hermanos, error: hermErr } = await supabase
         .from("alquileres")
-        .select("id, disfraz_id, estado, requiere_traslado, firma_recibi, traslados!traslados_alquiler_id_fkey(estado)")
+        .select("id, disfraz_id, estado, requiere_traslado, firma_recibi, notas, traslados!traslados_alquiler_id_fkey(estado)")
         .eq("numero_contrato", numeroContrato);
       if (hermErr) throw hermErr;
 

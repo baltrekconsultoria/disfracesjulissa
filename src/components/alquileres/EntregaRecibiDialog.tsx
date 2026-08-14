@@ -257,7 +257,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           {trasladoBloquea && (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-warning text-xs flex items-start gap-2">
               <Truck className="h-4 w-4 mt-0.5" />
-              <span>El disfraz aún está en traslado interno (estado: {traslado?.estado ?? "—"}). Debe recepcionarse en el almacén de entrega antes de firmar RECIBÍ.</span>
+              <span>El disfraz aún figura en traslado interno (estado: {traslado?.estado ?? "—"}). Puedes registrar la entrega si ya está físicamente en el almacén: quedará constancia en las notas internas del contrato.</span>
             </div>
           )}
 

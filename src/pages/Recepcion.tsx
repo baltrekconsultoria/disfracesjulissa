@@ -370,6 +370,26 @@ export default function Recepcion() {
                     {!disfrazEscaneado.alquilerActivo && !disfrazEscaneado.ultimoAlquiler && (
                       <p className="text-xs text-muted-foreground">Este disfraz no tiene historial de alquileres.</p>
                     )}
+
+                    {!disfrazEscaneado.alquilerActivo && (
+                      <Button
+                        className="w-full mt-1"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleSelectAlquiler({
+                            __sinContrato: true,
+                            id: null,
+                            disfraz_id: disfrazEscaneado.disfraz.id,
+                            disfraz: disfrazEscaneado.disfraz,
+                            clientes: null,
+                          })
+                        }
+                      >
+                        <PackageCheck className="h-4 w-4 mr-2" />
+                        Registrar ingreso sin contrato
+                      </Button>
+                    )}
                   </div>
                 )}
 

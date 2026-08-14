@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 
-export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido";
+export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido" | "anulado";
 
 export type GarantiaTipo = "dni" | "brevete" | "pasaporte" | "efectivo" | "otro";
 export const GARANTIA_TIPOS: GarantiaTipo[] = ["dni", "brevete", "pasaporte", "efectivo", "otro"];

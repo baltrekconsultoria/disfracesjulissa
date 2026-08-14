@@ -786,6 +786,18 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
           <div className="space-y-4 text-sm">
             <h3 className="font-medium">Resumen del contrato</h3>
 
+            {trasladoUrgente && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  <b>Traslado urgente:</b> el recojo es antes del plazo recomendado
+                  de {bufferDias === 1 ? "24 horas" : `${bufferDias} día(s)`}. Coordina el traslado de inmediato.
+                </AlertDescription>
+              </Alert>
+            )}
+
+
+
             {/* Cliente */}
             <div className="rounded-md border p-3 space-y-1.5">
               <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">

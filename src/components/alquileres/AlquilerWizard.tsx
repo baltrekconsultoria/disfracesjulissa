@@ -319,9 +319,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
 
+    // Si el recojo es urgente (antes del plazo recomendado), el límite del traslado
+    // es la propia fecha de recojo; nunca una fecha en el pasado.
     const trasladoFechaLimite = new Date(
-      new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000
+      Math.max(
+        new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000,
+        Date.now()
+      )
     ).toISOString();
+
 
     const items = disfraces.map((d) => ({
       disfraz_id: d.id,

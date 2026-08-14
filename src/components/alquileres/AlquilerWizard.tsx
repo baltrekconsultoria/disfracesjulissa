@@ -138,10 +138,22 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   }, [open, alquiler]);
 
   const minFechaRecoge = useMemo(() => {
+    return new Date().toISOString().slice(0, 10);
+  }, []);
+
+  // Fecha recomendada de recojo cuando hay traslado (hoy + buffer)
+  const fechaRecomendadaTraslado = useMemo(() => {
     const d = new Date();
-    if (!isFinalize && anyRequiereTraslado) d.setDate(d.getDate() + bufferDias);
+    d.setDate(d.getDate() + bufferDias);
     return d.toISOString().slice(0, 10);
-  }, [anyRequiereTraslado, bufferDias, isFinalize]);
+  }, [bufferDias]);
+
+  // Traslado urgente: se recoge antes de cumplirse el plazo recomendado
+  const trasladoUrgente = useMemo(() => {
+    if (isFinalize || !anyRequiereTraslado || !form.fecha_recoge) return false;
+    return form.fecha_recoge < fechaRecomendadaTraslado;
+  }, [isFinalize, anyRequiereTraslado, form.fecha_recoge, fechaRecomendadaTraslado]);
+
 
   const reset = () => {
     setStep(1);

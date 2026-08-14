@@ -126,11 +126,15 @@ export function useCreateOrdenLavanderia() {
 
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["lavanderia"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
-      toast.success("Enviado a lavandería");
+      if (res?._reused) {
+        toast.info("Este disfraz ya tenía una orden de lavandería abierta");
+      } else {
+        toast.success("Enviado a lavandería");
+      }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

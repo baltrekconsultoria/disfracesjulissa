@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
-import { useAlquileres, useDevolucionAlquiler, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
+import { useAlquileres, useDevolucionAlquiler, useIngresoSinContrato, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
 import { type OrdenPrioridad, PRIORIDADES } from "@/lib/prioridad";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";

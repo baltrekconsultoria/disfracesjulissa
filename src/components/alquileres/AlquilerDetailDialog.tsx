@@ -208,17 +208,19 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               <KommoEnvioStatus
                 numeroContrato={alquiler.numero_contrato}
                 momentos={alquiler.firma_recibi ? ["ACEPTADO", "RECIBI"] : ["ACEPTADO"]}
+                clienteId={alquiler.cliente_id}
+                clienteTelefono={alquiler.clientes?.telefono ?? null}
               />
             )}
 
             <Separator />
-            <p className="text-xs text-muted-foreground">
+            <p className={`text-xs ${modo === "pendiente_recibi" && !trasladoEntregado ? "text-warning" : "text-muted-foreground"}`}>
               {modo === "pendiente_aceptado"
                 ? "Falta generar el contrato y capturar la firma ACEPTADO del cliente (reserva)."
                 : modo === "pendiente_recibi"
                   ? trasladoEntregado
                     ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
-                    : "Contrato generado. Esperando que el disfraz llegue al almacén de entrega para poder firmar RECIBÍ."
+                    : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
                   : "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."}
             </p>
           </div>
@@ -233,8 +235,11 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           {modo === "pendiente_recibi" && (
             <>
               <Button
-                onClick={() => alquiler && onEntregar?.(alquiler as Alquiler)}
-                disabled={!trasladoEntregado}
+                onClick={() => {
+                  if (!alquiler) return;
+                  if (!trasladoEntregado) { setConfirmTraslado(true); return; }
+                  onEntregar?.(alquiler as Alquiler);
+                }}
               >
                 <FileSignature className="h-4 w-4 mr-2" /> Entregar y firmar RECIBÍ
               </Button>

@@ -138,10 +138,22 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   }, [open, alquiler]);
 
   const minFechaRecoge = useMemo(() => {
+    return new Date().toISOString().slice(0, 10);
+  }, []);
+
+  // Fecha recomendada de recojo cuando hay traslado (hoy + buffer)
+  const fechaRecomendadaTraslado = useMemo(() => {
     const d = new Date();
-    if (!isFinalize && anyRequiereTraslado) d.setDate(d.getDate() + bufferDias);
+    d.setDate(d.getDate() + bufferDias);
     return d.toISOString().slice(0, 10);
-  }, [anyRequiereTraslado, bufferDias, isFinalize]);
+  }, [bufferDias]);
+
+  // Traslado urgente: se recoge antes de cumplirse el plazo recomendado
+  const trasladoUrgente = useMemo(() => {
+    if (isFinalize || !anyRequiereTraslado || !form.fecha_recoge) return false;
+    return form.fecha_recoge < fechaRecomendadaTraslado;
+  }, [isFinalize, anyRequiereTraslado, form.fecha_recoge, fechaRecomendadaTraslado]);
+
 
   const reset = () => {
     setStep(1);
@@ -307,9 +319,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
 
+    // Si el recojo es urgente (antes del plazo recomendado), el límite del traslado
+    // es la propia fecha de recojo; nunca una fecha en el pasado.
     const trasladoFechaLimite = new Date(
-      new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000
+      Math.max(
+        new Date(fechaRecogeIso).getTime() - bufferDias * 24 * 3600 * 1000,
+        Date.now()
+      )
     ).toISOString();
+
 
     const items = disfraces.map((d) => ({
       disfraz_id: d.id,
@@ -388,7 +406,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       });
       const trasladoNotes = disfraces
         .filter((d) => d.requiere_traslado)
-        .map((d) => `${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
+        .map((d) => `${trasladoUrgente ? "TRASLADO URGENTE: " : ""}${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
         .join(" · ");
       generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
       // Envío automático a Kommo (no bloquea el flujo de firma)
@@ -665,10 +683,22 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Este disfraz está en <b>{disfraz.almacen_nombre}</b>. Requiere traslado interno
-                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
+                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. Fecha recomendada de recojo: <b>{new Date(fechaRecomendadaTraslado).toLocaleDateString("es-PE")}</b>. Puedes elegir una fecha anterior (incluso hoy) bajo coordinación urgente.
                 </AlertDescription>
               </Alert>
             )}
+
+            {trasladoUrgente && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  <b>Traslado urgente:</b> la fecha de recojo elegida no cumple el plazo recomendado
+                  de {bufferDias === 1 ? "24 horas" : `${bufferDias} día(s)`}. Debes coordinar el traslado
+                  de inmediato; el recojo del cliente podría demorar.
+                </AlertDescription>
+              </Alert>
+            )}
+
 
             {isFinalize && cliente && (
               <div className="rounded-md border p-3 space-y-2">
@@ -755,6 +785,18 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         {step === 4 && disfraz && cliente && (
           <div className="space-y-4 text-sm">
             <h3 className="font-medium">Resumen del contrato</h3>
+
+            {trasladoUrgente && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  <b>Traslado urgente:</b> el recojo es antes del plazo recomendado
+                  de {bufferDias === 1 ? "24 horas" : `${bufferDias} día(s)`}. Coordina el traslado de inmediato.
+                </AlertDescription>
+              </Alert>
+            )}
+
+
 
             {/* Cliente */}
             <div className="rounded-md border p-3 space-y-1.5">

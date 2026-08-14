@@ -89,6 +89,7 @@ export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [
   { value: "observado", label: "Observado" },
   { value: "perdido", label: "Perdido" },
   { value: "vencido", label: "Vencido" },
+  { value: "anulado", label: "Anulado" },
 ];
 
 export interface AlquilerFetchParams {

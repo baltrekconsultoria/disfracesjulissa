@@ -278,19 +278,9 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           }
         }
 
-        // Auto-create alquiler when changing to "alquilado"
-        // Alquiler creation is now handled by database trigger (trg_sync_disfraz_alquiler)
-        // Client-side "best effort" as backup — trigger guarantees it regardless
+        // Los contratos NO se crean desde Inventario: solo desde el módulo Alquileres.
+        // Aquí únicamente se deja constancia del movimiento.
         if (finalEstado === "alquilado" && previousEstado !== "alquilado") {
-          if (form.cliente_id) {
-            await supabase.from("alquileres").upsert({
-              disfraz_id: disfrazId,
-              cliente_id: form.cliente_id,
-              estado: "activo",
-              monto: parseFloat(form.precio_alquiler) || null,
-              notas: "Alquiler creado desde inventario",
-            } as any, { onConflict: "disfraz_id", ignoreDuplicates: true });
-          }
           await supabase.from("movimientos").insert({
             disfraz_id: disfrazId,
             tipo: "salida",

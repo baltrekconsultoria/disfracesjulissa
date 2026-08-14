@@ -35,6 +35,7 @@ const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixe
 export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar, onEntregar }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
+  const [confirmTraslado, setConfirmTraslado] = useState(false);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";

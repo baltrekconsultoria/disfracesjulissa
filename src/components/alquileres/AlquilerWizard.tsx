@@ -683,10 +683,22 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Este disfraz está en <b>{disfraz.almacen_nombre}</b>. Requiere traslado interno
-                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. La fecha mínima de recoge es <b>{new Date(minFechaRecoge).toLocaleDateString("es-PE")}</b>.
+                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. Fecha recomendada de recojo: <b>{new Date(fechaRecomendadaTraslado).toLocaleDateString("es-PE")}</b>. Puedes elegir una fecha anterior (incluso hoy) bajo coordinación urgente.
                 </AlertDescription>
               </Alert>
             )}
+
+            {trasladoUrgente && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  <b>Traslado urgente:</b> la fecha de recojo elegida no cumple el plazo recomendado
+                  de {bufferDias === 1 ? "24 horas" : `${bufferDias} día(s)`}. Debes coordinar el traslado
+                  de inmediato; el recojo del cliente podría demorar.
+                </AlertDescription>
+              </Alert>
+            )}
+
 
             {isFinalize && cliente && (
               <div className="rounded-md border p-3 space-y-2">

@@ -503,6 +503,23 @@ export default function Recepcion() {
                           {u?.clientes?.nombre && (
                             <p className="text-xs text-muted-foreground">Último cliente: {u.clientes.nombre}{u.clientes.telefono ? ` · Tel: ${u.clientes.telefono}` : ""}</p>
                           )}
+                          <Button
+                            className="w-full mt-1"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              handleSelectAlquiler({
+                                __sinContrato: true,
+                                id: null,
+                                disfraz_id: item.disfraz.id,
+                                disfraz: item.disfraz,
+                                clientes: null,
+                              })
+                            }
+                          >
+                            <PackageCheck className="h-4 w-4 mr-2" />
+                            Registrar ingreso sin contrato
+                          </Button>
                         </div>
                       );
                     })}

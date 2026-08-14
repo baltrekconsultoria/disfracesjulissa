@@ -1,6 +1,13 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, RefreshCw, Send } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Loader2, Phone, RefreshCw, Send } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   useKommoEnvios,
   useRegenerarEnvioKommo,
@@ -15,8 +22,18 @@ const LABEL: Record<MomentoContrato, string> = {
   RECIBI: "Entrega (RECIBÍ)",
 };
 
+/** El error de celular inválido no es un fallo del contrato: solo falta el envío por WhatsApp. */
+const esErrorTelefono = (msg?: string | null) => !!msg && /celular peruano/i.test(msg);
+
 function estadoBadge(e?: KommoEnvio) {
   if (!e) return <Badge variant="outline" className="text-xs">No enviado</Badge>;
+  if (e.estado === "error" && esErrorTelefono(e.ultimo_error)) {
+    return (
+      <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
+        Pendiente: falta celular
+      </Badge>
+    );
+  }
   switch (e.estado) {
     case "enviado_kommo":
       return <Badge className="text-xs bg-emerald-600 hover:bg-emerald-600">Enviado</Badge>;
@@ -42,16 +59,49 @@ interface Props {
   numeroContrato?: string | null;
   /** Momentos aplicables según el estado del contrato (RECIBÍ solo si ya hay firma). */
   momentos?: MomentoContrato[];
+  /** Permite corregir el celular del cliente sin salir del detalle. */
+  clienteId?: string | null;
+  clienteTelefono?: string | null;
 }
 
-export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO"] }: Props) {
+export default function KommoEnvioStatus({
+  numeroContrato,
+  momentos = ["ACEPTADO"],
+  clienteId,
+  clienteTelefono,
+}: Props) {
   const { data: envios, isLoading } = useKommoEnvios(numeroContrato);
   const { hasPermission } = usePermissions();
   const puedeGestionar = hasPermission("alquileres", "write");
   const enviar = useRegenerarEnvioKommo();
   const reintentar = useReenviarKommo();
+  const qc = useQueryClient();
+
+  const [telDialog, setTelDialog] = useState(false);
+  const [tel, setTel] = useState(clienteTelefono ?? "");
+  const [guardando, setGuardando] = useState(false);
+
+  const guardarTelefono = async () => {
+    if (!clienteId) return;
+    const digits = tel.replace(/\D/g, "").replace(/^51/, "");
+    if (digits.length !== 9 || !digits.startsWith("9")) {
+      toast.error("Debe ser un celular peruano: 9 dígitos que empiezan en 9");
+      return;
+    }
+    setGuardando(true);
+    const { error } = await supabase.from("clientes").update({ telefono: digits }).eq("id", clienteId);
+    setGuardando(false);
+    if (error) { toast.error("No se pudo actualizar: " + error.message); return; }
+    toast.success("Teléfono actualizado. Ya puedes reintentar el envío a Kommo.");
+    qc.invalidateQueries({ queryKey: ["clientes"] });
+    qc.invalidateQueries({ queryKey: ["alquiler"] });
+    setTelDialog(false);
+  };
 
   if (!numeroContrato) return null;
+
+  const envioTelefono = envios?.find((e) => esErrorTelefono(e.ultimo_error));
+  const otroError = envios?.find((e) => e.ultimo_error && !esErrorTelefono(e.ultimo_error));
 
   return (
     <section>
@@ -113,11 +163,54 @@ export default function KommoEnvioStatus({ numeroContrato, momentos = ["ACEPTADO
           );
         })}
       </div>
-      {envios?.some((e) => e.ultimo_error) && (
-        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
-          {envios.find((e) => e.ultimo_error)?.ultimo_error}
-        </p>
+      {envioTelefono && (
+        <div className="mt-1 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning flex items-start gap-2">
+          <Phone className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p>
+              El contrato es válido; solo falta el envío por WhatsApp: el cliente no tiene un celular
+              peruano válido (9 dígitos que empiezan en 9).
+            </p>
+            {puedeGestionar && clienteId && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 mt-1"
+                onClick={() => { setTel(clienteTelefono ?? ""); setTelDialog(true); }}
+              >
+                Actualizar teléfono
+              </Button>
+            )}
+          </div>
+        </div>
       )}
+      {otroError && (
+        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">{otroError.ultimo_error}</p>
+      )}
+
+      <Dialog open={telDialog} onOpenChange={setTelDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Actualizar celular del cliente</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label className="text-xs">Celular (9 dígitos, empieza en 9)</Label>
+            <Input
+              value={tel}
+              inputMode="numeric"
+              maxLength={12}
+              onChange={(e) => setTel(e.target.value)}
+              placeholder="9XXXXXXXX"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTelDialog(false)}>Cancelar</Button>
+            <Button onClick={guardarTelefono} disabled={guardando}>
+              {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

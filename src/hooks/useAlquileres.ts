@@ -737,6 +737,8 @@ export interface FirmarRecibiPayload {
   garantia_tipo?: string | null;
   /** Monto en efectivo si dejó efectivo como garantía */
   garantia?: number | null;
+  /** Permite entregar aunque el traslado interno no esté recepcionado (confirmado por el operador). */
+  forzar_traslado_pendiente?: boolean;
 }
 
 export function useFirmarRecibi() {
@@ -782,21 +784,25 @@ export function useFirmarRecibi() {
       // 2. Cargar todos los hermanos del contrato y filtrar elegibles
       const { data: hermanos, error: hermErr } = await supabase
         .from("alquileres")
-        .select("id, disfraz_id, estado, requiere_traslado, firma_recibi, traslados!traslados_alquiler_id_fkey(estado)")
+        .select("id, disfraz_id, estado, requiere_traslado, firma_recibi, notas, traslados!traslados_alquiler_id_fkey(estado)")
         .eq("numero_contrato", numeroContrato);
       if (hermErr) throw hermErr;
+
+      const trasladoPendiente = (r: any) => {
+        if (!r.requiere_traslado) return false;
+        const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
+        return !t || t.estado !== "recepcionado";
+      };
 
       const yaFirmadas = (hermanos ?? []).filter((r: any) => r.firma_recibi).length;
       const elegibles = (hermanos ?? []).filter((r: any) => {
         if (r.firma_recibi) return false;
         if (!["activo", "reservado"].includes(r.estado)) return false;
-        if (r.requiere_traslado) {
-          const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
-          if (!t || t.estado !== "recepcionado") return false;
-        }
+        if (!p.forzar_traslado_pendiente && trasladoPendiente(r)) return false;
         return true;
       });
       const bloqueados = (hermanos ?? []).length - elegibles.length - yaFirmadas;
+      const forzados = elegibles.filter(trasladoPendiente);
       const ids = elegibles.map((r: any) => r.id);
       if (ids.length === 0) {
         throw new Error("No hay disfraces elegibles para firmar RECIBÍ en este contrato");
@@ -808,6 +814,15 @@ export function useFirmarRecibi() {
         .update(update)
         .in("id", ids);
       if (updErr) throw updErr;
+
+      // 3b. Constancia en notas internas si se entregó con traslado pendiente
+      if (forzados.length > 0) {
+        const sello = `Entrega con traslado pendiente — confirmada por el operador el ${new Date().toLocaleString("es-PE", { timeZone: "America/Lima" })}`;
+        for (const r of forzados) {
+          const notas = [(r as any).notas, sello].filter(Boolean).join("\n");
+          await supabase.from("alquileres").update({ notas } as any).eq("id", (r as any).id);
+        }
+      }
 
       // 4. Movimiento de salida por cada disfraz entregado (anti-duplicado)
       for (const r of elegibles) {

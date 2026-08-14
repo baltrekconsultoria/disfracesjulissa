@@ -1,5 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -25,6 +35,7 @@ const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixe
 export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFinalizar, onEntregar }: Props) {
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
+  const [confirmTraslado, setConfirmTraslado] = useState(false);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -197,17 +208,19 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               <KommoEnvioStatus
                 numeroContrato={alquiler.numero_contrato}
                 momentos={alquiler.firma_recibi ? ["ACEPTADO", "RECIBI"] : ["ACEPTADO"]}
+                clienteId={alquiler.cliente_id}
+                clienteTelefono={alquiler.clientes?.telefono ?? null}
               />
             )}
 
             <Separator />
-            <p className="text-xs text-muted-foreground">
+            <p className={`text-xs ${modo === "pendiente_recibi" && !trasladoEntregado ? "text-warning" : "text-muted-foreground"}`}>
               {modo === "pendiente_aceptado"
                 ? "Falta generar el contrato y capturar la firma ACEPTADO del cliente (reserva)."
                 : modo === "pendiente_recibi"
                   ? trasladoEntregado
                     ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
-                    : "Contrato generado. Esperando que el disfraz llegue al almacén de entrega para poder firmar RECIBÍ."
+                    : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
                   : "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."}
             </p>
           </div>
@@ -222,8 +235,11 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           {modo === "pendiente_recibi" && (
             <>
               <Button
-                onClick={() => alquiler && onEntregar?.(alquiler as Alquiler)}
-                disabled={!trasladoEntregado}
+                onClick={() => {
+                  if (!alquiler) return;
+                  if (!trasladoEntregado) { setConfirmTraslado(true); return; }
+                  onEntregar?.(alquiler as Alquiler);
+                }}
               >
                 <FileSignature className="h-4 w-4 mr-2" /> Entregar y firmar RECIBÍ
               </Button>
@@ -245,6 +261,31 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog open={confirmTraslado} onOpenChange={setConfirmTraslado}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Truck className="h-5 w-5 text-warning" /> Traslado interno pendiente
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              El disfraz aún figura en traslado (estado: {traslado?.estado ?? "pendiente"}) hacia {almacenDestino}.
+              ¿Confirmas que ya está físicamente en el almacén de entrega? Se dejará constancia en las notas internas del contrato.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmTraslado(false);
+                if (alquiler) onEntregar?.(alquiler as Alquiler);
+              }}
+            >
+              Sí, continuar con la entrega
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

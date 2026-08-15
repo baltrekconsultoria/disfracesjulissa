@@ -316,12 +316,14 @@ export default function ClientePicker({ onSelect }: Props) {
             {search ? "Sin resultados" : "Escribe para buscar clientes"}
           </p>
         )}
-        {clientes.map((c) => (
+        {clientes.map((c) => {
+          const faltantes = motivosFichaIncompleta(c);
+          return (
           <button
             key={c.id}
             type="button"
             onClick={() => onSelect(c)}
-            className="w-full rounded-lg border border-border bg-card p-3 text-left hover:border-primary hover:bg-accent/30 transition-colors flex items-start gap-3"
+            className={`w-full rounded-lg border bg-card p-3 text-left hover:border-primary hover:bg-accent/30 transition-colors flex items-start gap-3 ${faltantes.length ? "border-warning/50" : "border-border"}`}
           >
             <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0">
               <User className="h-4 w-4 text-muted-foreground" />
@@ -332,9 +334,15 @@ export default function ClientePicker({ onSelect }: Props) {
                 {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin teléfono"}
               </p>
               {c.direccion && <p className="text-xs text-muted-foreground truncate">{c.direccion}</p>}
+              {faltantes.length > 0 && (
+                <p className="mt-1 text-[11px] text-warning flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" /> Ficha incompleta (falta {faltantes.join(", ")})
+                </p>
+              )}
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

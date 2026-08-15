@@ -964,6 +964,22 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   );
 }
 
+function FichaClienteAviso({ faltantes, onEditar }: { faltantes: string[]; onEditar: () => void }) {
+  if (!faltantes.length) return null;
+  return (
+    <div className="mt-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning space-y-1">
+      <p className="flex items-start gap-1">
+        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+        <span>
+          Ficha de cliente incompleta: falta {faltantes.join(", ")}. Complétala antes de generar el contrato.
+        </span>
+      </p>
+      <Button variant="outline" size="sm" onClick={onEditar}>Completar datos del cliente</Button>
+    </div>
+  );
+}
+
+
 function ConsentEstadoLinea({ cliente }: { cliente: Cliente }) {
   if (!cliente.acepta_datos_personales_at) return null;
   const fecha = new Date(cliente.acepta_datos_personales_at).toLocaleDateString("es-PE");

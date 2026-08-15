@@ -960,6 +960,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         onConfirm={handleFirmaConfirm}
         loading={firmaLoading}
       />
+
+      <ClienteEditDialog
+        cliente={cliente ? (cliente as any) : null}
+        open={editClienteOpen}
+        onClose={() => setEditClienteOpen(false)}
+        onSaved={(c) => setCliente({ ...(cliente as Cliente), ...c })}
+      />
     </Dialog>
   );
 }

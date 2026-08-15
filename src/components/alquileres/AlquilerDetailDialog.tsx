@@ -13,11 +13,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
 import KommoEnvioStatus from "./KommoEnvioStatus";
+import ClienteEditDialog from "./ClienteEditDialog";
+import { motivosFichaIncompleta } from "@/lib/cliente";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 
 interface Props {
@@ -36,6 +39,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
   const [confirmTraslado, setConfirmTraslado] = useState(false);
+  const [editCliente, setEditCliente] = useState(false);
+  const qc = useQueryClient();
+  const faltantesCliente = motivosFichaIncompleta(alquiler?.clientes ?? null);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -112,9 +118,21 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             <section>
               <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Cliente</h3>
               <div className="rounded-md border p-3 space-y-1">
+                {faltantesCliente.length > 0 && (
+                  <div className="mb-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Ficha de cliente incompleta (falta {faltantesCliente.join(", ")}). Corrige los datos
+                      y luego reimprime el contrato / reintenta el envío por WhatsApp.
+                    </span>
+                  </div>
+                )}
                 <p><b>Nombre:</b> {alquiler.clientes?.nombre ?? "—"}</p>
                 <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
                 <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
+                <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditCliente(true)}>
+                  <UserCog className="h-4 w-4 mr-2" /> Editar datos del cliente
+                </Button>
                 {alquiler.garantia_tipo ? (
                   <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}{alquiler.garantia_doc ? ` · N° ${alquiler.garantia_doc}` : ""}</p>
                 ) : (
@@ -286,6 +304,17 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ClienteEditDialog
+        cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}
+        open={editCliente}
+        onClose={() => setEditCliente(false)}
+        onSaved={() => {
+          qc.invalidateQueries({ queryKey: ["alquiler"] });
+          qc.invalidateQueries({ queryKey: ["alquileres"] });
+          qc.invalidateQueries({ queryKey: ["clientes"] });
+        }}
+      />
     </Dialog>
   );
 }

@@ -23,6 +23,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
+import ClienteEditDialog from "./ClienteEditDialog";
+import { motivosFichaIncompleta } from "@/lib/cliente";
 
 import { toast } from "sonner";
 import {
@@ -71,6 +73,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
+  const [editClienteOpen, setEditClienteOpen] = useState(false);
   const [form, setForm] = useState({
     detalles: "",
     fecha_recoge: "",
@@ -257,7 +260,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
       if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
     }
-    if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
+    if (draft.step) {
+      const target = Math.min(4, Math.max(1, draft.step)) as Step;
+      // Si la ficha del cliente del borrador está incompleta, retomar en el paso de cliente.
+      const clienteIncompleto = motivosFichaIncompleta(draft.cliente).length > 0;
+      setStep(clienteIncompleto && target > 2 ? 2 : target);
+      if (clienteIncompleto && target > 2) {
+        toast.warning("El borrador tiene datos de cliente incompletos: complétalos antes de continuar.");
+      }
+    }
     setDraftMeta({ savedAt: draft.savedAt, hasPending: false });
   };
 
@@ -277,7 +288,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const aCuenta = Number(form.a_cuenta) || 0;
   const resta = total - aCuenta;
 
-  const canStep3 = !!disfraz && !!cliente;
+  const faltantesCliente = motivosFichaIncompleta(cliente);
+  const clienteOk = !!cliente && faltantesCliente.length === 0;
+  const canStep3 = !!disfraz && clienteOk;
   const canConfirm =
     canStep3 &&
     !!form.fecha_recoge &&
@@ -646,7 +659,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   <p><b>{cliente.nombre}</b></p>
                   <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                   <ConsentEstadoLinea cliente={cliente} />
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)}>
+                  <FichaClienteAviso
+                    faltantes={faltantesCliente}
+                    onEditar={() => setEditClienteOpen(true)}
+                  />
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk}>
                     Continuar
                   </Button>
                 </div>
@@ -656,7 +673,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <ClientePicker
                   onSelect={(c) => {
                     setCliente(c);
-                    if (c.acepta_datos_personales_at) setStep(3);
+                    if (c.acepta_datos_personales_at && motivosFichaIncompleta(c).length === 0) setStep(3);
                   }}
                 />
               )
@@ -667,9 +684,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <p><b>{cliente.nombre}</b></p>
                 <p className="text-xs text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                 <ConsentEstadoLinea cliente={cliente} />
+                <FichaClienteAviso
+                  faltantes={faltantesCliente}
+                  onEditar={() => setEditClienteOpen(true)}
+                />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
-                  <Button size="sm" onClick={() => setStep(3)}>Continuar →</Button>
+                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk}>Continuar →</Button>
                 </div>
               </div>
             )}
@@ -947,9 +968,32 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         onConfirm={handleFirmaConfirm}
         loading={firmaLoading}
       />
+
+      <ClienteEditDialog
+        cliente={cliente ? (cliente as any) : null}
+        open={editClienteOpen}
+        onClose={() => setEditClienteOpen(false)}
+        onSaved={(c) => setCliente({ ...(cliente as Cliente), ...c })}
+      />
     </Dialog>
   );
 }
+
+function FichaClienteAviso({ faltantes, onEditar }: { faltantes: string[]; onEditar: () => void }) {
+  if (!faltantes.length) return null;
+  return (
+    <div className="mt-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning space-y-1">
+      <p className="flex items-start gap-1">
+        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+        <span>
+          Ficha de cliente incompleta: falta {faltantes.join(", ")}. Complétala antes de generar el contrato.
+        </span>
+      </p>
+      <Button variant="outline" size="sm" onClick={onEditar}>Completar datos del cliente</Button>
+    </div>
+  );
+}
+
 
 function ConsentEstadoLinea({ cliente }: { cliente: Cliente }) {
   if (!cliente.acepta_datos_personales_at) return null;

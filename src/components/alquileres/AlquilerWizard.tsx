@@ -277,7 +277,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const aCuenta = Number(form.a_cuenta) || 0;
   const resta = total - aCuenta;
 
-  const canStep3 = !!disfraz && !!cliente;
+  const faltantesCliente = motivosFichaIncompleta(cliente);
+  const clienteOk = !!cliente && faltantesCliente.length === 0;
+  const canStep3 = !!disfraz && clienteOk;
   const canConfirm =
     canStep3 &&
     !!form.fecha_recoge &&

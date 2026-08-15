@@ -650,7 +650,11 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   <p><b>{cliente.nombre}</b></p>
                   <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                   <ConsentEstadoLinea cliente={cliente} />
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)}>
+                  <FichaClienteAviso
+                    faltantes={faltantesCliente}
+                    onEditar={() => setEditClienteOpen(true)}
+                  />
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk}>
                     Continuar
                   </Button>
                 </div>
@@ -660,7 +664,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <ClientePicker
                   onSelect={(c) => {
                     setCliente(c);
-                    if (c.acepta_datos_personales_at) setStep(3);
+                    if (c.acepta_datos_personales_at && motivosFichaIncompleta(c).length === 0) setStep(3);
                   }}
                 />
               )
@@ -671,9 +675,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <p><b>{cliente.nombre}</b></p>
                 <p className="text-xs text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                 <ConsentEstadoLinea cliente={cliente} />
+                <FichaClienteAviso
+                  faltantes={faltantesCliente}
+                  onEditar={() => setEditClienteOpen(true)}
+                />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
-                  <Button size="sm" onClick={() => setStep(3)}>Continuar →</Button>
+                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk}>Continuar →</Button>
                 </div>
               </div>
             )}

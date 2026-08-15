@@ -13,11 +13,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileSignature, FileText, Printer, Truck, CheckCircle2 } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
 import KommoEnvioStatus from "./KommoEnvioStatus";
+import ClienteEditDialog from "./ClienteEditDialog";
+import { motivosFichaIncompleta } from "@/lib/cliente";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 
 interface Props {

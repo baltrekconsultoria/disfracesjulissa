@@ -73,7 +73,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
-  const [form, setForm] = useState({
+  const [editClienteOpen, setEditClienteOpen] = useState(false);
     detalles: "",
     fecha_recoge: "",
     fecha_devuelve: "",

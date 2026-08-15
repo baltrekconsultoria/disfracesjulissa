@@ -260,7 +260,15 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
       if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
     }
-    if (draft.step) setStep(Math.min(4, Math.max(1, draft.step)) as Step);
+    if (draft.step) {
+      const target = Math.min(4, Math.max(1, draft.step)) as Step;
+      // Si la ficha del cliente del borrador está incompleta, retomar en el paso de cliente.
+      const clienteIncompleto = motivosFichaIncompleta(draft.cliente).length > 0;
+      setStep(clienteIncompleto && target > 2 ? 2 : target);
+      if (clienteIncompleto && target > 2) {
+        toast.warning("El borrador tiene datos de cliente incompletos: complétalos antes de continuar.");
+      }
+    }
     setDraftMeta({ savedAt: draft.savedAt, hasPending: false });
   };
 

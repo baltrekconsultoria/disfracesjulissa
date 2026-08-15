@@ -15,6 +15,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
+import { motivosFichaIncompleta } from "@/lib/cliente";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;

@@ -118,9 +118,21 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             <section>
               <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Cliente</h3>
               <div className="rounded-md border p-3 space-y-1">
+                {faltantesCliente.length > 0 && (
+                  <div className="mb-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Ficha de cliente incompleta (falta {faltantesCliente.join(", ")}). Corrige los datos
+                      y luego reimprime el contrato / reintenta el envío por WhatsApp.
+                    </span>
+                  </div>
+                )}
                 <p><b>Nombre:</b> {alquiler.clientes?.nombre ?? "—"}</p>
                 <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
                 <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
+                <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditCliente(true)}>
+                  <UserCog className="h-4 w-4 mr-2" /> Editar datos del cliente
+                </Button>
                 {alquiler.garantia_tipo ? (
                   <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}{alquiler.garantia_doc ? ` · N° ${alquiler.garantia_doc}` : ""}</p>
                 ) : (

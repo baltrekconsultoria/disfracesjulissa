@@ -304,6 +304,17 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ClienteEditDialog
+        cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}
+        open={editCliente}
+        onClose={() => setEditCliente(false)}
+        onSaved={() => {
+          qc.invalidateQueries({ queryKey: ["alquiler"] });
+          qc.invalidateQueries({ queryKey: ["alquileres"] });
+          qc.invalidateQueries({ queryKey: ["clientes"] });
+        }}
+      />
     </Dialog>
   );
 }

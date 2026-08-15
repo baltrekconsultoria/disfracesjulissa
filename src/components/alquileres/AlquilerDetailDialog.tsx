@@ -39,6 +39,9 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const { data: alquiler, isLoading } = useAlquiler(alquilerId);
   const { data: ubicaciones = [] } = useUbicaciones();
   const [confirmTraslado, setConfirmTraslado] = useState(false);
+  const [editCliente, setEditCliente] = useState(false);
+  const qc = useQueryClient();
+  const faltantesCliente = motivosFichaIncompleta(alquiler?.clientes ?? null);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";

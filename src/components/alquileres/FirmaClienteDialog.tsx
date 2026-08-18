@@ -172,6 +172,23 @@ export default function FirmaClienteDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ClienteEditDialog
+        cliente={
+          clienteId
+            ? ({
+                id: clienteId,
+                nombre: clienteNombre ?? "",
+                dni: clienteDni ?? null,
+                telefono: clienteTelefono ?? null,
+                direccion: clienteDireccion ?? null,
+              } as any)
+            : null
+        }
+        open={editCliente}
+        onClose={() => setEditCliente(false)}
+        onSaved={(c) => onClienteActualizado?.(c)}
+      />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck, UserCog } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
@@ -830,7 +830,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 {cliente.telefono ? ` · ${cliente.telefono}` : ""}
               </p>
               <ConsentEstadoLinea cliente={cliente} />
-
+              <FichaClienteAviso faltantes={faltantesCliente} onEditar={() => setEditClienteOpen(true)} />
+              <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditClienteOpen(true)}>
+                <UserCog className="h-3.5 w-3.5 mr-2" /> Editar datos del cliente
+              </Button>
             </div>
 
             {/* Disfraces */}
@@ -961,8 +964,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
         open={firmaDialogOpen}
         onClose={() => !firmaLoading && setFirmaDialogOpen(false)}
         numeroContrato={alquiler?.numero_contrato}
+        clienteId={cliente?.id ?? null}
         clienteNombre={cliente?.nombre}
         clienteDni={cliente?.dni ?? null}
+        clienteTelefono={cliente?.telefono ?? null}
+        clienteDireccion={cliente?.direccion ?? null}
+        onClienteActualizado={(c) => setCliente({ ...(cliente as Cliente), ...c })}
         disfrazSku={disfraz?.sku}
         disfrazNombre={disfraz?.nombre}
         onConfirm={handleFirmaConfirm}

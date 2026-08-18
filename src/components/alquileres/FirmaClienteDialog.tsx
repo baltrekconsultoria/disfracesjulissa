@@ -2,16 +2,23 @@ import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eraser, FileSignature, FileText, X } from "lucide-react";
+import { Eraser, FileSignature, FileText, UserCog, X } from "lucide-react";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
+import ClienteEditDialog from "./ClienteEditDialog";
 import { CONTRATO_CLAUSULAS } from "@/lib/constants";
+import type { Cliente } from "@/hooks/useClientes";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   numeroContrato?: string;
+  clienteId?: string | null;
   clienteNombre?: string;
   clienteDni?: string | null;
+  clienteTelefono?: string | null;
+  clienteDireccion?: string | null;
+  /** Called after the client record is corrected from this dialog. */
+  onClienteActualizado?: (cliente: Cliente) => void;
   disfrazSku?: string;
   disfrazNombre?: string;
   /** Called with the PNG data URL when the user confirms. */
@@ -23,8 +30,12 @@ export default function FirmaClienteDialog({
   open,
   onClose,
   numeroContrato,
+  clienteId,
   clienteNombre,
   clienteDni,
+  clienteTelefono,
+  clienteDireccion,
+  onClienteActualizado,
   disfrazSku,
   disfrazNombre,
   onConfirm,
@@ -34,6 +45,7 @@ export default function FirmaClienteDialog({
   const [empty, setEmpty] = useState(true);
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const [editCliente, setEditCliente] = useState(false);
 
   const handleClear = () => {
     padRef.current?.clear();
@@ -63,6 +75,18 @@ export default function FirmaClienteDialog({
                 <span className="text-muted-foreground text-xs">Cliente</span>
                 <p className="font-medium">{clienteNombre ?? "—"}</p>
                 <p className="text-xs text-muted-foreground">DNI: {clienteDni ?? "—"}</p>
+                {clienteId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    disabled={loading}
+                    onClick={() => setEditCliente(true)}
+                  >
+                    <UserCog className="h-3.5 w-3.5 mr-2" /> Corregir datos
+                  </Button>
+                )}
               </div>
               <div>
                 <span className="text-muted-foreground text-xs">Disfraz</span>
@@ -148,6 +172,23 @@ export default function FirmaClienteDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ClienteEditDialog
+        cliente={
+          clienteId
+            ? ({
+                id: clienteId,
+                nombre: clienteNombre ?? "",
+                dni: clienteDni ?? null,
+                telefono: clienteTelefono ?? null,
+                direccion: clienteDireccion ?? null,
+              } as any)
+            : null
+        }
+        open={editCliente}
+        onClose={() => setEditCliente(false)}
+        onSaved={(c) => onClienteActualizado?.(c)}
+      />
     </>
   );
 }

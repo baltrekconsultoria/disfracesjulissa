@@ -313,8 +313,33 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           qc.invalidateQueries({ queryKey: ["alquiler"] });
           qc.invalidateQueries({ queryKey: ["alquileres"] });
           qc.invalidateQueries({ queryKey: ["clientes"] });
+          setConfirmRegenerarPDF(true);
         }}
       />
+
+      <AlertDialog open={confirmRegenerarPDF} onOpenChange={setConfirmRegenerarPDF}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Datos actualizados. ¿Generar el PDF corregido?</AlertDialogTitle>
+            <AlertDialogDescription>
+              El número de contrato y la firma se mantienen; solo se actualizan los datos del
+              cliente. Si el contrato ya se envió por WhatsApp, reintenta el envío con el archivo
+              corregido.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Ahora no</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmRegenerarPDF(false);
+                setTimeout(() => handleReimprimir(), 300);
+              }}
+            >
+              <Printer className="h-4 w-4 mr-2" /> Generar PDF
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

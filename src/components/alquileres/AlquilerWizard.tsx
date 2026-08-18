@@ -830,7 +830,10 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 {cliente.telefono ? ` · ${cliente.telefono}` : ""}
               </p>
               <ConsentEstadoLinea cliente={cliente} />
-
+              <FichaClienteAviso faltantes={faltantesCliente} onEditar={() => setEditClienteOpen(true)} />
+              <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditClienteOpen(true)}>
+                <UserCog className="h-3.5 w-3.5 mr-2" /> Editar datos del cliente
+              </Button>
             </div>
 
             {/* Disfraces */}

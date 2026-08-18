@@ -2,16 +2,23 @@ import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eraser, FileSignature, FileText, X } from "lucide-react";
+import { Eraser, FileSignature, FileText, UserCog, X } from "lucide-react";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
+import ClienteEditDialog from "./ClienteEditDialog";
 import { CONTRATO_CLAUSULAS } from "@/lib/constants";
+import type { Cliente } from "@/hooks/useClientes";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   numeroContrato?: string;
+  clienteId?: string | null;
   clienteNombre?: string;
   clienteDni?: string | null;
+  clienteTelefono?: string | null;
+  clienteDireccion?: string | null;
+  /** Called after the client record is corrected from this dialog. */
+  onClienteActualizado?: (cliente: Cliente) => void;
   disfrazSku?: string;
   disfrazNombre?: string;
   /** Called with the PNG data URL when the user confirms. */
@@ -23,8 +30,12 @@ export default function FirmaClienteDialog({
   open,
   onClose,
   numeroContrato,
+  clienteId,
   clienteNombre,
   clienteDni,
+  clienteTelefono,
+  clienteDireccion,
+  onClienteActualizado,
   disfrazSku,
   disfrazNombre,
   onConfirm,
@@ -34,6 +45,7 @@ export default function FirmaClienteDialog({
   const [empty, setEmpty] = useState(true);
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const [editCliente, setEditCliente] = useState(false);
 
   const handleClear = () => {
     padRef.current?.clear();

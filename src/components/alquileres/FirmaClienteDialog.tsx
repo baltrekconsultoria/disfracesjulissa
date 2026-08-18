@@ -75,6 +75,18 @@ export default function FirmaClienteDialog({
                 <span className="text-muted-foreground text-xs">Cliente</span>
                 <p className="font-medium">{clienteNombre ?? "—"}</p>
                 <p className="text-xs text-muted-foreground">DNI: {clienteDni ?? "—"}</p>
+                {clienteId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    disabled={loading}
+                    onClick={() => setEditCliente(true)}
+                  >
+                    <UserCog className="h-3.5 w-3.5 mr-2" /> Corregir datos
+                  </Button>
+                )}
               </div>
               <div>
                 <span className="text-muted-foreground text-xs">Disfraz</span>

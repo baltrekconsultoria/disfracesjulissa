@@ -142,6 +142,12 @@ export default function KommoEnvioStatus({
                     {envio?.intentos ? ` · ${envio.intentos}/5` : ""}
                   </span>
                 )}
+                {envio?.estado === "error" && envio.reintentable && envio.proximo_intento_at && (
+                  <span className="block text-[11px] text-muted-foreground">
+                    Reintento automático: {fechaCorta(envio.proximo_intento_at)}
+                  </span>
+                )}
+
               </div>
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />

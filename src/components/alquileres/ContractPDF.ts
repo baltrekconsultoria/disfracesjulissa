@@ -909,7 +909,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
     loadAsset(whatsappUrl),
     makeQRDataUrl(c.disfraz_id),
   ]);
-  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
 
   drawHeader(doc, "CONTRATO", c.numero_contrato, logo, whatsapp);
 
@@ -1235,7 +1235,7 @@ async function buildContratoDoc(
     ]);
     void jacket; // mantenido por consistencia con assets cacheados
     const qrs = await Promise.all(bases.map((b) => makeQRDataUrl(b.disfraz_id)));
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
     const numero = bases[0].numero_contrato;
     const N = bases.length;
 

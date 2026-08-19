@@ -17,3 +17,9 @@ verify_jwt = true
 
 [functions.kommo-retry-queue]
 verify_jwt = false
+
+[functions.kommo-inbound]
+verify_jwt = false
+
+[functions.kommo-process-inbound]
+verify_jwt = true

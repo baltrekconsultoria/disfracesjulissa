@@ -525,3 +525,44 @@ export function envNumber(name: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+
+
+/** Lead completo (incluye contactos embebidos) leído de Kommo. */
+export async function getLeadWithContacts(cfg: KommoConfig, leadId: number): Promise<any> {
+  const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}?with=contacts`);
+  return data;
+}
+
+/** Contacto completo de Kommo. */
+export async function getContact(cfg: KommoConfig, contactId: number): Promise<any> {
+  const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}`);
+  return data;
+}
+
+/** Id del contacto principal del lead (o el primero disponible). */
+export function mainContactId(lead: any): number | null {
+  const list = lead?._embedded?.contacts;
+  if (!Array.isArray(list) || !list.length) return null;
+  const main = list.find((c: any) => c?.is_main) ?? list[0];
+  const id = Number(main?.id);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+/** Valor de un custom field por field_id (primer valor). */
+export function customFieldValue(entity: any, fieldId: number | null): string | null {
+  if (!fieldId) return null;
+  const list = entity?.custom_fields_values;
+  if (!Array.isArray(list)) return null;
+  const f = list.find((c: any) => Number(c?.field_id) === fieldId);
+  const v = f?.values?.[0]?.value;
+  return v == null || v === '' ? null : String(v);
+}
+
+/** Valor de un custom field por field_code (por ejemplo PHONE). */
+export function customFieldByCode(entity: any, code: string): string | null {
+  const list = entity?.custom_fields_values;
+  if (!Array.isArray(list)) return null;
+  const f = list.find((c: any) => String(c?.field_code ?? '').toUpperCase() === code.toUpperCase());
+  const v = f?.values?.[0]?.value;
+  return v == null || v === '' ? null : String(v);
+}

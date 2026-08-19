@@ -172,7 +172,10 @@ export default function Alquileres() {
           </div>
         </div>
 
+        <KommoPendientesPanel />
+
         <Card>
+
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Filtros</CardTitle>
           </CardHeader>

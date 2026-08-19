@@ -1,4 +1,13 @@
 // Cliente de la API v4 de Kommo + Files API (drive) oficial, compartido por las edge functions.
+import {
+  DRIVE_HARD_LIMIT,
+  DRIVE_SAFE_PART,
+  partLimitFromMessage,
+  safePartSize,
+} from './chunk.ts';
+
+export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, safePartSize };
+
 
 export interface KommoConfig {
   subdomain: string;
@@ -319,19 +328,15 @@ async function resolveFileUuidByVersion(
 
 /**
  * Sube un archivo al Drive de Kommo siguiendo el flujo oficial:
- * sesión → partes multipart respetando max_part_size → resolución del file uuid a partir
- * del uuid de versión devuelto por la última parte.
+ * sesión → partes multipart respetando max_part_size CON MARGEN → resolución del file
+ * uuid a partir del uuid de versión devuelto por la última parte.
  */
-/** Límite duro de tamaño de parte del Drive de Kommo (512 KB). */
-export const DRIVE_MAX_PART = 524288;
+/** Límite duro de tamaño de parte del Drive de Kommo (512 KiB). */
+export const DRIVE_MAX_PART = DRIVE_HARD_LIMIT;
 
 /** Extrae el límite real de parte cuando Kommo responde 409 "part limit is: N". */
 function partLimitFromError(e: unknown): number | null {
-  const msg = e instanceof Error ? e.message : String(e);
-  const m = /part limit is:\s*(\d+)/i.exec(msg);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return partLimitFromMessage(e instanceof Error ? e.message : String(e));
 }
 
 export async function uploadFile(
@@ -367,11 +372,12 @@ export async function uploadFile(
     return session;
   };
 
-  /** Sube el archivo respetando SIEMPRE el límite de parte (nunca el archivo entero). */
-  const subirPorPartes = async (session: any, partSizeDeseado: number) => {
-    const maxPart = Number(session?.max_part_size);
-    const limiteSesion = Number.isFinite(maxPart) && maxPart > 0 ? maxPart : DRIVE_MAX_PART;
-    const partSize = Math.max(1, Math.min(partSizeDeseado, limiteSesion, DRIVE_MAX_PART));
+  /**
+   * Sube el archivo respetando SIEMPRE el límite de parte con margen para el sobre
+   * multipart (nunca el archivo entero, nunca el límite exacto).
+   */
+  const subirPorPartes = async (session: any, limiteConocido: number | null) => {
+    const partSize = safePartSize(session?.max_part_size, limiteConocido ?? DRIVE_SAFE_PART);
 
     let nextUrl: string | null = session.upload_url;
     let last: any = null;
@@ -391,13 +397,15 @@ export async function uploadFile(
 
   let last: any;
   try {
-    last = await subirPorPartes(await abrirSesion(), DRIVE_MAX_PART);
+    last = await subirPorPartes(await abrirSesion(), DRIVE_SAFE_PART);
   } catch (e) {
-    // Kommo cambió el límite: se relee del propio error y se reintenta una vez con sesión nueva.
+    // Kommo cambió el límite: se relee del propio error y se reintenta una vez con sesión
+    // nueva, aplicando también el margen de overhead sobre ese límite.
     const limite = partLimitFromError(e);
     if (!limite) throw e;
     last = await subirPorPartes(await abrirSesion(), limite);
   }
+
 
   // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.
   const versionUuid = last?.uuid ?? last?.version_uuid ?? null;

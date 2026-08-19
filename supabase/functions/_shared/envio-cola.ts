@@ -10,6 +10,7 @@ import {
   leadHasFile,
   proximoIntento,
   updateLeadFields,
+  verifyLeadStage,
   uploadFile,
   type UploadedFile,
 } from './kommo.ts';
@@ -118,13 +119,27 @@ export async function procesarEnvio(
     );
   }
 
+  let etapaVerificada: { pipelineId: number | null; statusId: number | null } | null = null;
+
   if (fields.length || stageId) {
-    try {
+    if (stageId) {
+      // La etapa es parte del objetivo funcional: si no se puede mover o no queda en la
+      // etapa esperada, el envío NO puede declararse exitoso.
       await updateLeadFields(cfg, leadId, fields, { statusId: stageId, pipelineId });
-    } catch (e) {
-      warnings.push(`Campos/etapa del lead no actualizados: ${e instanceof Error ? e.message : e}`);
+      const check = await verifyLeadStage(cfg, leadId, { statusId: stageId, pipelineId });
+      etapaVerificada = check.actual;
+      if (!check.ok) {
+        throw new Error(`El lead no quedó en la etapa esperada (${check.detalle}).`);
+      }
+    } else {
+      try {
+        await updateLeadFields(cfg, leadId, fields, { statusId: null, pipelineId });
+      } catch (e) {
+        warnings.push(`Campos del lead no actualizados: ${e instanceof Error ? e.message : e}`);
+      }
     }
   }
+
 
   await admin
     .from('kommo_envios')
@@ -139,7 +154,17 @@ export async function procesarEnvio(
       mensaje_usuario: null,
       reintentable: true,
       proximo_intento_at: null,
-      respuesta: { adjunto: true, lead_id: leadId, contact_id: contactId, file_uuid: file.uuid, warnings },
+      respuesta: {
+        adjunto: true,
+        lead_id: leadId,
+        contact_id: contactId,
+        file_uuid: file.uuid,
+        pipeline_id: etapaVerificada?.pipelineId ?? null,
+        status_id: etapaVerificada?.statusId ?? null,
+        etapa_verificada: Boolean(etapaVerificada),
+        warnings,
+      },
+
     })
     .eq('id', envio.id);
 

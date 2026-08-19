@@ -202,8 +202,11 @@ export default function KommoEnvioStatus({
         </div>
       )}
       {otroError && (
-        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">{otroError.ultimo_error}</p>
+        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
+          {otroError.mensaje_usuario ?? otroError.ultimo_error}
+        </p>
       )}
+
 
       <Dialog open={telDialog} onOpenChange={setTelDialog}>
         <DialogContent className="max-w-sm">

@@ -185,12 +185,22 @@ BEGIN
   END IF;
 
   -- Resolver cliente: contacto Kommo -> DNI -> teléfono
-  v_variantes := ARRAY[
-    regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    '51' || regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    '+51' || regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    v_pre.telefono
-  ];
+  -- Variantes de teléfono sin duplicar prefijos (evita 5151...)
+  v_digits := regexp_replace(v_pre.telefono, '\D', '', 'g');
+
+  IF length(v_digits) = 11 AND left(v_digits, 2) = '51' THEN
+    v_mobile := substring(v_digits from 3);
+  ELSE
+    v_mobile := v_digits;
+  END IF;
+
+  IF length(v_mobile) = 9 AND left(v_mobile, 1) = '9' THEN
+    v_variantes := ARRAY[v_mobile, '51' || v_mobile, '+51' || v_mobile, v_pre.telefono];
+  ELSIF v_digits <> '' THEN
+    v_variantes := ARRAY[v_digits, v_pre.telefono];
+  ELSE
+    v_variantes := ARRAY[v_pre.telefono];
+  END IF;
 
   IF v_pre.kommo_contact_id IS NOT NULL THEN
     SELECT c.id INTO v_cliente_id

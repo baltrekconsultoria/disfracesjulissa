@@ -254,11 +254,11 @@ BEGIN
 
     IF v_numero IS NULL THEN
       INSERT INTO public.alquileres (
-        disfraz_id, cliente_id, fecha_salida, fecha_recoge, fecha_devuelve,
+        disfraz_id, cliente_id, fecha_recoge, fecha_devuelve,
         estado, requiere_traslado, total, a_cuenta, medio_pago,
         user_id, kommo_lead_id, notas
       ) VALUES (
-        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_recoge, v_pre.fecha_devuelve,
+        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_devuelve,
         'reservado', false, v_pre.total, v_pre.a_cuenta, v_pre.medio_pago,
         p_user_id, v_pre.kommo_lead_id,
         'Origen: KOMMO · Lead ' || v_pre.kommo_lead_id
@@ -266,11 +266,11 @@ BEGIN
       RETURNING alquileres.numero_contrato INTO v_numero;
     ELSE
       INSERT INTO public.alquileres (
-        disfraz_id, cliente_id, fecha_salida, fecha_recoge, fecha_devuelve,
+        disfraz_id, cliente_id, fecha_recoge, fecha_devuelve,
         estado, requiere_traslado, total, a_cuenta, medio_pago,
         user_id, kommo_lead_id, notas, numero_contrato
       ) VALUES (
-        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_recoge, v_pre.fecha_devuelve,
+        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_devuelve,
         'reservado', false, NULL, NULL, v_pre.medio_pago,
         p_user_id, v_pre.kommo_lead_id,
         'Origen: KOMMO · Lead ' || v_pre.kommo_lead_id,

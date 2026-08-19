@@ -487,6 +487,37 @@ export async function leadHasFile(cfg: KommoConfig, leadId: number, fileUuid: st
   });
 }
 
+/** Estado real del lead leído de Kommo (fuente de verdad para la verificación). */
+export interface LeadStage { pipelineId: number | null; statusId: number | null }
+
+/** Lee el lead y devuelve su embudo y etapa reales. */
+export async function getLeadStage(cfg: KommoConfig, leadId: number): Promise<LeadStage> {
+  const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}`);
+  const pipelineId = Number(data?.pipeline_id);
+  const statusId = Number(data?.status_id);
+  return {
+    pipelineId: Number.isFinite(pipelineId) && pipelineId > 0 ? pipelineId : null,
+    statusId: Number.isFinite(statusId) && statusId > 0 ? statusId : null,
+  };
+}
+
+/**
+ * Verifica contra Kommo que el lead quedó realmente en la etapa (y embudo) esperados.
+ * Reutilizable desde la cola: nunca se asume el resultado del PATCH.
+ */
+export async function verifyLeadStage(
+  cfg: KommoConfig,
+  leadId: number,
+  expected: { statusId?: number | null; pipelineId?: number | null },
+): Promise<{ ok: boolean; actual: LeadStage; detalle: string }> {
+  const actual = await getLeadStage(cfg, leadId);
+  const stageOk = !expected.statusId || actual.statusId === expected.statusId;
+  const pipeOk = !expected.pipelineId || actual.pipelineId === expected.pipelineId;
+  const detalle = `lead ${leadId}: embudo ${actual.pipelineId ?? '—'} (esperado ${expected.pipelineId ?? 'cualquiera'}), etapa ${actual.statusId ?? '—'} (esperada ${expected.statusId ?? 'cualquiera'})`;
+  return { ok: stageOk && pipeOk, actual, detalle };
+}
+
+
 export function envNumber(name: string): number | null {
   const raw = Deno.env.get(name);
   if (!raw) return null;

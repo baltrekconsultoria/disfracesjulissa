@@ -153,7 +153,17 @@ export async function procesarEnvio(
       mensaje_usuario: null,
       reintentable: true,
       proximo_intento_at: null,
-      respuesta: { adjunto: true, lead_id: leadId, contact_id: contactId, file_uuid: file.uuid, warnings },
+      respuesta: {
+        adjunto: true,
+        lead_id: leadId,
+        contact_id: contactId,
+        file_uuid: file.uuid,
+        pipeline_id: etapaVerificada?.pipelineId ?? null,
+        status_id: etapaVerificada?.statusId ?? null,
+        etapa_verificada: Boolean(etapaVerificada),
+        warnings,
+      },
+
     })
     .eq('id', envio.id);
 

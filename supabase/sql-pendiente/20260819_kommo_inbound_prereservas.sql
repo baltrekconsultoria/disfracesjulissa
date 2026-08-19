@@ -107,6 +107,8 @@ DECLARE
   v_disfraz_id uuid;
   v_sku        text;
   v_count      integer := 0;
+  v_digits     text;
+  v_mobile     text;
   v_variantes  text[];
 BEGIN
   IF p_user_id IS NULL THEN
@@ -154,6 +156,10 @@ BEGIN
     RAISE EXCEPTION 'Faltan datos obligatorios (nombre, DNI, teléfono, dirección, fechas, SKU o lead).';
   END IF;
 
+  IF v_pre.fecha_devuelve <= v_pre.fecha_recoge THEN
+    RAISE EXCEPTION 'La fecha de devolución debe ser posterior a la fecha de recojo.';
+  END IF;
+
   -- SKUs: split por , ; salto de línea o |
   SELECT array_agg(DISTINCT s ORDER BY s) INTO v_skus
   FROM (
@@ -179,12 +185,22 @@ BEGIN
   END IF;
 
   -- Resolver cliente: contacto Kommo -> DNI -> teléfono
-  v_variantes := ARRAY[
-    regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    '51' || regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    '+51' || regexp_replace(v_pre.telefono, '\D', '', 'g'),
-    v_pre.telefono
-  ];
+  -- Variantes de teléfono sin duplicar prefijos (evita 5151...)
+  v_digits := regexp_replace(v_pre.telefono, '\D', '', 'g');
+
+  IF length(v_digits) = 11 AND left(v_digits, 2) = '51' THEN
+    v_mobile := substring(v_digits from 3);
+  ELSE
+    v_mobile := v_digits;
+  END IF;
+
+  IF length(v_mobile) = 9 AND left(v_mobile, 1) = '9' THEN
+    v_variantes := ARRAY[v_mobile, '51' || v_mobile, '+51' || v_mobile, v_pre.telefono];
+  ELSIF v_digits <> '' THEN
+    v_variantes := ARRAY[v_digits, v_pre.telefono];
+  ELSE
+    v_variantes := ARRAY[v_pre.telefono];
+  END IF;
 
   IF v_pre.kommo_contact_id IS NOT NULL THEN
     SELECT c.id INTO v_cliente_id
@@ -238,11 +254,11 @@ BEGIN
 
     IF v_numero IS NULL THEN
       INSERT INTO public.alquileres (
-        disfraz_id, cliente_id, fecha_salida, fecha_recoge, fecha_devuelve,
+        disfraz_id, cliente_id, fecha_recoge, fecha_devuelve,
         estado, requiere_traslado, total, a_cuenta, medio_pago,
         user_id, kommo_lead_id, notas
       ) VALUES (
-        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_recoge, v_pre.fecha_devuelve,
+        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_devuelve,
         'reservado', false, v_pre.total, v_pre.a_cuenta, v_pre.medio_pago,
         p_user_id, v_pre.kommo_lead_id,
         'Origen: KOMMO · Lead ' || v_pre.kommo_lead_id
@@ -250,11 +266,11 @@ BEGIN
       RETURNING alquileres.numero_contrato INTO v_numero;
     ELSE
       INSERT INTO public.alquileres (
-        disfraz_id, cliente_id, fecha_salida, fecha_recoge, fecha_devuelve,
+        disfraz_id, cliente_id, fecha_recoge, fecha_devuelve,
         estado, requiere_traslado, total, a_cuenta, medio_pago,
         user_id, kommo_lead_id, notas, numero_contrato
       ) VALUES (
-        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_recoge, v_pre.fecha_devuelve,
+        v_disfraz_id, v_cliente_id, v_pre.fecha_recoge, v_pre.fecha_devuelve,
         'reservado', false, NULL, NULL, v_pre.medio_pago,
         p_user_id, v_pre.kommo_lead_id,
         'Origen: KOMMO · Lead ' || v_pre.kommo_lead_id,

@@ -156,6 +156,10 @@ BEGIN
     RAISE EXCEPTION 'Faltan datos obligatorios (nombre, DNI, teléfono, dirección, fechas, SKU o lead).';
   END IF;
 
+  IF v_pre.fecha_devuelve <= v_pre.fecha_recoge THEN
+    RAISE EXCEPTION 'La fecha de devolución debe ser posterior a la fecha de recojo.';
+  END IF;
+
   -- SKUs: split por , ; salto de línea o |
   SELECT array_agg(DISTINCT s ORDER BY s) INTO v_skus
   FROM (

@@ -199,13 +199,21 @@ Deno.serve(async (req) => {
     if (data.estado === 'procesando') {
       return json(200, { success: true, skipped: true, message: 'El envío ya se está procesando.' });
     }
+    // Reintento manual del operador: siempre se le da otra oportunidad al envío.
+    await admin
+      .from('kommo_envios')
+      .update({ intentos: 0, reintentable: true, proximo_intento_at: null })
+      .eq('id', data.id);
     candidatos.push(data.id);
   } else if (retry_pending) {
+    const ahora = new Date().toISOString();
     const { data } = await admin
       .from('kommo_envios')
       .select('id')
       .in('estado', ['pendiente', 'error'])
+      .eq('reintentable', true)
       .lt('intentos', MAX_INTENTOS)
+      .or(`proximo_intento_at.is.null,proximo_intento_at.lte.${ahora}`)
       .order('created_at', { ascending: true })
       .limit(max ?? 5);
     candidatos.push(...(data ?? []).map((r: any) => r.id));
@@ -224,12 +232,12 @@ Deno.serve(async (req) => {
       const r = await procesarEnvio(admin, envio);
       resultados.push({ envio_id: id, ...r });
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Error desconocido';
-      console.error('kommo-send-contrato:', message);
-      await marcarError(admin, id, message);
+      console.error('kommo-send-contrato:', e instanceof Error ? e.message : e);
+      const message = await marcarError(admin, id, envio.intentos ?? 1, e);
       resultados.push({ envio_id: id, ok: false, message });
     }
   }
+
 
   const ok = resultados.every((r) => r.ok);
   return json(200, { success: ok, procesados: resultados.length, resultados });

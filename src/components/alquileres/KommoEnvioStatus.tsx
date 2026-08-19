@@ -23,11 +23,12 @@ const LABEL: Record<MomentoContrato, string> = {
 };
 
 /** El error de celular inválido no es un fallo del contrato: solo falta el envío por WhatsApp. */
-const esErrorTelefono = (msg?: string | null) => !!msg && /celular peruano/i.test(msg);
+const esErrorTelefono = (e?: KommoEnvio) =>
+  !!e && /celular peruano/i.test(`${e.mensaje_usuario ?? ""} ${e.ultimo_error ?? ""}`);
 
 function estadoBadge(e?: KommoEnvio) {
   if (!e) return <Badge variant="outline" className="text-xs">No enviado</Badge>;
-  if (e.estado === "error" && esErrorTelefono(e.ultimo_error)) {
+  if (e.estado === "error" && esErrorTelefono(e)) {
     return (
       <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
         Pendiente: falta celular
@@ -38,13 +39,20 @@ function estadoBadge(e?: KommoEnvio) {
     case "enviado_kommo":
       return <Badge className="text-xs bg-emerald-600 hover:bg-emerald-600">Enviado</Badge>;
     case "error":
-      return <Badge variant="destructive" className="text-xs">Error</Badge>;
+      return e.reintentable ? (
+        <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
+          Reintento programado
+        </Badge>
+      ) : (
+        <Badge variant="destructive" className="text-xs">Requiere acción</Badge>
+      );
     case "procesando":
       return <Badge variant="secondary" className="text-xs">Procesando…</Badge>;
     default:
       return <Badge variant="secondary" className="text-xs">Pendiente</Badge>;
   }
 }
+
 
 function fechaCorta(iso?: string | null) {
   if (!iso) return null;
@@ -100,8 +108,11 @@ export default function KommoEnvioStatus({
 
   if (!numeroContrato) return null;
 
-  const envioTelefono = envios?.find((e) => esErrorTelefono(e.ultimo_error));
-  const otroError = envios?.find((e) => e.ultimo_error && !esErrorTelefono(e.ultimo_error));
+  const envioTelefono = envios?.find((e) => e.estado === "error" && esErrorTelefono(e));
+  const otroError = envios?.find(
+    (e) => e.estado === "error" && !esErrorTelefono(e) && (e.mensaje_usuario || e.ultimo_error),
+  );
+
 
   return (
     <section>
@@ -131,6 +142,12 @@ export default function KommoEnvioStatus({
                     {envio?.intentos ? ` · ${envio.intentos}/5` : ""}
                   </span>
                 )}
+                {envio?.estado === "error" && envio.reintentable && envio.proximo_intento_at && (
+                  <span className="block text-[11px] text-muted-foreground">
+                    Reintento automático: {fechaCorta(envio.proximo_intento_at)}
+                  </span>
+                )}
+
               </div>
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
@@ -185,8 +202,11 @@ export default function KommoEnvioStatus({
         </div>
       )}
       {otroError && (
-        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">{otroError.ultimo_error}</p>
+        <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
+          {otroError.mensaje_usuario ?? otroError.ultimo_error}
+        </p>
       )}
+
 
       <Dialog open={telDialog} onOpenChange={setTelDialog}>
         <DialogContent className="max-w-sm">

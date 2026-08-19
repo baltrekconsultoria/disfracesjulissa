@@ -12,6 +12,8 @@ import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } f
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
+import KommoPendientesPanel from "@/components/alquileres/KommoPendientesPanel";
+
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
 import { supabase } from "@/integrations/supabase/client";
@@ -172,7 +174,10 @@ export default function Alquileres() {
           </div>
         </div>
 
+        <KommoPendientesPanel />
+
         <Card>
+
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Filtros</CardTitle>
           </CardHeader>

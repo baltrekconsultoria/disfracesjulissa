@@ -108,8 +108,11 @@ export default function KommoEnvioStatus({
 
   if (!numeroContrato) return null;
 
-  const envioTelefono = envios?.find((e) => esErrorTelefono(e.ultimo_error));
-  const otroError = envios?.find((e) => e.ultimo_error && !esErrorTelefono(e.ultimo_error));
+  const envioTelefono = envios?.find((e) => e.estado === "error" && esErrorTelefono(e));
+  const otroError = envios?.find(
+    (e) => e.estado === "error" && !esErrorTelefono(e) && (e.mensaje_usuario || e.ultimo_error),
+  );
+
 
   return (
     <section>

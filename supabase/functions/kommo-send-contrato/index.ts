@@ -146,6 +146,9 @@ async function procesarEnvio(admin: any, envio: any): Promise<{ ok: boolean; mes
       kommo_version_uuid: file.versionUuid,
       enviado_kommo_at: new Date().toISOString(),
       ultimo_error: warnings.length ? warnings.join(' | ').slice(0, 1000) : null,
+      mensaje_usuario: null,
+      reintentable: true,
+      proximo_intento_at: null,
       respuesta: { adjunto: true, lead_id: leadId, contact_id: contactId, file_uuid: file.uuid, warnings },
     })
     .eq('id', envio.id);
@@ -153,12 +156,21 @@ async function procesarEnvio(admin: any, envio: any): Promise<{ ok: boolean; mes
   return { ok: true, message: 'Contrato adjuntado al lead de Kommo.', warnings };
 }
 
-async function marcarError(admin: any, envioId: string, message: string) {
+async function marcarError(admin: any, envioId: string, intentos: number, e: unknown) {
+  const { reintentable, mensajeUsuario, tecnico } = clasificarError(e);
   await admin
     .from('kommo_envios')
-    .update({ estado: 'error', ultimo_error: message.slice(0, 1000) })
+    .update({
+      estado: 'error',
+      ultimo_error: tecnico,
+      mensaje_usuario: mensajeUsuario,
+      reintentable,
+      proximo_intento_at: reintentable ? proximoIntento(intentos) : null,
+    })
     .eq('id', envioId);
+  return mensajeUsuario;
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });

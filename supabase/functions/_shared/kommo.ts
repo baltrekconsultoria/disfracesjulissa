@@ -322,6 +322,18 @@ async function resolveFileUuidByVersion(
  * sesión → partes multipart respetando max_part_size → resolución del file uuid a partir
  * del uuid de versión devuelto por la última parte.
  */
+/** Límite duro de tamaño de parte del Drive de Kommo (512 KB). */
+export const DRIVE_MAX_PART = 524288;
+
+/** Extrae el límite real de parte cuando Kommo responde 409 "part limit is: N". */
+function partLimitFromError(e: unknown): number | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  const m = /part limit is:\s*(\d+)/i.exec(msg);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export async function uploadFile(
   cfg: KommoConfig,
   bytes: Uint8Array,
@@ -330,42 +342,61 @@ export async function uploadFile(
 ): Promise<UploadedFile> {
   const driveUrl = await getDriveUrl(cfg);
 
-  const session = await driveFetch(`${driveUrl}/v1.0/sessions`, cfg, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      file_name: fileName,
-      file_size: bytes.byteLength,
-      content_type: contentType,
-    }),
-  });
+  const abrirSesion = async () => {
+    const session = await driveFetch(`${driveUrl}/v1.0/sessions`, cfg, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        file_name: fileName,
+        file_size: bytes.byteLength,
+        content_type: contentType,
+      }),
+    });
 
-  const maxFile = Number(session?.max_file_size);
-  if (Number.isFinite(maxFile) && maxFile > 0 && bytes.byteLength > maxFile) {
-    throw new KommoError(
-      `El PDF (${(bytes.byteLength / 1048576).toFixed(2)} MB) supera el máximo permitido por Kommo (${(maxFile / 1048576).toFixed(2)} MB).`,
-      0,
-      false,
-    );
-  }
+    const maxFile = Number(session?.max_file_size);
+    if (Number.isFinite(maxFile) && maxFile > 0 && bytes.byteLength > maxFile) {
+      throw new KommoError(
+        `El PDF (${(bytes.byteLength / 1048576).toFixed(2)} MB) supera el máximo permitido por Kommo (${(maxFile / 1048576).toFixed(2)} MB).`,
+        0,
+        false,
+      );
+    }
+    if (!session?.upload_url) {
+      throw new KommoError('Kommo Files API no devolvió upload_url para la sesión.');
+    }
+    return session;
+  };
 
-  let nextUrl: string | null = session?.upload_url ?? null;
-  if (!nextUrl) throw new KommoError('Kommo Files API no devolvió upload_url para la sesión.');
+  /** Sube el archivo respetando SIEMPRE el límite de parte (nunca el archivo entero). */
+  const subirPorPartes = async (session: any, partSizeDeseado: number) => {
+    const maxPart = Number(session?.max_part_size);
+    const limiteSesion = Number.isFinite(maxPart) && maxPart > 0 ? maxPart : DRIVE_MAX_PART;
+    const partSize = Math.max(1, Math.min(partSizeDeseado, limiteSesion, DRIVE_MAX_PART));
 
-  const maxPart = Number(session?.max_part_size);
-  const partSize = Number.isFinite(maxPart) && maxPart > 0 ? maxPart : bytes.byteLength;
+    let nextUrl: string | null = session.upload_url;
+    let last: any = null;
+    let offset = 0;
+    while (offset < bytes.byteLength) {
+      if (!nextUrl) throw new KommoError('Kommo Files API no devolvió next_url para la siguiente parte.');
+      const chunk = bytes.slice(offset, Math.min(offset + partSize, bytes.byteLength));
+      const form = new FormData();
+      // Sin Content-Type manual: fetch añade el boundary del multipart.
+      form.append('file', new Blob([chunk], { type: contentType }), fileName);
+      last = await driveFetch(nextUrl, cfg, { method: 'POST', body: form });
+      offset += chunk.byteLength;
+      nextUrl = last?.next_url ?? null;
+    }
+    return last;
+  };
 
-  let last: any = null;
-  let offset = 0;
-  while (offset < bytes.byteLength) {
-    if (!nextUrl) throw new KommoError('Kommo Files API no devolvió next_url para la siguiente parte.');
-    const chunk = bytes.slice(offset, Math.min(offset + partSize, bytes.byteLength));
-    const form = new FormData();
-    // Sin Content-Type manual: fetch añade el boundary del multipart.
-    form.append('file', new Blob([chunk], { type: contentType }), fileName);
-    last = await driveFetch(nextUrl, cfg, { method: 'POST', body: form });
-    offset += chunk.byteLength;
-    nextUrl = last?.next_url ?? null;
+  let last: any;
+  try {
+    last = await subirPorPartes(await abrirSesion(), DRIVE_MAX_PART);
+  } catch (e) {
+    // Kommo cambió el límite: se relee del propio error y se reintenta una vez con sesión nueva.
+    const limite = partLimitFromError(e);
+    if (!limite) throw e;
+    last = await subirPorPartes(await abrirSesion(), limite);
   }
 
   // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.
@@ -377,6 +408,53 @@ export async function uploadFile(
   const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, String(versionUuid));
   return { uuid: fileUuid, versionUuid: String(versionUuid) };
 }
+
+/**
+ * Clasifica cualquier error del envío: si conviene reintentarlo automáticamente y
+ * qué mensaje mostrar al operador (sin trazas técnicas ni URLs con tokens).
+ */
+export function clasificarError(e: unknown): { reintentable: boolean; mensajeUsuario: string; tecnico: string } {
+  const tecnico = (e instanceof Error ? e.message : String(e)).slice(0, 1000);
+  const status = e instanceof KommoError ? e.status : 0;
+
+  if (/celular peruano/i.test(tecnico)) {
+    return {
+      reintentable: false,
+      mensajeUsuario: 'El cliente no tiene un celular peruano válido (9 dígitos que empiezan en 9). Actualice el teléfono y reintente.',
+      tecnico,
+    };
+  }
+  if (status === 401) {
+    return { reintentable: false, mensajeUsuario: 'Las credenciales de Kommo están vencidas o son inválidas. Renueve el acceso de Kommo.', tecnico };
+  }
+  if (status === 403) {
+    return { reintentable: false, mensajeUsuario: 'La integración de Kommo no tiene permisos para adjuntar archivos (scope "Access to files").', tecnico };
+  }
+  if (/supera el máximo/i.test(tecnico) || /no es un PDF/i.test(tecnico)) {
+    return { reintentable: false, mensajeUsuario: tecnico, tecnico };
+  }
+  if (status === 404) {
+    return { reintentable: false, mensajeUsuario: 'Kommo no encontró el lead o contacto asociado al contrato.', tecnico };
+  }
+  if (status === 429) {
+    return { reintentable: true, mensajeUsuario: 'Kommo está limitando las peticiones. Se reintentará automáticamente.', tecnico };
+  }
+  if (/part too big|part limit is/i.test(tecnico)) {
+    return { reintentable: true, mensajeUsuario: 'El archivo se subió en partes demasiado grandes. Se reintentará automáticamente.', tecnico };
+  }
+  if (status >= 500 || status === 0) {
+    return { reintentable: true, mensajeUsuario: 'Kommo no respondió correctamente. Se reintentará automáticamente.', tecnico };
+  }
+  return { reintentable: true, mensajeUsuario: 'El envío a Kommo falló y se reintentará automáticamente.', tecnico };
+}
+
+/** Espera creciente entre reintentos: 30 s, 2 min, 10 min, 1 h, 6 h. */
+export function proximoIntento(intentos: number): string {
+  const escalas = [30, 120, 600, 3600, 21600];
+  const seg = escalas[Math.min(Math.max(intentos, 1) - 1, escalas.length - 1)];
+  return new Date(Date.now() + seg * 1000).toISOString();
+}
+
 
 /** Adjunta el archivo al lead con el método oficial (PUT). */
 export async function attachFileToLead(cfg: KommoConfig, leadId: number, fileUuid: string): Promise<void> {

@@ -195,6 +195,27 @@ export type Database = {
           },
         ]
       }
+      app_internal_config: {
+        Row: {
+          created_at: string
+          key: string
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           accion: Database["public"]["Enums"]["audit_accion"]
@@ -539,8 +560,11 @@ export type Database = {
           kommo_file_uuid: string | null
           kommo_lead_id: number | null
           kommo_version_uuid: string | null
+          mensaje_usuario: string | null
           numero_contrato: string
           pdf_path: string | null
+          proximo_intento_at: string | null
+          reintentable: boolean
           respuesta: Json
           tipo: Database["public"]["Enums"]["kommo_envio_tipo"]
           ultimo_error: string | null
@@ -559,8 +583,11 @@ export type Database = {
           kommo_file_uuid?: string | null
           kommo_lead_id?: number | null
           kommo_version_uuid?: string | null
+          mensaje_usuario?: string | null
           numero_contrato: string
           pdf_path?: string | null
+          proximo_intento_at?: string | null
+          reintentable?: boolean
           respuesta?: Json
           tipo: Database["public"]["Enums"]["kommo_envio_tipo"]
           ultimo_error?: string | null
@@ -579,8 +606,11 @@ export type Database = {
           kommo_file_uuid?: string | null
           kommo_lead_id?: number | null
           kommo_version_uuid?: string | null
+          mensaje_usuario?: string | null
           numero_contrato?: string
           pdf_path?: string | null
+          proximo_intento_at?: string | null
+          reintentable?: boolean
           respuesta?: Json
           tipo?: Database["public"]["Enums"]["kommo_envio_tipo"]
           ultimo_error?: string | null

@@ -107,6 +107,8 @@ DECLARE
   v_disfraz_id uuid;
   v_sku        text;
   v_count      integer := 0;
+  v_digits     text;
+  v_mobile     text;
   v_variantes  text[];
 BEGIN
   IF p_user_id IS NULL THEN

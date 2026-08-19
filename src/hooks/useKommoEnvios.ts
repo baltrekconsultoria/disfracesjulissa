@@ -101,6 +101,8 @@ export function useReenviarKommo() {
     },
     onSuccess: (d, v) => {
       qc.invalidateQueries({ queryKey: ["kommo-envios", v.numeroContrato] });
+      qc.invalidateQueries({ queryKey: ["kommo-pendientes"] });
+
       const r = (d as any)?.resultados?.[0];
       if (r?.skipped) toast.info(r.message ?? "El envío ya estaba procesado");
       else toast.success("Contrato adjuntado al lead de Kommo");

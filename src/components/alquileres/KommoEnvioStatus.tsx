@@ -23,11 +23,12 @@ const LABEL: Record<MomentoContrato, string> = {
 };
 
 /** El error de celular inválido no es un fallo del contrato: solo falta el envío por WhatsApp. */
-const esErrorTelefono = (msg?: string | null) => !!msg && /celular peruano/i.test(msg);
+const esErrorTelefono = (e?: KommoEnvio) =>
+  !!e && /celular peruano/i.test(`${e.mensaje_usuario ?? ""} ${e.ultimo_error ?? ""}`);
 
 function estadoBadge(e?: KommoEnvio) {
   if (!e) return <Badge variant="outline" className="text-xs">No enviado</Badge>;
-  if (e.estado === "error" && esErrorTelefono(e.ultimo_error)) {
+  if (e.estado === "error" && esErrorTelefono(e)) {
     return (
       <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
         Pendiente: falta celular
@@ -38,13 +39,20 @@ function estadoBadge(e?: KommoEnvio) {
     case "enviado_kommo":
       return <Badge className="text-xs bg-emerald-600 hover:bg-emerald-600">Enviado</Badge>;
     case "error":
-      return <Badge variant="destructive" className="text-xs">Error</Badge>;
+      return e.reintentable ? (
+        <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
+          Reintento programado
+        </Badge>
+      ) : (
+        <Badge variant="destructive" className="text-xs">Requiere acción</Badge>
+      );
     case "procesando":
       return <Badge variant="secondary" className="text-xs">Procesando…</Badge>;
     default:
       return <Badge variant="secondary" className="text-xs">Pendiente</Badge>;
   }
 }
+
 
 function fechaCorta(iso?: string | null) {
   if (!iso) return null;

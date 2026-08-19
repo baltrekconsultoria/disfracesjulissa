@@ -10,6 +10,7 @@ import {
   leadHasFile,
   proximoIntento,
   updateLeadFields,
+  verifyLeadStage,
   uploadFile,
   type UploadedFile,
 } from './kommo.ts';

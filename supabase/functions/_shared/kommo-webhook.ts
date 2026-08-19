@@ -106,14 +106,15 @@ export function parseKommoWebhook(input: KommoPairs): KommoStatusEvent[] {
   return events;
 }
 
-/** Filtra los eventos por embudo y etapa esperados (ambos obligatorios para aceptar). */
+/** Filtra los eventos por embudo y etapa esperados. Ambos deben coincidir estrictamente;
+ *  un pipeline nulo o distinto se rechaza siempre. */
 export function filterEvents(
   events: KommoStatusEvent[],
   expected: { pipelineId: number; statusId: number },
 ): KommoStatusEvent[] {
   return events.filter(
     (e) =>
-      (e.pipelineId == null || e.pipelineId === expected.pipelineId) &&
+      e.pipelineId === expected.pipelineId &&
       e.statusId === expected.statusId,
   );
 }

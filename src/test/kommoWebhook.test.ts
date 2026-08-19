@@ -76,4 +76,18 @@ describe('parseKommoWebhook', () => {
     expect(filterEvents(events, { pipelineId: 12309759, statusId: 95238179 })).toHaveLength(0);
     expect(filterEvents(events, { pipelineId: 999, statusId: 110350100 })).toHaveLength(0);
   });
+
+  it('rechaza evento con status_id correcto pero sin pipeline_id', () => {
+    const sinPipeline = new URLSearchParams(
+      'account[id]=31234567' +
+        '&leads[status][0][id]=62402169' +
+        '&leads[status][0][status_id]=110350100' +
+        '&leads[status][0][old_status_id]=96344683' +
+        '&leads[status][0][last_modified]=1755600001',
+    );
+    const events = parseKommoWebhook(sinPipeline);
+    expect(events[0].statusId).toBe(110350100);
+    expect(events[0].pipelineId).toBeNull();
+    expect(filterEvents(events, { pipelineId: 12309759, statusId: 110350100 })).toHaveLength(0);
+  });
 });

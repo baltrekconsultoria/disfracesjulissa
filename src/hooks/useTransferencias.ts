@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { puedeCancelar, ESTADOS_ACTIVOS } from "@/lib/transferencias";
+import { puedeCancelar, ESTADOS_ACTIVOS, itemConDiscrepancia } from "@/lib/transferencias";
 
 
 export type TransferenciaEstado =
@@ -253,6 +253,30 @@ export function useCrearTransferencia() {
     mutationFn: async (input: CrearTransferenciaInput) => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("No autenticado");
+
+      // R-T06 (doble validación, no solo UI): ninguna unidad puede estar ya
+      // incluida en otra transferencia activa.
+      if (input.items.length > 0) {
+        const { data: yaComprometidos, error: e0 } = await supabase
+          .from("transferencia_items" as any)
+          .select("disfraz_id, transferencias!inner(codigo, estado)")
+          .in(
+            "disfraz_id",
+            input.items.map((i) => i.disfraz_id)
+          )
+          .in("transferencias.estado", ESTADOS_ACTIVOS);
+        if (e0) throw e0;
+        if ((yaComprometidos ?? []).length > 0) {
+          const detalle = (yaComprometidos as any[])
+            .map((r) => r.transferencias?.codigo)
+            .filter(Boolean)
+            .join(", ");
+          throw new Error(
+            `Hay unidades ya comprometidas en otra transferencia activa (${detalle}). Quítalas del lote antes de continuar.`
+          );
+        }
+      }
+
       const { data: header, error: e1 } = await supabase
         .from("transferencias" as any)
         .insert({
@@ -268,6 +292,7 @@ export function useCrearTransferencia() {
         .single();
       if (e1) throw e1;
       const transferenciaId = (header as any).id;
+
       if (input.items.length > 0) {
         const { error: e2 } = await supabase.from("transferencia_items" as any).insert(
           input.items.map((it) => ({
@@ -329,8 +354,14 @@ export function useIniciarTransferencia() {
         } as any)
         .eq("id", id);
       if (error) throw error;
-      await addCommentIfAny(id, "transportista", comentario);
+      // R-T11: el despacho siempre queda en el timeline, con o sin comentario.
+      await addCommentIfAny(
+        id,
+        "transportista",
+        comentario?.trim() ? `DESPACHADA: ${comentario.trim()}` : "DESPACHADA"
+      );
     },
+
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });
@@ -618,6 +649,51 @@ export function usePiezasDeTransferencia(disfrazIds: string[]) {
         (map[p.disfraz_id] ??= []).push(p);
       });
       return map;
+    },
+  });
+}
+
+/**
+ * R-T12 — KPIs ligeros para la cabecera del módulo.
+ * Solo usa columnas existentes; no depende del SQL pendiente.
+ */
+export function useTransferenciasKpis() {
+  return useQuery({
+    queryKey: ["transferencias-kpis"],
+    staleTime: 30000,
+    queryFn: async () => {
+      const inicioHoy = new Date();
+      inicioHoy.setHours(0, 0, 0, 0);
+
+      const [cab, disc] = await Promise.all([
+        supabase
+          .from("transferencias" as any)
+          .select("id, estado, fecha_recepcion")
+          .neq("estado", "cancelado"),
+        supabase
+          .from("transferencia_items" as any)
+          .select("transferencia_id, observacion, transferencias!inner(estado)")
+          .not("observacion", "is", null)
+          .neq("transferencias.estado", "cancelado"),
+      ]);
+      if (cab.error) throw cab.error;
+      if (disc.error) throw disc.error;
+
+      const rows = (cab.data ?? []) as any[];
+      const conDiscrepancia = new Set(
+        ((disc.data ?? []) as any[])
+          .filter((r) => itemConDiscrepancia({ id: "", ubicacion_destino_final_id: null, observacion: r.observacion }))
+          .map((r) => r.transferencia_id)
+      );
+
+      return {
+        porPreparar: rows.filter((r) => r.estado === "pendiente").length,
+        enTransito: rows.filter((r) => r.estado === "en_transito" || r.estado === "en_destino").length,
+        conDiscrepancia: conDiscrepancia.size,
+        recibidasHoy: rows.filter(
+          (r) => r.estado === "recepcionado" && r.fecha_recepcion && new Date(r.fecha_recepcion) >= inicioHoy
+        ).length,
+      };
     },
   });
 }

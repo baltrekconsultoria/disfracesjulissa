@@ -288,17 +288,23 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
             <Button
               variant="outline"
               className="border-warning text-warning hover:bg-warning/10"
-              disabled={finalizar.isPending}
+              // Motivo OBLIGATORIO: el cierre con discrepancia es una decisión trazable.
+              disabled={finalizar.isPending || comentario.trim().length < 5}
+              title={
+                comentario.trim().length < 5
+                  ? "Escribe el motivo en el comentario del recepcionista para poder cerrar con discrepancia"
+                  : undefined
+              }
               onClick={async () => {
                 if (
                   !window.confirm(
-                    `Vas a cerrar ${transferencia.codigo} faltando ${pendientes.length} unidad(es). Quedará registrado como cierre con discrepancia. ¿Continuar?`
+                    `Vas a cerrar ${transferencia.codigo} faltando ${pendientes.length} unidad(es). Esas unidades NO se marcan como recibidas: quedan registradas como faltantes. ¿Continuar?`
                   )
                 )
                   return;
                 await finalizar.mutateAsync({
                   id: transferencia.id,
-                  comentario: comentario.trim() || undefined,
+                  comentario: comentario.trim(),
                   conDiscrepancia: true,
                   pendientes: pendientes.length,
                 });
@@ -309,6 +315,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
               Cerrar con discrepancia ({pendientes.length} faltan)
             </Button>
           )}
+
           <Button
             disabled={pendientes.length > 0 || finalizar.isPending}
             onClick={async () => {

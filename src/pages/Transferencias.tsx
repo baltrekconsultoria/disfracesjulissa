@@ -29,6 +29,7 @@ import {
   useIniciarTransferencia,
   useConfirmarLlegadaTrans,
   useCancelarTransferencia,
+  useTransferenciasKpis,
   type Transferencia,
   type TransferenciaEstado,
 } from "@/hooks/useTransferencias";
@@ -95,6 +96,7 @@ export default function Transferencias() {
   const iniM = useIniciarTransferencia();
   const llegM = useConfirmarLlegadaTrans();
   const cancelM = useCancelarTransferencia();
+  const { data: kpis } = useTransferenciasKpis();
   useMarcarPreparadoTrans();
 
   const counts = useMemo(() => {
@@ -134,7 +136,23 @@ export default function Transferencias() {
           </Button>
         </div>
 
+        {/* R-T12 — Dashboard ligero (4 KPIs) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: "Pendientes de preparar", value: kpis?.porPreparar ?? 0, cls: "text-warning" },
+            { label: "En tránsito", value: kpis?.enTransito ?? 0, cls: "text-info" },
+            { label: "Con discrepancia", value: kpis?.conDiscrepancia ?? 0, cls: "text-destructive" },
+            { label: "Recibidas hoy", value: kpis?.recibidasHoy ?? 0, cls: "text-success" },
+          ].map((k) => (
+            <div key={k.label} className="border rounded-lg p-3 bg-card">
+              <p className="text-xs text-muted-foreground">{k.label}</p>
+              <p className={cn("text-2xl font-bold tabular-nums", k.cls)}>{k.value}</p>
+            </div>
+          ))}
+        </div>
+
         {/* Toolbar: chips de estado + búsqueda */}
+
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             {(["todos", "pendiente", "en_transito", "recepcionado"] as Vista[]).map((v) => (
@@ -279,11 +297,18 @@ export default function Transferencias() {
                                     className="text-destructive focus:text-destructive"
                                     onClick={() => {
                                       if (
-                                        window.confirm(
+                                        !window.confirm(
                                           `¿Cancelar ${t.codigo}? Las ${t.total_items} unidad(es) quedarán libres para otras operaciones.`
                                         )
                                       )
-                                        cancelM.mutate({ id: t.id });
+                                        return;
+
+                                      const motivo = window.prompt(
+                                        "Motivo de la cancelación (obligatorio):",
+                                        ""
+                                      );
+                                      if (!motivo?.trim()) return;
+                                      cancelM.mutate({ id: t.id, motivo: motivo.trim().toUpperCase() });
                                     }}
                                   >
                                     <X className="h-3.5 w-3.5 mr-2" /> Cancelar

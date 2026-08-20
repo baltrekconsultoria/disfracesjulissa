@@ -253,6 +253,30 @@ export function useCrearTransferencia() {
     mutationFn: async (input: CrearTransferenciaInput) => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("No autenticado");
+
+      // R-T06 (doble validación, no solo UI): ninguna unidad puede estar ya
+      // incluida en otra transferencia activa.
+      if (input.items.length > 0) {
+        const { data: yaComprometidos, error: e0 } = await supabase
+          .from("transferencia_items" as any)
+          .select("disfraz_id, transferencias!inner(codigo, estado)")
+          .in(
+            "disfraz_id",
+            input.items.map((i) => i.disfraz_id)
+          )
+          .in("transferencias.estado", ESTADOS_ACTIVOS);
+        if (e0) throw e0;
+        if ((yaComprometidos ?? []).length > 0) {
+          const detalle = (yaComprometidos as any[])
+            .map((r) => r.transferencias?.codigo)
+            .filter(Boolean)
+            .join(", ");
+          throw new Error(
+            `Hay unidades ya comprometidas en otra transferencia activa (${detalle}). Quítalas del lote antes de continuar.`
+          );
+        }
+      }
+
       const { data: header, error: e1 } = await supabase
         .from("transferencias" as any)
         .insert({
@@ -268,6 +292,7 @@ export function useCrearTransferencia() {
         .single();
       if (e1) throw e1;
       const transferenciaId = (header as any).id;
+
       if (input.items.length > 0) {
         const { error: e2 } = await supabase.from("transferencia_items" as any).insert(
           input.items.map((it) => ({

@@ -453,6 +453,8 @@ function SearchMode({
   const debounced = useDebounce(search, 300);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const { data: comprometidos = {} } = useDisfracesComprometidos();
+
 
   useEffect(() => {
     if (!origenNombre) return;

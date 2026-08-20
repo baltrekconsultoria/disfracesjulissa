@@ -205,10 +205,11 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
               {items.map((it) => {
                 const isRec = !!it.ubicacion_destino_final_id;
                 const isActive = activeItemId === it.id;
+                const disc = itemConDiscrepancia(it.observacion);
                 return (
                   <tr
                     key={it.id}
-                    className={`border-t ${isActive ? "bg-primary/10" : isRec ? "bg-success/5" : ""}`}
+                    className={`border-t ${isActive ? "bg-primary/10" : disc ? "bg-warning/5" : isRec ? "bg-success/5" : ""}`}
                   >
                     <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
                     <td className="p-2">{it.disfraces?.nombre}</td>
@@ -220,6 +221,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
                         observacion={it.observacion}
                       />
                     </td>
+
                     <td className="p-2">
                       <Select
                         value={it.ubicacion_destino_final_id ?? ""}

@@ -268,8 +268,45 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
           />
         </div>
 
-        <DialogFooter>
+        {/* R-T07: la recepción parcial permanece abierta; el cierre con
+            discrepancia es una decisión explícita y trazable del responsable. */}
+        {resumen.parcial && (
+          <Alert>
+            <AlertDescription className="text-xs">
+              Recepción parcial: <b>{resumen.recibidos}</b> de <b>{resumen.total}</b> unidades.
+              Las <b>{resumen.pendientes}</b> restantes quedan identificadas como pendientes y la
+              transferencia sigue abierta hasta resolverlas o cerrar con discrepancia.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
+          {pendientes.length > 0 && recepcionados.length > 0 && (
+            <Button
+              variant="outline"
+              className="border-warning text-warning hover:bg-warning/10"
+              disabled={finalizar.isPending}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Vas a cerrar ${transferencia.codigo} faltando ${pendientes.length} unidad(es). Quedará registrado como cierre con discrepancia. ¿Continuar?`
+                  )
+                )
+                  return;
+                await finalizar.mutateAsync({
+                  id: transferencia.id,
+                  comentario: comentario.trim() || undefined,
+                  conDiscrepancia: true,
+                  pendientes: pendientes.length,
+                });
+                onClose();
+              }}
+            >
+              <AlertCircle className="h-3.5 w-3.5 mr-1" />
+              Cerrar con discrepancia ({pendientes.length} faltan)
+            </Button>
+          )}
           <Button
             disabled={pendientes.length > 0 || finalizar.isPending}
             onClick={async () => {
@@ -287,6 +324,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
             )}
           </Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

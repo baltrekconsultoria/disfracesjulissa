@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { puedeCancelar, ESTADOS_ACTIVOS } from "@/lib/transferencias";
+
 
 export type TransferenciaEstado =
   | "pendiente"
@@ -399,26 +401,69 @@ export function useAsignarUbicacionItem() {
   });
 }
 
+/**
+ * R-T07 — Cierre de la recepción.
+ * - Cierre normal: solo con 100% de unidades recibidas.
+ * - Cierre explícito con discrepancia: requiere `conDiscrepancia` + motivo y
+ *   depende del SQL pendiente `20260820_transferencias_cierre_funcional.sql`
+ *   (el trigger actual exige ubicación final en todos los items).
+ */
 export function useFinalizarRecepcion() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, comentario }: { id: string; comentario?: string }) => {
+    mutationFn: async ({
+      id,
+      comentario,
+      conDiscrepancia,
+      pendientes = 0,
+    }: {
+      id: string;
+      comentario?: string;
+      conDiscrepancia?: boolean;
+      pendientes?: number;
+    }) => {
       const { data: auth } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("transferencias" as any)
-        .update({
-          estado: "recepcionado",
-          recepcionado_por: auth.user?.id,
-          fecha_recepcion: new Date().toISOString(),
-        } as any)
-        .eq("id", id);
-      if (error) throw error;
-      await addCommentIfAny(id, "recepcionista_final", comentario);
+      if (conDiscrepancia) {
+        // Trazabilidad ANTES de intentar el cierre (R-T05 / R-T11).
+        await addCommentIfAny(
+          id,
+          "recepcionista_final",
+          `CIERRE CON DISCREPANCIA — ${pendientes} unidad(es) no recibida(s)${
+            comentario?.trim() ? `: ${comentario.trim()}` : ""
+          }`
+        );
+      }
+      const base: Record<string, unknown> = {
+        estado: "recepcionado",
+        recepcionado_por: auth.user?.id,
+        fecha_recepcion: new Date().toISOString(),
+      };
+      const run = (payload: Record<string, unknown>) =>
+        supabase.from("transferencias" as any).update(payload as any).eq("id", id);
+
+      let { error } = await run(
+        conDiscrepancia ? { ...base, cerrada_con_discrepancia: true } : base
+      );
+      // La columna existe solo tras aplicar el SQL pendiente de transferencias.
+      if (error && conDiscrepancia && /cerrada_con_discrepancia/i.test(error.message)) {
+        ({ error } = await run(base));
+      }
+      if (error) {
+        if (conDiscrepancia && /Faltan .* items por recepcionar/i.test(error.message)) {
+          throw new Error(
+            "El cierre con discrepancia aún no está habilitado en la base de datos (SQL pendiente). La transferencia queda abierta con las unidades faltantes registradas."
+          );
+        }
+        throw error;
+      }
+
+      if (!conDiscrepancia) await addCommentIfAny(id, "recepcionista_final", comentario);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraces-comprometidos"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       toast.success("Transferencia recepcionada");
     },
@@ -426,24 +471,90 @@ export function useFinalizarRecepcion() {
   });
 }
 
+/**
+ * R-T04 — La unidad llegó físicamente pero con daño / pieza faltante:
+ * queda recibida y marcada `observado` (estado maestro existente), lo que la
+ * deriva al circuito ya existente de Lavandería / Taller. No es un flujo nuevo.
+ */
+export function useMarcarObservadoPorDiscrepancia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ disfrazId }: { disfrazId: string; transferenciaId?: string }) => {
+      const { error } = await supabase
+        .from("disfraces")
+        .update({ estado_alquiler: "observado" })
+        .eq("id", disfrazId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+    },
+    onError: (e: Error) => toast.error("No se pudo marcar observado: " + e.message),
+  });
+}
+
+
+/** R-T08 — Cancelar SOLO antes del despacho. Se libera el compromiso de las unidades. */
 export function useCancelarTransferencia() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, motivo }: { id: string; motivo?: string }) => {
+      const { data: actual, error: e0 } = await supabase
+        .from("transferencias" as any)
+        .select("estado")
+        .eq("id", id)
+        .maybeSingle();
+      if (e0) throw e0;
+      const estado = (actual as any)?.estado as TransferenciaEstado | undefined;
+      if (!estado || !puedeCancelar(estado)) {
+        throw new Error(
+          "La transferencia ya fue despachada: registra un retorno a origen en lugar de cancelar."
+        );
+      }
       const { error } = await supabase
         .from("transferencias" as any)
         .update({ estado: "cancelado", notas: motivo ?? null } as any)
-        .eq("id", id);
+        .eq("id", id)
+        .in("estado", ["pendiente", "preparado"]);
       if (error) throw error;
+      await addCommentIfAny(id, "solicitante", motivo ? `CANCELADA: ${motivo}` : "CANCELADA");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });
-      toast.success("Transferencia cancelada");
+      qc.invalidateQueries({ queryKey: ["disfraces-comprometidos"] });
+      toast.success("Transferencia cancelada — unidades liberadas");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+/**
+ * R-T06 — Unidades comprometidas en una transferencia activa.
+ * Devuelve un mapa disfraz_id -> { codigo, estado } para bloquear su uso
+ * en otras operaciones (nueva transferencia, cambio manual de ubicación…).
+ */
+export function useDisfracesComprometidos() {
+  return useQuery({
+    queryKey: ["disfraces-comprometidos"],
+    staleTime: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("transferencia_items" as any)
+        .select("disfraz_id, transferencias!inner(id, codigo, estado)")
+        .in("transferencias.estado", ESTADOS_ACTIVOS);
+      if (error) throw error;
+      const map: Record<string, { transferenciaId: string; codigo: string; estado: TransferenciaEstado }> = {};
+      for (const r of (data ?? []) as any[]) {
+        const t = r.transferencias;
+        if (!t) continue;
+        map[r.disfraz_id] = { transferenciaId: t.id, codigo: t.codigo, estado: t.estado };
+      }
+      return map;
+    },
+  });
+}
+
 
 export function useEliminarItem() {
   const qc = useQueryClient();

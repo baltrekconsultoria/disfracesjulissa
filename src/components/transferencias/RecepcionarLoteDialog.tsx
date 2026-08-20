@@ -18,8 +18,14 @@ import {
   useFinalizarRecepcion,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import {
+  resumenRecepcion,
+  resolverEscaneo,
+  itemConDiscrepancia,
+} from "@/lib/transferencias";
 import VerificarPiezasPopover from "./VerificarPiezasPopover";
 import { toast } from "sonner";
+
 
 interface Props {
   open: boolean;
@@ -79,25 +85,33 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
 
   const pendientes = items.filter((i) => !i.ubicacion_destino_final_id);
   const recepcionados = items.filter((i) => i.ubicacion_destino_final_id);
-  const progress = items.length ? (recepcionados.length / items.length) * 100 : 0;
+  const resumen = resumenRecepcion(items);
+  const progress = resumen.porcentaje;
 
   const resolveScan = async (raw: string) => {
     const id = extractDisfrazIdFromScan(raw);
-    let match = items.find((it) => it.disfraz_id === id);
-    if (!match) {
-      // Try by SKU
-      match = items.find(
-        (it) => it.disfraces?.sku.toUpperCase() === raw.trim().toUpperCase()
-      );
-    }
-    if (!match) {
-      toast.error("Este disfraz no pertenece a esta transferencia");
+    const res = resolverEscaneo(
+      items.map((it) => ({
+        id: it.id,
+        disfraz_id: it.disfraz_id,
+        sku: it.disfraces?.sku ?? null,
+        ubicacion_destino_final_id: it.ubicacion_destino_final_id,
+        observacion: it.observacion,
+      })),
+      id,
+      raw
+    );
+    // R-T09: un SKU no previsto NUNCA se agrega automáticamente.
+    if (res.tipo === "no_pertenece") {
+      toast.error("Este disfraz no pertenece a esta transferencia — no se agregó");
       return;
     }
-    if (match.ubicacion_destino_final_id) {
+    const match = items.find((it) => it.id === res.itemId)!;
+    if (res.tipo === "ya_recibido") {
       toast.info(`${match.disfraces?.sku} ya recepcionado`);
       return;
     }
+
     setActiveItemId(match.id);
     setScanInput("");
     setTimeout(() => scanRef.current?.focus(), 100);
@@ -191,10 +205,11 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
               {items.map((it) => {
                 const isRec = !!it.ubicacion_destino_final_id;
                 const isActive = activeItemId === it.id;
+                const disc = itemConDiscrepancia(it as any);
                 return (
                   <tr
                     key={it.id}
-                    className={`border-t ${isActive ? "bg-primary/10" : isRec ? "bg-success/5" : ""}`}
+                    className={`border-t ${isActive ? "bg-primary/10" : disc ? "bg-warning/5" : isRec ? "bg-success/5" : ""}`}
                   >
                     <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
                     <td className="p-2">{it.disfraces?.nombre}</td>
@@ -206,6 +221,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
                         observacion={it.observacion}
                       />
                     </td>
+
                     <td className="p-2">
                       <Select
                         value={it.ubicacion_destino_final_id ?? ""}
@@ -254,8 +270,45 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
           />
         </div>
 
-        <DialogFooter>
+        {/* R-T07: la recepción parcial permanece abierta; el cierre con
+            discrepancia es una decisión explícita y trazable del responsable. */}
+        {resumen.parcial && (
+          <Alert>
+            <AlertDescription className="text-xs">
+              Recepción parcial: <b>{resumen.recibidos}</b> de <b>{resumen.total}</b> unidades.
+              Las <b>{resumen.pendientes}</b> restantes quedan identificadas como pendientes y la
+              transferencia sigue abierta hasta resolverlas o cerrar con discrepancia.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
+          {pendientes.length > 0 && recepcionados.length > 0 && (
+            <Button
+              variant="outline"
+              className="border-warning text-warning hover:bg-warning/10"
+              disabled={finalizar.isPending}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Vas a cerrar ${transferencia.codigo} faltando ${pendientes.length} unidad(es). Quedará registrado como cierre con discrepancia. ¿Continuar?`
+                  )
+                )
+                  return;
+                await finalizar.mutateAsync({
+                  id: transferencia.id,
+                  comentario: comentario.trim() || undefined,
+                  conDiscrepancia: true,
+                  pendientes: pendientes.length,
+                });
+                onClose();
+              }}
+            >
+              <AlertCircle className="h-3.5 w-3.5 mr-1" />
+              Cerrar con discrepancia ({pendientes.length} faltan)
+            </Button>
+          )}
           <Button
             disabled={pendientes.length > 0 || finalizar.isPending}
             onClick={async () => {
@@ -273,6 +326,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
             )}
           </Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

@@ -6,13 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListChecks, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { usePiezas } from "@/hooks/useDisfraces";
-import { useActualizarObservacionItem } from "@/hooks/useTransferencias";
+import {
+  useActualizarObservacionItem,
+  useMarcarObservadoPorDiscrepancia,
+} from "@/hooks/useTransferencias";
+import { setSnapshotDestino } from "@/lib/transferencias";
 
 interface Props {
   itemId: string;
   disfrazId: string;
   transferenciaId: string;
   observacion: string | null;
+  /** Se dispara cuando la recepción detecta daño/pieza faltante (R-T04). */
+  onDiscrepancia?: () => void;
 }
 
 /** Popover de verificación de piezas al recepcionar. */
@@ -21,10 +27,13 @@ export default function VerificarPiezasPopover({
   disfrazId,
   transferenciaId,
   observacion,
+  onDiscrepancia,
 }: Props) {
   const [open, setOpen] = useState(false);
   const { data: piezas, isLoading } = usePiezas(open ? disfrazId : null);
   const upd = useActualizarObservacionItem();
+  const observar = useMarcarObservadoPorDiscrepancia();
+
 
   // estado local por pieza: 'ok' | 'falla' | null (no marcada todavía)
   const [estado, setEstado] = useState<Record<string, "ok" | "falla">>({});
@@ -67,17 +76,19 @@ export default function VerificarPiezasPopover({
         return `RECEP: ${p?.nombre_pieza ?? ""}${nota ? ` (${nota})` : ""}`;
       });
 
-    // Conservar FALTA: del preparador, sustituir todos los RECEP:
-    const keepFalta = faltaParts;
-    const otros = obsParts.filter(
-      (o) => !o.startsWith("FALTA:") && !o.startsWith("RECEP:")
-    );
-    const final =
-      [...keepFalta, ...otros, ...fallas].join(" | ") || null;
+    // R-T10: solo se sustituye el snapshot de DESTINO; el de origen se conserva.
+    const final = setSnapshotDestino(observacion, fallas);
 
     await upd.mutateAsync({ itemId, observacion: final, transferenciaId });
+
+    // R-T04: llegó con daño/pieza faltante => recibido pero NO disponible.
+    if (fallas.length > 0) {
+      await observar.mutateAsync({ disfrazId, transferenciaId });
+      onDiscrepancia?.();
+    }
     setOpen(false);
   };
+
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

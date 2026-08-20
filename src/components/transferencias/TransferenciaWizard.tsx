@@ -16,7 +16,12 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { getAlmacenesRaiz, findAlmacenRoot } from "@/lib/almacenes";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
-import { useCrearTransferencia, type TransferenciaPrioridad } from "@/hooks/useTransferencias";
+import {
+  useCrearTransferencia,
+  useDisfracesComprometidos,
+  type TransferenciaPrioridad,
+} from "@/hooks/useTransferencias";
+
 import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -453,6 +458,8 @@ function SearchMode({
   const debounced = useDebounce(search, 300);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const { data: comprometidos = {} } = useDisfracesComprometidos();
+
 
   useEffect(() => {
     if (!origenNombre) return;
@@ -507,14 +514,18 @@ function SearchMode({
           <tbody>
             {results.map((d) => {
               const inCart = cartIds.has(d.id);
+              // R-T06: la unidad ya está comprometida en otra transferencia activa
+              const comp = comprometidos[d.id];
+              const bloqueado = inCart || !!comp;
               return (
-                <tr key={d.id} className="border-t hover:bg-accent/30">
+                <tr key={d.id} className={`border-t hover:bg-accent/30 ${comp ? "opacity-60" : ""}`}>
                   <td className="p-2">
                     <Checkbox
                       checked={inCart}
-                      disabled={inCart}
+                      disabled={bloqueado}
                       onCheckedChange={() => {
-                        if (!inCart)
+                        if (!bloqueado)
+
                           onAdd({
                             id: d.id,
                             sku: d.sku,
@@ -528,8 +539,16 @@ function SearchMode({
                     />
                   </td>
                   <td className="p-2 font-mono text-xs">{d.sku}</td>
-                  <td className="p-2">{d.nombre}</td>
+                  <td className="p-2">
+                    {d.nombre}
+                    {comp && (
+                      <span className="ml-2 text-[10px] text-warning">
+                        comprometido en {comp.codigo}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-2">{d.talla ?? "—"}</td>
+
                   <td className="p-2 text-xs text-muted-foreground truncate max-w-xs">
                     {(d.ubicaciones as any)?.path ?? "—"}
                   </td>

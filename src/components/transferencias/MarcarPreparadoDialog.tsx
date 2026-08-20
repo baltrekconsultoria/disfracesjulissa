@@ -15,6 +15,8 @@ import {
   usePiezasDeTransferencia,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import { setSnapshotOrigen } from "@/lib/transferencias";
+
 
 interface Props {
   open: boolean;
@@ -84,15 +86,10 @@ export default function MarcarPreparadoDialog({ open, onClose, transferencia }: 
 
   const handleConfirm = async () => {
     if (!transferencia) return;
-    // 1. Persistir observaciones por item
+    // 1. Persistir el snapshot de ORIGEN sin tocar el de destino (R-T10)
     for (const it of items) {
-      const faltan = faltantesPorItem[it.id];
-      const existentes = (it.observacion ?? "")
-        .split("|")
-        .map((s) => s.trim())
-        .filter((s) => s && !s.startsWith("FALTA:"));
-      const nuevas = faltan ? [`FALTA: ${faltan.join(", ")}`] : [];
-      const final = [...existentes, ...nuevas].join(" | ") || null;
+      const faltan = faltantesPorItem[it.id] ?? [];
+      const final = setSnapshotOrigen(it.observacion, faltan);
       if (final !== (it.observacion ?? null)) {
         await updObs.mutateAsync({
           itemId: it.id,
@@ -101,6 +98,7 @@ export default function MarcarPreparadoDialog({ open, onClose, transferencia }: 
         });
       }
     }
+
     // 2. Marcar preparado con comentario
     await prep.mutateAsync({
       id: transferencia.id,

@@ -297,11 +297,12 @@ export default function Transferencias() {
                                     className="text-destructive focus:text-destructive"
                                     onClick={() => {
                                       if (
-                                        window.confirm(
+                                        !window.confirm(
                                           `¿Cancelar ${t.codigo}? Las ${t.total_items} unidad(es) quedarán libres para otras operaciones.`
                                         )
                                       )
                                         return;
+
                                       const motivo = window.prompt(
                                         "Motivo de la cancelación (obligatorio):",
                                         ""

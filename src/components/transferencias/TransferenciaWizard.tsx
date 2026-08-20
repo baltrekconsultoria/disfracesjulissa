@@ -16,7 +16,12 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { getAlmacenesRaiz, findAlmacenRoot } from "@/lib/almacenes";
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
-import { useCrearTransferencia, type TransferenciaPrioridad } from "@/hooks/useTransferencias";
+import {
+  useCrearTransferencia,
+  useDisfracesComprometidos,
+  type TransferenciaPrioridad,
+} from "@/hooks/useTransferencias";
+
 import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
 import { format } from "date-fns";

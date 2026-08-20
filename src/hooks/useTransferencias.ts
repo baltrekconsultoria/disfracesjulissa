@@ -454,16 +454,6 @@ export function useFinalizarRecepcion() {
       pendientes?: number;
     }) => {
       const { data: auth } = await supabase.auth.getUser();
-      if (conDiscrepancia) {
-        // Trazabilidad ANTES de intentar el cierre (R-T05 / R-T11).
-        await addCommentIfAny(
-          id,
-          "recepcionista_final",
-          `CIERRE CON DISCREPANCIA — ${pendientes} unidad(es) no recibida(s)${
-            comentario?.trim() ? `: ${comentario.trim()}` : ""
-          }`
-        );
-      }
       const base: Record<string, unknown> = {
         estado: "recepcionado",
         recepcionado_por: auth.user?.id,
@@ -472,24 +462,43 @@ export function useFinalizarRecepcion() {
       const run = (payload: Record<string, unknown>) =>
         supabase.from("transferencias" as any).update(payload as any).eq("id", id);
 
-      let { error } = await run(
+      const { error } = await run(
         conDiscrepancia ? { ...base, cerrada_con_discrepancia: true } : base
       );
-      // La columna existe solo tras aplicar el SQL pendiente de transferencias.
-      if (error && conDiscrepancia && /cerrada_con_discrepancia/i.test(error.message)) {
-        ({ error } = await run(base));
-      }
+
       if (error) {
-        if (conDiscrepancia && /Faltan .* items por recepcionar/i.test(error.message)) {
+        // La columna/flag existe solo tras aplicar el SQL pendiente. NO hay
+        // fallback: cerrar una transferencia parcial sin el flag DB perdería
+        // la trazabilidad del faltante.
+        if (
+          conDiscrepancia &&
+          (/cerrada_con_discrepancia/i.test(error.message) ||
+            /Faltan .* items por recepcionar/i.test(error.message))
+        ) {
           throw new Error(
-            "El cierre con discrepancia aún no está habilitado en la base de datos (SQL pendiente). La transferencia queda abierta con las unidades faltantes registradas."
+            "Cierre con discrepancia: funcionalidad preparada pero pendiente de habilitar en base de datos. La transferencia queda abierta con las unidades faltantes registradas."
           );
         }
         throw error;
       }
 
-      if (!conDiscrepancia) await addCommentIfAny(id, "recepcionista_final", comentario);
+      // Trazabilidad SOLO después de un cierre efectivo (R-T05 / R-T11).
+      try {
+        await addCommentIfAny(
+          id,
+          "recepcionista_final",
+          conDiscrepancia
+            ? `CIERRE CON DISCREPANCIA — ${pendientes} unidad(es) no recibida(s)${
+                comentario?.trim() ? `: ${comentario.trim()}` : ""
+              }`
+            : comentario
+        );
+      } catch {
+        // El cierre ya es válido: no se revierte, solo se avisa del fallo de bitácora.
+        toast.warning("Cierre registrado, pero no se pudo guardar el comentario de trazabilidad");
+      }
     },
+
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });

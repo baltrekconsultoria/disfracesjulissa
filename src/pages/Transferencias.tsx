@@ -38,6 +38,8 @@ import TransferenciaDetailDialog from "@/components/transferencias/Transferencia
 import MarcarPreparadoDialog from "@/components/transferencias/MarcarPreparadoDialog";
 import { format, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
+import { puedeCancelar } from "@/lib/transferencias";
+
 
 type Vista = "todos" | "pendiente" | "en_transito" | "recepcionado";
 

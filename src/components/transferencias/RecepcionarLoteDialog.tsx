@@ -18,8 +18,14 @@ import {
   useFinalizarRecepcion,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import {
+  resumenRecepcion,
+  resolverEscaneo,
+  itemConDiscrepancia,
+} from "@/lib/transferencias";
 import VerificarPiezasPopover from "./VerificarPiezasPopover";
 import { toast } from "sonner";
+
 
 interface Props {
   open: boolean;

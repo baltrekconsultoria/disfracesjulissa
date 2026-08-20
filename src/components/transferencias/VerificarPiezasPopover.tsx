@@ -67,17 +67,19 @@ export default function VerificarPiezasPopover({
         return `RECEP: ${p?.nombre_pieza ?? ""}${nota ? ` (${nota})` : ""}`;
       });
 
-    // Conservar FALTA: del preparador, sustituir todos los RECEP:
-    const keepFalta = faltaParts;
-    const otros = obsParts.filter(
-      (o) => !o.startsWith("FALTA:") && !o.startsWith("RECEP:")
-    );
-    const final =
-      [...keepFalta, ...otros, ...fallas].join(" | ") || null;
+    // R-T10: solo se sustituye el snapshot de DESTINO; el de origen se conserva.
+    const final = setSnapshotDestino(observacion, fallas);
 
     await upd.mutateAsync({ itemId, observacion: final, transferenciaId });
+
+    // R-T04: llegó con daño/pieza faltante => recibido pero NO disponible.
+    if (fallas.length > 0) {
+      await observar.mutateAsync({ disfrazId, transferenciaId });
+      onDiscrepancia?.();
+    }
     setOpen(false);
   };
+
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

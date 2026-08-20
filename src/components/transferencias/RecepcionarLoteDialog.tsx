@@ -205,7 +205,7 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
               {items.map((it) => {
                 const isRec = !!it.ubicacion_destino_final_id;
                 const isActive = activeItemId === it.id;
-                const disc = itemConDiscrepancia(it.observacion);
+                const disc = itemConDiscrepancia(it as any);
                 return (
                   <tr
                     key={it.id}

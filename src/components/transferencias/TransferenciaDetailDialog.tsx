@@ -91,34 +91,65 @@ export default function TransferenciaDetailDialog({ open, onClose, transferencia
                   <tr>
                     <th className="text-left p-2">SKU</th>
                     <th className="text-left p-2">Nombre / Piezas</th>
-                    <th className="text-left p-2">Origen</th>
+                    <th className="text-left p-2">Checklist origen → destino</th>
                     <th className="text-left p-2">Destino final</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((it) => (
-                    <tr key={it.id} className="border-t align-top">
-                      <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
-                      <td className="p-2">
-                        <div>{it.disfraces?.nombre}</div>
-                        <DisfrazPiezasInline
-                          disfrazId={it.disfraz_id}
-                          observacion={it.observacion}
-                        />
-                      </td>
-                      <td className="p-2 text-xs text-muted-foreground">{it.ubicacion_origen?.path ?? "—"}</td>
-                      <td className="p-2 text-xs">
-                        {it.ubicacion_destino_final ? (
-                          <span className="text-success">{it.ubicacion_destino_final.path}</span>
-                        ) : (
-                          <span className="text-muted-foreground italic">— pendiente —</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {items.map((it) => {
+                    // R-T10: ambos snapshots se muestran por separado, nunca fusionados.
+                    const snap = parseObservacion(it.observacion);
+                    return (
+                      <tr key={it.id} className="border-t align-top">
+                        <td className="p-2 font-mono text-xs">{it.disfraces?.sku}</td>
+                        <td className="p-2">
+                          <div>{it.disfraces?.nombre}</div>
+                          <DisfrazPiezasInline
+                            disfrazId={it.disfraz_id}
+                            observacion={it.observacion}
+                          />
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            Origen: {it.ubicacion_origen?.path ?? "—"}
+                          </div>
+                        </td>
+                        <td className="p-2 text-[11px] space-y-1">
+                          <div>
+                            <span className="font-semibold">Origen: </span>
+                            {snap.origen.length ? (
+                              <span className="text-warning">
+                                {snap.origen.join(" · ").replace(/FALTA:\s*/gi, "")}
+                              </span>
+                            ) : (
+                              <span className="text-success">completo</span>
+                            )}
+                          </div>
+                          <div>
+                            <span className="font-semibold">Destino: </span>
+                            {snap.destino.length ? (
+                              <span className="text-destructive">
+                                {snap.destino.join(" · ").replace(/RECEP:\s*/gi, "")}
+                              </span>
+                            ) : it.ubicacion_destino_final_id ? (
+                              <span className="text-success">conforme</span>
+                            ) : (
+                              <span className="text-muted-foreground italic">sin verificar</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-2 text-xs">
+                          {it.ubicacion_destino_final ? (
+                            <span className="text-success">{it.ubicacion_destino_final.path}</span>
+                          ) : (
+                            <span className="text-muted-foreground italic">— pendiente —</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+
           </TabsContent>
 
           <TabsContent value="timeline" className="flex-1 overflow-auto">

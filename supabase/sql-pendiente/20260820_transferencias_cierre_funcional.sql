@@ -74,3 +74,105 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- NOTA EXPLÍCITA sobre ubicaciones (R-T02 vs R-T03):
+--   * 'en_transito' PUEDE asignar la ubicación de SISTEMA "EN TRÁNSITO" del
+--     almacén origen (arriba). Es una ubicación logística, no física final.
+--   * NUNCA se asigna `transferencia_items.ubicacion_destino_final_id` ni la
+--     ubicación definitiva del disfraz antes de la recepción en destino. El
+--     destino final lo escribe exclusivamente el proceso de recepción, unidad
+--     por unidad. Ningún trigger de este archivo debe adelantarlo.
+
+-- ---------------------------------------------------------------------
+-- 3) R-T06 — Integridad DB: una unidad no puede estar en dos transferencias
+--    activas a la vez. Cubre condiciones de carrera que la UI y los hooks no
+--    pueden garantizar (dos operadores creando lotes en paralelo).
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.fn_transferencia_item_unico_activo()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_codigo text;
+BEGIN
+  SELECT t.codigo INTO v_codigo
+    FROM public.transferencia_items ti
+    JOIN public.transferencias t ON t.id = ti.transferencia_id
+   WHERE ti.disfraz_id = NEW.disfraz_id
+     AND ti.id <> COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid)
+     AND ti.transferencia_id <> NEW.transferencia_id
+     AND t.estado IN ('pendiente','preparado','en_transito','en_destino')
+   LIMIT 1;
+
+  IF v_codigo IS NOT NULL THEN
+    RAISE EXCEPTION 'La unidad ya está comprometida en la transferencia activa %', v_codigo
+      USING ERRCODE = 'unique_violation';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_transferencia_item_unico_activo ON public.transferencia_items;
+CREATE TRIGGER trg_transferencia_item_unico_activo
+  BEFORE INSERT OR UPDATE OF disfraz_id, transferencia_id ON public.transferencia_items
+  FOR EACH ROW EXECUTE FUNCTION public.fn_transferencia_item_unico_activo();
+
+-- ---------------------------------------------------------------------
+-- 4) R-T08 — Cancelar solo ANTES del despacho. No se crean estados nuevos:
+--    se restringe la transición hacia el estado existente 'cancelado'.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.fn_transferencia_guard_cancelacion()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.estado = 'cancelado'
+     AND OLD.estado IS DISTINCT FROM 'cancelado'
+     AND OLD.estado IN ('en_transito','en_destino','recepcionado') THEN
+    RAISE EXCEPTION
+      'No se puede cancelar una transferencia ya despachada (estado %). Ciérrala por recepción o discrepancia.',
+      OLD.estado;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_transferencia_guard_cancelacion ON public.transferencias;
+CREATE TRIGGER trg_transferencia_guard_cancelacion
+  BEFORE UPDATE OF estado ON public.transferencias
+  FOR EACH ROW EXECUTE FUNCTION public.fn_transferencia_guard_cancelacion();
+
+-- ---------------------------------------------------------------------
+-- 5) Trazabilidad: no se pueden borrar items de una transferencia ya
+--    despachada o cerrada. El lote enviado es un hecho histórico.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.fn_transferencia_item_no_delete()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_estado text;
+BEGIN
+  SELECT t.estado::text INTO v_estado
+    FROM public.transferencias t
+   WHERE t.id = OLD.transferencia_id;
+
+  IF v_estado IN ('en_transito','en_destino','recepcionado') THEN
+    RAISE EXCEPTION 'No se pueden eliminar unidades de una transferencia en estado %', v_estado;
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_transferencia_item_no_delete ON public.transferencia_items;
+CREATE TRIGGER trg_transferencia_item_no_delete
+  BEFORE DELETE ON public.transferencia_items
+  FOR EACH ROW EXECUTE FUNCTION public.fn_transferencia_item_no_delete();

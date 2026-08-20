@@ -10,6 +10,7 @@ import {
   resumenRecepcion,
   resolverEscaneo,
   itemConDiscrepancia,
+  ESTADOS_ACTIVOS,
 } from "@/lib/transferencias";
 
 describe("mapping de estados (3 macro estados)", () => {
@@ -139,5 +140,21 @@ describe("R-T09 SKU no previsto", () => {
   });
   it("rechaza SKU ajeno sin agregarlo", () => {
     expect(resolverEscaneo(items, "uuid-9", "DJ-999999")).toEqual({ tipo: "no_pertenece" });
+  });
+});
+
+describe("integridad DB pendiente (contrato de estados)", () => {
+  it("los estados activos del guard SQL coinciden con ESTADOS_ACTIVOS del cliente", () => {
+    expect([...ESTADOS_ACTIVOS].sort()).toEqual(
+      ["en_destino", "en_transito", "pendiente", "preparado"].sort()
+    );
+  });
+
+  it("no permite cancelar desde estados ya despachados", () => {
+    expect(puedeCancelar("en_transito")).toBe(false);
+    expect(puedeCancelar("en_destino")).toBe(false);
+    expect(puedeCancelar("recepcionado")).toBe(false);
+    expect(puedeCancelar("pendiente")).toBe(true);
+    expect(puedeCancelar("preparado")).toBe(true);
   });
 });

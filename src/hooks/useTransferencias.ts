@@ -401,11 +401,38 @@ export function useAsignarUbicacionItem() {
   });
 }
 
+/**
+ * R-T07 — Cierre de la recepción.
+ * - Cierre normal: solo con 100% de unidades recibidas.
+ * - Cierre explícito con discrepancia: requiere `conDiscrepancia` + motivo y
+ *   depende del SQL pendiente `20260820_transferencias_cierre_funcional.sql`
+ *   (el trigger actual exige ubicación final en todos los items).
+ */
 export function useFinalizarRecepcion() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, comentario }: { id: string; comentario?: string }) => {
+    mutationFn: async ({
+      id,
+      comentario,
+      conDiscrepancia,
+      pendientes = 0,
+    }: {
+      id: string;
+      comentario?: string;
+      conDiscrepancia?: boolean;
+      pendientes?: number;
+    }) => {
       const { data: auth } = await supabase.auth.getUser();
+      if (conDiscrepancia) {
+        // Trazabilidad ANTES de intentar el cierre (R-T05 / R-T11).
+        await addCommentIfAny(
+          id,
+          "recepcionista_final",
+          `CIERRE CON DISCREPANCIA — ${pendientes} unidad(es) no recibida(s)${
+            comentario?.trim() ? `: ${comentario.trim()}` : ""
+          }`
+        );
+      }
       const { error } = await supabase
         .from("transferencias" as any)
         .update({
@@ -414,19 +441,50 @@ export function useFinalizarRecepcion() {
           fecha_recepcion: new Date().toISOString(),
         } as any)
         .eq("id", id);
-      if (error) throw error;
-      await addCommentIfAny(id, "recepcionista_final", comentario);
+      if (error) {
+        if (conDiscrepancia && /Faltan .* items por recepcionar/i.test(error.message)) {
+          throw new Error(
+            "El cierre con discrepancia aún no está habilitado en la base de datos (SQL pendiente). La transferencia queda abierta con las unidades faltantes registradas."
+          );
+        }
+        throw error;
+      }
+      if (!conDiscrepancia) await addCommentIfAny(id, "recepcionista_final", comentario);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["disfraces-comprometidos"] });
       qc.invalidateQueries({ queryKey: ["movimientos"] });
       toast.success("Transferencia recepcionada");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+/**
+ * R-T04 — La unidad llegó físicamente pero con daño / pieza faltante:
+ * queda recibida y marcada `observado` (estado maestro existente), lo que la
+ * deriva al circuito ya existente de Lavandería / Taller. No es un flujo nuevo.
+ */
+export function useMarcarObservadoPorDiscrepancia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ disfrazId }: { disfrazId: string; transferenciaId?: string }) => {
+      const { error } = await supabase
+        .from("disfraces")
+        .update({ estado_alquiler: "observado" })
+        .eq("id", disfrazId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+    },
+    onError: (e: Error) => toast.error("No se pudo marcar observado: " + e.message),
+  });
+}
+
 
 /** R-T08 — Cancelar SOLO antes del despacho. Se libera el compromiso de las unidades. */
 export function useCancelarTransferencia() {

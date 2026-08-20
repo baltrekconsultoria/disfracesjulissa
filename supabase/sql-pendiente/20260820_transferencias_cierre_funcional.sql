@@ -264,7 +264,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF v_t.estado NOT IN ('en_destino','en_transito') THEN
+  IF v_t.estado <> 'en_destino' THEN
     RAISE EXCEPTION 'Solo se puede recepcionar cuando la transferencia está en destino (estado actual: %)', v_t.estado;
   END IF;
 
@@ -313,7 +313,10 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_transferencia_item_recepcion ON public.transferencia_items;
 CREATE TRIGGER trg_transferencia_item_recepcion
-  BEFORE UPDATE OF ubicacion_destino_final_id, observacion ON public.transferencia_items
+  -- AFTER: el guard fn_disfraz_guard_transferencia lee
+  -- transferencia_items.ubicacion_destino_final_id; en BEFORE aún vería null
+  -- y bloquearía el UPDATE legítimo del disfraz a su ubicación final.
+  AFTER UPDATE OF ubicacion_destino_final_id, observacion ON public.transferencia_items
   FOR EACH ROW EXECUTE FUNCTION public.fn_transferencia_item_recepcion();
 
 -- ---------------------------------------------------------------------

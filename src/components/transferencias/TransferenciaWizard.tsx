@@ -539,8 +539,16 @@ function SearchMode({
                     />
                   </td>
                   <td className="p-2 font-mono text-xs">{d.sku}</td>
-                  <td className="p-2">{d.nombre}</td>
+                  <td className="p-2">
+                    {d.nombre}
+                    {comp && (
+                      <span className="ml-2 text-[10px] text-warning">
+                        comprometido en {comp.codigo}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-2">{d.talla ?? "—"}</td>
+
                   <td className="p-2 text-xs text-muted-foreground truncate max-w-xs">
                     {(d.ubicaciones as any)?.path ?? "—"}
                   </td>

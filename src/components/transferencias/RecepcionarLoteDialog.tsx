@@ -79,25 +79,33 @@ export default function RecepcionarLoteDialog({ open, onClose, transferencia }: 
 
   const pendientes = items.filter((i) => !i.ubicacion_destino_final_id);
   const recepcionados = items.filter((i) => i.ubicacion_destino_final_id);
-  const progress = items.length ? (recepcionados.length / items.length) * 100 : 0;
+  const resumen = resumenRecepcion(items);
+  const progress = resumen.porcentaje;
 
   const resolveScan = async (raw: string) => {
     const id = extractDisfrazIdFromScan(raw);
-    let match = items.find((it) => it.disfraz_id === id);
-    if (!match) {
-      // Try by SKU
-      match = items.find(
-        (it) => it.disfraces?.sku.toUpperCase() === raw.trim().toUpperCase()
-      );
-    }
-    if (!match) {
-      toast.error("Este disfraz no pertenece a esta transferencia");
+    const res = resolverEscaneo(
+      items.map((it) => ({
+        id: it.id,
+        disfraz_id: it.disfraz_id,
+        sku: it.disfraces?.sku ?? null,
+        ubicacion_destino_final_id: it.ubicacion_destino_final_id,
+        observacion: it.observacion,
+      })),
+      id,
+      raw
+    );
+    // R-T09: un SKU no previsto NUNCA se agrega automáticamente.
+    if (res.tipo === "no_pertenece") {
+      toast.error("Este disfraz no pertenece a esta transferencia — no se agregó");
       return;
     }
-    if (match.ubicacion_destino_final_id) {
+    const match = items.find((it) => it.id === res.itemId)!;
+    if (res.tipo === "ya_recibido") {
       toast.info(`${match.disfraces?.sku} ya recepcionado`);
       return;
     }
+
     setActiveItemId(match.id);
     setScanInput("");
     setTimeout(() => scanRef.current?.focus(), 100);

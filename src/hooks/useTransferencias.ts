@@ -354,8 +354,14 @@ export function useIniciarTransferencia() {
         } as any)
         .eq("id", id);
       if (error) throw error;
-      await addCommentIfAny(id, "transportista", comentario);
+      // R-T11: el despacho siempre queda en el timeline, con o sin comentario.
+      await addCommentIfAny(
+        id,
+        "transportista",
+        comentario?.trim() ? `DESPACHADA: ${comentario.trim()}` : "DESPACHADA"
+      );
     },
+
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });

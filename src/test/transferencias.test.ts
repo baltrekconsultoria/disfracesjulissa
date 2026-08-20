@@ -10,6 +10,7 @@ import {
   resumenRecepcion,
   resolverEscaneo,
   itemConDiscrepancia,
+  ESTADOS_ACTIVOS,
 } from "@/lib/transferencias";
 
 describe("mapping de estados (3 macro estados)", () => {

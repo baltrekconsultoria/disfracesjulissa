@@ -134,7 +134,23 @@ export default function Transferencias() {
           </Button>
         </div>
 
+        {/* R-T12 — Dashboard ligero (4 KPIs) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: "Pendientes de preparar", value: kpis?.porPreparar ?? 0, cls: "text-warning" },
+            { label: "En tránsito", value: kpis?.enTransito ?? 0, cls: "text-info" },
+            { label: "Con discrepancia", value: kpis?.conDiscrepancia ?? 0, cls: "text-destructive" },
+            { label: "Recibidas hoy", value: kpis?.recibidasHoy ?? 0, cls: "text-success" },
+          ].map((k) => (
+            <div key={k.label} className="border rounded-lg p-3 bg-card">
+              <p className="text-xs text-muted-foreground">{k.label}</p>
+              <p className={cn("text-2xl font-bold tabular-nums", k.cls)}>{k.value}</p>
+            </div>
+          ))}
+        </div>
+
         {/* Toolbar: chips de estado + búsqueda */}
+
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             {(["todos", "pendiente", "en_transito", "recepcionado"] as Vista[]).map((v) => (

@@ -1256,6 +1256,7 @@ export type Database = {
         Row: {
           almacen_destino_id: string
           almacen_origen_id: string
+          cerrada_con_discrepancia: boolean
           codigo: string
           created_at: string
           estado: Database["public"]["Enums"]["traslado_estado"]
@@ -1280,6 +1281,7 @@ export type Database = {
         Insert: {
           almacen_destino_id: string
           almacen_origen_id: string
+          cerrada_con_discrepancia?: boolean
           codigo: string
           created_at?: string
           estado?: Database["public"]["Enums"]["traslado_estado"]
@@ -1304,6 +1306,7 @@ export type Database = {
         Update: {
           almacen_destino_id?: string
           almacen_origen_id?: string
+          cerrada_con_discrepancia?: boolean
           codigo?: string
           created_at?: string
           estado?: Database["public"]["Enums"]["traslado_estado"]
@@ -1611,6 +1614,14 @@ export type Database = {
     }
     Functions: {
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
+      fn_ubicacion_en_almacen: {
+        Args: { _almacen_id: string; _ubicacion_id: string }
+        Returns: boolean
+      }
+      fn_ubicacion_en_transito: {
+        Args: { _almacen_id: string }
+        Returns: string
+      }
       get_user_permissions: {
         Args: { _user_id: string }
         Returns: {

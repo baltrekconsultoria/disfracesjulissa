@@ -1,15 +1,13 @@
 -- =====================================================================
--- TRANSFERENCIAS — cierre funcional CANÓNICO (PENDIENTE DE APLICAR)
+-- TRANSFERENCIAS — cierre funcional CANÓNICO / REPRODUCIBLE
 -- Disfraces Julissa · 2026-08-20
 --
--- ESTADO: INERTE. Este archivo NO está en supabase/migrations/ y NO se
--- ejecuta automáticamente. Aplicar solo con autorización explícita.
+-- APLICADO EN PRODUCCIÓN 2026-08-20.
 --
--- Contexto de producción verificado (2026-08-20):
---   * No hay transferencias activas (8 recepcionadas / 23 items).
---   * `transferencias` aún no tiene `cerrada_con_discrepancia`.
---   * `fn_transferencia_aplicar_estado` mueve la ubicación en
---     `pendiente -> preparado`, lo que contradice R-T01.
+-- Este archivo es la migración canónica. El SQL funcional fue validado
+-- previamente en `supabase/sql-pendiente/20260820_transferencias_cierre_
+-- funcional.sql` y luego aplicado a producción. No alterar la lógica
+-- funcional; solo modificar comentarios de mantenimiento.
 --
 -- Reglas implementadas:
 --   R-T01  Preparar NO mueve la ubicación física de la unidad.

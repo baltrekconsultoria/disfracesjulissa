@@ -13,6 +13,7 @@ import {
 } from "@/hooks/useTransferencias";
 import { format } from "date-fns";
 import DisfrazPiezasInline from "./DisfrazPiezasInline";
+import { parseObservacion } from "@/lib/transferencias";
 
 interface Props {
   open: boolean;

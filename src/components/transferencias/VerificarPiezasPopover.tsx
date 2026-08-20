@@ -6,13 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListChecks, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { usePiezas } from "@/hooks/useDisfraces";
-import { useActualizarObservacionItem } from "@/hooks/useTransferencias";
+import {
+  useActualizarObservacionItem,
+  useMarcarObservadoPorDiscrepancia,
+} from "@/hooks/useTransferencias";
+import { setSnapshotDestino } from "@/lib/transferencias";
 
 interface Props {
   itemId: string;
   disfrazId: string;
   transferenciaId: string;
   observacion: string | null;
+  /** Se dispara cuando la recepción detecta daño/pieza faltante (R-T04). */
+  onDiscrepancia?: () => void;
 }
 
 /** Popover de verificación de piezas al recepcionar. */
@@ -21,10 +27,13 @@ export default function VerificarPiezasPopover({
   disfrazId,
   transferenciaId,
   observacion,
+  onDiscrepancia,
 }: Props) {
   const [open, setOpen] = useState(false);
   const { data: piezas, isLoading } = usePiezas(open ? disfrazId : null);
   const upd = useActualizarObservacionItem();
+  const observar = useMarcarObservadoPorDiscrepancia();
+
 
   // estado local por pieza: 'ok' | 'falla' | null (no marcada todavía)
   const [estado, setEstado] = useState<Record<string, "ok" | "falla">>({});

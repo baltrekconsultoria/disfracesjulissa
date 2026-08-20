@@ -29,6 +29,7 @@ import {
   useIniciarTransferencia,
   useConfirmarLlegadaTrans,
   useCancelarTransferencia,
+  useTransferenciasKpis,
   type Transferencia,
   type TransferenciaEstado,
 } from "@/hooks/useTransferencias";
@@ -95,6 +96,7 @@ export default function Transferencias() {
   const iniM = useIniciarTransferencia();
   const llegM = useConfirmarLlegadaTrans();
   const cancelM = useCancelarTransferencia();
+  const { data: kpis } = useTransferenciasKpis();
   useMarcarPreparadoTrans();
 
   const counts = useMemo(() => {
@@ -299,7 +301,13 @@ export default function Transferencias() {
                                           `¿Cancelar ${t.codigo}? Las ${t.total_items} unidad(es) quedarán libres para otras operaciones.`
                                         )
                                       )
-                                        cancelM.mutate({ id: t.id });
+                                        return;
+                                      const motivo = window.prompt(
+                                        "Motivo de la cancelación (obligatorio):",
+                                        ""
+                                      );
+                                      if (!motivo?.trim()) return;
+                                      cancelM.mutate({ id: t.id, motivo: motivo.trim().toUpperCase() });
                                     }}
                                   >
                                     <X className="h-3.5 w-3.5 mr-2" /> Cancelar

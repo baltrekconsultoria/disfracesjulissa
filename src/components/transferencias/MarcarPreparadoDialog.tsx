@@ -15,6 +15,8 @@ import {
   usePiezasDeTransferencia,
   type Transferencia,
 } from "@/hooks/useTransferencias";
+import { setSnapshotOrigen } from "@/lib/transferencias";
+
 
 interface Props {
   open: boolean;

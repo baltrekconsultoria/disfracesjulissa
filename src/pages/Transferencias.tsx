@@ -269,17 +269,26 @@ export default function Transferencias() {
                               <DropdownMenuItem onClick={() => setDetalleTarget(t)}>
                                 <Eye className="h-3.5 w-3.5 mr-2" /> Ver detalle
                               </DropdownMenuItem>
-                              {t.estado !== "recepcionado" && t.estado !== "cancelado" && (
+                              {/* R-T08: cancelar solo ANTES del despacho */}
+                              {puedeCancelar(t.estado) && (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     className="text-destructive focus:text-destructive"
-                                    onClick={() => cancelM.mutate({ id: t.id })}
+                                    onClick={() => {
+                                      if (
+                                        window.confirm(
+                                          `¿Cancelar ${t.codigo}? Las ${t.total_items} unidad(es) quedarán libres para otras operaciones.`
+                                        )
+                                      )
+                                        cancelM.mutate({ id: t.id });
+                                    }}
                                   >
                                     <X className="h-3.5 w-3.5 mr-2" /> Cancelar
                                   </DropdownMenuItem>
                                 </>
                               )}
+
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>

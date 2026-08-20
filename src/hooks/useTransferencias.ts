@@ -426,24 +426,67 @@ export function useFinalizarRecepcion() {
   });
 }
 
+/** R-T08 — Cancelar SOLO antes del despacho. Se libera el compromiso de las unidades. */
 export function useCancelarTransferencia() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, motivo }: { id: string; motivo?: string }) => {
+      const { data: actual, error: e0 } = await supabase
+        .from("transferencias" as any)
+        .select("estado")
+        .eq("id", id)
+        .maybeSingle();
+      if (e0) throw e0;
+      const estado = (actual as any)?.estado as TransferenciaEstado | undefined;
+      if (!estado || !puedeCancelar(estado)) {
+        throw new Error(
+          "La transferencia ya fue despachada: registra un retorno a origen en lugar de cancelar."
+        );
+      }
       const { error } = await supabase
         .from("transferencias" as any)
         .update({ estado: "cancelado", notas: motivo ?? null } as any)
-        .eq("id", id);
+        .eq("id", id)
+        .in("estado", ["pendiente", "preparado"]);
       if (error) throw error;
+      await addCommentIfAny(id, "solicitante", motivo ? `CANCELADA: ${motivo}` : "CANCELADA");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transferencias"] });
       qc.invalidateQueries({ queryKey: ["transferencias-pendientes-count"] });
-      toast.success("Transferencia cancelada");
+      qc.invalidateQueries({ queryKey: ["disfraces-comprometidos"] });
+      toast.success("Transferencia cancelada — unidades liberadas");
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+/**
+ * R-T06 — Unidades comprometidas en una transferencia activa.
+ * Devuelve un mapa disfraz_id -> { codigo, estado } para bloquear su uso
+ * en otras operaciones (nueva transferencia, cambio manual de ubicación…).
+ */
+export function useDisfracesComprometidos() {
+  return useQuery({
+    queryKey: ["disfraces-comprometidos"],
+    staleTime: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("transferencia_items" as any)
+        .select("disfraz_id, transferencias!inner(id, codigo, estado)")
+        .in("transferencias.estado", ESTADOS_ACTIVOS);
+      if (error) throw error;
+      const map: Record<string, { transferenciaId: string; codigo: string; estado: TransferenciaEstado }> = {};
+      for (const r of (data ?? []) as any[]) {
+        const t = r.transferencias;
+        if (!t) continue;
+        map[r.disfraz_id] = { transferenciaId: t.id, codigo: t.codigo, estado: t.estado };
+      }
+      return map;
+    },
+  });
+}
+
 
 export function useEliminarItem() {
   const qc = useQueryClient();

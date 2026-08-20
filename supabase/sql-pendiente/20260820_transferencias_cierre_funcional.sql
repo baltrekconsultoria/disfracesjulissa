@@ -264,7 +264,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF v_t.estado NOT IN ('en_destino','en_transito') THEN
+  IF v_t.estado <> 'en_destino' THEN
     RAISE EXCEPTION 'Solo se puede recepcionar cuando la transferencia está en destino (estado actual: %)', v_t.estado;
   END IF;
 

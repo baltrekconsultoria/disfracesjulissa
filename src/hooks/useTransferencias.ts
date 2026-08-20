@@ -428,7 +428,11 @@ export function useAsignarUbicacionItem() {
       return { transferenciaId };
     },
     onSuccess: (r) => {
+      // La recepción por unidad ya reubica el disfraz y registra el movimiento
+      // en base de datos (trigger trg_transferencia_item_recepcion).
       qc.invalidateQueries({ queryKey: ["transferencia-items", r.transferenciaId] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["movimientos"] });
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
   });

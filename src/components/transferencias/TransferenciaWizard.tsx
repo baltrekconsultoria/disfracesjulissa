@@ -507,14 +507,18 @@ function SearchMode({
           <tbody>
             {results.map((d) => {
               const inCart = cartIds.has(d.id);
+              // R-T06: la unidad ya está comprometida en otra transferencia activa
+              const comp = comprometidos[d.id];
+              const bloqueado = inCart || !!comp;
               return (
-                <tr key={d.id} className="border-t hover:bg-accent/30">
+                <tr key={d.id} className={`border-t hover:bg-accent/30 ${comp ? "opacity-60" : ""}`}>
                   <td className="p-2">
                     <Checkbox
                       checked={inCart}
-                      disabled={inCart}
+                      disabled={bloqueado}
                       onCheckedChange={() => {
-                        if (!inCart)
+                        if (!bloqueado)
+
                           onAdd({
                             id: d.id,
                             sku: d.sku,

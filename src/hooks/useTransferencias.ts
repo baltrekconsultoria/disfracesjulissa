@@ -433,14 +433,21 @@ export function useFinalizarRecepcion() {
           }`
         );
       }
-      const { error } = await supabase
-        .from("transferencias" as any)
-        .update({
-          estado: "recepcionado",
-          recepcionado_por: auth.user?.id,
-          fecha_recepcion: new Date().toISOString(),
-        } as any)
-        .eq("id", id);
+      const base: Record<string, unknown> = {
+        estado: "recepcionado",
+        recepcionado_por: auth.user?.id,
+        fecha_recepcion: new Date().toISOString(),
+      };
+      const run = (payload: Record<string, unknown>) =>
+        supabase.from("transferencias" as any).update(payload as any).eq("id", id);
+
+      let { error } = await run(
+        conDiscrepancia ? { ...base, cerrada_con_discrepancia: true } : base
+      );
+      // La columna existe solo tras aplicar el SQL pendiente de transferencias.
+      if (error && conDiscrepancia && /cerrada_con_discrepancia/i.test(error.message)) {
+        ({ error } = await run(base));
+      }
       if (error) {
         if (conDiscrepancia && /Faltan .* items por recepcionar/i.test(error.message)) {
           throw new Error(
@@ -449,6 +456,7 @@ export function useFinalizarRecepcion() {
         }
         throw error;
       }
+
       if (!conDiscrepancia) await addCommentIfAny(id, "recepcionista_final", comentario);
     },
     onSuccess: () => {

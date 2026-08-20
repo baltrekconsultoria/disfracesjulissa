@@ -229,13 +229,15 @@ async function addCommentIfAny(
 ) {
   if (!comentario?.trim()) return;
   const { data: auth } = await supabase.auth.getUser();
-  await supabase.from("transferencia_comentarios" as any).insert({
+  const { error } = await supabase.from("transferencia_comentarios" as any).insert({
     transferencia_id: transferenciaId,
     rol,
     comentario: comentario.trim(),
     user_id: auth.user?.id,
   } as any);
+  if (error) throw error;
 }
+
 
 export interface CrearTransferenciaInput {
   almacen_origen_id: string;

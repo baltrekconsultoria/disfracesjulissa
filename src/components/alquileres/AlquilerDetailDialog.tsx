@@ -55,14 +55,19 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const contratoGenerado = !!alquiler?.contrato_generado_at;
   const recibiFirmado = !!alquiler?.firma_recibi;
 
-  // 3 estados del flujo ACEPTADO → RECIBÍ.
-  // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado);
-  // en devuelto/observado/perdido/vencido/anulado se muestra el estado real del alquiler.
-  const modo: "pendiente_aceptado" | "pendiente_recibi" | "completo" = !contratoGenerado
-    ? "pendiente_aceptado"
-    : muestraPendienteRecibi(alquiler as any)
-      ? "pendiente_recibi"
-      : "completo";
+  // Modos SOLO DE UI (no son estados de negocio).
+  // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado).
+  // "cerrado_sin_recibi": contrato en estado final sin firma RECIBÍ (ya no corresponde registrarla).
+  // "completo" queda reservado a contratos con firma RECIBÍ registrada.
+  const modo: "pendiente_aceptado" | "pendiente_recibi" | "cerrado_sin_recibi" | "completo" =
+    !contratoGenerado
+      ? "pendiente_aceptado"
+      : muestraPendienteRecibi(alquiler as any)
+        ? "pendiente_recibi"
+        : recibiFirmado
+          ? "completo"
+          : "cerrado_sin_recibi";
+
 
 
   const almacenOrigen = useMemo(

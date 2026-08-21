@@ -500,44 +500,31 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   );
 }
 
-function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
-  const { data } = useQuery({
-    queryKey: ["alquiler-hermanos", numeroContrato],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("alquileres")
-        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados!traslados_alquiler_id_fkey(estado)")
-        .eq("numero_contrato", numeroContrato);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+function ContractSiblings({ rows, forzarTraslado }: { rows: any[]; forzarTraslado: boolean }) {
+  if (!rows || rows.length === 0) return null;
 
-  if (!data || data.length === 0) return null;
-
-  const pendientes = data.filter((r: any) => !r.firma_recibi && ["activo", "reservado"].includes(r.estado));
-  const firmables = pendientes.filter((r: any) => {
-    if (!r.requiere_traslado) return true;
-    const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
-    return t?.estado === "recepcionado";
-  });
-  const bloqueados = pendientes.length - firmables.length;
+  const firmables = rows.filter((r: any) => esElegibleRecibi(r, forzarTraslado));
+  const pendientesPorTraslado = rows.filter(
+    (r: any) => esElegibleRecibi(r, true) && !esElegibleRecibi(r, false)
+  ).length;
+  const bloqueados = forzarTraslado ? 0 : pendientesPorTraslado;
 
   return (
     <div className="rounded-md border p-3 space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          Disfraces del contrato ({data.length})
+          Disfraces del contrato ({rows.length})
         </p>
-        <p className="text-xs text-primary font-medium">
+        <p className={`text-xs font-medium ${firmables.length === 0 ? "text-destructive" : "text-primary"}`}>
           Una firma cubre los {firmables.length} disfraz{firmables.length === 1 ? "" : "es"} entregables
         </p>
       </div>
       <ul className="space-y-1 text-xs">
-        {data.map((r: any) => {
+        {rows.map((r: any) => {
           const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
           const trasladoPend = r.requiere_traslado && t?.estado !== "recepcionado";
           const yaFirmado = !!r.firma_recibi;
+          const elegible = esElegibleRecibi(r, forzarTraslado);
           return (
             <li key={r.id} className="flex items-center justify-between gap-2 border-b last:border-0 pb-1 last:pb-0">
               <span className="truncate">
@@ -546,10 +533,12 @@ function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
               </span>
               {yaFirmado ? (
                 <span className="text-success text-[10px] uppercase">Entregado</span>
+              ) : elegible ? (
+                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
               ) : trasladoPend ? (
                 <span className="text-warning text-[10px] uppercase">En traslado</span>
               ) : (
-                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
+                <span className="text-muted-foreground text-[10px] uppercase">{r.estado}</span>
               )}
             </li>
           );
@@ -562,4 +551,5 @@ function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
       )}
     </div>
   );
+
 }

@@ -71,9 +71,9 @@ export default function ClientePicker({ onSelect }: Props) {
 
   const submitNuevo = async () => {
     if (!nuevo.nombre.trim()) return;
-    const dni = nuevo.dni.trim();
-    if (dni && !/^\d{7,8}$/.test(dni)) {
-      toast.error("El DNI debe tener 7 u 8 dígitos numéricos");
+    const dni = normalizarDoc(nuevo.dni);
+    if (dni && !docValido(dni)) {
+      toast.error("Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12");
       return;
     }
     if (dniBloquea) {

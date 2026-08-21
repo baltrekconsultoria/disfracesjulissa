@@ -1,52 +1,82 @@
-# Auditoría: integración bidireccional Kommo <-> Aplicativo
+# Auditoría técnica (solo análisis, sin cambios)
 
-Diagnóstico del estado actual (verificado en repo y base de datos). No se modificó nada.
+## 1) Documento del cliente (DNI/CE) — estado actual
 
-## 1. Lo que YA funciona (salida: aplicativo -> Kommo)
+Hechos confirmados en código y base de datos:
 
-- **Contacto y lead**: `_shared/contrato-lead.ts` resuelve o crea contacto por celular peruano normalizado, crea el lead `Contrato N° X — Cliente` y guarda `kommo_contact_id` / `kommo_lead_id` en `clientes` y `alquileres`. Verificado en datos: los contratos 000378/000379/000380 ya tienen lead real en Kommo (62402169, 62402991, 62402999).
-- **Cola de envíos**: `kommo_envios` + `_shared/envio-cola.ts` con claim atómico, 5 intentos, backoff creciente, rescate de "procesando" colgados y clasificación de errores en lenguaje de operador.
-- **Idempotencia de salida**: `src/lib/kommoContrato.ts` usa una ruta de PDF estable por momento (`{contrato}/ACEPTADO.pdf` y `/RECIBI.pdf`) y no regenera el snapshot; los fallos nunca bloquean la firma.
-- **Notas y verificación de adjunto**: nota de adjunto + nota resumen, y `leadHasFile` confirma el archivo antes de marcar enviado.
-- **Panel operativo**: `KommoPendientesPanel` y `KommoEnvioStatus` en Alquileres.
+- Base de datos: `public.clientes.dni` es `text`, sin límite de longitud, **sin CHECK constraints** (la única constraint es la PK). Índice parcial `idx_clientes_dni_activo` sobre `dni` con `activo = true` — es un índice **no único**, así que la unicidad de DNI no está forzada en BD (el manejo de `23505` en `useCreateCliente` de `src/hooks/useClientes.ts` es defensivo, hoy no dispara por DNI).
+- Alta desde alquileres — `src/components/alquileres/ClientePicker.tsx`:
+  - Input de documento con `inputMode="numeric"`, `maxLength={8}`, y `onChange` que hace `e.target.value.replace(/\D/g, "")` (elimina letras).
+  - Validaciones: `dniValido = /^\d{7,8}$/`, `dniFormatoInvalido` con `/^\d{0,8}$/`, y bloqueo al guardar `if (dni && !/^\d{7,8}$/.test(dni))`.
+  - Detección de duplicado por DNI vía `useClienteByDni` + bloqueo `dniBloquea` salvo `forzarDuplicado`.
+  - El campo de teléfono es el que usa `maxLength={12}`, no el documento.
+- Edición — `src/components/alquileres/ClienteEditDialog.tsx`: sin `maxLength`, uppercase automático, y valida con `docValido()` de `src/lib/cliente.ts`:
+  - `docValido`: rechaza vacío y `^0+$`; si es solo dígitos exige **exactamente 8**; si es alfanumérico acepta `[A-Z0-9]{8,12}`. Un RUC de 11 dígitos hoy **falla** (es solo dígitos y no tiene 8).
+- Reglas de negocio derivadas del documento:
+  - `motivosFichaIncompleta` / `clienteCompleto` (`src/lib/cliente.ts`) exigen `nombre`, `docValido(dni)` y teléfono; el wizard usa esto para bloquear el paso a firma.
+  - `src/hooks/useClientes.ts`: búsquedas `useClienteByDni` (igualdad exacta, `>= 7` chars), `useClientesByTelefono`, `useClientesByNombre`, y `useClientes(search)` con `or(nombre/dni/telefono ilike)`.
+- Puntos de UI/contrato que asumen "DNI":
+  - `src/components/alquileres/AlquilerWizard.tsx`: label "DNI" y campo de edición inline (líneas ~733-734), resúmenes "DNI {…}" (660, 685, 829), y paso de `clienteDni` a la firma (969).
+  - `src/components/alquileres/FirmaClienteDialog.tsx`: muestra `DNI: {clienteDni}`.
+  - `src/components/alquileres/ContractPDF.ts`: `drawClienteBox(..., dni)` imprime la fila con etiqueta `Doc.:` (ya es genérica), mapa de etiquetas de garantía `dni: "DNI"` (518), y defaults `?? "DNI"` para tipo de documento de quien recoge / titular de garantía (814, 847, 856).
+  - `src/pages/Recepcion.tsx`: búsqueda por "DNI del cliente" con `ilike` sobre `clientes.dni` (61-68, 264-269) y textos de UI.
+  - `src/components/alquileres/EntregaRecibiDialog.tsx`: prellena garantía con `alquiler.clientes.dni` cuando el tipo de garantía es `dni`.
+  - Kommo: `supabase/functions/_shared/*` usa el documento para casar contacto/lead (verificar en detalle antes de tocarlo).
 
-## 2. Lo que está PARCIAL o roto hoy
+Qué habría que tocar para admitir **RUC de 11 dígitos + razón social**, sin estructura nueva si es evitable:
 
-1. **El uploader sigue fallando (bloqueante).** Los 4 envíos vivos están en `error` con 5/5 intentos y `409 part too big, part limit is: 524288`, sin `file_uuid`. Al enviar cada parte como `multipart/form-data` de exactamente 512 KB, el sobre (boundary + cabeceras) empuja el cuerpo por encima del límite. **Ningún PDF ha llegado a Kommo todavía.**
-2. **Los envíos agotados no vuelven solos.** `envíosPendientes` filtra `intentos < 5`, así que esos 4 quedan fuera de la cola aunque se corrija el uploader: hace falta un reset explícito de intentos desde el panel.
-3. **Las etapas 9 y 10 no se mueven.** El código lee `KOMMO_PIPELINE_ID`, `KOMMO_STAGE_ACEPTADO_ID` y `KOMMO_STAGE_ENTREGADO_ID`, pero esos secretos **no existen** en el proyecto (solo hay `KOMMO_SUBDOMAIN`, `KOMMO_ACCESS_TOKEN` y los dos de prueba). Hoy el lead se crea en el pipeline por defecto y nunca avanza; el propio código deja el aviso "Etapa omitida".
-4. **Sin verificación de pipeline/etapa.** Se comprueba el adjunto, pero nunca se lee `pipeline_id` / `status_id` real del lead, así que no hay forma de afirmar "llegó al pipeline correcto".
-5. **Cron no confirmado.** Existe `kommo-retry-queue` con `verify_jwt = false` y token, pero no hay evidencia en el repo de una programación automática: hoy la cola avanza solo cuando alguien pulsa "Procesar cola".
+- **Sin tablas ni columnas nuevas estrictamente necesarias** para el número: `clientes.dni` es `text` libre y `clientes.nombre` puede alojar la razón social. Los cambios mínimos serían de validación y etiquetas:
+  1. `src/lib/cliente.ts` → `docValido` debe aceptar 11 dígitos (RUC) además de 8 (DNI) y del alfanumérico 8-12 (CE/pasaporte). Es el único punto de verdad usado por edición y por el gate del wizard.
+  2. `ClientePicker.tsx` → subir `maxLength` a 11-12, relajar el `replace(/\D/g,"")` si se quiere permitir CE alfanumérico, y sustituir `^\d{7,8}$` por la misma función central `docValido`.
+  3. Etiquetas: cambiar "DNI" por "Documento / RUC" en wizard, FirmaClienteDialog, Recepción y placeholders. El PDF ya rotula `Doc.:`, así que no requiere cambio estructural.
+- **Solo si se quiere distinguir formalmente persona jurídica** (mostrar "Razón social" y tipo de documento en el contrato, o forzar reglas distintas), se necesitaría estructura nueva: una columna `doc_tipo` (o `razon_social`) en `clientes`. Hipótesis: hoy no existe ese campo — confirmado en el esquema listado de `clientes`.
 
-## 3. Lo que NO EXISTE (todo el Flujo A entrante)
+## 2) Fuente de verdad de "entregables/elegibles" en la firma RECIBÍ
 
-- **No hay endpoint inbound de Kommo.** Las funciones existentes son todas de salida (`kommo-send-contrato`, `kommo-sync-lead`, `kommo-retry-queue`, `kommo-update-test`). Nada escucha la etapa 8 (status 110350100).
-- **No hay tabla de eventos entrantes ni idempotencia inbound** (sin registro de webhook recibido, sin deduplicación por lead + etapa + timestamp).
-- **No hay campo de origen.** Ni `clientes` ni `alquileres` distinguen "redes/Kommo" de "tienda física".
-- **No hay creación de reserva desde datos de Kommo.** `useCreateAlquilerGrupo` (frontend, sesión de usuario) es hoy el único camino para crear una reserva; requiere disfraces ya elegidos por SKU, almacenes y fechas, y el trigger `fn_validate_alquiler_disponible` exige disponibilidad. Un bot de Kommo no puede aportar eso.
-- **No hay envío por WhatsApp.** El PDF se adjunta al lead; que salga al cliente por WhatsApp depende de una automatización dentro de Kommo, no del aplicativo. Hoy la UI no promete lo contrario, pero tampoco existe el mecanismo.
+Hechos confirmados:
 
-## 4. Contradicciones con el objetivo
+- **Confirmación (backend del hook)** — `useFirmarRecibi` en `src/hooks/useAlquileres.ts` (líneas 784-809): carga los "hermanos" por `numero_contrato` y considera elegible una fila si:
+  1. `firma_recibi` es null,
+  2. `estado ∈ ('activo','reservado')`,
+  3. no tiene traslado pendiente (`requiere_traslado` con traslado distinto de `recepcionado`), salvo `forzar_traslado_pendiente`.
+  Si `ids.length === 0` lanza exactamente `"No hay disfraces elegibles para firmar RECIBÍ en este contrato"`.
+- **Modal (contador)** — `ContractSiblings` en `src/components/alquileres/EntregaRecibiDialog.tsx` (469-475) aplica **la misma regla**: `!firma_recibi && ['activo','reservado'].includes(estado)`, y luego descarta los de traslado no recepcionado para el texto `"Una firma cubre los N disfraces entregables"`.
+- **Habilitación del botón** — `src/components/alquileres/AlquilerDetailDialog.tsx` (53-59): `modo` se calcula **solo** con `contrato_generado_at` y `firma_recibi`; **no mira `estado`**. Por eso muestra "pendiente_recibi" y el botón "Entregar y firmar RECIBÍ" aunque el alquiler ya no sea elegible. El botón de confirmar del modal solo se deshabilita por firma vacía (`firmaEmpty`), no por elegibilidad.
 
-- El lead se crea **por contrato** (`Contrato N° X — Cliente`). En el Flujo A el lead **ya existe** desde la etapa 1 y debe reutilizarse, no crearse otro; hoy solo se reutiliza si un envío previo del mismo número de contrato dejó `kommo_lead_id`.
-- `findOrCreateContact` exige celular peruano válido y **bloquea** el envío si falta. En Flujo A el celular llega del bot, así que hay que confiar en el dato entrante y guardarlo en el cliente.
-- El número de contrato lo genera la base de datos al insertar el alquiler; en Flujo A el lead existe antes que el contrato, por lo que el vínculo debe ser `lead_id -> reserva`, no `contrato -> lead`.
+Verificación del caso #000323 (consulta a la base de datos):
 
-## 5. Requisitos de datos para crear una reserva desde Kommo
+- El contrato 000323 tiene **una sola fila**, disfraz `DJ-000096`, con `estado = 'devuelto'`, `firma_cliente` presente (ACEPTADO), `firma_recibi` null, `requiere_traslado = false`, sin traslados. El disfraz está en `estado_alquiler = 'disponible'`.
+- Eso reproduce exactamente lo visto: el detalle lo pinta como ACEPTADO/pendiente de RECIBÍ (porque solo mira las firmas), el contador da **0 entregables** (porque `devuelto` no está en `('activo','reservado')`), y al confirmar salta el error del hook.
 
-Mínimo imprescindible que el bot de la etapa 8 debe entregar: nombre completo, DNI/CE, celular (9 dígitos), dirección, fecha de recojo y fecha de devolución, y consentimiento de datos personales. Con eso alcanza para **cliente + prereserva**, pero **no** para un alquiler real: falta el disfraz concreto (SKU/UUID), el almacén de origen y la validación de disponibilidad. Recomendación: el inbound crea/actualiza cliente y una **prereserva** (borrador) vinculada al lead; una persona la completa en el aplicativo eligiendo disfraces y confirma, y ahí se genera el contrato.
+Conclusión sobre inconsistencia:
 
-## 6. Orden técnico recomendado
+- Entre el **contador del modal** y la **validación al confirmar** no hay inconsistencia: ambos usan la misma regla (`estado` + `firma_recibi` + traslado).
+- La inconsistencia real está **aguas arriba**: `AlquilerDetailDialog` habilita el flujo de entrega ignorando `estado`, y el badge de la lista (`src/pages/Alquileres.tsx:273`) usa solo `firma_recibi`. Es decir: hay dos fuentes de verdad distintas — "firmas" para habilitar UI, "estado + firmas + traslado" para ejecutar.
+- Hipótesis (no confirmada por logs) sobre **por qué** 000323 quedó en `devuelto` sin RECIBÍ: el trigger `sync_disfraz_alquiler` cierra automáticamente el contrato (`estado = 'devuelto'`, `fecha_devolucion_real = now()`) cuando el disfraz sale del estado `alquilado`. Si alguien cambió el estado del disfraz manualmente en Inventario, o pasó por Recepción/ingreso sin contrato antes de la entrega, el alquiler se marcó devuelto y quedó inelegible. El estado actual del disfraz (`disponible`) es coherente con esa hipótesis, pero no la prueba: haría falta revisar `audit_log`/`movimientos` de ese disfraz.
 
-1. **Arreglar el uploader** (bloqueante para todo lo demás): tamaño de parte con margen (~480 KB) y/o envío binario sin sobre multipart, probado contra Kommo con el PDF real de 000378.
-2. **Configurar los secretos de pipeline**: `KOMMO_PIPELINE_ID=12309759`, `KOMMO_STAGE_ACEPTADO_ID=96344683`, `KOMMO_STAGE_ENTREGADO_ID=95238179`.
-3. **Reprocesar lo acumulado**: reset de intentos de los 4 envíos en error y verificación posterior.
-4. **Verificación de entrega**: leer `pipeline_id`/`status_id` reales del lead tras adjuntar y mostrarlo en el panel ("Lead X · Etapa Contrato aceptado").
-5. **Cron real** de la cola cada 10-15 minutos.
-6. **Inbound Flujo A**: función pública `kommo-inbound` con secreto compartido, tabla `kommo_eventos_inbound` (idempotencia por id de evento/lead+etapa), campo `origen` en clientes y alquileres, y creación de cliente + prereserva vinculada a `kommo_lead_id`.
-7. **Bandeja de prereservas** en Alquileres: completar disfraces y confirmar; a partir de ahí el flujo existente (contrato, firma ACEPTADO -> etapa 9, RECIBÍ -> etapa 10) ya funciona sin cambios.
-8. **WhatsApp**: automatización dentro de Kommo disparada por el cambio a etapa 9/10 que reenvíe el archivo del lead; documentar que el aplicativo entrega el PDF al lead, no al chat.
+## 3) Estados de alquiler / disfraz y una acción "Cancelar alquiler"
 
-## 7. Nota sobre lo que hoy NO se puede afirmar
+Hechos confirmados:
 
-Hasta que el paso 1 pase, cualquier afirmación de "el PDF llegó al pipeline correcto" es falsa: no hay archivos en Kommo y las etapas no están configuradas.
+- El enum `alquiler_estado` ya incluye `anulado` (añadido en `supabase/migrations/20260814230531_*.sql`), está tipado en `src/hooks/useAlquileres.ts:6` y aparece como opción de filtro (`{ value: "anulado", label: "Anulado" }`, línea 92). El listado **excluye** anulados salvo filtro explícito (`query.neq("estado","anulado")`, líneas 133-134).
+- No existe hoy ninguna acción de UI que **escriba** `anulado`: `rg` sobre `src/` no encuentra mutaciones ni botones de anulación. El valor se usó para sanear datos históricos.
+- Sincronización de inventario — `sync_alquiler_to_disfraz`: al pasar de `('activo','reservado')` a `('devuelto','perdido','vencido','observado')` libera el disfraz mapeando 1:1 el estado. **`anulado` no está en esa lista**, por lo que anular hoy **no** libera el disfraz: quedaría en `alquilado`/`reservado` sin contrato vigente.
+- Bloqueo de doble contrato — `fn_validate_alquiler_disponible` impide crear otro alquiler si existe uno con `estado IN ('activo','reservado')` para ese disfraz, y exige que el disfraz esté en `disponible`/`nuevo` (o venga del bypass). Un disfraz que quede en `alquilado` tras una anulación **no podrá volver a alquilarse** hasta corregirlo a mano.
+- Camino inverso — `sync_disfraz_alquiler`: al sacar el disfraz de `alquilado` cierra el contrato como `devuelto` (no como `anulado`).
+- Auditoría: `fn_audit_alquileres_trigger` registra los cambios en `audit_log`, así que el historial se conserva sin borrar filas (el borrado ya está denegado por RLS en `alquileres`).
+
+Riesgos de añadir "Cancelar alquiler" → `anulado` (hechos + riesgo derivado):
+
+1. **Inventario colgado**: sin extender `sync_alquiler_to_disfraz` para tratar `anulado`, el disfraz queda bloqueado como `alquilado`/`reservado` y `fn_validate_alquiler_disponible` impedirá nuevos contratos.
+2. **Colisión con el trigger inverso**: si la cancelación se hace liberando primero el disfraz, `sync_disfraz_alquiler` marcará el contrato como `devuelto` antes de que se escriba `anulado`; el orden de operaciones importa.
+3. **Traslados asociados**: `traslados` con `alquiler_id` quedarían activos; hoy nada los cancela en cascada.
+4. **Kommo**: `kommo_envios` y el lead vinculado (`kommo_lead_id`) seguirían apuntando al contrato; no hay lógica de reversión de etapa.
+5. **Firmas y PDF**: un contrato con `firma_cliente` ya capturada y PDF enviado no puede "desaparecer"; cancelar debe ser un estado terminal visible, no un borrado — coherente con RLS que ya deniega DELETE.
+6. **Reportes/métricas**: `dashboard-metrics` y las vistas de listado tendrían que excluir `anulado` explícitamente para no contaminar totales (el listado principal ya lo hace).
+
+## Separación hechos / hipótesis
+
+- **Hechos** (leídos del repositorio o consultados en la base de datos): tipos y validaciones de documento; ausencia de constraints/unicidad en `clientes.dni`; reglas de elegibilidad idénticas en modal y hook; `modo` del detalle calculado sin `estado`; datos reales del contrato 000323; existencia del enum `anulado` sin escritores en el código; contenido de los triggers `sync_alquiler_to_disfraz`, `sync_disfraz_alquiler` y `fn_validate_alquiler_disponible`.
+- **Hipótesis** (no verificadas): la causa concreta por la que 000323 pasó a `devuelto` (probable ejecución del trigger inverso tras un cambio de estado del disfraz); el alcance exacto del uso del documento en las funciones Kommo; que `nombre` sea suficiente para razón social sin campo dedicado.
+
+No se realizó ningún cambio de código, configuración ni datos.

@@ -43,7 +43,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const telefonoDebounced = useDebounce(nuevo.telefono.trim(), 400);
   const nombreDebounced = useDebounce(nuevo.nombre.trim(), 500);
 
-  const dniValido = /^\d{7,8}$/.test(dniDebounced);
+  const dniValido = docValido(dniDebounced);
   const { data: dniMatch } = useClienteByDni(dniValido ? dniDebounced : "");
   const { data: telMatches = [] } = useClientesByTelefono(
     /^\d{7,}$/.test(telefonoDebounced) ? telefonoDebounced : ""

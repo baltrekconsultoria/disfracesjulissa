@@ -55,14 +55,19 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const contratoGenerado = !!alquiler?.contrato_generado_at;
   const recibiFirmado = !!alquiler?.firma_recibi;
 
-  // 3 estados del flujo ACEPTADO → RECIBÍ.
-  // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado);
-  // en devuelto/observado/perdido/vencido/anulado se muestra el estado real del alquiler.
-  const modo: "pendiente_aceptado" | "pendiente_recibi" | "completo" = !contratoGenerado
-    ? "pendiente_aceptado"
-    : muestraPendienteRecibi(alquiler as any)
-      ? "pendiente_recibi"
-      : "completo";
+  // Modos SOLO DE UI (no son estados de negocio).
+  // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado).
+  // "cerrado_sin_recibi": contrato en estado final sin firma RECIBÍ (ya no corresponde registrarla).
+  // "completo" queda reservado a contratos con firma RECIBÍ registrada.
+  const modo: "pendiente_aceptado" | "pendiente_recibi" | "cerrado_sin_recibi" | "completo" =
+    !contratoGenerado
+      ? "pendiente_aceptado"
+      : muestraPendienteRecibi(alquiler as any)
+        ? "pendiente_recibi"
+        : recibiFirmado
+          ? "completo"
+          : "cerrado_sin_recibi";
+
 
 
   const almacenOrigen = useMemo(
@@ -200,9 +205,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                       )}
                       <p><b>Recibido:</b> {fmtDateTime(alquiler.firma_recibi_at)}</p>
                     </>
+                  ) : modo === "cerrado_sin_recibi" ? (
+                    <p className="text-muted-foreground italic">
+                      Firma RECIBÍ no registrada. Por el estado actual del contrato ({alquiler.estado}) ya no corresponde registrarla.
+                    </p>
                   ) : (
                     <p className="text-muted-foreground italic">Pendiente al recoger el disfraz</p>
                   )}
+
                 </div>
               </div>
             </section>
@@ -245,9 +255,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   ? trasladoEntregado
                     ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
                     : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
-                  : recibiFirmado
+                  : modo === "completo"
                     ? "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."
-                    : `El contrato figura como "${alquiler.estado}": ya no corresponde registrar la firma RECIBÍ.`}
+                    : `El contrato figura como "${alquiler.estado}": la firma RECIBÍ no está registrada y ya no corresponde registrarla.`}
+
 
             </p>
           </div>
@@ -285,6 +296,12 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               </Button>
             </>
           )}
+          {modo === "cerrado_sin_recibi" && contratoGenerado && (
+            <Button variant="outline" onClick={handleReimprimir}>
+              <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
+            </Button>
+          )}
+
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>

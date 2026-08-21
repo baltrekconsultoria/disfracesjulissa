@@ -261,12 +261,12 @@ export default function Recepcion() {
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
               <div>
-                <Label>Buscar por SKU, DNI del cliente o escanear QR</Label>
+                <Label>Buscar por SKU, documento del cliente (DNI / CE / RUC) o escanear QR</Label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Escanee QR, ingrese SKU o DNI del cliente..."
+                      placeholder="Escanee QR, ingrese SKU o documento del cliente..."
                       value={searchSKU}
                       autoFocus
                       onChange={(e) => {
@@ -413,7 +413,7 @@ export default function Recepcion() {
                                 <div>
                                   <p className="font-semibold text-sm">{g.cliente?.nombre || "Cliente"}</p>
                                   <p className="text-xs text-muted-foreground">
-                                    {g.cliente?.dni && `DNI ${g.cliente.dni}`}
+                                    {g.cliente?.dni && `Doc. ${g.cliente.dni}`}
                                     {g.cliente?.telefono && ` · Tel ${g.cliente.telefono}`}
                                   </p>
                                 </div>
@@ -527,7 +527,7 @@ export default function Recepcion() {
                 )}
 
                 {resultados && resultados.activos.length === 0 && resultados.inactivos.length === 0 && searchSKU.length >= 2 && (
-                  <p className="text-sm text-muted-foreground mt-2">No se encontraron disfraces ni alquileres para ese SKU o DNI.</p>
+                  <p className="text-sm text-muted-foreground mt-2">No se encontraron disfraces ni alquileres para ese SKU o documento.</p>
                 )}
               </div>
             ) : (

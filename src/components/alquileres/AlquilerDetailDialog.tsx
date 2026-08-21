@@ -255,9 +255,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   ? trasladoEntregado
                     ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
                     : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
-                  : recibiFirmado
+                  : modo === "completo"
                     ? "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."
-                    : `El contrato figura como "${alquiler.estado}": ya no corresponde registrar la firma RECIBÍ.`}
+                    : `El contrato figura como "${alquiler.estado}": la firma RECIBÍ no está registrada y ya no corresponde registrarla.`}
+
 
             </p>
           </div>

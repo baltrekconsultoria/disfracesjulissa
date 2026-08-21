@@ -48,6 +48,8 @@ export default function Alquileres() {
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
   const [entregarAlquiler, setEntregarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
+  const qc = useQueryClient();
+
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
   const hasDraft = !!resumen?.disfraz_id || !!resumen?.cliente_id || !!savedAt;

@@ -13,6 +13,8 @@ import { generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
+
 
 interface Props {
   alquiler: Alquiler | null;

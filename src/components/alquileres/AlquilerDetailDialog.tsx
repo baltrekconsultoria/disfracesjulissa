@@ -20,6 +20,8 @@ import { generarContratoPDFByNumero } from "./ContractPDF";
 import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta } from "@/lib/cliente";
+import { muestraPendienteRecibi } from "@/lib/recibi";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 

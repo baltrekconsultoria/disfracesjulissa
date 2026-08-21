@@ -282,20 +282,27 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
           </div>
 
-          <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+          {hermanosLoading ? (
+            <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
+              Verificando los disfraces entregables de este contrato…
+            </div>
+          ) : (
+            <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+          )}
 
           {sinElegibles && (
             <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive text-xs flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>
-                Este contrato no tiene disfraces pendientes de entrega: ya fueron entregados o el
+                Este contrato ya no tiene disfraces pendientes de entrega: ya fueron entregados o el
                 contrato está en un estado que no admite la firma RECIBÍ. No se puede registrar la entrega.
+                Si el cliente volverá a llevarse el disfraz, genera un contrato nuevo.
               </span>
             </div>
           )}
 
-
-
+          {formListo && (
+          <>
 
           {trasladoBloquea && (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-warning text-xs flex items-start gap-2">
@@ -307,6 +314,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           {/* ¿Quién recoge? */}
           <section className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">¿Quién recoge?</Label>
+
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant={recogeMode === "titular" ? "default" : "outline"} onClick={() => setRecogeMode("titular")}>
                 Mismo titular

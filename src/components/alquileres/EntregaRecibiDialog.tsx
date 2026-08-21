@@ -70,6 +70,27 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     return traslado?.estado !== "recepcionado";
   }, [alquiler, traslado]);
 
+  // Elegibilidad efectiva del contrato (misma regla que useFirmarRecibi)
+  const { data: hermanos, isLoading: hermanosLoading } = useQuery({
+    queryKey: ["alquiler-hermanos", alquiler?.numero_contrato],
+    enabled: open && !!alquiler?.numero_contrato,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados!traslados_alquiler_id_fkey(estado)")
+        .eq("numero_contrato", alquiler!.numero_contrato);
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
+  const elegibles = useMemo(
+    () => contarElegiblesRecibi((hermanos ?? []) as any[], trasladoBloquea),
+    [hermanos, trasladoBloquea]
+  );
+  const sinElegibles = !hermanosLoading && !!hermanos && elegibles === 0;
+
+
   const reset = () => {
     padRef.current?.clear();
     setRecogeMode("titular");

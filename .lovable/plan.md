@@ -1,64 +1,64 @@
-# Inspección: IDs de Kommo (pipeline / etapas)
+# IDs de Kommo verificados contra la API oficial (solo lectura)
 
-Modo: SOLO INSPECCIÓN, sin cambios en código ni BD. No se muestran tokens ni secretos.
+Consulta realizada: `GET /api/v4/leads/pipelines` usando las credenciales ya configuradas
+(no se muestran token ni subdominio). No se modificó nada en Kommo, BD ni archivos.
 
-## Conclusión principal
+## Pipeline
 
-**Las cuatro variables solicitadas NO están definidas actualmente** en el entorno del
-proyecto (ni como secrets de Edge Functions, ni en `.env`, ni en `supabase/config.toml`,
-ni en la tabla `app_internal_config`). En runtime se resuelven a `null` (función `envNumber`
-devuelve `null` cuando `Deno.env.get(name)` es `undefined`).
+Existe **un único pipeline** en la cuenta, por lo que no hay ambigüedad:
 
-Por tanto **no puedo verificar un valor exacto para ninguna de las cuatro**. Lo que sí verifico
-es dónde se *leen* y que faltan por configurar.
+- Nombre: **Embudo de ventas**
+- `pipeline_id`: **12309759** (es el pipeline principal, `is_main = true`)
 
-## Valores solicitados
+## Etapas solicitadas
 
-| Variable | Valor verificado | Dónde se referencia (lectura) |
+| # | Nombre exacto en Kommo | `status_id` |
 |---|---|---|
-| `KOMMO_PIPELINE_ID` | **No definido** (no está en secrets/config/BD) | `supabase/functions/kommo-inbound/index.ts:33`, `supabase/functions/_shared/envio-cola.ts:115`, `supabase/functions/_shared/contrato-lead.ts:102` |
-| `KOMMO_STAGE_DATOS_CLIENTE_ID` | **No definido** | `supabase/functions/kommo-inbound/index.ts:34` |
-| `KOMMO_STAGE_ACEPTADO_ID` | **No definido** | `supabase/functions/_shared/envio-cola.ts:113` |
-| `KOMMO_STAGE_ENTREGADO_ID` | **No definido** | `supabase/functions/_shared/envio-cola.ts:114` |
+| 8 | `8. Envio de datos de cliente` | **110350100** |
+| 9 | `9. Contrato Aceptado/reserva` | **96344683** |
+| 10 | `10. Disfraz Entregado/RECIBÍ` | **95238179** |
 
-## Evidencia
+## Valores para las variables del aplicativo
 
-1. **Secrets del proyecto** (consultados vía gestor de secrets). Lista completa de los existentes,
-   filtrando solo los nombres de Kommo (no valores):
-   - `KOMMO_ACCESS_TOKEN`
-   - `KOMMO_SUBDOMAIN`
-   - `KOMMO_TEST_FIELD_ID`
-   - `KOMMO_TEST_LEAD_ID`
-   
-   Ninguno de los cuatro IDs del pipeline/etapas aparece. (Otros: `GOOGLE_DRIVE_API_KEY`,
-   `LOVABLE_API_KEY`.)
+```
+KOMMO_PIPELINE_ID=12309759
+KOMMO_STAGE_DATOS_CLIENTE_ID=110350100
+KOMMO_STAGE_ACEPTADO_ID=96344683
+KOMMO_STAGE_ENTREGADO_ID=95238179
+```
 
-2. **`.env` del proyecto**: sin coincidencias para las cuatro variables.
-3. **`supabase/config.toml`**: sin coincidencias.
-4. **`app_internal_config`** (BD, tabla de configuración interna): solo contiene la fila
-   `kommo_cron_token`. No hay fila para pipeline ni etapas.
-5. **Logs de `kommo-send-contrato`**: no se encontraron entradas (función sin invocaciones
-   recientes o logs rotados), por lo que no hay evidencia de runtime adicional.
+Estas cuatro variables **siguen sin estar configuradas** como secrets del proyecto
+(verificado en la inspección previa). Mientras falten, el webhook inbound responde
+`config_missing` y el envío de contrato registra "Etapa omitida" sin mover el lead.
+Deben añadirse en Project Settings → Secrets.
 
-## Consecuencia funcional (solo lectura, no se cambia nada)
+## Contexto completo del embudo (para descartar nombres parecidos)
 
-- En `envio-cola.ts:112-118`, cuando el ID de etapa correspondiente es `null`, el flujo
-  registra el aviso `"Etapa omitida: configure KOMMO_STAGE_ACEPTADO_ID /
-  KOMMO_STAGE_ENTREGADO_ID para mover el lead automáticamente."` y **no mueve el lead** a la
-  etapa de Kommo (la subida del PDF y el adjunto igualmente proceden si hay token).
-- En `kommo-inbound/index.ts:35`, si `pipelineId` o `stageDatosCliente` son `null`, el webhook
-  responde `{ accepted: false, config_missing: true }` y **no encola** eventos inbound.
+No hay etapas con nombres similares que puedan confundirse: la numeración 1..13 es única.
 
-## Origen de los IDs en el flujo (para cuando se configuren)
+```text
+sort  status_id   nombre
+  10   95129479   Leads Entrantes            (tipo entrante)
+  20   95129483   1. Contacto inicial (ChatBot)
+  30   95236767   2. Sin respuesta (Enviar Recordatorio)
+  40   95238171   3. Alquiler Perdido
+  50   95129487   4. Interesado / Viendo Catálogo
+  60   95129491   5. Selección de Talla y Fecha
+  70   95129495   6. Envío de dirección para recojo
+  80   95238175   7. Cotizando
+  90  110350100   8. Envio de datos de cliente        <-- DATOS_CLIENTE
+ 100   96344683   9. Contrato Aceptado/reserva        <-- ACEPTADO
+ 110   95238179   10. Disfraz Entregado/RECIBÍ        <-- ENTREGADO
+ 120   95238183   11. Devolución
+ 130   95236771   12. Cliente Fidelizado
+ 140   95238187   13. Logrado con Éxito
+       142        Logrado con éxito (sistema)
+       143        Venta Perdido (sistema)
+```
 
-Los IDs de pipeline y etapas provienen de la configuración de la cuenta Kommo (pipeline y
-estatus). No están materializados en el repositorio; deben obtenerse del panel de Kommo y
-cargarse como secrets del proyecto (Project Settings → Secrets) para que las Edge Functions
-los lean vía `Deno.env.get`.
+## Corroboración cruzada
 
-## Nota
-
-Esta inspección no confirma ni niega que en algún momento los IDs hayan estado definidos y
-luego retirados: solo reporta el estado **actual** (que es nulo para las cuatro variables).
-Si se desea, puedo (en un plan aparte, con su aprobación) preparar los pasos para definir
-estos cuatro secrets una vez se aporten los IDs desde Kommo.
+Los mismos identificadores aparecen como ejemplo real en el parser de webhooks del
+repositorio (`supabase/functions/_shared/kommo-webhook.ts`, líneas 6-8):
+`status_id=96344683`, `old_status_id=110350100`, `pipeline_id=12309759`. Coinciden
+exactamente con lo devuelto por la API, lo que confirma que es el embudo en uso.

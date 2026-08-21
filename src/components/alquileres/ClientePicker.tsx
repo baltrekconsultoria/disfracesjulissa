@@ -15,7 +15,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { motivosFichaIncompleta } from "@/lib/cliente";
+import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;
@@ -77,7 +77,7 @@ export default function ClientePicker({ onSelect }: Props) {
       return;
     }
     if (dniBloquea) {
-      toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
+      toast.error("Ya existe un cliente con ese documento. Usa el existente o marca 'Continuar de todos modos'.");
       return;
     }
     if (aceptaDatos === null) {
@@ -111,7 +111,7 @@ export default function ClientePicker({ onSelect }: Props) {
         <h3 className="text-sm font-medium">Nuevo cliente</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Label>Nombre completo *</Label>
+            <Label>Nombre completo / Razón social *</Label>
             <Input
               value={nuevo.nombre}
               onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value.toUpperCase() })}
@@ -131,7 +131,7 @@ export default function ClientePicker({ onSelect }: Props) {
                     >
                       <span className="truncate">
                         <span className="font-medium">{c.nombre}</span>
-                        <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin tel."}</span>
+                        <span className="text-muted-foreground"> · {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin tel."}</span>
                       </span>
                       <Check className="h-3.5 w-3.5 shrink-0" />
                     </button>
@@ -218,7 +218,7 @@ export default function ClientePicker({ onSelect }: Props) {
                   >
                     <span className="truncate">
                       <span className="font-medium">{c.nombre}</span>
-                      <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"}</span>
+                      <span className="text-muted-foreground"> · {c.dni ?? "Sin documento"}</span>
                     </span>
                     <Check className="h-3.5 w-3.5 shrink-0" />
                   </button>
@@ -333,7 +333,7 @@ export default function ClientePicker({ onSelect }: Props) {
             <div className="min-w-0 flex-1">
               <p className="font-medium truncate">{c.nombre}</p>
               <p className="text-xs text-muted-foreground">
-                {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin teléfono"}
+                {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin teléfono"}
               </p>
               {c.direccion && <p className="text-xs text-muted-foreground truncate">{c.direccion}</p>}
               {faltantes.length > 0 && (

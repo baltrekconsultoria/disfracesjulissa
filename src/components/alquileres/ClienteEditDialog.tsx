@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUpdateCliente, type Cliente } from "@/hooks/useClientes";
-import { docValido, motivosFichaIncompleta, telefonoValido } from "@/lib/cliente";
+import { docValido, motivosFichaIncompleta, telefonoValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
 import { toast } from "sonner";
 
 interface Props {
@@ -34,13 +34,13 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
   const handleSave = async () => {
     if (!cliente) return;
     if (!form.nombre.trim()) { toast.error("El nombre es obligatorio"); return; }
-    if (!docValido(form.dni)) { toast.error("Ingrese un DNI válido (8 dígitos) o CE/pasaporte"); return; }
+    if (!docValido(form.dni)) { toast.error("Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12"); return; }
     if (!telefonoValido(form.telefono)) { toast.error("Ingrese un teléfono válido"); return; }
     try {
       const saved = await update.mutateAsync({
         id: cliente.id,
         nombre: form.nombre.toUpperCase().trim(),
-        dni: form.dni.trim().toUpperCase(),
+        dni: normalizarDoc(form.dni),
         telefono: form.telefono.replace(/\s+/g, "").trim(),
         direccion: form.direccion.toUpperCase().trim() || null,
       } as any);
@@ -64,7 +64,7 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
 
         <div className="space-y-3">
           <div>
-            <Label>Nombre completo *</Label>
+            <Label>Nombre completo / Razón social *</Label>
             <Input
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value.toUpperCase() })}
@@ -72,8 +72,8 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>DNI / CE *</Label>
-              <Input value={form.dni} onChange={(e) => setForm({ ...form, dni: e.target.value.toUpperCase() })} />
+              <Label>{DOC_CLIENTE_LABEL} *</Label>
+              <Input value={form.dni} maxLength={12} placeholder="DNI 8 · RUC 11 · CE 8-12" onChange={(e) => setForm({ ...form, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
             </div>
             <div>
               <Label>Teléfono *</Label>

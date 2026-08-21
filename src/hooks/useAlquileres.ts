@@ -788,19 +788,11 @@ export function useFirmarRecibi() {
         .eq("numero_contrato", numeroContrato);
       if (hermErr) throw hermErr;
 
-      const trasladoPendiente = (r: any) => {
-        if (!r.requiere_traslado) return false;
-        const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
-        return !t || t.estado !== "recepcionado";
-      };
-
       const yaFirmadas = (hermanos ?? []).filter((r: any) => r.firma_recibi).length;
-      const elegibles = (hermanos ?? []).filter((r: any) => {
-        if (r.firma_recibi) return false;
-        if (!["activo", "reservado"].includes(r.estado)) return false;
-        if (!p.forzar_traslado_pendiente && trasladoPendiente(r)) return false;
-        return true;
-      });
+      const elegibles = (hermanos ?? []).filter((r: any) =>
+        esElegibleRecibi(r, p.forzar_traslado_pendiente === true)
+      );
+
       const bloqueados = (hermanos ?? []).length - elegibles.length - yaFirmadas;
       const forzados = elegibles.filter(trasladoPendiente);
       const ids = elegibles.map((r: any) => r.id);

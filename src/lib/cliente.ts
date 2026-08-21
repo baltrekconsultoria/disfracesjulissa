@@ -37,7 +37,7 @@ export function motivosFichaIncompleta(c?: ClienteLike | null): string[] {
   if (!c) return ["Sin cliente seleccionado"];
   const out: string[] = [];
   if (!(c.nombre ?? "").trim()) out.push("nombre");
-  if (!docValido(c.dni)) out.push("DNI válido");
+  if (!docValido(c.dni)) out.push("documento válido (DNI / CE / RUC)");
   if (!telefonoValido(c.telefono)) out.push("teléfono");
   return out;
 }

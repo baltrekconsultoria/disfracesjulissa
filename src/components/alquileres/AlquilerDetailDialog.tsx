@@ -296,6 +296,12 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               </Button>
             </>
           )}
+          {modo === "cerrado_sin_recibi" && contratoGenerado && (
+            <Button variant="outline" onClick={handleReimprimir}>
+              <Printer className="h-4 w-4 mr-2" /> Reimprimir contrato
+            </Button>
+          )}
+
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>

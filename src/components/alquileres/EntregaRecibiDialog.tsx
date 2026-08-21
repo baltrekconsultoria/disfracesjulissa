@@ -282,7 +282,19 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
           </div>
 
-          <ContractSiblings numeroContrato={alquiler.numero_contrato} />
+          <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+
+          {sinElegibles && (
+            <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive text-xs flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>
+                Este contrato no tiene disfraces pendientes de entrega: ya fueron entregados o el
+                contrato está en un estado que no admite la firma RECIBÍ. No se puede registrar la entrega.
+              </span>
+            </div>
+          )}
+
+
 
 
           {trasladoBloquea && (

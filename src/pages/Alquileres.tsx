@@ -37,6 +37,7 @@ const ESTADO_COLORS: Record<string, string> = {
   observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
   vencido: "bg-destructive/10 text-destructive border-destructive/20",
   perdido: "bg-destructive/10 text-destructive border-destructive/20",
+  anulado: "bg-muted text-muted-foreground border-border",
 };
 
 export default function Alquileres() {

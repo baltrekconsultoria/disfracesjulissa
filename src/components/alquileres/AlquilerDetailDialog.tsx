@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle, Ban } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
@@ -21,6 +21,8 @@ import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta } from "@/lib/cliente";
 import { muestraPendienteRecibi } from "@/lib/recibi";
+import { muestraAccionCancelar } from "@/lib/cancelacion";
+import CancelarAlquilerDialog from "./CancelarAlquilerDialog";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -43,6 +45,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const [confirmTraslado, setConfirmTraslado] = useState(false);
   const [confirmRegenerarPDF, setConfirmRegenerarPDF] = useState(false);
   const [editCliente, setEditCliente] = useState(false);
+  const [cancelarOpen, setCancelarOpen] = useState(false);
   const qc = useQueryClient();
   const faltantesCliente = motivosFichaIncompleta(alquiler?.clientes ?? null);
 
@@ -54,6 +57,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const trasladoEntregado = !requiereTraslado || traslado?.estado === "recepcionado";
   const contratoGenerado = !!alquiler?.contrato_generado_at;
   const recibiFirmado = !!alquiler?.firma_recibi;
+  const puedeCancelar = !!alquiler && muestraAccionCancelar(alquiler as any);
 
   // Modos SOLO DE UI (no son estados de negocio).
   // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado).
@@ -91,7 +95,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
     observado: "bg-[hsl(30,80%,50%)]/10 text-[hsl(30,80%,50%)] border-[hsl(30,80%,50%)]/20",
     vencido: "bg-destructive/10 text-destructive border-destructive/20",
     perdido: "bg-destructive/10 text-destructive border-destructive/20",
+    anulado: "bg-muted text-muted-foreground border-border",
   };
+
+  const estadoLabel = (e?: string | null) => (e === "anulado" ? "Cancelado" : e ?? "—");
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -117,7 +124,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <FileSignature className="h-3 w-3 mr-1" /> Pendiente firma RECIBÍ
                 </Badge>
               ) : (
-                <Badge variant="outline" className={estadoColor[alquiler.estado]}>{alquiler.estado}</Badge>
+                <Badge variant="outline" className={estadoColor[alquiler.estado]}>{estadoLabel(alquiler.estado)}</Badge>
               )}
               {requiereTraslado && (
                 <Badge variant="outline" className="border-warning text-warning">
@@ -207,7 +214,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                     </>
                   ) : modo === "cerrado_sin_recibi" ? (
                     <p className="text-muted-foreground italic">
-                      Firma RECIBÍ no registrada. Por el estado actual del contrato ({alquiler.estado}) ya no corresponde registrarla.
+                      Firma RECIBÍ no registrada. Por el estado actual del contrato ({estadoLabel(alquiler.estado)}) ya no corresponde registrarla.
                     </p>
                   ) : (
                     <p className="text-muted-foreground italic">Pendiente al recoger el disfraz</p>
@@ -227,6 +234,16 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   {traslado?.fecha_limite && (
                     <p><b>Fecha límite:</b> {fmtDate(traslado.fecha_limite)}</p>
                   )}
+                </div>
+              </section>
+            )}
+
+            {alquiler.estado === "anulado" && (
+              <section>
+                <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Cancelación</h3>
+                <div className="rounded-md border p-3 space-y-1">
+                  <p><b>Motivo:</b> {(alquiler as any).motivo_anulacion ?? "—"}</p>
+                  <p><b>Fecha:</b> {fmtDateTime((alquiler as any).anulado_at)}</p>
                 </div>
               </section>
             )}
@@ -257,7 +274,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                     : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
                   : modo === "completo"
                     ? "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."
-                    : `El contrato figura como "${alquiler.estado}": la firma RECIBÍ no está registrada y ya no corresponde registrarla.`}
+                    : `El contrato figura como "${estadoLabel(alquiler.estado)}": la firma RECIBÍ no está registrada y ya no corresponde registrarla.`}
 
 
             </p>
@@ -302,6 +319,12 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             </Button>
           )}
 
+          {puedeCancelar && (
+            <Button variant="destructive" onClick={() => setCancelarOpen(true)}>
+              <Ban className="h-4 w-4 mr-2" /> Cancelar alquiler
+            </Button>
+          )}
+
           <Button variant="ghost" onClick={onClose}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>
@@ -330,6 +353,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CancelarAlquilerDialog
+        alquiler={(alquiler as any) ?? null}
+        open={cancelarOpen}
+        onClose={() => setCancelarOpen(false)}
+        onCancelado={onClose}
+      />
 
       <ClienteEditDialog
         cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}

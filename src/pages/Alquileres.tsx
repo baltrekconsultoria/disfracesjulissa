@@ -20,6 +20,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquilerDraft";
 import { useAuth } from "@/hooks/useAuth";
+import { muestraPendienteRecibi } from "@/lib/recibi";
+
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -270,13 +272,14 @@ export default function Alquileres() {
                             <Badge variant="outline" className="bg-info/10 text-info border-info/20">
                               <FileSignature className="h-3 w-3 mr-1" /> Pendiente ACEPTADO
                             </Badge>
-                          ) : !(a as any).firma_recibi ? (
+                          ) : muestraPendienteRecibi(a as any) ? (
                             <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
                               <FileSignature className="h-3 w-3 mr-1" /> Pendiente RECIBÍ
                             </Badge>
                           ) : (
                             <Badge variant="outline" className={ESTADO_COLORS[a.estado]}>{ALQUILER_ESTADOS.find(e => e.value === a.estado)?.label ?? a.estado}</Badge>
                           )}
+
                           {a.requiere_traslado && (
                             <Badge variant="outline" className="border-warning text-warning text-[10px]">
                               <Truck className="h-3 w-3 mr-1" /> Traslado

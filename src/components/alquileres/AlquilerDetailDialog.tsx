@@ -20,6 +20,8 @@ import { generarContratoPDFByNumero } from "./ContractPDF";
 import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta } from "@/lib/cliente";
+import { muestraPendienteRecibi } from "@/lib/recibi";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 
@@ -53,12 +55,15 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const contratoGenerado = !!alquiler?.contrato_generado_at;
   const recibiFirmado = !!alquiler?.firma_recibi;
 
-  // 3 estados del flujo ACEPTADO → RECIBÍ
+  // 3 estados del flujo ACEPTADO → RECIBÍ.
+  // "pendiente_recibi" sólo aplica si el alquiler sigue siendo elegible (activo/reservado);
+  // en devuelto/observado/perdido/vencido/anulado se muestra el estado real del alquiler.
   const modo: "pendiente_aceptado" | "pendiente_recibi" | "completo" = !contratoGenerado
     ? "pendiente_aceptado"
-    : !recibiFirmado
+    : muestraPendienteRecibi(alquiler as any)
       ? "pendiente_recibi"
       : "completo";
+
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),
@@ -240,7 +245,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   ? trasladoEntregado
                     ? "Contrato generado y firmado ACEPTADO. Cuando el cliente venga a recoger, captura la firma RECIBÍ."
                     : `El traslado interno aún figura como "${traslado?.estado ?? "pendiente"}". Puedes entregar igual si el disfraz ya está físicamente en el almacén: se pedirá confirmación.`
-                  : "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."}
+                  : recibiFirmado
+                    ? "Contrato completo: ambas firmas (ACEPTADO y RECIBÍ) registradas."
+                    : `El contrato figura como "${alquiler.estado}": ya no corresponde registrar la firma RECIBÍ.`}
+
             </p>
           </div>
         )}

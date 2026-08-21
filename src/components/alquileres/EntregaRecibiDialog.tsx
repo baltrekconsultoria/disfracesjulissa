@@ -13,6 +13,8 @@ import { generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
+
 
 interface Props {
   alquiler: Alquiler | null;
@@ -69,6 +71,27 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     if (!alquiler?.requiere_traslado) return false;
     return traslado?.estado !== "recepcionado";
   }, [alquiler, traslado]);
+
+  // Elegibilidad efectiva del contrato (misma regla que useFirmarRecibi)
+  const { data: hermanos, isLoading: hermanosLoading } = useQuery({
+    queryKey: ["alquiler-hermanos", alquiler?.numero_contrato],
+    enabled: open && !!alquiler?.numero_contrato,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados!traslados_alquiler_id_fkey(estado)")
+        .eq("numero_contrato", alquiler!.numero_contrato);
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
+  const elegibles = useMemo(
+    () => contarElegiblesRecibi((hermanos ?? []) as any[], trasladoBloquea),
+    [hermanos, trasladoBloquea]
+  );
+  const sinElegibles = !hermanosLoading && !!hermanos && elegibles === 0;
+
 
   const reset = () => {
     padRef.current?.clear();
@@ -142,10 +165,17 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     // Nota: si el alquiler abierto está bloqueado por traslado pero hay hermanos firmables,
     // la mutación grupal igual firmará los entregables y avisará por los bloqueados.
 
+    // Defensa contra estado obsoleto: si ya no queda nada elegible, no se firma.
+    if (sinElegibles) {
+      toast.error("Este contrato ya no tiene disfraces pendientes de entrega");
+      return;
+    }
+
     if (padRef.current?.isEmpty()) {
       toast.error("Falta la firma RECIBÍ");
       return;
     }
+
     if (recogeMode === "otro") {
       if (!recogeNombre.trim()) { toast.error("Falta el nombre de quien recoge"); return; }
       if (!recogeDocNumero.trim()) { toast.error("Falta el N° de documento"); return; }
@@ -252,7 +282,19 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
           </div>
 
-          <ContractSiblings numeroContrato={alquiler.numero_contrato} />
+          <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+
+          {sinElegibles && (
+            <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive text-xs flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>
+                Este contrato no tiene disfraces pendientes de entrega: ya fueron entregados o el
+                contrato está en un estado que no admite la firma RECIBÍ. No se puede registrar la entrega.
+              </span>
+            </div>
+          )}
+
+
 
 
           {trasladoBloquea && (
@@ -431,64 +473,58 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">Firma RECIBÍ</Label>
-              <Button type="button" variant="ghost" size="sm" onClick={() => padRef.current?.clear()}>
+              <Button type="button" variant="ghost" size="sm" disabled={sinElegibles} onClick={() => padRef.current?.clear()}>
                 <Eraser className="h-3.5 w-3.5 mr-1" /> Limpiar
               </Button>
             </div>
-            <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
+            {sinElegibles ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
+                Firma deshabilitada: no hay disfraces entregables en este contrato.
+              </div>
+            ) : (
+              <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
+            )}
           </section>
         </div>
 
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
+          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty || sinElegibles}>
             <FileSignature className="h-4 w-4 mr-2" />
             {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
           </Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );
 }
 
-function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
-  const { data } = useQuery({
-    queryKey: ["alquiler-hermanos", numeroContrato],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("alquileres")
-        .select("id, firma_recibi, estado, requiere_traslado, disfraces(sku, nombre, talla), traslados!traslados_alquiler_id_fkey(estado)")
-        .eq("numero_contrato", numeroContrato);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+function ContractSiblings({ rows, forzarTraslado }: { rows: any[]; forzarTraslado: boolean }) {
+  if (!rows || rows.length === 0) return null;
 
-  if (!data || data.length === 0) return null;
-
-  const pendientes = data.filter((r: any) => !r.firma_recibi && ["activo", "reservado"].includes(r.estado));
-  const firmables = pendientes.filter((r: any) => {
-    if (!r.requiere_traslado) return true;
-    const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
-    return t?.estado === "recepcionado";
-  });
-  const bloqueados = pendientes.length - firmables.length;
+  const firmables = rows.filter((r: any) => esElegibleRecibi(r, forzarTraslado));
+  const pendientesPorTraslado = rows.filter(
+    (r: any) => esElegibleRecibi(r, true) && !esElegibleRecibi(r, false)
+  ).length;
+  const bloqueados = forzarTraslado ? 0 : pendientesPorTraslado;
 
   return (
     <div className="rounded-md border p-3 space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          Disfraces del contrato ({data.length})
+          Disfraces del contrato ({rows.length})
         </p>
-        <p className="text-xs text-primary font-medium">
+        <p className={`text-xs font-medium ${firmables.length === 0 ? "text-destructive" : "text-primary"}`}>
           Una firma cubre los {firmables.length} disfraz{firmables.length === 1 ? "" : "es"} entregables
         </p>
       </div>
       <ul className="space-y-1 text-xs">
-        {data.map((r: any) => {
+        {rows.map((r: any) => {
           const t = Array.isArray(r.traslados) ? r.traslados[0] : r.traslados;
           const trasladoPend = r.requiere_traslado && t?.estado !== "recepcionado";
           const yaFirmado = !!r.firma_recibi;
+          const elegible = esElegibleRecibi(r, forzarTraslado);
           return (
             <li key={r.id} className="flex items-center justify-between gap-2 border-b last:border-0 pb-1 last:pb-0">
               <span className="truncate">
@@ -497,10 +533,12 @@ function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
               </span>
               {yaFirmado ? (
                 <span className="text-success text-[10px] uppercase">Entregado</span>
+              ) : elegible ? (
+                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
               ) : trasladoPend ? (
                 <span className="text-warning text-[10px] uppercase">En traslado</span>
               ) : (
-                <span className="text-primary text-[10px] uppercase">Se firma ahora</span>
+                <span className="text-muted-foreground text-[10px] uppercase">{r.estado}</span>
               )}
             </li>
           );
@@ -513,4 +551,5 @@ function ContractSiblings({ numeroContrato }: { numeroContrato: string }) {
       )}
     </div>
   );
+
 }

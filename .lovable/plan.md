@@ -1,35 +1,40 @@
-# Plan: cerrar la inconsistencia de firma RECIBÍ
+# Plan: cerrar la inconsistencia de firma RECIBÍ (contrato 000323)
 
-## Diagnóstico confirmado
+## Qué muestran los datos reales
 
-- El contrato **000323** tiene un solo disfraz (**DJ-000096 — BOB ESPONJA**), está en estado **devuelto**, no tiene firma RECIBÍ registrada y no requiere traslado.
-- Por la regla vigente, sólo contratos/disfraces en estado `activo` o `reservado`, sin firma previa, son elegibles. Por tanto, este contrato tiene **0 entregables** y no corresponde firmarlo.
-- La validación final sí protege los datos: por eso al confirmar aparece “No hay disfraces elegibles…”. La inconsistencia está en la interfaz: una apertura ya iniciada u obsoleta todavía puede dejar visible el formulario completo antes de que la consulta agrupada confirme que hay cero elegibles.
-- El código actual ya contiene el modo visual `cerrado_sin_recibi`; el ajuste será acotado al acceso y presentación del diálogo RECIBÍ.
+Historial verificado del contrato **000323** (disfraz DJ-000096 — BOB ESPONJA):
+
+- 09/07/2026: se crea el contrato y el alquiler queda **activo** (firma ACEPTADO registrada).
+- 10/08/2026: se registra la **devolución**; el alquiler pasa a **devuelto**.
+- 20/08/2026: se vuelve a generar el PDF del contrato (se actualiza la fecha de contrato generado), pero el estado sigue siendo **devuelto**.
+- Hoy: el disfraz aparece **Disponible** en Inventario.
+
+Conclusión: Inventario está correcto. El disfraz volvió y está libre para alquilarse. Lo que está mal es que la pantalla de Alquileres siga ofreciendo "Pendiente RECIBÍ" y permita abrir el formulario de firma para un contrato ya cerrado; por eso al confirmar aparece el error "No hay disfraces elegibles".
+
+La regla de negocio correcta: la firma RECIBÍ sólo aplica a contratos **activos o reservados** sin firma previa. Un contrato devuelto ya no puede recibir esa firma; si el cliente se lleva otra vez el disfraz, corresponde un **contrato nuevo**.
 
 ## Cambios propuestos
 
-1. **Validar antes de abrir**
-   - Al pulsar “Entregar y firmar RECIBÍ”, consultar los registros actuales del número de contrato.
-   - Abrir el diálogo únicamente si existe al menos un disfraz elegible con la misma regla centralizada usada al guardar.
-   - Si el contrato ya está cerrado, firmado o no tiene entregables, mantener el detalle abierto, actualizar sus datos y mostrar un aviso claro sin presentar el formulario de firma.
+1. **No ofrecer RECIBÍ en contratos cerrados**
+   - El badge "Pendiente RECIBÍ" y el botón "Entregar y firmar RECIBÍ" desaparecen cuando el contrato no está activo ni reservado; en su lugar se muestra el estado real (Devuelto).
+   - Regenerar el PDF de un contrato cerrado deja de reactivar el pendiente de firma.
 
-2. **Cerrar la segunda barrera dentro del diálogo**
-   - Mientras se valida el contrato, mostrar sólo un estado de carga; no presentar garantía ni lienzo de firma.
-   - Si el resultado es cero elegibles, sustituir todo el formulario por un estado informativo con una única acción para cerrar.
-   - Mantener deshabilitada la confirmación y conservar la validación de la mutación como defensa final ante cambios concurrentes.
+2. **Validar antes de abrir el formulario**
+   - Al pulsar "Entregar y firmar RECIBÍ" se consulta el estado vigente de todos los disfraces del contrato.
+   - Si no hay ninguno entregable, no se abre el formulario: se avisa con un mensaje claro y se refresca el listado para que el pendiente desaparezca al instante.
 
-3. **Evitar datos obsoletos**
-   - Al abrir o confirmar, usar la consulta actual del contrato completo y no depender únicamente de la fila seleccionada en la tabla.
-   - Tras detectar un estado cerrado, invalidar/refrescar las consultas del listado y detalle para que desaparezca inmediatamente “Pendiente RECIBÍ”.
+3. **Segunda barrera dentro del diálogo**
+   - Mientras se verifica, se muestra sólo un estado de carga (sin garantía ni lienzo de firma).
+   - Si el resultado es cero entregables, el formulario se reemplaza por un aviso informativo con una única acción para cerrar.
+   - Se mantiene la validación al guardar como defensa final ante cambios simultáneos de otro usuario.
 
-4. **Pruebas de regresión**
-   - Caso 000323 equivalente: `devuelto` + sin firma → no abre formulario.
-   - `activo`/`reservado` + sin firma → abre y permite firmar.
-   - Contrato múltiple con mezcla de estados → una firma cubre sólo los elegibles.
-   - Contrato ya firmado o que cambia de estado mientras el diálogo está abierto → bloquea sin enviar actualización.
-   - Ejecutar tests relacionados, typecheck y validar el build y el flujo visual en `/alquileres`.
+4. **Saneamiento del caso puntual**
+   - Revisar si existen otros contratos cerrados que quedaron marcados como pendientes de RECIBÍ tras regenerar su PDF, y confirmar que dejan de mostrarse como pendientes con el nuevo criterio.
+
+5. **Pruebas y publicación**
+   - Casos: devuelto sin firma (000323) no abre formulario; activo/reservado sí; contrato con varios disfraces firma sólo los entregables; contrato que cambia de estado con el diálogo abierto se bloquea sin guardar.
+   - Ejecutar pruebas, typecheck y build, verificar en la pantalla de Alquileres y publicar para que el cambio llegue al entorno que estás usando.
 
 ## Alcance
 
-Sólo se ajustará el flujo de apertura y las defensas visuales de **RECIBÍ**. No se modificarán estados de negocio, devoluciones, cancelaciones, traslados, pagos, clientes ni Kommo.
+Sólo el flujo de firma RECIBÍ en Alquileres. No se tocan devoluciones, estados de inventario, cancelaciones, traslados, pagos, clientes ni Kommo.

@@ -24,7 +24,7 @@ import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
-import { motivosFichaIncompleta } from "@/lib/cliente";
+import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
 
 import { toast } from "sonner";
 import {

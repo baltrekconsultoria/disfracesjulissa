@@ -91,7 +91,7 @@ export const ALQUILER_ESTADOS: { value: AlquilerEstado; label: string }[] = [
   { value: "observado", label: "Observado" },
   { value: "perdido", label: "Perdido" },
   { value: "vencido", label: "Vencido" },
-  { value: "anulado", label: "Anulado" },
+  { value: "anulado", label: "Cancelado" },
 ];
 
 export interface AlquilerFetchParams {
@@ -858,5 +858,47 @@ export function useFirmarRecibi() {
       }
     },
     onError: (e: Error) => toast.error("Error: " + e.message),
+  });
+}
+
+// ============ Cancelación de contrato (estado interno `anulado`, UI "Cancelado") ============
+export interface CancelarContratoPayload {
+  numero_contrato: string;
+  motivo: string;
+  /** Sólo para invalidar el detalle abierto. */
+  alquilerId?: string | null;
+}
+
+/**
+ * Cancela TODO el contrato de forma atómica vía RPC `cancelar_alquiler_contrato`.
+ * La revalidación real (estados, RECIBÍ, traslados y permisos) ocurre dentro de la transacción.
+ */
+export function useCancelarContrato() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: CancelarContratoPayload) => {
+      const { data, error } = await (supabase as any).rpc("cancelar_alquiler_contrato", {
+        _numero_contrato: p.numero_contrato,
+        _motivo: p.motivo,
+      });
+      if (error) throw error;
+      return data as { numero_contrato: string; canceladas: number; traslados_cancelados: number };
+    },
+    onSuccess: (res, vars) => {
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      if (vars.alquilerId) qc.invalidateQueries({ queryKey: ["alquiler", vars.alquilerId] });
+      qc.invalidateQueries({ queryKey: ["alquiler"] });
+      qc.invalidateQueries({ queryKey: ["disfraces"] });
+      qc.invalidateQueries({ queryKey: ["traslados"] });
+      qc.invalidateQueries({ queryKey: ["traslados-pendientes-count"] });
+      const n = res?.canceladas ?? 1;
+      toast.success(
+        `Contrato N° ${vars.numero_contrato} cancelado (${n} disfraz${n === 1 ? "" : "es"} liberado${n === 1 ? "" : "s"})`
+      );
+      if ((res?.traslados_cancelados ?? 0) > 0) {
+        toast.info(`${res.traslados_cancelados} traslado(s) interno(s) también fueron cancelados`);
+      }
+    },
+    onError: (e: Error) => toast.error("No se pudo cancelar: " + e.message),
   });
 }

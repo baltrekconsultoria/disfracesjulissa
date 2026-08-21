@@ -20,7 +20,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquilerDraft";
 import { useAuth } from "@/hooks/useAuth";
-import { muestraPendienteRecibi } from "@/lib/recibi";
+import { muestraPendienteRecibi, contarElegiblesRecibi } from "@/lib/recibi";
+import { useQueryClient } from "@tanstack/react-query";
+
 
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -46,6 +48,8 @@ export default function Alquileres() {
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
   const [entregarAlquiler, setEntregarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
+  const qc = useQueryClient();
+
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
   const hasDraft = !!resumen?.disfraz_id || !!resumen?.cliente_id || !!savedAt;
@@ -91,6 +95,34 @@ export default function Alquileres() {
       toast.info(`Borrador descartado: ya generaste el contrato N° ${mine.numero_contrato}.`);
     }
   }, [data, resumen?.disfraz_id, userId]);
+
+  /**
+   * Abre el diálogo RECIBÍ sólo si el contrato tiene disfraces realmente entregables.
+   * Evita mostrar el formulario en contratos ya cerrados (p. ej. devueltos) cuyo
+   * pendiente quedó visible por datos obsoletos en la tabla.
+   */
+  const abrirEntregaRecibi = async (a: Alquiler) => {
+    const { data: hermanos, error } = await supabase
+      .from("alquileres")
+      .select("id, estado, firma_recibi, requiere_traslado, traslados!traslados_alquiler_id_fkey(estado)")
+      .eq("numero_contrato", a.numero_contrato);
+    if (error) {
+      toast.error("No se pudo verificar el contrato. Intenta nuevamente.");
+      return;
+    }
+    const rows = (hermanos ?? []) as any[];
+    // El override de traslado se resuelve dentro del diálogo; aquí basta con que exista
+    // al menos un disfraz entregable, aun si su traslado sigue pendiente.
+    if (contarElegiblesRecibi(rows, true) === 0) {
+      toast.error(
+        "Este contrato ya no admite la firma RECIBÍ: los disfraces ya fueron entregados o el contrato está cerrado. Genera un contrato nuevo si el cliente volverá a llevárselos."
+      );
+      qc.invalidateQueries({ queryKey: ["alquileres"] });
+      qc.invalidateQueries({ queryKey: ["alquiler", a.id] });
+      return;
+    }
+    setEntregarAlquiler(a);
+  };
 
 
   return (
@@ -322,7 +354,8 @@ export default function Alquileres() {
         open={!!detailId}
         onClose={() => setDetailId(null)}
         onFinalizar={(a) => { setDetailId(null); setFinalizarAlquiler(a); }}
-        onEntregar={(a) => { setDetailId(null); setEntregarAlquiler(a); }}
+        onEntregar={(a) => { setDetailId(null); void abrirEntregaRecibi(a); }}
+
       />
       <EntregaRecibiDialog
         alquiler={entregarAlquiler}

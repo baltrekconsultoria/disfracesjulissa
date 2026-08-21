@@ -84,13 +84,21 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       if (error) throw error;
       return (data ?? []) as any[];
     },
+    // Nunca servir un conteo de entregables cacheado de una apertura anterior.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
   });
+
 
   const elegibles = useMemo(
     () => contarElegiblesRecibi((hermanos ?? []) as any[], trasladoBloquea),
     [hermanos, trasladoBloquea]
   );
   const sinElegibles = !hermanosLoading && !!hermanos && elegibles === 0;
+  /** El formulario de firma sólo se muestra si el contrato tiene entregables confirmados. */
+  const formListo = !hermanosLoading && elegibles > 0;
+
 
 
   const reset = () => {
@@ -282,20 +290,27 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
           </div>
 
-          <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+          {hermanosLoading ? (
+            <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
+              Verificando los disfraces entregables de este contrato…
+            </div>
+          ) : (
+            <ContractSiblings rows={hermanos ?? []} forzarTraslado={trasladoBloquea} />
+          )}
 
           {sinElegibles && (
             <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive text-xs flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>
-                Este contrato no tiene disfraces pendientes de entrega: ya fueron entregados o el
+                Este contrato ya no tiene disfraces pendientes de entrega: ya fueron entregados o el
                 contrato está en un estado que no admite la firma RECIBÍ. No se puede registrar la entrega.
+                Si el cliente volverá a llevarse el disfraz, genera un contrato nuevo.
               </span>
             </div>
           )}
 
-
-
+          {formListo && (
+          <>
 
           {trasladoBloquea && (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-warning text-xs flex items-start gap-2">
@@ -307,6 +322,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           {/* ¿Quién recoge? */}
           <section className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">¿Quién recoge?</Label>
+
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant={recogeMode === "titular" ? "default" : "outline"} onClick={() => setRecogeMode("titular")}>
                 Mismo titular
@@ -473,27 +489,26 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">Firma RECIBÍ</Label>
-              <Button type="button" variant="ghost" size="sm" disabled={sinElegibles} onClick={() => padRef.current?.clear()}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => padRef.current?.clear()}>
                 <Eraser className="h-3.5 w-3.5 mr-1" /> Limpiar
               </Button>
             </div>
-            {sinElegibles ? (
-              <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
-                Firma deshabilitada: no hay disfraces entregables en este contrato.
-              </div>
-            ) : (
-              <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
-            )}
+            <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
           </section>
+          </>
+          )}
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty || sinElegibles}>
-            <FileSignature className="h-4 w-4 mr-2" />
-            {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
-          </Button>
+          <Button variant="ghost" onClick={handleClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
+          {formListo && (
+            <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
+              <FileSignature className="h-4 w-4 mr-2" />
+              {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
+            </Button>
+          )}
         </DialogFooter>
+
 
       </DialogContent>
     </Dialog>

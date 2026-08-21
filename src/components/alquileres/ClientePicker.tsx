@@ -59,7 +59,7 @@ export default function ClientePicker({ onSelect }: Props) {
   );
 
   const dniFormatoInvalido =
-    nuevo.dni.trim().length > 0 && !/^\d{0,8}$/.test(nuevo.dni.trim());
+    nuevo.dni.trim().length > 0 && !docValido(nuevo.dni);
 
   const dniBloquea = !!dniMatch && !forzarDuplicado;
 

@@ -141,19 +141,20 @@ export default function ClientePicker({ onSelect }: Props) {
             )}
           </div>
           <div>
-            <Label>DNI / Documento</Label>
+            <Label>{DOC_CLIENTE_LABEL}</Label>
             <Input
               value={nuevo.dni}
-              inputMode="numeric"
-              maxLength={8}
-              placeholder="8 dígitos"
+              maxLength={12}
+              placeholder="DNI 8 · RUC 11 · CE 8-12"
               onChange={(e) => {
-                setNuevo({ ...nuevo, dni: e.target.value.replace(/\D/g, "") });
+                setNuevo({ ...nuevo, dni: normalizarDoc(e.target.value).slice(0, 12) });
                 setForzarDuplicado(false);
               }}
             />
             {dniFormatoInvalido && (
-              <p className="text-xs text-amber-600 mt-1">Solo dígitos numéricos</p>
+              <p className="text-xs text-amber-600 mt-1">
+                Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12.
+              </p>
             )}
             {dniMatch && (
               <div className="mt-2 rounded-md border border-orange-400 bg-orange-50 dark:bg-orange-950/40 p-2.5 space-y-2">

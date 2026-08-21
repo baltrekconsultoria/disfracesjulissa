@@ -74,7 +74,7 @@ export default function FirmaClienteDialog({
               <div>
                 <span className="text-muted-foreground text-xs">Cliente</span>
                 <p className="font-medium">{clienteNombre ?? "—"}</p>
-                <p className="text-xs text-muted-foreground">DNI: {clienteDni ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">Doc.: {clienteDni ?? "—"}</p>
                 {clienteId && (
                   <Button
                     type="button"

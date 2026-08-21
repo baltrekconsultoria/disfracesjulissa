@@ -15,7 +15,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { motivosFichaIncompleta } from "@/lib/cliente";
+import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;
@@ -43,7 +43,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const telefonoDebounced = useDebounce(nuevo.telefono.trim(), 400);
   const nombreDebounced = useDebounce(nuevo.nombre.trim(), 500);
 
-  const dniValido = /^\d{7,8}$/.test(dniDebounced);
+  const dniValido = docValido(dniDebounced);
   const { data: dniMatch } = useClienteByDni(dniValido ? dniDebounced : "");
   const { data: telMatches = [] } = useClientesByTelefono(
     /^\d{7,}$/.test(telefonoDebounced) ? telefonoDebounced : ""
@@ -59,7 +59,7 @@ export default function ClientePicker({ onSelect }: Props) {
   );
 
   const dniFormatoInvalido =
-    nuevo.dni.trim().length > 0 && !/^\d{0,8}$/.test(nuevo.dni.trim());
+    nuevo.dni.trim().length > 0 && !docValido(nuevo.dni);
 
   const dniBloquea = !!dniMatch && !forzarDuplicado;
 
@@ -71,13 +71,13 @@ export default function ClientePicker({ onSelect }: Props) {
 
   const submitNuevo = async () => {
     if (!nuevo.nombre.trim()) return;
-    const dni = nuevo.dni.trim();
-    if (dni && !/^\d{7,8}$/.test(dni)) {
-      toast.error("El DNI debe tener 7 u 8 dígitos numéricos");
+    const dni = normalizarDoc(nuevo.dni);
+    if (dni && !docValido(dni)) {
+      toast.error("Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12");
       return;
     }
     if (dniBloquea) {
-      toast.error("Ya existe un cliente con ese DNI. Usa el existente o marca 'Continuar de todos modos'.");
+      toast.error("Ya existe un cliente con ese documento. Usa el existente o marca 'Continuar de todos modos'.");
       return;
     }
     if (aceptaDatos === null) {
@@ -111,7 +111,7 @@ export default function ClientePicker({ onSelect }: Props) {
         <h3 className="text-sm font-medium">Nuevo cliente</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Label>Nombre completo *</Label>
+            <Label>Nombre completo / Razón social *</Label>
             <Input
               value={nuevo.nombre}
               onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value.toUpperCase() })}
@@ -131,7 +131,7 @@ export default function ClientePicker({ onSelect }: Props) {
                     >
                       <span className="truncate">
                         <span className="font-medium">{c.nombre}</span>
-                        <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin tel."}</span>
+                        <span className="text-muted-foreground"> · {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin tel."}</span>
                       </span>
                       <Check className="h-3.5 w-3.5 shrink-0" />
                     </button>
@@ -141,19 +141,20 @@ export default function ClientePicker({ onSelect }: Props) {
             )}
           </div>
           <div>
-            <Label>DNI / Documento</Label>
+            <Label>{DOC_CLIENTE_LABEL}</Label>
             <Input
               value={nuevo.dni}
-              inputMode="numeric"
-              maxLength={8}
-              placeholder="8 dígitos"
+              maxLength={12}
+              placeholder="DNI 8 · RUC 11 · CE 8-12"
               onChange={(e) => {
-                setNuevo({ ...nuevo, dni: e.target.value.replace(/\D/g, "") });
+                setNuevo({ ...nuevo, dni: normalizarDoc(e.target.value).slice(0, 12) });
                 setForzarDuplicado(false);
               }}
             />
             {dniFormatoInvalido && (
-              <p className="text-xs text-amber-600 mt-1">Solo dígitos numéricos</p>
+              <p className="text-xs text-amber-600 mt-1">
+                Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12.
+              </p>
             )}
             {dniMatch && (
               <div className="mt-2 rounded-md border border-orange-400 bg-orange-50 dark:bg-orange-950/40 p-2.5 space-y-2">
@@ -217,7 +218,7 @@ export default function ClientePicker({ onSelect }: Props) {
                   >
                     <span className="truncate">
                       <span className="font-medium">{c.nombre}</span>
-                      <span className="text-muted-foreground"> · {c.dni ?? "Sin DNI"}</span>
+                      <span className="text-muted-foreground"> · {c.dni ?? "Sin documento"}</span>
                     </span>
                     <Check className="h-3.5 w-3.5 shrink-0" />
                   </button>
@@ -332,7 +333,7 @@ export default function ClientePicker({ onSelect }: Props) {
             <div className="min-w-0 flex-1">
               <p className="font-medium truncate">{c.nombre}</p>
               <p className="text-xs text-muted-foreground">
-                {c.dni ?? "Sin DNI"} · {c.telefono ?? "Sin teléfono"}
+                {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin teléfono"}
               </p>
               {c.direccion && <p className="text-xs text-muted-foreground truncate">{c.direccion}</p>}
               {faltantes.length > 0 && (

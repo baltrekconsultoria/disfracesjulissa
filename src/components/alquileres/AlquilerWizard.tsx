@@ -24,7 +24,7 @@ import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
-import { motivosFichaIncompleta } from "@/lib/cliente";
+import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
 
 import { toast } from "sonner";
 import {
@@ -657,7 +657,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <div className="rounded-md border p-3 space-y-1 text-sm">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Cliente (editable abajo)</p>
                   <p><b>{cliente.nombre}</b></p>
-                  <p className="text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
+                  <p className="text-muted-foreground">Doc. {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                   <ConsentEstadoLinea cliente={cliente} />
                   <FichaClienteAviso
                     faltantes={faltantesCliente}
@@ -682,7 +682,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               <div className="rounded-md border p-3 text-sm space-y-1">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Cliente</p>
                 <p><b>{cliente.nombre}</b></p>
-                <p className="text-xs text-muted-foreground">DNI {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">Doc. {cliente.dni ?? "—"} · Tel {cliente.telefono ?? "—"}</p>
                 <ConsentEstadoLinea cliente={cliente} />
                 <FichaClienteAviso
                   faltantes={faltantesCliente}
@@ -726,12 +726,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Datos del cliente</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <Label>Nombre</Label>
+                    <Label>Nombre / Razón social</Label>
                     <Input value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value.toUpperCase() })} />
                   </div>
                   <div>
-                    <Label>DNI</Label>
-                    <Input value={cliente.dni ?? ""} onChange={(e) => setCliente({ ...cliente, dni: e.target.value })} />
+                    <Label>Documento (DNI / CE / RUC)</Label>
+                    <Input value={cliente.dni ?? ""} maxLength={12} placeholder="DNI 8 · RUC 11 · CE 8-12" onChange={(e) => setCliente({ ...cliente, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
                   </div>
                   <div>
                     <Label>Teléfono</Label>
@@ -826,7 +826,7 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               </div>
               <p className="font-medium">{cliente.nombre}</p>
               <p className="text-xs text-muted-foreground">
-                {cliente.dni ? `DNI ${cliente.dni}` : "Sin DNI"}
+                {cliente.dni ? `Doc. ${cliente.dni}` : "Sin documento"}
                 {cliente.telefono ? ` · ${cliente.telefono}` : ""}
               </p>
               <ConsentEstadoLinea cliente={cliente} />

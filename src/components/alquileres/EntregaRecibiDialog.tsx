@@ -91,6 +91,9 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     [hermanos, trasladoBloquea]
   );
   const sinElegibles = !hermanosLoading && !!hermanos && elegibles === 0;
+  /** El formulario de firma sólo se muestra si el contrato tiene entregables confirmados. */
+  const formListo = !hermanosLoading && elegibles > 0;
+
 
 
   const reset = () => {

@@ -84,7 +84,12 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
       if (error) throw error;
       return (data ?? []) as any[];
     },
+    // Nunca servir un conteo de entregables cacheado de una apertura anterior.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
   });
+
 
   const elegibles = useMemo(
     () => contarElegiblesRecibi((hermanos ?? []) as any[], trasladoBloquea),

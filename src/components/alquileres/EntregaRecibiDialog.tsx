@@ -165,10 +165,17 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     // Nota: si el alquiler abierto está bloqueado por traslado pero hay hermanos firmables,
     // la mutación grupal igual firmará los entregables y avisará por los bloqueados.
 
+    // Defensa contra estado obsoleto: si ya no queda nada elegible, no se firma.
+    if (sinElegibles) {
+      toast.error("Este contrato ya no tiene disfraces pendientes de entrega");
+      return;
+    }
+
     if (padRef.current?.isEmpty()) {
       toast.error("Falta la firma RECIBÍ");
       return;
     }
+
     if (recogeMode === "otro") {
       if (!recogeNombre.trim()) { toast.error("Falta el nombre de quien recoge"); return; }
       if (!recogeDocNumero.trim()) { toast.error("Falta el N° de documento"); return; }

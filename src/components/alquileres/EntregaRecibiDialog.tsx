@@ -473,27 +473,26 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">Firma RECIBÍ</Label>
-              <Button type="button" variant="ghost" size="sm" disabled={sinElegibles} onClick={() => padRef.current?.clear()}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => padRef.current?.clear()}>
                 <Eraser className="h-3.5 w-3.5 mr-1" /> Limpiar
               </Button>
             </div>
-            {sinElegibles ? (
-              <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
-                Firma deshabilitada: no hay disfraces entregables en este contrato.
-              </div>
-            ) : (
-              <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
-            )}
+            <SignaturePad ref={padRef} height={220} onChange={(empty) => setFirmaEmpty(empty)} />
           </section>
+          </>
+          )}
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty || sinElegibles}>
-            <FileSignature className="h-4 w-4 mr-2" />
-            {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
-          </Button>
+          <Button variant="ghost" onClick={handleClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
+          {formListo && (
+            <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
+              <FileSignature className="h-4 w-4 mr-2" />
+              {firmar.isPending ? "Registrando…" : "Confirmar entrega e imprimir"}
+            </Button>
+          )}
         </DialogFooter>
+
 
       </DialogContent>
     </Dialog>

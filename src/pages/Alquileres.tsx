@@ -20,6 +20,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquilerDraft";
 import { useAuth } from "@/hooks/useAuth";
+import { muestraPendienteRecibi } from "@/lib/recibi";
+
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 

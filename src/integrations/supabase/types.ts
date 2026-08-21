@@ -20,6 +20,8 @@ export type Database = {
           actividad: string | null
           almacen_destino_id: string | null
           almacen_origen_id: string | null
+          anulado_at: string | null
+          anulado_por: string | null
           cliente_id: string
           contrato_generado_at: string | null
           created_at: string
@@ -48,6 +50,7 @@ export type Database = {
           kommo_lead_id: number | null
           medio_pago: string | null
           monto: number | null
+          motivo_anulacion: string | null
           notas: string | null
           numero_contrato: string
           recoge_doc_numero: string | null
@@ -65,6 +68,8 @@ export type Database = {
           actividad?: string | null
           almacen_destino_id?: string | null
           almacen_origen_id?: string | null
+          anulado_at?: string | null
+          anulado_por?: string | null
           cliente_id: string
           contrato_generado_at?: string | null
           created_at?: string
@@ -93,6 +98,7 @@ export type Database = {
           kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
+          motivo_anulacion?: string | null
           notas?: string | null
           numero_contrato?: string
           recoge_doc_numero?: string | null
@@ -110,6 +116,8 @@ export type Database = {
           actividad?: string | null
           almacen_destino_id?: string | null
           almacen_origen_id?: string | null
+          anulado_at?: string | null
+          anulado_por?: string | null
           cliente_id?: string
           contrato_generado_at?: string | null
           created_at?: string
@@ -138,6 +146,7 @@ export type Database = {
           kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
+          motivo_anulacion?: string | null
           notas?: string | null
           numero_contrato?: string
           recoge_doc_numero?: string | null
@@ -1613,6 +1622,10 @@ export type Database = {
       }
     }
     Functions: {
+      cancelar_alquiler_contrato: {
+        Args: { _motivo: string; _numero_contrato: string }
+        Returns: Json
+      }
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
       fn_ubicacion_en_almacen: {
         Args: { _almacen_id: string; _ubicacion_id: string }

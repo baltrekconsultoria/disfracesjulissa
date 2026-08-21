@@ -354,7 +354,8 @@ export default function Alquileres() {
         open={!!detailId}
         onClose={() => setDetailId(null)}
         onFinalizar={(a) => { setDetailId(null); setFinalizarAlquiler(a); }}
-        onEntregar={(a) => { setDetailId(null); setEntregarAlquiler(a); }}
+        onEntregar={(a) => { setDetailId(null); void abrirEntregaRecibi(a); }}
+
       />
       <EntregaRecibiDialog
         alquiler={entregarAlquiler}

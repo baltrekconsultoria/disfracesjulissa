@@ -205,9 +205,14 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                       )}
                       <p><b>Recibido:</b> {fmtDateTime(alquiler.firma_recibi_at)}</p>
                     </>
+                  ) : modo === "cerrado_sin_recibi" ? (
+                    <p className="text-muted-foreground italic">
+                      Firma RECIBÍ no registrada. Por el estado actual del contrato ({alquiler.estado}) ya no corresponde registrarla.
+                    </p>
                   ) : (
                     <p className="text-muted-foreground italic">Pendiente al recoger el disfraz</p>
                   )}
+
                 </div>
               </div>
             </section>

@@ -177,8 +177,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             <section>
               <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Fechas y montos</h3>
               <div className="rounded-md border p-3 grid grid-cols-2 gap-y-1">
-                <p><b>Recoge:</b> {fmtDate(alquiler.fecha_recoge)}</p>
-                <p><b>Devuelve:</b> {fmtDate(alquiler.fecha_devuelve)}</p>
+                <p><b>Recoge:</b> {fmtFechaCalendario(alquiler.fecha_recoge)}</p>
+                <p><b>Devuelve:</b> {fmtFechaCalendario(alquiler.fecha_devuelve)}</p>
                 <p><b>Total:</b> {money(alquiler.total)}</p>
                 <p><b>A cuenta:</b> {money(alquiler.a_cuenta)}</p>
                 <p><b>Resta:</b> {money((alquiler.total ?? 0) - (alquiler.a_cuenta ?? 0))}</p>

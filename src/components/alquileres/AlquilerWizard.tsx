@@ -25,6 +25,7 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
+import { fmtFechaCalendario, fechaCalendarioISO } from "@/lib/fechas";
 
 import { toast } from "sonner";
 import {
@@ -56,7 +57,8 @@ interface DisfrazSel {
   precio_alquiler: number | null;
 }
 
-const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+/** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
+const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
 export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();

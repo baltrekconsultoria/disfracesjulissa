@@ -35,6 +35,8 @@ interface Props {
   onEntregar?: (alquiler: Alquiler) => void;
 }
 
+import { fmtFechaCalendario } from "@/lib/fechas";
+
 const fmtDate = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 const fmtDateTime = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy HH:mm") : "—");
 const money = (v?: number | null) => (v == null ? "—" : `S/ ${Number(v).toFixed(2)}`);

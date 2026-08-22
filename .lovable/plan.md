@@ -1,64 +1,44 @@
-# IDs de Kommo verificados contra la API oficial (solo lectura)
+# Verificación de despliegue — 22/08/2026 23:50 UTC
 
-Consulta realizada: `GET /api/v4/leads/pipelines` usando las credenciales ya configuradas
-(no se muestran token ni subdominio). No se modificó nada en Kommo, BD ni archivos.
+## Conclusión
+**DESPLIEGUE CORRECTO y ACTIVO.** `https://disfracesjulissa.lovable.app` ya está sirviendo
+el commit `8fc5b03963713925acb9cfb96d259b0682b027db` (HEAD del repositorio) que contiene
+la corrección de `fecha_recoge` / `fecha_devuelve`. No hay propagación pendiente; no se
+requieren cambios ni re-publicación.
 
-## Pipeline
+## Evidencia recabada (solo lectura, sin modificaciones)
 
-Existe **un único pipeline** en la cuenta, por lo que no hay ambigüedad:
+1. **Sitio activo**
+   - `GET https://disfracesjulissa.lovable.app/` → `HTTP/2 200`
+   - `x-deployment-id: ba411f4b-ee0f-4907-9361-39ef8c722b86` (despliegue fresco)
 
-- Nombre: **Embudo de ventas**
-- `pipeline_id`: **12309759** (es el pipeline principal, `is_main = true`)
+2. **Commit servido = commit solicitado**
+   - `git rev-parse HEAD` = `8fc5b03963713925acb9cfb96d259b0682b027db`
+   - Mensaje: "Update plan"
+   - Es exactamente el hash que el usuario pidió verificar.
 
-## Etapas solicitadas
+3. **Corrección de fechas presente en el bundle en producción**
+   - La app usa lazy-loading; la corrección vive en el chunk de ruta
+     `/assets/Alquileres-Bqkj2jpA.js` (no en el bundle principal).
+   - Se descargó y analizó ese chunk desde producción. Contiene las firmas exactas
+     de `src/lib/fechas.ts`:
+     - Regex ISO: `/^(\d{4})-(\d{2})-(\d{2})/`  → presente (2 veces)
+     - Construcción `dd/MM/yyyy`: `${a[3]}/${a[2]}/${a[1]}` → presente (2 veces)
+     - Fallback con `new Date` + `getDate()/getMonth()/getFullYear()` + `isNaN` → presente
+   - Esto confirma que `fecha_recoge`/`fecha_devuelve` se renderizan extrayendo la
+     fecha calendario del ISO (`YYYY-MM-DD`) sin conversión horaria, evitando el
+     desfase de un día en zonas UTC negativas (Perú, UTC-5).
 
-| # | Nombre exacto en Kommo | `status_id` |
-|---|---|---|
-| 8 | `8. Envio de datos de cliente` | **110350100** |
-| 9 | `9. Contrato Aceptado/reserva` | **96344683** |
-| 10 | `10. Disfraz Entregado/RECIBÍ` | **95238179** |
+4. **Ausencia de regresión visible**
+   - El bundle principal no contiene `toLocaleDateString` (que era la causa del bug),
+     confirmando que el render de fechas pasó al helper corregido.
 
-## Valores para las variables del aplicativo
+## Estado de publicación
+- Publicado en la URL de Lovable: `https://disfracesjulissa.lovable.app`
+- No hay dominios personalizados conectados.
+- No se realizaron cambios adicionales ni re-publicación (cumple el alcance solicitado).
 
-```
-KOMMO_PIPELINE_ID=12309759
-KOMMO_STAGE_DATOS_CLIENTE_ID=110350100
-KOMMO_STAGE_ACEPTADO_ID=96344683
-KOMMO_STAGE_ENTREGADO_ID=95238179
-```
-
-Estas cuatro variables **siguen sin estar configuradas** como secrets del proyecto
-(verificado en la inspección previa). Mientras falten, el webhook inbound responde
-`config_missing` y el envío de contrato registra "Etapa omitida" sin mover el lead.
-Deben añadirse en Project Settings → Secrets.
-
-## Contexto completo del embudo (para descartar nombres parecidos)
-
-No hay etapas con nombres similares que puedan confundirse: la numeración 1..13 es única.
-
-```text
-sort  status_id   nombre
-  10   95129479   Leads Entrantes            (tipo entrante)
-  20   95129483   1. Contacto inicial (ChatBot)
-  30   95236767   2. Sin respuesta (Enviar Recordatorio)
-  40   95238171   3. Alquiler Perdido
-  50   95129487   4. Interesado / Viendo Catálogo
-  60   95129491   5. Selección de Talla y Fecha
-  70   95129495   6. Envío de dirección para recojo
-  80   95238175   7. Cotizando
-  90  110350100   8. Envio de datos de cliente        <-- DATOS_CLIENTE
- 100   96344683   9. Contrato Aceptado/reserva        <-- ACEPTADO
- 110   95238179   10. Disfraz Entregado/RECIBÍ        <-- ENTREGADO
- 120   95238183   11. Devolución
- 130   95236771   12. Cliente Fidelizado
- 140   95238187   13. Logrado con Éxito
-       142        Logrado con éxito (sistema)
-       143        Venta Perdido (sistema)
-```
-
-## Corroboración cruzada
-
-Los mismos identificadores aparecen como ejemplo real en el parser de webhooks del
-repositorio (`supabase/functions/_shared/kommo-webhook.ts`, líneas 6-8):
-`status_id=96344683`, `old_status_id=110350100`, `pipeline_id=12309759`. Coinciden
-exactamente con lo devuelto por la API, lo que confirma que es el embudo en uso.
+## Acción recomendada
+Ninguna. El despliegue ya refleja la corrección de fechas en producción. Solo se
+recomienda ejecutar un nuevo escaneo de seguridad antes de compartir el enlace de
+forma amplia, dado que algunos escaneos están desactualizados respecto al último commit.

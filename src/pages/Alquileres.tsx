@@ -28,7 +28,7 @@ import { fmtFechaCalendario } from "@/lib/fechas";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 
-import { format } from "date-fns";
+
 
 
 const ESTADO_COLORS: Record<string, string> = {

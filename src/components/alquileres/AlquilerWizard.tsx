@@ -12,7 +12,7 @@ import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User,
 import { Checkbox } from "@/components/ui/checkbox";
 import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
-import { format as formatDate } from "date-fns";
+
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
 import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
@@ -25,6 +25,7 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
+import { fmtFechaCalendario, fechaCalendarioISO } from "@/lib/fechas";
 
 import { toast } from "sonner";
 import {
@@ -56,7 +57,8 @@ interface DisfrazSel {
   precio_alquiler: number | null;
 }
 
-const toInputDate = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+/** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
+const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
 export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const { profile } = useAuth();
@@ -885,13 +887,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Recoge</div>
                   <div className="text-sm font-medium">
-                    {form.fecha_recoge ? formatDate(new Date(form.fecha_recoge), "dd/MM/yyyy") : "—"}
+                    {fmtFechaCalendario(form.fecha_recoge)}
                   </div>
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Devuelve</div>
                   <div className="text-sm font-medium">
-                    {form.fecha_devuelve ? formatDate(new Date(form.fecha_devuelve), "dd/MM/yyyy") : "—"}
+                    {fmtFechaCalendario(form.fecha_devuelve)}
                   </div>
                 </div>
                 <div>

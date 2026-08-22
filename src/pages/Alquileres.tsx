@@ -22,12 +22,13 @@ import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquiler
 import { useAuth } from "@/hooks/useAuth";
 import { muestraPendienteRecibi, contarElegiblesRecibi } from "@/lib/recibi";
 import { useQueryClient } from "@tanstack/react-query";
+import { fmtFechaCalendario } from "@/lib/fechas";
 
 
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 
-import { format } from "date-fns";
+
 
 
 const ESTADO_COLORS: Record<string, string> = {
@@ -294,8 +295,8 @@ export default function Alquileres() {
                           <div className="text-muted-foreground font-mono">{a.disfraces?.sku}</div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs">{a.fecha_recoge ? format(new Date(a.fecha_recoge), "dd/MM/yyyy") : "—"}</TableCell>
-                      <TableCell className="text-xs">{a.fecha_devuelve ? format(new Date(a.fecha_devuelve), "dd/MM/yyyy") : "—"}</TableCell>
+                      <TableCell className="text-xs">{fmtFechaCalendario(a.fecha_recoge)}</TableCell>
+                      <TableCell className="text-xs">{fmtFechaCalendario(a.fecha_devuelve)}</TableCell>
                       <TableCell className="text-right">S/ {total.toFixed(2)}</TableCell>
                       <TableCell className="text-right">S/ {aCuenta.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-medium">S/ {(total - aCuenta).toFixed(2)}</TableCell>

@@ -887,13 +887,13 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Recoge</div>
                   <div className="text-sm font-medium">
-                    {form.fecha_recoge ? formatDate(new Date(form.fecha_recoge), "dd/MM/yyyy") : "—"}
+                    {fmtFechaCalendario(form.fecha_recoge)}
                   </div>
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Devuelve</div>
                   <div className="text-sm font-medium">
-                    {form.fecha_devuelve ? formatDate(new Date(form.fecha_devuelve), "dd/MM/yyyy") : "—"}
+                    {fmtFechaCalendario(form.fecha_devuelve)}
                   </div>
                 </div>
                 <div>

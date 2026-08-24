@@ -20,7 +20,13 @@ Registrar pagos como **historial**, no como un número que se sobrescribe. Así 
    - Botón **Registrar pago** con monto (precargado con el saldo restante), medio de pago y nota.
    - El botón se oculta cuando el saldo es 0; no se permite cobrar más del total salvo confirmación explícita.
 3. El pago inicial ("a cuenta") de contratos existentes se muestra como primer movimiento del historial, para que contratos antiguos como el 000381 se vean correctos sin migrar datos.
-4. Al registrar el pago, el listado de Alquileres y el PDF/estado del contrato reflejan el saldo real (Resta S/ 0.00 en el caso del 000381).
+4. Al registrar el pago, el listado de Alquileres refleja el saldo real (Resta S/ 0.00 en el caso del 000381).
+
+### Impacto en el PDF del contrato
+
+El PDF se genera al firmar **ACEPTADO** (creación del contrato). En ese momento solo existe el pago inicial "a cuenta"; los pagos de saldo ocurren después, en la entrega o posteriormente. Por tanto **la generación normal del PDF no cambia**: seguirá mostrando Total / A cuenta / Resta con los valores del momento de firma, tal como hoy.
+
+El PDF solo reflejaría el saldo pagado si se **regenera** deliberadamente después de registrar el pago (acción que ya existe para otros casos, p.ej. al editar datos del cliente). En ese caso la columna "RESTA" mostraría S/ 0.00. No se regenera automáticamente: el contrato firmado queda como evidencia del acuerdo original, y la saldación queda registrada en el historial de pagos del detalle.
 5. Los pagos solo se pueden anular (no borrar), dejando registro del motivo — igual criterio que el resto del aplicativo.
 
 Para el caso concreto del 000381: una vez implementado, se abre el contrato → Registrar pago → S/ 45.00 → medio de pago real → queda saldado.

@@ -1,64 +1,33 @@
-# IDs de Kommo verificados contra la API oficial (solo lectura)
+# Garantía en el proceso de alquiler
 
-Consulta realizada: `GET /api/v4/leads/pipelines` usando las credenciales ya configuradas
-(no se muestran token ni subdominio). No se modificó nada en Kommo, BD ni archivos.
+## Qué pasa hoy (verificado en el código)
 
-## Pipeline
+La garantía **no desapareció**: nunca se pide en los pasos 1 a 4 del wizard. Se captura más tarde, en el momento de la **entrega física** (diálogo "Entregar y firmar RECIBÍ"), donde se piden:
 
-Existe **un único pipeline** en la cuenta, por lo que no hay ambigüedad:
+- Tipo(s) de garantía (DNI/CE/otro documento, efectivo)
+- Documento retenido
+- Monto en efectivo
+- Titular de la garantía si es un tercero
 
-- Nombre: **Embudo de ventas**
-- `pipeline_id`: **12309759** (es el pipeline principal, `is_main = true`)
+En el paso 4 del wizard el resumen muestra "Garantía: PENDIENTE" precisamente porque queda para la entrega. Al generar el contrato, los campos `garantia`, `garantia_tipo`, `garantia_doc` y los de titular se guardan en `null`.
 
-## Etapas solicitadas
+## Propuesta
 
-| # | Nombre exacto en Kommo | `status_id` |
-|---|---|---|
-| 8 | `8. Envio de datos de cliente` | **110350100** |
-| 9 | `9. Contrato Aceptado/reserva` | **96344683** |
-| 10 | `10. Disfraz Entregado/RECIBÍ` | **95238179** |
+Permitir registrar la garantía **desde el paso 3 (Fechas y pago)** de forma **opcional**, sin romper el flujo actual de RECIBÍ.
 
-## Valores para las variables del aplicativo
+1. Paso 3: nuevo bloque "Garantía (opcional)" con:
+   - Tipo de garantía (multi-selección: DNI, CE, Carné, Efectivo, Otro)
+   - N° de documento retenido (si aplica)
+   - Monto de garantía en S/ (si aplica efectivo)
+   - Nada es obligatorio: si se deja vacío, el flujo sigue exactamente igual que hoy.
+2. Paso 4: el resumen muestra la garantía capturada (tipo + monto/documento) en vez de "PENDIENTE", y "PENDIENTE" solo si realmente no se registró.
+3. Al generar el contrato, esos valores se guardan en el alquiler y se imprimen en el PDF (hoy el PDF ya tiene el campo, solo llega vacío).
+4. En el diálogo RECIBÍ, si la garantía ya venía del wizard, los campos aparecen **precargados** y editables; el operador solo confirma o corrige. La validación actual (exigir garantía al entregar) se mantiene intacta.
 
-```
-KOMMO_PIPELINE_ID=12309759
-KOMMO_STAGE_DATOS_CLIENTE_ID=110350100
-KOMMO_STAGE_ACEPTADO_ID=96344683
-KOMMO_STAGE_ENTREGADO_ID=95238179
-```
+## Detalle técnico
 
-Estas cuatro variables **siguen sin estar configuradas** como secrets del proyecto
-(verificado en la inspección previa). Mientras falten, el webhook inbound responde
-`config_missing` y el envío de contrato registra "Etapa omitida" sin mover el lead.
-Deben añadirse en Project Settings → Secrets.
-
-## Contexto completo del embudo (para descartar nombres parecidos)
-
-No hay etapas con nombres similares que puedan confundirse: la numeración 1..13 es única.
-
-```text
-sort  status_id   nombre
-  10   95129479   Leads Entrantes            (tipo entrante)
-  20   95129483   1. Contacto inicial (ChatBot)
-  30   95236767   2. Sin respuesta (Enviar Recordatorio)
-  40   95238171   3. Alquiler Perdido
-  50   95129487   4. Interesado / Viendo Catálogo
-  60   95129491   5. Selección de Talla y Fecha
-  70   95129495   6. Envío de dirección para recojo
-  80   95238175   7. Cotizando
-  90  110350100   8. Envio de datos de cliente        <-- DATOS_CLIENTE
- 100   96344683   9. Contrato Aceptado/reserva        <-- ACEPTADO
- 110   95238179   10. Disfraz Entregado/RECIBÍ        <-- ENTREGADO
- 120   95238183   11. Devolución
- 130   95236771   12. Cliente Fidelizado
- 140   95238187   13. Logrado con Éxito
-       142        Logrado con éxito (sistema)
-       143        Venta Perdido (sistema)
-```
-
-## Corroboración cruzada
-
-Los mismos identificadores aparecen como ejemplo real en el parser de webhooks del
-repositorio (`supabase/functions/_shared/kommo-webhook.ts`, líneas 6-8):
-`status_id=96344683`, `old_status_id=110350100`, `pipeline_id=12309759`. Coinciden
-exactamente con lo devuelto por la API, lo que confirma que es el embudo en uso.
+- `AlquilerWizard.tsx`: agregar al estado `form` los campos `garantia_tipos: string[]`, `garantia_doc`, `garantia_monto`; render en el bloque del `step === 3`; incluirlos en los tres `insert/update` (líneas ~364, ~404 pdfRows, ~453) reemplazando los `null` fijos.
+- Reutilizar el mismo vocabulario de tipos que `EntregaRecibiDialog.tsx` (`garantia_tipo` guardado como lista separada por comas) para que la precarga funcione sin conversión.
+- `EntregaRecibiDialog.tsx`: la inicialización ya lee `alquiler.garantia_tipo/_doc/garantia`, así que la precarga funciona sin cambios; solo verificar que no se pise con valores vacíos.
+- Los campos de titular de garantía (tercero) se siguen pidiendo solo en RECIBÍ, que es cuando la persona está presente.
+- Sin cambios de base de datos: las columnas ya existen.

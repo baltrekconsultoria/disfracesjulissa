@@ -1,33 +1,39 @@
-# Garantía en el proceso de alquiler
+# Registrar el pago del saldo pendiente (caso contrato N° 000381)
 
-## Qué pasa hoy (verificado en el código)
+## Situación verificada
 
-La garantía **no desapareció**: nunca se pide en los pasos 1 a 4 del wizard. Se captura más tarde, en el momento de la **entrega física** (diálogo "Entregar y firmar RECIBÍ"), donde se piden:
+El contrato **000381** está así en la base de datos:
 
-- Tipo(s) de garantía (DNI/CE/otro documento, efectivo)
-- Documento retenido
-- Monto en efectivo
-- Titular de la garantía si es un tercero
+- Total: S/ 90.00 · A cuenta: S/ 45.00 · **Resta: S/ 45.00**
+- Medio de pago: YAPE · Estado: devuelto (devolución registrada el 24/08)
 
-En el paso 4 del wizard el resumen muestra "Garantía: PENDIENTE" precisamente porque queda para la entrega. Al generar el contrato, los campos `garantia`, `garantia_tipo`, `garantia_doc` y los de titular se guardan en `null`.
+Hoy **no existe forma de registrar el pago final**: el campo "a cuenta" solo se llena al crear el contrato en el wizard, y en el detalle del alquiler es de solo lectura. Tampoco hay historial de pagos, así que un contrato cobrado por completo sigue mostrando "Resta S/ 45.00" para siempre.
 
 ## Propuesta
 
-Permitir registrar la garantía **desde el paso 3 (Fechas y pago)** de forma **opcional**, sin romper el flujo actual de RECIBÍ.
+Registrar pagos como **historial**, no como un número que se sobrescribe. Así queda trazabilidad de quién cobró, cuándo y con qué medio.
 
-1. Paso 3: nuevo bloque "Garantía (opcional)" con:
-   - Tipo de garantía (multi-selección: DNI, CE, Carné, Efectivo, Otro)
-   - N° de documento retenido (si aplica)
-   - Monto de garantía en S/ (si aplica efectivo)
-   - Nada es obligatorio: si se deja vacío, el flujo sigue exactamente igual que hoy.
-2. Paso 4: el resumen muestra la garantía capturada (tipo + monto/documento) en vez de "PENDIENTE", y "PENDIENTE" solo si realmente no se registró.
-3. Al generar el contrato, esos valores se guardan en el alquiler y se imprimen en el PDF (hoy el PDF ya tiene el campo, solo llega vacío).
-4. En el diálogo RECIBÍ, si la garantía ya venía del wizard, los campos aparecen **precargados** y editables; el operador solo confirma o corrige. La validación actual (exigir garantía al entregar) se mantiene intacta.
+1. Nueva tabla de pagos por contrato: monto, medio de pago (efectivo, YAPE, PLIN, VISA, transferencia), fecha, usuario que registró y nota opcional.
+2. En el detalle del alquiler (botón **Ver**), nuevo bloque **Pagos**:
+   - Resumen: Total / Pagado / **Resta**
+   - Lista de pagos registrados (fecha, monto, medio, usuario)
+   - Botón **Registrar pago** con monto (precargado con el saldo restante), medio de pago y nota.
+   - El botón se oculta cuando el saldo es 0; no se permite cobrar más del total salvo confirmación explícita.
+3. El pago inicial ("a cuenta") de contratos existentes se muestra como primer movimiento del historial, para que contratos antiguos como el 000381 se vean correctos sin migrar datos.
+4. Al registrar el pago, el listado de Alquileres y el PDF/estado del contrato reflejan el saldo real (Resta S/ 0.00 en el caso del 000381).
+5. Los pagos solo se pueden anular (no borrar), dejando registro del motivo — igual criterio que el resto del aplicativo.
+
+Para el caso concreto del 000381: una vez implementado, se abre el contrato → Registrar pago → S/ 45.00 → medio de pago real → queda saldado.
 
 ## Detalle técnico
 
-- `AlquilerWizard.tsx`: agregar al estado `form` los campos `garantia_tipos: string[]`, `garantia_doc`, `garantia_monto`; render en el bloque del `step === 3`; incluirlos en los tres `insert/update` (líneas ~364, ~404 pdfRows, ~453) reemplazando los `null` fijos.
-- Reutilizar el mismo vocabulario de tipos que `EntregaRecibiDialog.tsx` (`garantia_tipo` guardado como lista separada por comas) para que la precarga funcione sin conversión.
-- `EntregaRecibiDialog.tsx`: la inicialización ya lee `alquiler.garantia_tipo/_doc/garantia`, así que la precarga funciona sin cambios; solo verificar que no se pise con valores vacíos.
-- Los campos de titular de garantía (tercero) se siguen pidiendo solo en RECIBÍ, que es cuando la persona está presente.
-- Sin cambios de base de datos: las columnas ya existen.
+- Migración: tabla `public.alquiler_pagos` (`alquiler_id` o `numero_contrato`, `monto numeric`, `medio_pago text`, `nota text`, `anulado boolean`, `motivo_anulacion text`, `user_id`, timestamps), con GRANTs para `authenticated`/`service_role`, RLS habilitado y políticas alineadas a las de `alquileres` (lectura para usuarios autenticados, inserción con `user_id = auth.uid()`, sin DELETE).
+- El pago se asocia al **contrato completo** (`numero_contrato`), no a cada disfraz, coherente con el manejo multi-disfraz actual: total y a_cuenta ya se replican por fila.
+- `useAlquileres.ts`: hook `useAlquilerPagos(numero_contrato)` + mutación `registrarPago`, invalidando `["alquileres"]` y `["alquiler", id]`.
+- `AlquilerDetailDialog.tsx`: reemplazar las líneas estáticas de "A cuenta / Resta" por el bloque de pagos con el diálogo de registro.
+- `Alquileres.tsx`: la columna "Resta" pasa a calcularse como `total - (a_cuenta + pagos)`; se puede resolver con una vista o un agregado en la consulta de la tabla para no hacer N consultas.
+- Sin cambios en firmas, RECIBÍ, cancelación, traslados ni Kommo.
+
+## Decisión pendiente
+
+Alternativa más simple si prefieres rapidez sobre trazabilidad: permitir editar el campo "a cuenta" desde el detalle y punto. No deja historial ni auditoría de cobros; no es lo recomendado.

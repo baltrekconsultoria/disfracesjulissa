@@ -126,6 +126,30 @@ export default function Alquileres() {
     setEntregarAlquiler(a);
   };
 
+  /**
+   * Continuidad tras firmar ACEPTADO en el wizard cuando el cliente se lleva el disfraz ahora:
+   * lee el contrato recién creado desde el servidor (sin depender del refresco del listado)
+   * y abre el flujo EXISTENTE de Entrega/Firma RECIBÍ.
+   */
+  const abrirEntregaTrasCrear = async (numeroContrato: string) => {
+    qc.invalidateQueries({ queryKey: ["alquileres"] });
+    const { data: filas, error } = await supabase
+      .from("alquileres")
+      .select("*, disfraces(sku, nombre), clientes(nombre, dni)")
+      .eq("numero_contrato", numeroContrato)
+      .order("created_at", { ascending: true });
+    if (error || !filas?.length) {
+      toast.error(
+        `Contrato N° ${numeroContrato} creado. Ábrelo desde el listado para registrar la entrega (RECIBÍ).`
+      );
+      return;
+    }
+    const rows = filas as any[];
+    const base = rows.find((r) => esElegibleRecibi(r, true)) ?? rows[0];
+    await abrirEntregaRecibi(base as Alquiler);
+  };
+
+
 
   return (
     <AppLayout>

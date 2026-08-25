@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fmtFechaCalendario, fechaCalendarioISO } from "@/lib/fechas";
+import { fmtFechaCalendario, fechaCalendarioISO, hoyNegocioISO, sumarDiasCalendario } from "@/lib/fechas";
 
 describe("fmtFechaCalendario", () => {
   it("no desplaza la fecha en ISO UTC medianoche (contrato 000385)", () => {
@@ -37,5 +37,38 @@ describe("fechaCalendarioISO", () => {
   it("devuelve vacío cuando no hay fecha", () => {
     expect(fechaCalendarioISO(null)).toBe("");
     expect(fechaCalendarioISO("")).toBe("");
+  });
+});
+
+describe("hoyNegocioISO (America/Lima)", () => {
+  it("2026-08-25T00:30:00Z => 2026-08-24 (19:30 en Lima)", () => {
+    expect(hoyNegocioISO(new Date("2026-08-25T00:30:00Z"))).toBe("2026-08-24");
+  });
+
+  it("2026-08-25T04:59:59Z => 2026-08-24 (23:59:59 en Lima)", () => {
+    expect(hoyNegocioISO(new Date("2026-08-25T04:59:59Z"))).toBe("2026-08-24");
+  });
+
+  it("2026-08-25T05:00:00Z => 2026-08-25 (00:00 en Lima)", () => {
+    expect(hoyNegocioISO(new Date("2026-08-25T05:00:00Z"))).toBe("2026-08-25");
+  });
+});
+
+describe("sumarDiasCalendario", () => {
+  it("suma 1 día sin shift", () => {
+    expect(sumarDiasCalendario("2026-08-24", 1)).toBe("2026-08-25");
+  });
+
+  it("cruza fin de mes", () => {
+    expect(sumarDiasCalendario("2026-08-31", 1)).toBe("2026-09-01");
+  });
+
+  it("cruza fin de año y acepta 0 días", () => {
+    expect(sumarDiasCalendario("2026-12-31", 1)).toBe("2027-01-01");
+    expect(sumarDiasCalendario("2026-08-25", 0)).toBe("2026-08-25");
+  });
+
+  it("devuelve vacío si la fecha no es válida", () => {
+    expect(sumarDiasCalendario("", 1)).toBe("");
   });
 });

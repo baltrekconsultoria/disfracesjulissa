@@ -33,3 +33,33 @@ export function fmtFechaCalendario(d?: string | null, fallback = "—"): string 
   const mm = String(parsed.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${parsed.getFullYear()}`;
 }
+
+/** Timezone de negocio: toda fecha calendario se evalúa en Perú. */
+export const TZ_NEGOCIO = "America/Lima";
+
+/**
+ * Devuelve la fecha calendario de negocio (`YYYY-MM-DD`) en `America/Lima`,
+ * independiente del timezone del navegador/servidor.
+ */
+export function hoyNegocioISO(ahora: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ_NEGOCIO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(ahora);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** Suma N días a una fecha calendario `YYYY-MM-DD` sin shifts horarios. */
+export function sumarDiasCalendario(fecha: string, dias: number): string {
+  const base = fechaCalendarioISO(fecha);
+  if (!base) return "";
+  const [y, m, d] = base.split("-").map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  utc.setUTCDate(utc.getUTCDate() + dias);
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(utc.getUTCDate()).padStart(2, "0");
+  return `${utc.getUTCFullYear()}-${mm}-${dd}`;
+}

@@ -84,6 +84,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [editClienteOpen, setEditClienteOpen] = useState(false);
+  /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
+  const [entregaAhora, setEntregaAhora] = useState(false);
+
   const [form, setForm] = useState({
     detalles: "",
     fecha_recoge: "",

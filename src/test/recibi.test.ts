@@ -88,3 +88,34 @@ describe("muestraPendienteRecibi", () => {
     ).toBe(true);
   });
 });
+
+/**
+ * Wiring continuidad ACEPTADO → RECIBÍ (Plan A): al leer el contrato recién creado,
+ * la fila base pasada a EntregaRecibiDialog debe ser una elegible del contrato.
+ */
+describe("continuidad ACEPTADO → RECIBÍ: fila base del contrato recién creado", () => {
+  const pickBase = (rows: any[]) => rows.find((r) => esElegibleRecibi(r, true)) ?? rows[0];
+
+  it("elige la primera fila elegible en contrato multi-disfraz", () => {
+    const rows = [
+      { id: "a", estado: "activo", firma_recibi: "x" },
+      { id: "b", estado: "activo", firma_recibi: null },
+      { id: "c", estado: "activo", firma_recibi: null },
+    ];
+    expect(pickBase(rows).id).toBe("b");
+  });
+
+  it("considera elegible una fila con traslado pendiente (entrega forzada)", () => {
+    const rows = [
+      { id: "a", estado: "activo", firma_recibi: null, requiere_traslado: true, traslado: { estado: "en_transito" } },
+    ];
+    expect(pickBase(rows).id).toBe("a");
+    expect(esElegibleRecibi(rows[0] as any, false)).toBe(false);
+  });
+
+  it("no oculta contratos sin elegibles: devuelve la primera fila y la UI avisa", () => {
+    const rows = [{ id: "a", estado: "devuelto", firma_recibi: "x" }];
+    expect(pickBase(rows).id).toBe("a");
+    expect(esElegibleRecibi(rows[0] as any, true)).toBe(false);
+  });
+});

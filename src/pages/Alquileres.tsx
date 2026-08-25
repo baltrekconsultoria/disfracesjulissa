@@ -135,7 +135,7 @@ export default function Alquileres() {
     qc.invalidateQueries({ queryKey: ["alquileres"] });
     const { data: filas, error } = await supabase
       .from("alquileres")
-      .select("*, disfraces(sku, nombre), clientes(nombre, dni)")
+      .select("*, disfraces(sku, nombre), clientes(nombre, dni), traslados!traslados_alquiler_id_fkey(estado)")
       .eq("numero_contrato", numeroContrato)
       .order("created_at", { ascending: true });
     if (error || !filas?.length) {
@@ -144,9 +144,15 @@ export default function Alquileres() {
       );
       return;
     }
-    const rows = filas as any[];
+    // Normaliza el embed a la forma `traslado` que ya consume EntregaRecibiDialog,
+    // para evaluar el traslado pendiente con el dato real (sin falsos positivos).
+    const rows = (filas as any[]).map((r) => ({
+      ...r,
+      traslado: Array.isArray(r.traslados) ? r.traslados[0] ?? null : r.traslados ?? null,
+    }));
     const base = rows.find((r) => esElegibleRecibi(r, true)) ?? rows[0];
     await abrirEntregaRecibi(base as Alquiler);
+
   };
 
 

@@ -943,6 +943,49 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
               )}
             </div>
 
+            {!isFinalize && (
+              <div className="rounded-lg border p-3 space-y-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  ¿El cliente se lleva el disfraz ahora?
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEntregaAhora(true)}
+                    className={`text-left rounded-md border p-2.5 transition-colors ${
+                      entregaAhora ? "border-primary bg-primary/10" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">El cliente se lo lleva ahora</div>
+                    <div className="text-xs text-muted-foreground">
+                      Tras firmar ACEPTADO se abre la entrega y firma RECIBÍ sin salir de la atención.
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntregaAhora(false)}
+                    className={`text-left rounded-md border p-2.5 transition-colors ${
+                      !entregaAhora ? "border-primary bg-primary/10" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">Lo recogerá después</div>
+                    <div className="text-xs text-muted-foreground">
+                      Se firma ACEPTADO y RECIBÍ queda pendiente para cuando el cliente regrese.
+                    </div>
+                  </button>
+                </div>
+                {entregaAhora && anyRequiereTraslado && (
+                  <div className="flex items-start gap-2 text-xs text-warning">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      Hay traslado interno pendiente: al entregar se pedirá confirmación, tal como hoy.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+
             <p className="text-xs text-muted-foreground">
               {isFinalize
                 ? "Al confirmar se sellará el contrato definitivo, se actualizarán los datos del cliente y se descargará el PDF para que firme."

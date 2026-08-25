@@ -68,7 +68,7 @@ interface DisfrazSel {
 /** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
-export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
+export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);

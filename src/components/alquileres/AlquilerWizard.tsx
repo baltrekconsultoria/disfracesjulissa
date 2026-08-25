@@ -154,13 +154,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   }, [open, alquiler]);
 
   // Fecha calendario de negocio (America/Lima): evita adelantar el día tras las 19:00 en Perú.
-  const minFechaRecoge = useMemo(() => hoyNegocioISO(), []);
+  // Se recalcula en cada render: el componente permanece montado aunque el diálogo esté cerrado,
+  // así si la página queda abierta de un día al siguiente, el valor no queda obsoleto.
+  const minFechaRecoge = hoyNegocioISO();
 
   // Fecha recomendada de recojo cuando hay traslado (hoy Lima + buffer)
-  const fechaRecomendadaTraslado = useMemo(
-    () => sumarDiasCalendario(minFechaRecoge, bufferDias),
-    [minFechaRecoge, bufferDias],
-  );
+  const fechaRecomendadaTraslado = sumarDiasCalendario(minFechaRecoge, bufferDias);
 
   // Traslado urgente: se recoge antes de cumplirse el plazo recomendado
   const trasladoUrgente = useMemo(() => {

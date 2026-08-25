@@ -369,7 +369,12 @@ export default function Alquileres() {
         </div>
       </div>
 
-      <AlquilerWizard open={wizardOpen} onClose={() => setWizardOpen(false)} />
+      <AlquilerWizard
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        onEntregaInmediata={(numero) => void abrirEntregaTrasCrear(numero)}
+      />
+
       <AlquilerWizard
         open={!!finalizarAlquiler}
         alquiler={finalizarAlquiler}

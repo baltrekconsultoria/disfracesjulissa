@@ -181,7 +181,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       notas: "",
     });
     setTotalEditadoManual(false);
+    setEntregaAhora(false);
   };
+
 
   // Auto-suma de "total" en base a precio_alquiler de los disfraces seleccionados,
   // mientras el usuario no haya editado el total manualmente.

@@ -25,7 +25,7 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
-import { fmtFechaCalendario, fechaCalendarioISO } from "@/lib/fechas";
+import { fmtFechaCalendario, fechaCalendarioISO, hoyNegocioISO, sumarDiasCalendario } from "@/lib/fechas";
 
 import { toast } from "sonner";
 import {
@@ -153,16 +153,14 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     setStep(2); // skip disfraz picker
   }, [open, alquiler]);
 
-  const minFechaRecoge = useMemo(() => {
-    return new Date().toISOString().slice(0, 10);
-  }, []);
+  // Fecha calendario de negocio (America/Lima): evita adelantar el día tras las 19:00 en Perú.
+  const minFechaRecoge = useMemo(() => hoyNegocioISO(), []);
 
-  // Fecha recomendada de recojo cuando hay traslado (hoy + buffer)
-  const fechaRecomendadaTraslado = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + bufferDias);
-    return d.toISOString().slice(0, 10);
-  }, [bufferDias]);
+  // Fecha recomendada de recojo cuando hay traslado (hoy Lima + buffer)
+  const fechaRecomendadaTraslado = useMemo(
+    () => sumarDiasCalendario(minFechaRecoge, bufferDias),
+    [minFechaRecoge, bufferDias],
+  );
 
   // Traslado urgente: se recoge antes de cumplirse el plazo recomendado
   const trasladoUrgente = useMemo(() => {
@@ -727,7 +725,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Este disfraz está en <b>{disfraz.almacen_nombre}</b>. Requiere traslado interno
-                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. Fecha recomendada de recojo: <b>{new Date(fechaRecomendadaTraslado).toLocaleDateString("es-PE")}</b>. Puedes elegir una fecha anterior (incluso hoy) bajo coordinación urgente.
+                  de <b>{bufferDias === 1 ? "1 día (24 horas)" : `${bufferDias} día(s)`}</b>. Fecha recomendada de recojo: <b>{fmtFechaCalendario(fechaRecomendadaTraslado)}</b>. Puedes elegir una fecha anterior (incluso hoy) bajo coordinación urgente.
                 </AlertDescription>
               </Alert>
             )}

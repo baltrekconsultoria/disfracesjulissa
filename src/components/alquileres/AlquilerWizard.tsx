@@ -1016,9 +1016,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   ? "Guardar y reimprimir contrato"
                   : isFinalize
                     ? "Generar e imprimir contrato"
-                    : disfraz?.requiere_traslado
-                      ? "Generar reserva y proforma"
-                      : "Generar contrato y PDF"}
+                    : entregaAhora
+                      ? "Generar contrato y entregar"
+                      : disfraz?.requiere_traslado
+                        ? "Generar reserva y proforma"
+                        : "Generar contrato y PDF"}
+
 
             </Button>
           )}

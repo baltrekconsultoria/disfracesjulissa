@@ -41,7 +41,15 @@ interface Props {
   /** When provided, the wizard runs in "finalize" mode: precharges all fields,
    *  locks the disfraz selection and seals the contract via useGenerarContrato. */
   alquiler?: Alquiler | null;
+  /**
+   * Continuidad de atención en tienda: se invoca sólo si el operador marcó
+   * "El cliente se lo lleva ahora" y el contrato ya quedó creado con firma ACEPTADO.
+   * El padre abre el flujo EXISTENTE de Entrega/Firma RECIBÍ para ese contrato.
+   * No crea estados de negocio nuevos: es puro encadenamiento de UI.
+   */
+  onEntregaInmediata?: (numeroContrato: string) => void;
 }
+
 
 type Step = 1 | 2 | 3 | 4;
 

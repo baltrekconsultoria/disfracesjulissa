@@ -41,7 +41,15 @@ interface Props {
   /** When provided, the wizard runs in "finalize" mode: precharges all fields,
    *  locks the disfraz selection and seals the contract via useGenerarContrato. */
   alquiler?: Alquiler | null;
+  /**
+   * Continuidad de atención en tienda: se invoca sólo si el operador marcó
+   * "El cliente se lo lleva ahora" y el contrato ya quedó creado con firma ACEPTADO.
+   * El padre abre el flujo EXISTENTE de Entrega/Firma RECIBÍ para ese contrato.
+   * No crea estados de negocio nuevos: es puro encadenamiento de UI.
+   */
+  onEntregaInmediata?: (numeroContrato: string) => void;
 }
+
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -60,7 +68,7 @@ interface DisfrazSel {
 /** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
-export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
+export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
@@ -76,6 +84,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [editClienteOpen, setEditClienteOpen] = useState(false);
+  /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
+  const [entregaAhora, setEntregaAhora] = useState(false);
+
   const [form, setForm] = useState({
     detalles: "",
     fecha_recoge: "",
@@ -170,7 +181,9 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       notas: "",
     });
     setTotalEditadoManual(false);
+    setEntregaAhora(false);
   };
+
 
   // Auto-suma de "total" en base a precio_alquiler de los disfraces seleccionados,
   // mientras el usuario no haya editado el total manualmente.
@@ -427,9 +440,17 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
       // Envío automático a Kommo (no bloquea el flujo de firma)
       dispararEnvioKommo(res.numero_contrato, "ACEPTADO", { notas_traslado: trasladoNotes || null });
 
+      const continuar = entregaAhora;
+      const numeroCreado = res.numero_contrato;
+
       clearAlquilerDraft(userId);
       reset();
       handleClose();
+
+      // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
+      // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
+      if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+
     } catch { /* toast handled in hook */ }
   };
 
@@ -922,6 +943,49 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
               )}
             </div>
 
+            {!isFinalize && (
+              <div className="rounded-lg border p-3 space-y-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  ¿El cliente se lleva el disfraz ahora?
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEntregaAhora(true)}
+                    className={`text-left rounded-md border p-2.5 transition-colors ${
+                      entregaAhora ? "border-primary bg-primary/10" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">El cliente se lo lleva ahora</div>
+                    <div className="text-xs text-muted-foreground">
+                      Tras firmar ACEPTADO se abre la entrega y firma RECIBÍ sin salir de la atención.
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntregaAhora(false)}
+                    className={`text-left rounded-md border p-2.5 transition-colors ${
+                      !entregaAhora ? "border-primary bg-primary/10" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">Lo recogerá después</div>
+                    <div className="text-xs text-muted-foreground">
+                      Se firma ACEPTADO y RECIBÍ queda pendiente para cuando el cliente regrese.
+                    </div>
+                  </button>
+                </div>
+                {entregaAhora && anyRequiereTraslado && (
+                  <div className="flex items-start gap-2 text-xs text-warning">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      Hay traslado interno pendiente: al entregar se pedirá confirmación, tal como hoy.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+
             <p className="text-xs text-muted-foreground">
               {isFinalize
                 ? "Al confirmar se sellará el contrato definitivo, se actualizarán los datos del cliente y se descargará el PDF para que firme."
@@ -952,9 +1016,12 @@ export default function AlquilerWizard({ open, onClose, alquiler }: Props) {
                   ? "Guardar y reimprimir contrato"
                   : isFinalize
                     ? "Generar e imprimir contrato"
-                    : disfraz?.requiere_traslado
-                      ? "Generar reserva y proforma"
-                      : "Generar contrato y PDF"}
+                    : entregaAhora
+                      ? "Generar contrato y entregar"
+                      : disfraz?.requiere_traslado
+                        ? "Generar reserva y proforma"
+                        : "Generar contrato y PDF"}
+
 
             </Button>
           )}

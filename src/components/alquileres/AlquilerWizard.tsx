@@ -440,9 +440,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       // Envío automático a Kommo (no bloquea el flujo de firma)
       dispararEnvioKommo(res.numero_contrato, "ACEPTADO", { notas_traslado: trasladoNotes || null });
 
+      const continuar = entregaAhora;
+      const numeroCreado = res.numero_contrato;
+
       clearAlquilerDraft(userId);
       reset();
       handleClose();
+
+      // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
+      // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
+      if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+
     } catch { /* toast handled in hook */ }
   };
 

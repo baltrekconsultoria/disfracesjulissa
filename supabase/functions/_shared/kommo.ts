@@ -272,7 +272,7 @@ async function driveFetch(url: string, cfg: KommoConfig, init: RequestInit = {})
   return data;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number): Promise<void> => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Lista de archivos devuelta por el Files API (formato HAL o array plano). */
 function filesFromListing(payload: any): any[] {

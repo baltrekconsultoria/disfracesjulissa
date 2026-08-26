@@ -2,11 +2,13 @@
 import {
   DRIVE_HARD_LIMIT,
   DRIVE_SAFE_PART,
+  binaryPartSize,
   partLimitFromMessage,
   safePartSize,
 } from './chunk.ts';
 
-export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, safePartSize };
+export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, binaryPartSize, safePartSize };
+
 
 
 export interface KommoConfig {

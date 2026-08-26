@@ -2,11 +2,13 @@
 import {
   DRIVE_HARD_LIMIT,
   DRIVE_SAFE_PART,
+  binaryPartSize,
   partLimitFromMessage,
   safePartSize,
 } from './chunk.ts';
 
-export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, safePartSize };
+export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, binaryPartSize, safePartSize };
+
 
 
 export interface KommoConfig {
@@ -328,9 +330,10 @@ async function resolveFileUuidByVersion(
 
 /**
  * Sube un archivo al Drive de Kommo siguiendo el flujo oficial:
- * sesión → partes multipart respetando max_part_size CON MARGEN → resolución del file
+ * sesión → partes BINARIAS directas respetando max_part_size → resolución del file
  * uuid a partir del uuid de versión devuelto por la última parte.
  */
+
 /** Límite duro de tamaño de parte del Drive de Kommo (512 KiB). */
 export const DRIVE_MAX_PART = DRIVE_HARD_LIMIT;
 
@@ -373,38 +376,42 @@ export async function uploadFile(
   };
 
   /**
-   * Sube el archivo respetando SIEMPRE el límite de parte con margen para el sobre
-   * multipart (nunca el archivo entero, nunca el límite exacto).
+   * Sube el archivo por partes enviando cada chunk como CUERPO BINARIO DIRECTO
+   * (sin multipart/form-data), respetando el max_part_size que informa la sesión.
    */
   const subirPorPartes = async (session: any, limiteConocido: number | null) => {
-    const partSize = safePartSize(session?.max_part_size, limiteConocido ?? DRIVE_SAFE_PART);
+    const partSize = binaryPartSize(session?.max_part_size, limiteConocido);
 
     let nextUrl: string | null = session.upload_url;
     let last: any = null;
     let offset = 0;
     while (offset < bytes.byteLength) {
       if (!nextUrl) throw new KommoError('Kommo Files API no devolvió next_url para la siguiente parte.');
-      const chunk = bytes.slice(offset, Math.min(offset + partSize, bytes.byteLength));
-      const form = new FormData();
-      // Sin Content-Type manual: fetch añade el boundary del multipart.
-      form.append('file', new Blob([chunk], { type: contentType }), fileName);
-      last = await driveFetch(nextUrl, cfg, { method: 'POST', body: form });
+      const fin = Math.min(offset + partSize, bytes.byteLength);
+      const chunk = bytes.slice(offset, fin);
+      last = await driveFetch(nextUrl, cfg, {
+        method: 'POST',
+        body: chunk,
+        headers: { 'Content-Type': contentType },
+      });
       offset += chunk.byteLength;
       nextUrl = last?.next_url ?? null;
     }
     return last;
   };
 
+
   let last: any;
   try {
-    last = await subirPorPartes(await abrirSesion(), DRIVE_SAFE_PART);
+    last = await subirPorPartes(await abrirSesion(), null);
   } catch (e) {
-    // Kommo cambió el límite: se relee del propio error y se reintenta una vez con sesión
-    // nueva, aplicando también el margen de overhead sobre ese límite.
+    // Kommo informó otro límite de parte: se relee del propio error y se reintenta una
+    // vez con sesión nueva usando exactamente ese límite.
     const limite = partLimitFromError(e);
     if (!limite) throw e;
     last = await subirPorPartes(await abrirSesion(), limite);
   }
+
 
 
   // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.

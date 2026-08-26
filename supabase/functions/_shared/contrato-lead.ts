@@ -69,7 +69,27 @@ export async function resolveLeadForContrato(
     .limit(1);
 
   let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
-  const cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
+  let cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
+
+  // 2. Si la cola aún no tiene lead (el envío falló antes de completarse), se reutiliza el
+  //    lead ya persistido en las filas de alquileres del MISMO contrato.
+  if (!cachedLeadId) {
+    const { data: filas } = await admin
+      .from('alquileres')
+      .select('kommo_lead_id')
+      .eq('numero_contrato', ctx.numeroContrato)
+      .not('kommo_lead_id', 'is', null);
+    const leadsUnicos = Array.from(
+      new Set((filas ?? []).map((f: any) => Number(f.kommo_lead_id)).filter((n) => Number.isFinite(n) && n > 0)),
+    );
+    if (leadsUnicos.length > 1) {
+      throw new Error(
+        `Inconsistencia de datos: el contrato ${ctx.numeroContrato} tiene ${leadsUnicos.length} leads de Kommo distintos (${leadsUnicos.join(', ')}). Requiere revisión manual.`,
+      );
+    }
+    if (leadsUnicos.length === 1) cachedLeadId = leadsUnicos[0];
+  }
+  // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).
 
   if (!cachedContactId && ctx.clienteId) {
     const { data: cli } = await admin
@@ -87,10 +107,12 @@ export async function resolveLeadForContrato(
     cachedContactId,
   });
 
+  // 3. Antes de reutilizar cualquier lead recuperado, se valida que exista en Kommo.
   if (cachedLeadId && (await leadExists(cfg, cachedLeadId))) {
     await persistIds(admin, ctx, contactId, cachedLeadId);
     return { contactId, leadId: cachedLeadId, created: false };
   }
+
 
   const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
   // Sin status inicial: Kommo usa el estado por defecto del pipeline y las etapas por

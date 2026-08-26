@@ -293,19 +293,28 @@ function versionUuidsOf(file: any): string[] {
   return out;
 }
 
+/** Esperas (ms) antes de cada intento de resolución del file_uuid (~15 s acumulados). */
+export const RESOLVE_FILE_UUID_DELAYS = [0, 1000, 2000, 4000, 8000];
+
 /**
  * El endpoint de subida devuelve el UUID de la VERSIÓN, no del archivo.
  * Resolvemos el file_uuid con el listado oficial filtrando por el nombre (único por
  * contrato + momento) y confirmando que su versión activa es la recién subida.
+ * Kommo puede tardar unos segundos en indexar un archivo recién subido, por eso se
+ * reintenta con backoff creciente antes de rendirse con un error reintentable.
  */
-async function resolveFileUuidByVersion(
+export async function resolveFileUuidByVersion(
   driveUrl: string,
   cfg: KommoConfig,
   fileName: string,
   versionUuid: string,
+  sleepFn: (ms: number) => Promise<void> = sleep,
 ): Promise<string> {
-  for (let intento = 0; intento < 3; intento++) {
-    if (intento > 0) await sleep(700 * intento);
+  const delays = RESOLVE_FILE_UUID_DELAYS;
+  const ultimo = delays.length - 1;
+  for (let intento = 0; intento < delays.length; intento++) {
+    const espera = delays[intento];
+    if (espera > 0) await sleepFn(espera);
     let listing: any;
     try {
       listing = await driveFetch(
@@ -313,12 +322,19 @@ async function resolveFileUuidByVersion(
         cfg,
       );
     } catch (e) {
-      if (intento === 2) throw e;
+      console.log(
+        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: error HTTP en listado`,
+      );
+      if (intento === ultimo) throw e;
       continue;
     }
     const candidatos = filesFromListing(listing).filter((f) => String(f?.name ?? '') === fileName);
+    const conVersion = candidatos.filter((f) => versionUuidsOf(f).length > 0).length;
     const exacto = candidatos.find((f) => versionUuidsOf(f).includes(versionUuid));
     const uuid = exacto?.uuid ?? exacto?.file_uuid;
+    console.log(
+      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: candidatos=${candidatos.length} conVersionUuid=${conVersion} match=${uuid ? 'si' : 'no'}`,
+    );
     if (uuid) return String(uuid);
   }
   throw new KommoError(

@@ -330,9 +330,10 @@ async function resolveFileUuidByVersion(
 
 /**
  * Sube un archivo al Drive de Kommo siguiendo el flujo oficial:
- * sesión → partes multipart respetando max_part_size CON MARGEN → resolución del file
+ * sesión → partes BINARIAS directas respetando max_part_size → resolución del file
  * uuid a partir del uuid de versión devuelto por la última parte.
  */
+
 /** Límite duro de tamaño de parte del Drive de Kommo (512 KiB). */
 export const DRIVE_MAX_PART = DRIVE_HARD_LIMIT;
 

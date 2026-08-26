@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DRIVE_HARD_LIMIT,
+  binaryPartSize,
   DRIVE_SAFE_PART,
   MULTIPART_OVERHEAD_MARGIN,
   partLimitFromMessage,
@@ -47,5 +48,41 @@ describe("partLimitFromMessage", () => {
 
   it("devuelve null si el mensaje no contiene el límite", () => {
     expect(partLimitFromMessage("Kommo 500 error temporal")).toBeNull();
+  });
+});
+
+describe("binaryPartSize", () => {
+  it("respeta exactamente el max_part_size de la sesión (512 KiB)", () => {
+    expect(binaryPartSize(524288, null)).toBe(524288);
+  });
+
+  it("respeta un max_part_size menor (128 KiB)", () => {
+    expect(binaryPartSize(131072, null)).toBe(131072);
+  });
+
+  it("acota al límite duro cuando la sesión informa un valor mayor", () => {
+    expect(binaryPartSize(DRIVE_HARD_LIMIT * 4, null)).toBe(DRIVE_HARD_LIMIT);
+  });
+
+  it("usa el límite deseado cuando la sesión no informa nada", () => {
+    expect(binaryPartSize(null, 200000)).toBe(200000);
+  });
+
+  it("cae al límite duro sin sesión ni deseado", () => {
+    expect(binaryPartSize(null, null)).toBe(DRIVE_HARD_LIMIT);
+  });
+
+  it("ignora valores inválidos (0, negativos, NaN)", () => {
+    for (const invalido of [0, -1, -524288, NaN]) {
+      const size = binaryPartSize(invalido, null);
+      expect(size).toBe(DRIVE_HARD_LIMIT);
+      expect(size).toBeGreaterThan(0);
+    }
+    expect(binaryPartSize(0, 4096)).toBe(4096);
+    expect(binaryPartSize(NaN, NaN)).toBe(DRIVE_HARD_LIMIT);
+  });
+
+  it("no aplica margen multipart (a diferencia de safePartSize)", () => {
+    expect(binaryPartSize(524288, null)).toBeGreaterThan(safePartSize(524288, null));
   });
 });

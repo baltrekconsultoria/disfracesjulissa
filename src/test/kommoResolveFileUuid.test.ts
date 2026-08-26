@@ -78,7 +78,7 @@ describe("resolveFileUuidByVersion — política de retry", () => {
 
     await expect(
       resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", sleepMock),
-    ).rejects.toMatchObject({ reintentable: true });
+    ).rejects.toMatchObject({ retryable: true });
     // agotó los 5 intentos sin aceptar el candidato equivocado
     expect(llamadas()).toBe(5);
   });
@@ -90,7 +90,7 @@ describe("resolveFileUuidByVersion — política de retry", () => {
 
     await expect(
       resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", sleepMock),
-    ).rejects.toMatchObject({ reintentable: true });
+    ).rejects.toMatchObject({ retryable: true });
     expect(llamadas()).toBe(5);
     expect(sleepMock.mock.calls.map((c) => c[0])).toEqual([1000, 2000, 4000, 8000]);
   });

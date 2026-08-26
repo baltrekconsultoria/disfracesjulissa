@@ -46,3 +46,17 @@ export function partLimitFromMessage(message: string): number | null {
   const n = Number(m[1]);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
+
+/**
+ * Tamaño de parte para la subida BINARIA directa (sin envelope multipart):
+ * se respeta exactamente `max_part_size` de la sesión, acotado al límite duro.
+ * No se aplica margen porque el cuerpo enviado es el chunk crudo.
+ */
+export function binaryPartSize(sessionMaxPart?: number | null, desired?: number | null): number {
+  const candidatos = [DRIVE_HARD_LIMIT];
+  for (const v of [sessionMaxPart, desired]) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) candidatos.push(n);
+  }
+  return Math.max(1, Math.floor(Math.min(...candidatos)));
+}

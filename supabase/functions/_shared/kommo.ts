@@ -403,14 +403,15 @@ export async function uploadFile(
 
   let last: any;
   try {
-    last = await subirPorPartes(await abrirSesion(), DRIVE_SAFE_PART);
+    last = await subirPorPartes(await abrirSesion(), null);
   } catch (e) {
-    // Kommo cambió el límite: se relee del propio error y se reintenta una vez con sesión
-    // nueva, aplicando también el margen de overhead sobre ese límite.
+    // Kommo informó otro límite de parte: se relee del propio error y se reintenta una
+    // vez con sesión nueva usando exactamente ese límite.
     const limite = partLimitFromError(e);
     if (!limite) throw e;
     last = await subirPorPartes(await abrirSesion(), limite);
   }
+
 
 
   // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.

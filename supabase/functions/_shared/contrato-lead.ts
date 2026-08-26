@@ -92,7 +92,7 @@ export async function resolveLeadForContrato(
         `Inconsistencia de datos: el contrato ${ctx.numeroContrato} tiene ${leadsUnicos.length} leads de Kommo distintos (${leadsUnicos.join(', ')}). Requiere revisión manual.`,
       );
     }
-    if (leadsUnicos.length === 1) cachedLeadId = leadsUnicos[0];
+    if (leadsUnicos.length === 1) cachedLeadId = Number(leadsUnicos[0]);
   }
   // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).
 

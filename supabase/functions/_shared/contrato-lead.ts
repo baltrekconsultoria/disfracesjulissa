@@ -74,11 +74,16 @@ export async function resolveLeadForContrato(
   // 2. Si la cola aún no tiene lead (el envío falló antes de completarse), se reutiliza el
   //    lead ya persistido en las filas de alquileres del MISMO contrato.
   if (!cachedLeadId) {
-    const { data: filas } = await admin
+    const { data: filas, error: filasError } = await admin
       .from('alquileres')
       .select('kommo_lead_id')
       .eq('numero_contrato', ctx.numeroContrato)
       .not('kommo_lead_id', 'is', null);
+    if (filasError) {
+      throw new Error(
+        `No se pudo verificar el lead previamente asociado al contrato ${ctx.numeroContrato} (error: ${filasError.message}). Por seguridad no se creará otro lead.`,
+      );
+    }
     const leadsUnicos = Array.from(
       new Set((filas ?? []).map((f: any) => Number(f.kommo_lead_id)).filter((n) => Number.isFinite(n) && n > 0)),
     );

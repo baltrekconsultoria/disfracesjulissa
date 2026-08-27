@@ -527,7 +527,36 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
 
-  const handleConfirm = () => {
+  /**
+   * Antes de confirmar: si hay un lead de Kommo, avisa (sin bloquear) cuando ese lead
+   * ya está asociado a OTRO número de contrato. Requiere confirmación explícita.
+   * Devuelve true si se puede continuar.
+   */
+  const verificarLeadAntesDeConfirmar = async (): Promise<boolean> => {
+    if (isFinalize || !kommoLeadId || leadDuplicadoAceptado) return true;
+    setLeadChequeando(true);
+    try {
+      const { numeros, errored } = await buscarContratosConLead(supabase as any, kommoLeadId);
+      if (errored) {
+        toast.warning("No se pudo verificar si el Lead de Kommo ya tiene contratos. Revisa el vínculo.");
+        return true;
+      }
+      if (numeros.length > 0) {
+        setLeadDuplicado({ leadId: kommoLeadId, contratos: numeros });
+        return false;
+      }
+      return true;
+    } finally {
+      setLeadChequeando(false);
+    }
+  };
+
+  const handleConfirm = async () => {
+    if (leadInputInvalido) {
+      toast.error("El Lead de Kommo debe ser un número entero positivo.");
+      return;
+    }
+    if (!(await verificarLeadAntesDeConfirmar())) return;
     if (requiresFirma) {
       setFirmaDialogOpen(true);
       return;
@@ -535,6 +564,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (isFinalize) void handleConfirmFinalize();
     else void handleConfirmCreate();
   };
+
 
   const handleFirmaConfirm = async (dataUrl: string) => {
     setFirmaLoading(true);

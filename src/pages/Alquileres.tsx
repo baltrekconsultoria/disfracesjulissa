@@ -402,8 +402,11 @@ export default function Alquileres() {
       <AlquilerWizard
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
+        initialKommoLeadId={leadIdFromUrl}
+        onContratoCreado={limpiarLeadParam}
         onEntregaInmediata={(numero) => void abrirEntregaTrasCrear(numero)}
       />
+
 
       <AlquilerWizard
         open={!!finalizarAlquiler}

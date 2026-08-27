@@ -391,12 +391,21 @@ function partLimitFromError(e: unknown): number | null {
   return partLimitFromMessage(e instanceof Error ? e.message : String(e));
 }
 
-export async function uploadFile(
+/** Resultado de la subida binaria: versión creada + host del Drive usado. */
+export interface UploadedVersion { driveUrl: string; versionUuid: string }
+
+/**
+ * Sube el PDF y devuelve ÚNICAMENTE el uuid de la versión (checkpoint reanudable).
+ * No resuelve el file_uuid: eso lo hace resolveFileUuidByVersion por separado, para
+ * que el versionUuid pueda persistirse antes de intentar la resolución.
+ */
+export async function uploadFileVersion(
   cfg: KommoConfig,
   bytes: Uint8Array,
   fileName: string,
   contentType = 'application/pdf',
-): Promise<UploadedFile> {
+): Promise<UploadedVersion> {
+
   const driveUrl = await getDriveUrl(cfg);
 
   const abrirSesion = async () => {

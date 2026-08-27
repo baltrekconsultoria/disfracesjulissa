@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   RESOLVE_FILE_UUID_DELAYS,
   resolveFileUuidByVersion,
+  versionsFromListing,
 } from "../../supabase/functions/_shared/kommo.ts";
 
 const cfg = { subdomain: "demo", token: "TOKEN_TEST" };
@@ -298,5 +299,170 @@ describe("resolveFileUuidByVersion — estrategia por tamaño + extensión", () 
     await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep(), 1.5);
     expect(decodeURIComponent(urls[0])).toContain("filter[name]=");
     expect(decodeURIComponent(urls[1])).toContain("filter[name]=");
+  });
+});
+
+// ==========================================================================
+// Resolución por endpoint oficial de versiones: GET /v1.0/files/{uuid}/versions
+// ==========================================================================
+describe("resolveFileUuidByVersion — endpoint de versiones", () => {
+  /**
+   * Mock: listing fijo de archivos + respuestas de /versions por file_uuid.
+   * versionsByFile[uuid] puede ser cualquier forma (array plano, HAL, objeto).
+   */
+  function mockVersions(files: any[], versionsByFile: Record<string, any>) {
+    const versionsCalls: string[] = [];
+    let listings = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      const m = url.match(/\/v1\.0\/files\/([^/]+)\/versions/);
+      if (m) {
+        versionsCalls.push(m[1]);
+        const payload = versionsByFile[m[1]];
+        if (payload === undefined) return new Response("no encontrado", { status: 404 });
+        return json(payload);
+      }
+      if (url.includes("/v1.0/files")) { listings += 1; return json({ _embedded: { files } }); }
+      throw new Error(`URL inesperada en el mock: ${url}`);
+    });
+    return { fetchMock, versionsCalls, listings: () => listings };
+  }
+
+  const f = (uuid: string, name = "otro-nombre.pdf") => ({ uuid, name, size: 606566 });
+
+  it("1. match directo por version_uuid resuelve sin consultar /versions", async () => {
+    const { fetchMock, versionsCalls } = mockVersions(
+      [{ uuid: "file-A", name: NAME, version_uuid: "v-target" }],
+      {},
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const uuid = await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep());
+    expect(uuid).toBe("file-A");
+    expect(versionsCalls).toEqual([]);
+  });
+
+  it("2. 3 candidatos, la versión objetivo está en el primero", async () => {
+    const { fetchMock, versionsCalls } = mockVersions(
+      [f("file-A"), f("file-B"), f("file-C")],
+      {
+        "file-A": [{ uuid: "v-target", file_uuid: "file-A" }],
+        "file-B": [{ uuid: "v-otra" }],
+        "file-C": [{ uuid: "v-otra2" }],
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const uuid = await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep());
+    expect(uuid).toBe("file-A");
+    expect(versionsCalls).toEqual(["file-A", "file-B", "file-C"]);
+  });
+
+  it("3. la versión objetivo está solo en el segundo candidato", async () => {
+    const { fetchMock } = mockVersions(
+      [f("file-A"), f("file-B"), f("file-C")],
+      {
+        "file-A": [{ uuid: "v-1" }],
+        "file-B": [{ uuid: "v-target", file_uuid: "file-B" }],
+        "file-C": [{ uuid: "v-3" }],
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const uuid = await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep());
+    expect(uuid).toBe("file-B");
+  });
+
+  it("4. el nombre distinto no afecta a la resolución", async () => {
+    const { fetchMock } = mockVersions(
+      [f("file-X", "NADA-QUE-VER.pdf")],
+      { "file-X": [{ uuid: "v-target" }] },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const uuid = await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep());
+    expect(uuid).toBe("file-X");
+  });
+
+  it("5. ningún candidato contiene la versión objetivo: agota retries con KommoError retryable", async () => {
+    const { fetchMock } = mockVersions(
+      [f("file-A"), f("file-B")],
+      { "file-A": [{ uuid: "v-1" }], "file-B": [{ uuid: "v-2" }] },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const sleepMock = noSleep();
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", sleepMock),
+    ).rejects.toMatchObject({ name: "KommoError", retryable: true });
+    expect(sleepMock).toHaveBeenCalledTimes(RESOLVE_FILE_UUID_DELAYS.length - 1);
+  });
+
+  it("6. dos candidatos declaran la misma versión objetivo: fail-closed", async () => {
+    const { fetchMock } = mockVersions(
+      [f("file-A"), f("file-B")],
+      { "file-A": [{ uuid: "v-target" }], "file-B": [{ uuid: "v-target" }] },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toThrow(/Ambigüedad/);
+  });
+
+  it("7. version.file_uuid no coincide con el candidato: fail-closed", async () => {
+    const { fetchMock } = mockVersions(
+      [f("file-A")],
+      { "file-A": [{ uuid: "v-target", file_uuid: "file-OTRO" }] },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toThrow(/Inconsistencia/);
+  });
+
+  it("8. candidato sin uuid/file_uuid no rompe a los candidatos válidos", async () => {
+    const { fetchMock, versionsCalls } = mockVersions(
+      [{ name: "sin-uuid.pdf", size: 606566 }, f("file-B")],
+      { "file-B": [{ uuid: "v-target" }] },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const uuid = await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep());
+    expect(uuid).toBe("file-B");
+    expect(versionsCalls).toEqual(["file-B"]);
+  });
+
+  it("9. respuesta de versiones como array plano", async () => {
+    const { fetchMock } = mockVersions([f("file-A")], { "file-A": [{ uuid: "v-target" }] });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep())).toBe("file-A");
+  });
+
+  it("10. respuesta con _embedded.versions", async () => {
+    const { fetchMock } = mockVersions([f("file-A")], {
+      "file-A": { _embedded: { versions: [{ uuid: "v-target" }] } },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep())).toBe("file-A");
+  });
+
+  it("11. respuesta con versions", async () => {
+    const { fetchMock } = mockVersions([f("file-A")], {
+      "file-A": { versions: [{ uuid: "v-target" }] },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep())).toBe("file-A");
+  });
+
+  it("11b. objeto único de versión solo se acepta si expone uuid/file_uuid", async () => {
+    expect(versionsFromListing({ uuid: "v-target" })).toHaveLength(1);
+    expect(versionsFromListing({ algo: 1 })).toEqual([]);
+    expect(versionsFromListing(null)).toEqual([]);
+  });
+
+  it("un 403 en /versions no se oculta", async () => {
+    const files = [f("file-A")];
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/versions")) return new Response("denegado", { status: 403 });
+      if (url.includes("/v1.0/files")) return json({ _embedded: { files } });
+      throw new Error("URL inesperada");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toMatchObject({ status: 403, retryable: false });
   });
 });

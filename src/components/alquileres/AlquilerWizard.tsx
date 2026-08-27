@@ -1016,6 +1016,74 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
             </div>
 
             {!isFinalize && (
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                  <Link2 className="h-3.5 w-3.5" /> Integración Kommo
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="kommo-lead" className="text-xs">Lead de Kommo (opcional)</Label>
+                  <Input
+                    id="kommo-lead"
+                    inputMode="numeric"
+                    placeholder="Ej. 62620625"
+                    value={kommoLeadInput}
+                    onChange={(e) => { setKommoLeadInput(e.target.value); setLeadDesdeUrl(false); }}
+                    className="max-w-[220px]"
+                  />
+                  {leadDesdeUrl && kommoLeadId && (
+                    <Badge variant="outline" className="border-primary text-primary text-[11px]">
+                      Vinculado a Lead Kommo #{kommoLeadId}
+                    </Badge>
+                  )}
+                  {leadInputInvalido && (
+                    <p className="text-xs text-destructive">
+                      El Lead de Kommo debe ser un número entero positivo.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-muted-foreground">
+                    Si el contrato nace de un lead ya existente en Kommo, indícalo aquí y los PDFs
+                    volverán a ese mismo lead. Vacío = se creará el lead automáticamente.
+                  </p>
+                </div>
+                {leadDuplicado && (
+                  <div className="rounded border border-warning/40 bg-warning/10 p-2 space-y-2 text-xs text-warning">
+                    <p className="flex items-start gap-1">
+                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                      <span>
+                        El Lead Kommo #{leadDuplicado.leadId} ya está asociado al contrato{" "}
+                        <b>N° {leadDuplicado.contratos.join(", N° ")}</b>. Confirma si aun así quieres
+                        vincular este contrato nuevo al mismo lead.
+                      </span>
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { setLeadDuplicadoAceptado(true); setLeadDuplicado(null); }}
+                      >
+                        Sí, usar el mismo lead
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => { setKommoLeadInput(""); setLeadDesdeUrl(false); }}
+                      >
+                        Quitar vínculo
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {leadDuplicadoAceptado && kommoLeadId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Vínculo confirmado con el Lead Kommo #{kommoLeadId}.
+                  </p>
+                )}
+              </div>
+            )}
+
+
+
+            {!isFinalize && (
               <div className="rounded-lg border p-3 space-y-2">
                 <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   ¿El cliente se lleva el disfraz ahora?

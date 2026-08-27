@@ -185,3 +185,118 @@ describe("resolveFileUuidByVersion — resolución por version_uuid (nombre solo
     ).rejects.toMatchObject({ retryable: true });
   });
 });
+
+describe("resolveFileUuidByVersion — estrategia por tamaño + extensión", () => {
+  const SIZE = 606566;
+  /** Captura las URLs consultadas y devuelve listings por intento. */
+  function mockUrls(listings: any[][]) {
+    const urls: string[] = [];
+    let llamada = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/api/v4/account")) return json({ drive_url: DRIVE });
+      if (url.includes("/v1.0/files")) {
+        urls.push(url);
+        const files = listings[Math.min(llamada, listings.length - 1)] ?? [];
+        llamada += 1;
+        return json({ _embedded: { files } });
+      }
+      throw new Error(`URL inesperada: ${url}`);
+    });
+    return { fetchMock, urls };
+  }
+  const f = (versionUuid: string, uuid: string, name = NAME, size = SIZE) => ({
+    uuid,
+    name,
+    size,
+    version_uuid: versionUuid,
+  });
+
+  it("1. con fileSize usa size[from]=size[to] exacto y NO filter[name]", async () => {
+    const { fetchMock, urls } = mockUrls([[f("v-1", "uuid-1")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep(), SIZE),
+    ).resolves.toBe("uuid-1");
+    const q = decodeURIComponent(urls[0]);
+    expect(q).toContain("filter[size][unit]=1");
+    expect(q).toContain(`filter[size][from]=${SIZE}`);
+    expect(q).toContain(`filter[size][to]=${SIZE}`);
+    expect(q).not.toContain("filter[name]");
+  });
+
+  it("2. envía la extensión pdf", async () => {
+    const { fetchMock, urls } = mockUrls([[f("v-1", "uuid-1")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep(), SIZE);
+    expect(decodeURIComponent(urls[0])).toContain("filter[extensions][]=pdf");
+  });
+
+  it("3. tres archivos del mismo tamaño, solo uno con el version_uuid objetivo", async () => {
+    const { fetchMock } = mockUrls([[
+      f("v-a", "uuid-a", "A.pdf"),
+      f("v-target", "uuid-b", "B.pdf"),
+      f("v-c", "uuid-c", "C.pdf"),
+    ]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep(), SIZE),
+    ).resolves.toBe("uuid-b");
+  });
+
+  it("4. nombre distinto pero tamaño y version_uuid correctos → resuelve", async () => {
+    const { fetchMock } = mockUrls([[f("v-target", "uuid-x", "OTRO-NOMBRE.pdf")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep(), SIZE),
+    ).resolves.toBe("uuid-x");
+  });
+
+  it("5. tamaño correcto pero version_uuid incorrecto → no acepta", async () => {
+    const { fetchMock } = mockUrls([[f("v-otra", "uuid-y")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep(), SIZE),
+    ).rejects.toMatchObject({ retryable: true });
+  });
+
+  it("6. ningún version_uuid objetivo → agota retries con KommoError reintentable", async () => {
+    const { fetchMock, urls } = mockUrls([[], [], [], [], []]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep(), SIZE),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(urls).toHaveLength(RESOLVE_FILE_UUID_DELAYS.length);
+  });
+
+  it("7. dos matches por version_uuid → fail-closed inmediato", async () => {
+    const { fetchMock, urls } = mockUrls([[
+      f("v-target", "uuid-1", "A.pdf"),
+      f("v-target", "uuid-2", "B.pdf"),
+    ]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep(), SIZE),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(urls).toHaveLength(1);
+  });
+
+  it("8. sin fileSize mantiene el fallback por filter[name]", async () => {
+    const { fetchMock, urls } = mockUrls([[f("v-1", "uuid-1")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep()),
+    ).resolves.toBe("uuid-1");
+    const q = decodeURIComponent(urls[0]);
+    expect(q).toContain("filter[name]=");
+    expect(q).not.toContain("filter[size]");
+  });
+
+  it("fileSize inválido (0 o no entero) cae al fallback por nombre", async () => {
+    const { fetchMock, urls } = mockUrls([[f("v-1", "uuid-1")], [f("v-1", "uuid-1")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep(), 0);
+    await resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-1", noSleep(), 1.5);
+    expect(decodeURIComponent(urls[0])).toContain("filter[name]=");
+    expect(decodeURIComponent(urls[1])).toContain("filter[name]=");
+  });
+});

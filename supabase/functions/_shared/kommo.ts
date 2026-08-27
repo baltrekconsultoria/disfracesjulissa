@@ -326,44 +326,71 @@ export const RESOLVE_FILE_UUID_DELAYS = [0, 1000, 2000, 4000, 8000];
 
 /**
  * El endpoint de subida devuelve el UUID de la VERSIÓN, no del archivo.
- * Resolvemos el file_uuid con el listado oficial filtrando por el nombre (único por
- * contrato + momento) y confirmando que su versión activa es la recién subida.
- * Kommo puede tardar unos segundos en indexar un archivo recién subido, por eso se
+ * Estrategia principal de DESCUBRIMIENTO: listar por tamaño exacto + extensión
+ * (filter[name] demostró no localizar el archivo recién subido). La IDENTIDAD sigue
+ * siendo exclusivamente el version_uuid exacto. Si no hay tamaño disponible se
+ * mantiene el fallback por nombre. Kommo puede tardar en indexar, por eso se
  * reintenta con backoff creciente antes de rendirse con un error reintentable.
  */
+export function extensionOf(fileName: string): string {
+  const base = String(fileName ?? '').split('/').pop() ?? '';
+  const i = base.lastIndexOf('.');
+  if (i <= 0 || i === base.length - 1) return '';
+  return base.slice(i + 1).toLowerCase();
+}
+
+/** URL del listado: por tamaño+extensión si hay fileSize; si no, fallback por nombre. */
+export function buildListingUrl(driveUrl: string, fileName: string, fileSize?: number): string {
+  const p = new URLSearchParams();
+  if (Number.isInteger(fileSize) && (fileSize as number) > 0) {
+    p.set('filter[size][unit]', '1');
+    p.set('filter[size][from]', String(fileSize));
+    p.set('filter[size][to]', String(fileSize));
+    const ext = extensionOf(fileName);
+    if (ext) p.append('filter[extensions][]', ext);
+  } else {
+    p.set('filter[name]', fileName);
+  }
+  p.set('limit', '50');
+  return `${driveUrl}/v1.0/files?${p.toString()}`;
+}
+
 export async function resolveFileUuidByVersion(
   driveUrl: string,
   cfg: KommoConfig,
   fileName: string,
   versionUuid: string,
   sleepFn: (ms: number) => Promise<void> = sleep,
+  fileSize?: number,
 ): Promise<string> {
   const delays = RESOLVE_FILE_UUID_DELAYS;
   const ultimo = delays.length - 1;
+  const sizeOk = Number.isInteger(fileSize) && (fileSize as number) > 0;
+  const estrategia = sizeOk ? 'size' : 'name-fallback';
   for (let intento = 0; intento < delays.length; intento++) {
     const espera = delays[intento];
     if (espera > 0) await sleepFn(espera);
     let listing: any;
     let httpStatus = 0;
     try {
-      const r = await driveFetchWithStatus(
-        `${driveUrl}/v1.0/files?filter[name]=${encodeURIComponent(fileName)}&limit=50`,
-        cfg,
-      );
+      const r = await driveFetchWithStatus(buildListingUrl(driveUrl, fileName, fileSize), cfg);
       listing = r.data;
       httpStatus = r.status;
     } catch (e) {
       console.log(
-        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: error HTTP en listado`,
+        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: error HTTP en listado (estrategia=${estrategia})`,
       );
       if (intento === ultimo) throw e;
       continue;
     }
     const archivos = filesFromListing(listing);
-    // La coincidencia OBLIGATORIA es por version_uuid exacto. El nombre solo es
-    // diagnóstico: Kommo puede devolver el archivo con otro nombre indexado.
+    // La coincidencia OBLIGATORIA es por version_uuid exacto. Nombre, tamaño y
+    // extensión son solo filtros de descubrimiento / diagnóstico.
     const matchesVersion = archivos.filter((f) => versionUuidsOf(f).includes(versionUuid));
     const exactNameCount = archivos.filter((f) => String(f?.name ?? '') === fileName).length;
+    const exactSizeCount = sizeOk
+      ? archivos.filter((f) => Number(f?.size) === Number(fileSize)).length
+      : 0;
     const versionMatchCount = matchesVersion.length;
     const match = versionMatchCount === 1 ? matchesVersion[0] : undefined;
     const uuid = match ? (match.uuid ?? match.file_uuid) : undefined;
@@ -371,8 +398,9 @@ export async function resolveFileUuidByVersion(
       ? ` nameMatchesExpected=${String(match?.name ?? '') === fileName ? 'si' : 'no'}`
       : '';
     console.log(
-      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: httpStatus=${httpStatus} ${describeListing(listing)} filesFromListing=${archivos.length} exactNameCount=${exactNameCount} versionMatchCount=${versionMatchCount} match=${uuid ? 'si' : 'no'}${extra}`,
+      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: estrategia=${estrategia} httpStatus=${httpStatus} fileSizeAvailable=${sizeOk ? 'si' : 'no'} ${describeListing(listing)} filesFromListing=${archivos.length} exactSizeCount=${exactSizeCount} exactNameCount=${exactNameCount} versionMatchCount=${versionMatchCount} match=${uuid ? 'si' : 'no'}${extra}`,
     );
+
     if (versionMatchCount > 1) {
       throw new KommoError(
         `Ambigüedad al resolver el file_uuid: ${versionMatchCount} archivos del Drive de Kommo exponen la misma versión. Reintente en unos minutos.`,

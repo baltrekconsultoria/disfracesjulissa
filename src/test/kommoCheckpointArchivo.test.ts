@@ -102,12 +102,15 @@ describe("resolverArchivoEnvio — checkpoints reanudables", () => {
     );
 
     expect(uploadFileVersion).not.toHaveBeenCalled();
-    expect(downloads).toHaveLength(0);
+    // Se leen los bytes (una sola vez) para conocer el tamaño real del PDF.
+    expect(downloads).toEqual(["000402/ACEPTADO.pdf"]);
     expect(resolveFileUuidByVersion).toHaveBeenCalledWith(
       "https://drive.kommo.test",
       cfg,
       NAME,
       "ver-previa",
+      undefined,
+      3,
     );
     expect(file).toEqual({ uuid: "file-2", versionUuid: "ver-previa" });
   });
@@ -158,7 +161,7 @@ describe("resolverArchivoEnvio — checkpoints reanudables", () => {
     );
 
     expect(uploadFileVersion).toHaveBeenCalledTimes(1); // solo la del primer intento
-    expect(segundo.downloads).toHaveLength(0);
+    expect(segundo.downloads).toEqual(["000402/ACEPTADO.pdf"]); // solo para el tamaño, sin reupload
     expect(file.uuid).toBe("file-5");
   });
 
@@ -244,5 +247,29 @@ describe("9. describeListing — logging estructural seguro", () => {
     expect(salida).not.toContain("11111111");
     expect(salida).not.toContain("JUAN");
     expect(salida).not.toMatch(/token/i);
+  });
+});
+
+describe("10. resolverArchivoEnvio propaga el tamaño real del PDF", () => {
+  it("pasa bytes.byteLength como fileSize al resolver (upload nuevo)", async () => {
+    const { admin } = mockAdmin();
+    uploadFileVersion.mockResolvedValue({ driveUrl: "https://drive.kommo.test", versionUuid: "ver-10" });
+    resolveFileUuidByVersion.mockResolvedValue("file-10");
+
+    await resolverArchivoEnvio(admin, cfg, { ...envioBase }, NAME);
+
+    const args = resolveFileUuidByVersion.mock.calls[0];
+    expect(args[3]).toBe("ver-10");
+    expect(args[5]).toBe(3); // Uint8Array([1,2,3]).byteLength
+  });
+
+  it("con checkpoint existente sigue sin ejecutar uploadFileVersion y aun así pasa el tamaño", async () => {
+    const { admin } = mockAdmin();
+    resolveFileUuidByVersion.mockResolvedValue("file-11");
+
+    await resolverArchivoEnvio(admin, cfg, { ...envioBase, kommo_version_uuid: "ver-11" }, NAME);
+
+    expect(uploadFileVersion).not.toHaveBeenCalled();
+    expect(resolveFileUuidByVersion.mock.calls[0][5]).toBe(3);
   });
 });

@@ -23,7 +23,9 @@ function mockListings(listings: any[][]) {
   let llamada = 0;
   const fetchMock = vi.fn(async (url: string) => {
     if (url.includes("/api/v4/account")) return json({ drive_url: DRIVE });
+    if (url.includes("/versions")) return json({ _embedded: { versions: [] } });
     if (url.includes("/v1.0/files")) {
+
       const files = listings[Math.min(llamada, listings.length - 1)] ?? [];
       llamada += 1;
       return json({ _embedded: { files } });

@@ -260,7 +260,12 @@ export async function getDriveUrl(cfg: KommoConfig): Promise<string> {
   return driveUrl.replace(/\/+$/, '');
 }
 
-async function driveFetch(url: string, cfg: KommoConfig, init: RequestInit = {}) {
+/** Igual que driveFetch pero exponiendo el status HTTP (necesario para el log estructural). */
+async function driveFetchWithStatus(
+  url: string,
+  cfg: KommoConfig,
+  init: RequestInit = {},
+): Promise<{ status: number; data: any }> {
   const resp = await fetch(url, {
     ...init,
     headers: { Authorization: `Bearer ${cfg.token}`, ...(init.headers ?? {}) },
@@ -269,6 +274,11 @@ async function driveFetch(url: string, cfg: KommoConfig, init: RequestInit = {})
   if (!resp.ok) throw httpError(`Files API (${url.split('?')[0]})`, resp.status, text);
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  return { status: resp.status, data };
+}
+
+async function driveFetch(url: string, cfg: KommoConfig, init: RequestInit = {}) {
+  const { data } = await driveFetchWithStatus(url, cfg, init);
   return data;
 }
 
@@ -283,14 +293,32 @@ function filesFromListing(payload: any): any[] {
 }
 
 /** UUIDs de versión conocidos de un archivo devuelto por el Files API. */
-function versionUuidsOf(file: any): string[] {
+export function versionUuidsOf(file: any): string[] {
   const out: string[] = [];
   const push = (v: unknown) => { if (v) out.push(String(v)); };
   push(file?.version_uuid);
   push(file?.version?.uuid);
-  push(file?._embedded?.versions?.[0]?.uuid);
+  const embedded = file?._embedded?.versions;
+  if (Array.isArray(embedded)) embedded.forEach((v: any) => push(v?.uuid));
   if (Array.isArray(file?.versions)) file.versions.forEach((v: any) => push(v?.uuid));
   return out;
+}
+
+/**
+ * Describe la ESTRUCTURA de la respuesta del listado sin exponer datos sensibles
+ * (ni UUIDs completos, ni nombres de cliente, ni tokens).
+ */
+export function describeListing(listing: any): string {
+  if (listing === null || listing === undefined) return 'listing=null';
+  if (Array.isArray(listing)) return `listing=array len=${listing.length}`;
+  if (typeof listing !== 'object') return `listing=${typeof listing}`;
+  const partes = [`listing=object keys=[${Object.keys(listing).join(',')}]`];
+  const emb = (listing as any)._embedded;
+  if (emb && typeof emb === 'object') {
+    partes.push(`_embedded.keys=[${Object.keys(emb).join(',')}]`);
+    if (Array.isArray(emb.files)) partes.push(`_embedded.files.len=${emb.files.length}`);
+  }
+  return partes.join(' ');
 }
 
 /** Esperas (ms) antes de cada intento de resolución del file_uuid (~15 s acumulados). */
@@ -316,11 +344,14 @@ export async function resolveFileUuidByVersion(
     const espera = delays[intento];
     if (espera > 0) await sleepFn(espera);
     let listing: any;
+    let httpStatus = 0;
     try {
-      listing = await driveFetch(
+      const r = await driveFetchWithStatus(
         `${driveUrl}/v1.0/files?filter[name]=${encodeURIComponent(fileName)}&limit=50`,
         cfg,
       );
+      listing = r.data;
+      httpStatus = r.status;
     } catch (e) {
       console.log(
         `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: error HTTP en listado`,
@@ -328,12 +359,13 @@ export async function resolveFileUuidByVersion(
       if (intento === ultimo) throw e;
       continue;
     }
-    const candidatos = filesFromListing(listing).filter((f) => String(f?.name ?? '') === fileName);
+    const archivos = filesFromListing(listing);
+    const candidatos = archivos.filter((f) => String(f?.name ?? '') === fileName);
     const conVersion = candidatos.filter((f) => versionUuidsOf(f).length > 0).length;
     const exacto = candidatos.find((f) => versionUuidsOf(f).includes(versionUuid));
     const uuid = exacto?.uuid ?? exacto?.file_uuid;
     console.log(
-      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: candidatos=${candidatos.length} conVersionUuid=${conVersion} match=${uuid ? 'si' : 'no'}`,
+      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: httpStatus=${httpStatus} ${describeListing(listing)} filesFromListing=${archivos.length} candidatos=${candidatos.length} conVersionUuid=${conVersion} match=${uuid ? 'si' : 'no'}`,
     );
     if (uuid) return String(uuid);
   }
@@ -343,6 +375,7 @@ export async function resolveFileUuidByVersion(
     true,
   );
 }
+
 
 /**
  * Sube un archivo al Drive de Kommo siguiendo el flujo oficial:

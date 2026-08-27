@@ -48,7 +48,12 @@ interface Props {
    * No crea estados de negocio nuevos: es puro encadenamiento de UI.
    */
   onEntregaInmediata?: (numeroContrato: string) => void;
+  /** Lead YA EXISTENTE de Kommo recibido por URL (?lead_id=). Prellena el campo. */
+  initialKommoLeadId?: number | null;
+  /** Se invoca tras crear el contrato correctamente (para limpiar el query param). */
+  onContratoCreado?: (numeroContrato: string) => void;
 }
+
 
 
 type Step = 1 | 2 | 3 | 4;

@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck, UserCog } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck, UserCog, Link2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
@@ -22,6 +22,8 @@ import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
+import { parseLeadIdParam, buscarContratosConLead } from "@/lib/kommoLead";
+
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
@@ -48,7 +50,12 @@ interface Props {
    * No crea estados de negocio nuevos: es puro encadenamiento de UI.
    */
   onEntregaInmediata?: (numeroContrato: string) => void;
+  /** Lead YA EXISTENTE de Kommo recibido por URL (?lead_id=). Prellena el campo. */
+  initialKommoLeadId?: number | null;
+  /** Se invoca tras crear el contrato correctamente (para limpiar el query param). */
+  onContratoCreado?: (numeroContrato: string) => void;
 }
+
 
 
 type Step = 1 | 2 | 3 | 4;
@@ -68,7 +75,7 @@ interface DisfrazSel {
 /** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
-export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata }: Props) {
+export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata, initialKommoLeadId, onContratoCreado }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
@@ -86,6 +93,33 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [editClienteOpen, setEditClienteOpen] = useState(false);
   /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
   const [entregaAhora, setEntregaAhora] = useState(false);
+
+  // ---- Integración Kommo: vínculo con un lead YA EXISTENTE (opcional) ----
+  const [kommoLeadInput, setKommoLeadInput] = useState("");
+  const [leadDesdeUrl, setLeadDesdeUrl] = useState(false);
+  const [leadDuplicado, setLeadDuplicado] = useState<{ leadId: number; contratos: string[] } | null>(null);
+  const [leadDuplicadoAceptado, setLeadDuplicadoAceptado] = useState(false);
+  const [leadChequeando, setLeadChequeando] = useState(false);
+
+  const leadParse = parseLeadIdParam(kommoLeadInput);
+  const kommoLeadId = leadParse.ok ? leadParse.leadId : null;
+  const leadInputInvalido = !leadParse.ok && leadParse.reason === "invalid";
+
+  // Prellenado desde ?lead_id= al abrir el wizard en modo creación.
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    if (initialKommoLeadId && Number.isSafeInteger(initialKommoLeadId) && initialKommoLeadId > 0) {
+      setKommoLeadInput(String(initialKommoLeadId));
+      setLeadDesdeUrl(true);
+    }
+  }, [open, isFinalize, initialKommoLeadId]);
+
+  // Cualquier cambio del lead invalida la confirmación previa de duplicado.
+  useEffect(() => {
+    setLeadDuplicado(null);
+    setLeadDuplicadoAceptado(false);
+  }, [kommoLeadInput]);
+
 
   const [form, setForm] = useState({
     detalles: "",
@@ -179,6 +213,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     });
     setTotalEditadoManual(false);
     setEntregaAhora(false);
+    setKommoLeadInput("");
+    setLeadDesdeUrl(false);
+    setLeadDuplicado(null);
+    setLeadDuplicadoAceptado(false);
+
   };
 
 
@@ -375,6 +414,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
+        kommo_lead_id: kommoLeadId,
+
       });
 
 
@@ -444,9 +485,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       reset();
       handleClose();
 
+      // Evita que un mismo ?lead_id= quede reutilizable para un segundo contrato.
+      onContratoCreado?.(numeroCreado);
+
       // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
       // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
       if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+
 
     } catch { /* toast handled in hook */ }
   };
@@ -482,7 +527,36 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
 
-  const handleConfirm = () => {
+  /**
+   * Antes de confirmar: si hay un lead de Kommo, avisa (sin bloquear) cuando ese lead
+   * ya está asociado a OTRO número de contrato. Requiere confirmación explícita.
+   * Devuelve true si se puede continuar.
+   */
+  const verificarLeadAntesDeConfirmar = async (): Promise<boolean> => {
+    if (isFinalize || !kommoLeadId || leadDuplicadoAceptado) return true;
+    setLeadChequeando(true);
+    try {
+      const { numeros, errored } = await buscarContratosConLead(supabase as any, kommoLeadId);
+      if (errored) {
+        toast.warning("No se pudo verificar si el Lead de Kommo ya tiene contratos. Revisa el vínculo.");
+        return true;
+      }
+      if (numeros.length > 0) {
+        setLeadDuplicado({ leadId: kommoLeadId, contratos: numeros });
+        return false;
+      }
+      return true;
+    } finally {
+      setLeadChequeando(false);
+    }
+  };
+
+  const handleConfirm = async () => {
+    if (leadInputInvalido) {
+      toast.error("El Lead de Kommo debe ser un número entero positivo.");
+      return;
+    }
+    if (!(await verificarLeadAntesDeConfirmar())) return;
     if (requiresFirma) {
       setFirmaDialogOpen(true);
       return;
@@ -490,6 +564,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (isFinalize) void handleConfirmFinalize();
     else void handleConfirmCreate();
   };
+
 
   const handleFirmaConfirm = async (dataUrl: string) => {
     setFirmaLoading(true);
@@ -941,6 +1016,74 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
             </div>
 
             {!isFinalize && (
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+                  <Link2 className="h-3.5 w-3.5" /> Integración Kommo
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="kommo-lead" className="text-xs">Lead de Kommo (opcional)</Label>
+                  <Input
+                    id="kommo-lead"
+                    inputMode="numeric"
+                    placeholder="Ej. 62620625"
+                    value={kommoLeadInput}
+                    onChange={(e) => { setKommoLeadInput(e.target.value); setLeadDesdeUrl(false); }}
+                    className="max-w-[220px]"
+                  />
+                  {leadDesdeUrl && kommoLeadId && (
+                    <Badge variant="outline" className="border-primary text-primary text-[11px]">
+                      Vinculado a Lead Kommo #{kommoLeadId}
+                    </Badge>
+                  )}
+                  {leadInputInvalido && (
+                    <p className="text-xs text-destructive">
+                      El Lead de Kommo debe ser un número entero positivo.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-muted-foreground">
+                    Si el contrato nace de un lead ya existente en Kommo, indícalo aquí y los PDFs
+                    volverán a ese mismo lead. Vacío = se creará el lead automáticamente.
+                  </p>
+                </div>
+                {leadDuplicado && (
+                  <div className="rounded border border-warning/40 bg-warning/10 p-2 space-y-2 text-xs text-warning">
+                    <p className="flex items-start gap-1">
+                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                      <span>
+                        El Lead Kommo #{leadDuplicado.leadId} ya está asociado al contrato{" "}
+                        <b>N° {leadDuplicado.contratos.join(", N° ")}</b>. Confirma si aun así quieres
+                        vincular este contrato nuevo al mismo lead.
+                      </span>
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { setLeadDuplicadoAceptado(true); setLeadDuplicado(null); }}
+                      >
+                        Sí, usar el mismo lead
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => { setKommoLeadInput(""); setLeadDesdeUrl(false); }}
+                      >
+                        Quitar vínculo
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {leadDuplicadoAceptado && kommoLeadId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Vínculo confirmado con el Lead Kommo #{kommoLeadId}.
+                  </p>
+                )}
+              </div>
+            )}
+
+
+
+            {!isFinalize && (
               <div className="rounded-lg border p-3 space-y-2">
                 <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   ¿El cliente se lleva el disfraz ahora?
@@ -1006,7 +1149,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           {step === 2 && isFinalize && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
           {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
-            <Button onClick={handleConfirm} disabled={isPending}>
+            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido}>
               {isPending
                 ? "Guardando…"
                 : isEdit

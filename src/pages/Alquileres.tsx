@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { parseLeadIdParam } from "@/lib/kommoLead";
+
 import AppLayout from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +54,27 @@ export default function Alquileres() {
   const [entregarAlquiler, setEntregarAlquiler] = useState<Alquiler | null>(null);
   const { profile } = useAuth();
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // ?lead_id=<entero positivo>: vincula el contrato a un lead YA EXISTENTE de Kommo.
+  const rawLeadId = searchParams.get("lead_id");
+  const leadParse = useMemo(() => parseLeadIdParam(rawLeadId), [rawLeadId]);
+  const leadIdFromUrl = leadParse.ok ? leadParse.leadId : null;
+
+  useEffect(() => {
+    if (rawLeadId !== null && !leadParse.ok && leadParse.reason === "invalid") {
+      toast.warning("El parámetro lead_id no es un número válido: se ignoró el vínculo con Kommo.");
+    }
+  }, [rawLeadId, leadParse]);
+
+  /** Limpia ?lead_id= tras crear el contrato para que no se reutilice en otro. */
+  const limpiarLeadParam = () => {
+    if (!searchParams.has("lead_id")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("lead_id");
+    setSearchParams(next, { replace: true });
+  };
+
 
   const userId = (profile as any)?.id ?? null;
   const { resumen, savedAt, conflict } = useAlquilerDraftSummary(userId);
@@ -378,8 +402,11 @@ export default function Alquileres() {
       <AlquilerWizard
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
+        initialKommoLeadId={leadIdFromUrl}
+        onContratoCreado={limpiarLeadParam}
         onEntregaInmediata={(numero) => void abrirEntregaTrasCrear(numero)}
       />
+
 
       <AlquilerWizard
         open={!!finalizarAlquiler}

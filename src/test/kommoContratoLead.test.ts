@@ -117,17 +117,50 @@ describe("resolveLeadForContrato — idempotencia del lead por contrato", () => 
     expect(updates.filter((u) => u.payload.kommo_lead_id === 999).length).toBeGreaterThan(0);
   });
 
-  it("CASO 6: lead de alquileres inexistente en Kommo → crea uno nuevo", async () => {
+  it("CASO 6 (fail-closed): lead persistido en alquileres inexistente en Kommo → error, NO crea lead", async () => {
     leadExists.mockResolvedValue(false as never);
-    const { admin, updates } = makeAdmin({
+    const { admin } = makeAdmin({
       envios: { data: [], error: null },
       alquileres: { data: [{ kommo_lead_id: 333 }], error: null },
+    });
+    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(
+      /Lead Kommo #333 .*no existe o no está disponible/,
+    );
+    expect(createLead).not.toHaveBeenCalled();
+  });
+
+  it("CASO 7: lead persistido en alquileres + leadExists=true → reutiliza y NO crea lead", async () => {
+    leadExists.mockResolvedValue(true as never);
+    const { admin } = makeAdmin({
+      envios: { data: [], error: null },
+      alquileres: { data: [{ kommo_lead_id: 62620625 }], error: null },
+    });
+    const res = await resolveLeadForContrato(admin, {} as any, ctx);
+    expect(res).toEqual({ contactId: 777, leadId: 62620625, created: false });
+    expect(createLead).not.toHaveBeenCalled();
+  });
+
+  it("CASO 9: sin lead persistido → createLead se ejecuta normalmente", async () => {
+    leadExists.mockResolvedValue(false as never);
+    const { admin } = makeAdmin({
+      envios: { data: [], error: null },
+      alquileres: { data: [], error: null },
     });
     const res = await resolveLeadForContrato(admin, {} as any, ctx);
     expect(res).toEqual({ contactId: 777, leadId: 999, created: true });
     expect(createLead).toHaveBeenCalledTimes(1);
-    expect(updates.some((u) => u.payload.kommo_lead_id === 999)).toBe(true);
   });
+
+  it("lead proveniente de kommo_envios inexistente en Kommo → mantiene el comportamiento actual (crea)", async () => {
+    leadExists.mockResolvedValue(false as never);
+    const { admin } = makeAdmin({
+      envios: { data: [{ kommo_contact_id: 777, kommo_lead_id: 555 }], error: null },
+    });
+    const res = await resolveLeadForContrato(admin, {} as any, ctx);
+    expect(res).toEqual({ contactId: 777, leadId: 999, created: true });
+    expect(createLead).toHaveBeenCalledTimes(1);
+  });
+
 
   it("clientes.kommo_lead_id no participa como fallback (solo se lee el contact_id)", async () => {
     const { admin } = makeAdmin({

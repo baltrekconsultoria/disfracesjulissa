@@ -292,6 +292,35 @@ export interface AlquilerGrupoInsert {
   medio_pago?: string | null;
   detalles?: string | null;
   notas?: string | null;
+  /** Lead YA EXISTENTE de Kommo al que debe vincularse TODO el contrato (opcional). */
+  kommo_lead_id?: number | null;
+}
+
+/**
+ * Campos comunes a todas las filas del contrato. Exportado para poder verificar
+ * en tests que el vínculo con Kommo se replica en cada disfraz del mismo contrato.
+ */
+export function buildGrupoCommon(payload: AlquilerGrupoInsert): Record<string, unknown> {
+  const leadId = Number(payload.kommo_lead_id);
+  return {
+    cliente_id: payload.cliente_id,
+    almacen_destino_id: payload.almacen_destino_id,
+    fecha_recoge: payload.fecha_recoge ?? null,
+    fecha_devuelve: payload.fecha_devuelve ?? null,
+    total: payload.total ?? null,
+    a_cuenta: payload.a_cuenta ?? null,
+    garantia: payload.garantia ?? null,
+    garantia_tipo: payload.garantia_tipo ?? null,
+    garantia_doc: payload.garantia_doc ?? null,
+    garantia_titular_nombre: payload.garantia_titular_nombre ?? null,
+    garantia_titular_relacion: payload.garantia_titular_relacion ?? null,
+    garantia_titular_doc_tipo: payload.garantia_titular_doc_tipo ?? null,
+    garantia_titular_doc_numero: payload.garantia_titular_doc_numero ?? null,
+    medio_pago: payload.medio_pago ?? null,
+    detalles: payload.detalles ?? null,
+    notas: payload.notas ?? null,
+    kommo_lead_id: Number.isSafeInteger(leadId) && leadId > 0 ? leadId : null,
+  };
 }
 
 /** Crea N alquileres compartiendo numero_contrato; cada disfraz que requiere traslado obtiene su propio registro en traslados. */
@@ -303,24 +332,8 @@ export function useCreateAlquilerGrupo() {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id ?? null;
 
-      const baseCommon: any = {
-        cliente_id: payload.cliente_id,
-        almacen_destino_id: payload.almacen_destino_id,
-        fecha_recoge: payload.fecha_recoge ?? null,
-        fecha_devuelve: payload.fecha_devuelve ?? null,
-        total: payload.total ?? null,
-        a_cuenta: payload.a_cuenta ?? null,
-        garantia: payload.garantia ?? null,
-        garantia_tipo: payload.garantia_tipo ?? null,
-        garantia_doc: payload.garantia_doc ?? null,
-        garantia_titular_nombre: payload.garantia_titular_nombre ?? null,
-        garantia_titular_relacion: payload.garantia_titular_relacion ?? null,
-        garantia_titular_doc_tipo: payload.garantia_titular_doc_tipo ?? null,
-        garantia_titular_doc_numero: payload.garantia_titular_doc_numero ?? null,
-        medio_pago: payload.medio_pago ?? null,
-        detalles: payload.detalles ?? null,
-        notas: payload.notas ?? null,
-      };
+      const baseCommon: any = buildGrupoCommon(payload);
+
 
       // 1. Insertar primer alquiler — la DB asigna numero_contrato vía default
       const first = payload.items[0];

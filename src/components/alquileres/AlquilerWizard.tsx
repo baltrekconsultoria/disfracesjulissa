@@ -22,6 +22,8 @@ import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
+import { parseLeadIdParam, buscarContratosConLead } from "@/lib/kommoLead";
+
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
@@ -211,6 +213,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     });
     setTotalEditadoManual(false);
     setEntregaAhora(false);
+    setKommoLeadInput("");
+    setLeadDesdeUrl(false);
+    setLeadDuplicado(null);
+    setLeadDuplicadoAceptado(false);
+
   };
 
 

@@ -478,9 +478,21 @@ export async function uploadFileVersion(
     throw new KommoError('Kommo Files API no devolvió el uuid de la versión subida.');
   }
 
-  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, String(versionUuid));
-  return { uuid: fileUuid, versionUuid: String(versionUuid) };
+  return { driveUrl, versionUuid: String(versionUuid) };
 }
+
+/** Sube el archivo y resuelve su file_uuid (flujo completo, sin checkpoint intermedio). */
+export async function uploadFile(
+  cfg: KommoConfig,
+  bytes: Uint8Array,
+  fileName: string,
+  contentType = 'application/pdf',
+): Promise<UploadedFile> {
+  const { driveUrl, versionUuid } = await uploadFileVersion(cfg, bytes, fileName, contentType);
+  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid);
+  return { uuid: fileUuid, versionUuid };
+}
+
 
 /**
  * Clasifica cualquier error del envío: si conviene reintentarlo automáticamente y

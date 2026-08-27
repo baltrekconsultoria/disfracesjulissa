@@ -414,6 +414,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
+        kommo_lead_id: kommoLeadId,
+
       });
 
 

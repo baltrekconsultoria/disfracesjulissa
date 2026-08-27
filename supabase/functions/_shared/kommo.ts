@@ -360,14 +360,38 @@ export async function resolveFileUuidByVersion(
       continue;
     }
     const archivos = filesFromListing(listing);
-    const candidatos = archivos.filter((f) => String(f?.name ?? '') === fileName);
-    const conVersion = candidatos.filter((f) => versionUuidsOf(f).length > 0).length;
-    const exacto = candidatos.find((f) => versionUuidsOf(f).includes(versionUuid));
-    const uuid = exacto?.uuid ?? exacto?.file_uuid;
+    // La coincidencia OBLIGATORIA es por version_uuid exacto. El nombre solo es
+    // diagnóstico: Kommo puede devolver el archivo con otro nombre indexado.
+    const matchesVersion = archivos.filter((f) => versionUuidsOf(f).includes(versionUuid));
+    const exactNameCount = archivos.filter((f) => String(f?.name ?? '') === fileName).length;
+    const versionMatchCount = matchesVersion.length;
+    const match = versionMatchCount === 1 ? matchesVersion[0] : undefined;
+    const uuid = match ? (match.uuid ?? match.file_uuid) : undefined;
+    const extra = versionMatchCount === 1
+      ? ` nameMatchesExpected=${String(match?.name ?? '') === fileName ? 'si' : 'no'}`
+      : '';
     console.log(
-      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: httpStatus=${httpStatus} ${describeListing(listing)} filesFromListing=${archivos.length} candidatos=${candidatos.length} conVersionUuid=${conVersion} match=${uuid ? 'si' : 'no'}`,
+      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: httpStatus=${httpStatus} ${describeListing(listing)} filesFromListing=${archivos.length} exactNameCount=${exactNameCount} versionMatchCount=${versionMatchCount} match=${uuid ? 'si' : 'no'}${extra}`,
     );
+    if (versionMatchCount > 1) {
+      throw new KommoError(
+        `Ambigüedad al resolver el file_uuid: ${versionMatchCount} archivos del Drive de Kommo exponen la misma versión. Reintente en unos minutos.`,
+        0,
+        true,
+      );
+    }
+    if (versionMatchCount === 1 && !uuid) {
+      console.log(
+        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: versionMatch sin fileUuid`,
+      );
+      throw new KommoError(
+        'El archivo del Drive de Kommo coincide en versión pero no expone uuid/file_uuid. Reintente en unos minutos.',
+        0,
+        true,
+      );
+    }
     if (uuid) return String(uuid);
+
   }
   throw new KommoError(
     `No se pudo resolver el file_uuid del archivo "${fileName}" en el Drive de Kommo (versión ${versionUuid}). Reintente en unos minutos.`,

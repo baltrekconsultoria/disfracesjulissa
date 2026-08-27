@@ -89,6 +89,14 @@ export async function resolverArchivoEnvio(
 
   let versionUuid: string | null = envio.kommo_version_uuid ? String(envio.kommo_version_uuid) : null;
   let driveUrl: string;
+  let fileSize: number | undefined;
+
+  // Los bytes del PDF se leen UNA sola vez: sirven para subir (caso C) y, en ambos
+  // casos, para conocer el tamaño real que usa el resolver como filtro de búsqueda.
+  const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
+  if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
+  const bytes = new Uint8Array(await pdf.arrayBuffer());
+  fileSize = bytes.byteLength;
 
   if (versionUuid) {
     // CASO B: la subida ya ocurrió en un intento anterior; no se vuelve a subir el PDF.
@@ -96,9 +104,6 @@ export async function resolverArchivoEnvio(
     driveUrl = await getDriveUrl(cfg);
   } else {
     // CASO C: subida nueva.
-    const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
-    if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
-    const bytes = new Uint8Array(await pdf.arrayBuffer());
     const subida = await uploadFileVersion(cfg, bytes, fileName);
     driveUrl = subida.driveUrl;
     versionUuid = subida.versionUuid;
@@ -106,7 +111,8 @@ export async function resolverArchivoEnvio(
     await guardarCheckpoint(admin, envio.id, { kommo_version_uuid: versionUuid });
   }
 
-  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid);
+  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid, undefined, fileSize);
+
   // Checkpoint inmediato: antes del attach.
   await guardarCheckpoint(admin, envio.id, { kommo_file_uuid: fileUuid });
   return { uuid: fileUuid, versionUuid };

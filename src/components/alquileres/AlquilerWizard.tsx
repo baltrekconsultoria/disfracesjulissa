@@ -485,9 +485,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       reset();
       handleClose();
 
+      // Evita que un mismo ?lead_id= quede reutilizable para un segundo contrato.
+      onContratoCreado?.(numeroCreado);
+
       // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
       // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
       if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+
 
     } catch { /* toast handled in hook */ }
   };

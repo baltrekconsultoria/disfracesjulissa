@@ -68,20 +68,8 @@ export async function procesarEnvio(
   const tipo: 'ACEPTADO' | 'RECIBI' = envio.tipo;
   const fileName = `Contrato-${envio.numero_contrato}-${tipo}.pdf`;
 
-  // Reutiliza una subida previa válida en lugar de volver a subir el mismo PDF.
-  let file: UploadedFile;
-  if (envio.kommo_file_uuid) {
-    file = { uuid: String(envio.kommo_file_uuid), versionUuid: envio.kommo_version_uuid ?? null };
-  } else {
-    const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
-    if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
-    const bytes = new Uint8Array(await pdf.arrayBuffer());
-    file = await uploadFile(cfg, bytes, fileName);
-    await admin
-      .from('kommo_envios')
-      .update({ kommo_file_uuid: file.uuid, kommo_version_uuid: file.versionUuid })
-      .eq('id', envio.id);
-  }
+  const file = await resolverArchivoEnvio(admin, cfg, envio, fileName);
+
 
   // El adjunto es obligatorio: si falla, el envío queda en error.
   await attachFileToLead(cfg, leadId, file.uuid);

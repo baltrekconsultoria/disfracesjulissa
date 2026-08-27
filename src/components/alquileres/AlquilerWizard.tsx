@@ -73,7 +73,7 @@ interface DisfrazSel {
 /** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
-export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata }: Props) {
+export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata, initialKommoLeadId, onContratoCreado }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
@@ -91,6 +91,33 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [editClienteOpen, setEditClienteOpen] = useState(false);
   /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
   const [entregaAhora, setEntregaAhora] = useState(false);
+
+  // ---- Integración Kommo: vínculo con un lead YA EXISTENTE (opcional) ----
+  const [kommoLeadInput, setKommoLeadInput] = useState("");
+  const [leadDesdeUrl, setLeadDesdeUrl] = useState(false);
+  const [leadDuplicado, setLeadDuplicado] = useState<{ leadId: number; contratos: string[] } | null>(null);
+  const [leadDuplicadoAceptado, setLeadDuplicadoAceptado] = useState(false);
+  const [leadChequeando, setLeadChequeando] = useState(false);
+
+  const leadParse = parseLeadIdParam(kommoLeadInput);
+  const kommoLeadId = leadParse.ok ? leadParse.leadId : null;
+  const leadInputInvalido = !leadParse.ok && leadParse.reason === "invalid";
+
+  // Prellenado desde ?lead_id= al abrir el wizard en modo creación.
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    if (initialKommoLeadId && Number.isSafeInteger(initialKommoLeadId) && initialKommoLeadId > 0) {
+      setKommoLeadInput(String(initialKommoLeadId));
+      setLeadDesdeUrl(true);
+    }
+  }, [open, isFinalize, initialKommoLeadId]);
+
+  // Cualquier cambio del lead invalida la confirmación previa de duplicado.
+  useEffect(() => {
+    setLeadDuplicado(null);
+    setLeadDuplicadoAceptado(false);
+  }, [kommoLeadInput]);
+
 
   const [form, setForm] = useState({
     detalles: "",

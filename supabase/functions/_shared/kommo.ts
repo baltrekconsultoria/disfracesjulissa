@@ -292,6 +292,22 @@ function filesFromListing(payload: any): any[] {
   return [];
 }
 
+/**
+ * Versiones devueltas por GET /v1.0/files/{file_uuid}/versions.
+ * Soporta array plano, _embedded.versions y versions. Si la API devuelve un único
+ * objeto de versión, solo se acepta cuando contiene uuid o file_uuid.
+ */
+export function versionsFromListing(payload: any): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const emb = payload?._embedded?.versions;
+  if (Array.isArray(emb)) return emb;
+  if (Array.isArray(payload?.versions)) return payload.versions;
+  if (payload.uuid || payload.file_uuid) return [payload];
+  return [];
+}
+
+
 /** UUIDs de versión conocidos de un archivo devuelto por el Files API. */
 export function versionUuidsOf(file: any): string[] {
   const out: string[] = [];

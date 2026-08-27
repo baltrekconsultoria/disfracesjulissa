@@ -107,3 +107,81 @@ describe("resolveFileUuidByVersion — política de retry", () => {
     expect(sleepMock.mock.calls.map((c) => c[0])).toEqual([1000, 2000, 4000, 8000]);
   });
 });
+
+describe("resolveFileUuidByVersion — resolución por version_uuid (nombre solo diagnóstico)", () => {
+  const otro = (versionUuid: string | null, uuid: string, name: string) => ({
+    uuid,
+    name,
+    ...(versionUuid ? { version_uuid: versionUuid } : {}),
+  });
+
+  it("nombre distinto + version_uuid exacto → resuelve", async () => {
+    const { fetchMock } = mockListings([[otro("v-target", "uuid-a", "OTRO.pdf")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).resolves.toBe("uuid-a");
+  });
+
+  it("nombre exacto + version_uuid exacto → resuelve", async () => {
+    const { fetchMock } = mockListings([[archivo("v-target", "uuid-b")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).resolves.toBe("uuid-b");
+  });
+
+  it("nombre exacto pero version_uuid diferente → no acepta y agota retries", async () => {
+    const { fetchMock, llamadas } = mockListings([[archivo("v-otra", "uuid-c")]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(llamadas()).toBe(RESOLVE_FILE_UUID_DELAYS.length);
+  });
+
+  it("3 archivos sin nombre exacto, uno con el version_uuid objetivo → resuelve ese", async () => {
+    const { fetchMock } = mockListings([[
+      otro("v-1", "uuid-1", "A.pdf"),
+      otro("v-target", "uuid-2", "B.pdf"),
+      otro("v-3", "uuid-3", "C.pdf"),
+    ]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).resolves.toBe("uuid-2");
+  });
+
+  it("3 archivos y ninguno con el version_uuid objetivo → KommoError reintentable tras agotar retries", async () => {
+    const { fetchMock, llamadas } = mockListings([[
+      otro("v-1", "uuid-1", "A.pdf"),
+      otro("v-2", "uuid-2", "B.pdf"),
+      otro("v-3", "uuid-3", NAME),
+    ]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(llamadas()).toBe(RESOLVE_FILE_UUID_DELAYS.length);
+  });
+
+  it("dos archivos con el mismo version_uuid objetivo → fail-closed, no elige arbitrariamente", async () => {
+    const { fetchMock, llamadas } = mockListings([[
+      otro("v-target", "uuid-1", "A.pdf"),
+      otro("v-target", "uuid-2", NAME),
+    ]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toMatchObject({ retryable: true });
+    expect(llamadas()).toBe(1); // aborta de inmediato, sin seguir intentando
+  });
+
+  it("version_uuid coincide pero falta uuid/file_uuid → error controlado sin resolver", async () => {
+    const { fetchMock } = mockListings([[{ name: NAME, version_uuid: "v-target" }]]);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      resolveFileUuidByVersion(DRIVE, cfg as any, NAME, "v-target", noSleep()),
+    ).rejects.toMatchObject({ retryable: true });
+  });
+});

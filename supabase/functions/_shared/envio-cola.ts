@@ -6,15 +6,20 @@ import {
   attachFileToLead,
   clasificarError,
   envNumber,
+  getDriveUrl,
   getKommoConfig,
+  KommoError,
   leadHasFile,
   proximoIntento,
+  resolveFileUuidByVersion,
   updateLeadFields,
   verifyLeadStage,
-  uploadFile,
+  uploadFileVersion,
+  type KommoConfig,
   type UploadedFile,
 } from './kommo.ts';
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
+
 
 export const MAX_INTENTOS = 5;
 /** Un envío en "procesando" más de 15 minutos se considera colgado y vuelve a la cola. */

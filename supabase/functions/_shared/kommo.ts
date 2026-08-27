@@ -292,6 +292,22 @@ function filesFromListing(payload: any): any[] {
   return [];
 }
 
+/**
+ * Versiones devueltas por GET /v1.0/files/{file_uuid}/versions.
+ * Soporta array plano, _embedded.versions y versions. Si la API devuelve un único
+ * objeto de versión, solo se acepta cuando contiene uuid o file_uuid.
+ */
+export function versionsFromListing(payload: any): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const emb = payload?._embedded?.versions;
+  if (Array.isArray(emb)) return emb;
+  if (Array.isArray(payload?.versions)) return payload.versions;
+  if (payload.uuid || payload.file_uuid) return [payload];
+  return [];
+}
+
+
 /** UUIDs de versión conocidos de un archivo devuelto por el Files API. */
 export function versionUuidsOf(file: any): string[] {
   const out: string[] = [];
@@ -418,9 +434,74 @@ export async function resolveFileUuidByVersion(
         true,
       );
     }
-    if (uuid) return String(uuid);
+    if (uuid) {
+      console.log(
+        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: match=direct`,
+      );
+      return String(uuid);
+    }
+
+    // --- Mecanismo oficial de versiones: GET /v1.0/files/{file_uuid}/versions ---
+    // Solo se consulta cuando el listado (ya acotado) no expone directamente la versión.
+    const candidatos: string[] = [];
+    let candidatosSinUuid = 0;
+    for (const f of archivos) {
+      const cu = f?.uuid ?? f?.file_uuid;
+      if (!cu) { candidatosSinUuid++; continue; }
+      const s = String(cu);
+      if (!candidatos.includes(s)) candidatos.push(s);
+    }
+    let consultados = 0;
+    let totalVersionsParsed = 0;
+    const indirectMatches: string[] = [];
+    for (let i = 0; i < candidatos.length; i++) {
+      const fileUuid = candidatos[i];
+      let vStatus = 0;
+      let versiones: any[] = [];
+      try {
+        const r = await driveFetchWithStatus(`${driveUrl}/v1.0/files/${fileUuid}/versions`, cfg);
+        vStatus = r.status;
+        versiones = versionsFromListing(r.data);
+      } catch (e) {
+        const st = (e as KommoError)?.status;
+        if (st === 401 || st === 403) throw e;
+        console.log(
+          `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: candidateIndex=${i + 1}/${candidatos.length} error HTTP en /versions status=${st ?? 0}`,
+        );
+        consultados++;
+        continue;
+      }
+      consultados++;
+      totalVersionsParsed += versiones.length;
+      const encontrada = versiones.find((v) => String(v?.uuid ?? '') === versionUuid);
+      console.log(
+        `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: candidateIndex=${i + 1}/${candidatos.length} httpStatus=${vStatus} versionsParsed=${versiones.length} targetVersionFound=${encontrada ? 'si' : 'no'}`,
+      );
+      if (!encontrada) continue;
+      const declarado = encontrada?.file_uuid;
+      if (declarado && String(declarado) !== fileUuid) {
+        throw new KommoError(
+          'Inconsistencia al resolver el file_uuid: la versión del Drive de Kommo declara otro archivo. Reintente en unos minutos.',
+          0,
+          true,
+        );
+      }
+      if (!indirectMatches.includes(fileUuid)) indirectMatches.push(fileUuid);
+    }
+    console.log(
+      `[kommo] resolveFileUuid intento ${intento + 1}/${delays.length}: strategy=${estrategia} filesFromListing=${archivos.length} directVersionMatchCount=${versionMatchCount} candidateFileUuidCount=${candidatos.length} candidatesWithoutFileUuid=${candidatosSinUuid} versionsEndpointsConsulted=${consultados} totalVersionsParsed=${totalVersionsParsed} indirectVersionMatchCount=${indirectMatches.length} match=${indirectMatches.length === 1 ? 'versions-endpoint' : 'no'}`,
+    );
+    if (indirectMatches.length > 1) {
+      throw new KommoError(
+        `Ambigüedad al resolver el file_uuid: ${indirectMatches.length} archivos del Drive de Kommo declaran la misma versión. Reintente en unos minutos.`,
+        0,
+        true,
+      );
+    }
+    if (indirectMatches.length === 1) return indirectMatches[0];
 
   }
+
   throw new KommoError(
     `No se pudo resolver el file_uuid del archivo "${fileName}" en el Drive de Kommo (versión ${versionUuid}). Reintente en unos minutos.`,
     0,

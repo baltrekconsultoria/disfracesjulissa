@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck, UserCog } from "lucide-react";
+import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User, Truck, ShieldCheck, UserCog, Link2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
@@ -1149,7 +1149,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           {step === 2 && isFinalize && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
           {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
-            <Button onClick={handleConfirm} disabled={isPending}>
+            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido}>
               {isPending
                 ? "Guardando…"
                 : isEdit

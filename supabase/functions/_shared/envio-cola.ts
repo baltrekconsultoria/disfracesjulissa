@@ -6,15 +6,20 @@ import {
   attachFileToLead,
   clasificarError,
   envNumber,
+  getDriveUrl,
   getKommoConfig,
+  KommoError,
   leadHasFile,
   proximoIntento,
+  resolveFileUuidByVersion,
   updateLeadFields,
   verifyLeadStage,
-  uploadFile,
+  uploadFileVersion,
+  type KommoConfig,
   type UploadedFile,
 } from './kommo.ts';
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
+
 
 export const MAX_INTENTOS = 5;
 /** Un envío en "procesando" más de 15 minutos se considera colgado y vuelve a la cola. */
@@ -48,7 +53,67 @@ export async function claimEnvio(admin: any, envioId: string): Promise<any | nul
   return claimed ?? null;
 }
 
+/**
+ * Persiste un checkpoint del archivo (version/file uuid) en la fila del envío.
+ * Fail-closed: si el UPDATE falla, se aborta el envío con un error reintentable en
+ * lugar de continuar hacia el attach sin haber guardado el checkpoint.
+ */
+async function guardarCheckpoint(admin: any, envioId: string, patch: Record<string, unknown>) {
+  const { error } = await admin.from('kommo_envios').update(patch).eq('id', envioId);
+  if (error) {
+    throw new KommoError(
+      `No se pudo persistir el checkpoint del archivo Kommo (${Object.keys(patch).join(', ')}): ${error.message}`,
+      0,
+      true,
+    );
+  }
+}
+
+/**
+ * Obtiene el archivo listo para adjuntar, reanudando desde el último checkpoint:
+ *  A) kommo_file_uuid presente  → se reutiliza (sin upload ni resolución).
+ *  B) solo kommo_version_uuid   → sin upload, se resuelve el file_uuid con esa versión.
+ *  C) sin checkpoints           → upload, se persiste el version_uuid ANTES de resolver.
+ * En todos los casos el file_uuid resuelto se persiste ANTES de continuar al attach.
+ */
+export async function resolverArchivoEnvio(
+  admin: any,
+  cfg: KommoConfig,
+  envio: any,
+  fileName: string,
+): Promise<UploadedFile> {
+  // CASO A: ya tenemos el file_uuid definitivo.
+  if (envio.kommo_file_uuid) {
+    return { uuid: String(envio.kommo_file_uuid), versionUuid: envio.kommo_version_uuid ?? null };
+  }
+
+  let versionUuid: string | null = envio.kommo_version_uuid ? String(envio.kommo_version_uuid) : null;
+  let driveUrl: string;
+
+  if (versionUuid) {
+    // CASO B: la subida ya ocurrió en un intento anterior; no se vuelve a subir el PDF.
+    console.log('[kommo] envio reanudado desde checkpoint de version_uuid (sin reupload)');
+    driveUrl = await getDriveUrl(cfg);
+  } else {
+    // CASO C: subida nueva.
+    const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
+    if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
+    const bytes = new Uint8Array(await pdf.arrayBuffer());
+    const subida = await uploadFileVersion(cfg, bytes, fileName);
+    driveUrl = subida.driveUrl;
+    versionUuid = subida.versionUuid;
+    // Checkpoint inmediato: antes de resolver el file_uuid.
+    await guardarCheckpoint(admin, envio.id, { kommo_version_uuid: versionUuid });
+  }
+
+  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid);
+  // Checkpoint inmediato: antes del attach.
+  await guardarCheckpoint(admin, envio.id, { kommo_file_uuid: fileUuid });
+  return { uuid: fileUuid, versionUuid };
+}
+
 export async function procesarEnvio(
+
   admin: any,
   envio: any,
 ): Promise<{ ok: boolean; message: string; warnings: string[] }> {
@@ -63,20 +128,8 @@ export async function procesarEnvio(
   const tipo: 'ACEPTADO' | 'RECIBI' = envio.tipo;
   const fileName = `Contrato-${envio.numero_contrato}-${tipo}.pdf`;
 
-  // Reutiliza una subida previa válida en lugar de volver a subir el mismo PDF.
-  let file: UploadedFile;
-  if (envio.kommo_file_uuid) {
-    file = { uuid: String(envio.kommo_file_uuid), versionUuid: envio.kommo_version_uuid ?? null };
-  } else {
-    const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
-    if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
-    const bytes = new Uint8Array(await pdf.arrayBuffer());
-    file = await uploadFile(cfg, bytes, fileName);
-    await admin
-      .from('kommo_envios')
-      .update({ kommo_file_uuid: file.uuid, kommo_version_uuid: file.versionUuid })
-      .eq('id', envio.id);
-  }
+  const file = await resolverArchivoEnvio(admin, cfg, envio, fileName);
+
 
   // El adjunto es obligatorio: si falla, el envío queda en error.
   await attachFileToLead(cfg, leadId, file.uuid);

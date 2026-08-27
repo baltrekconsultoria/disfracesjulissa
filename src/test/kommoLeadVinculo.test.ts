@@ -49,7 +49,7 @@ describe("buildGrupoCommon — persistencia del vínculo", () => {
   it("CASO 4: multi-disfraz persiste el MISMO kommo_lead_id en todas las filas", () => {
     const common = buildGrupoCommon({ ...basePayload, kommo_lead_id: 62620625 });
     // baseCommon se esparce en cada insert del grupo: todas las filas comparten el valor.
-    const filas = basePayload.items.map((it) => ({ ...common, disfraz_id: it.disfraz_id }));
+    const filas = basePayload.items.map((it) => ({ ...common, disfraz_id: it.disfraz_id })) as { disfraz_id: string; kommo_lead_id: unknown }[];
     expect(filas).toHaveLength(3);
     expect(new Set(filas.map((f) => f.kommo_lead_id))).toEqual(new Set([62620625]));
   });

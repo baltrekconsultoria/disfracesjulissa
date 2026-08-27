@@ -5,7 +5,7 @@
  */
 
 export type ParseLeadIdResult =
-  | { ok: true; leadId: number }
+  | { ok: true; leadId: number; reason?: undefined }
   | { ok: false; reason: "empty" | "invalid"; raw: string };
 
 /** Acepta únicamente un entero positivo (sin signo, sin decimales, sin espacios internos). */

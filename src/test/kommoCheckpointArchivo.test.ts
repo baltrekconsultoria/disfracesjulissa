@@ -11,11 +11,12 @@ vi.mock("../../supabase/functions/_shared/kommo.ts", async (importOriginal) => {
   const real = await importOriginal<typeof import("../../supabase/functions/_shared/kommo.ts")>();
   return {
     ...real,
-    uploadFileVersion: (...a: unknown[]) => uploadFileVersion(...a),
-    resolveFileUuidByVersion: (...a: unknown[]) => resolveFileUuidByVersion(...a),
-    getDriveUrl: (...a: unknown[]) => getDriveUrl(...a),
+    uploadFileVersion: (...a: any[]) => uploadFileVersion(...(a as [])),
+    resolveFileUuidByVersion: (...a: any[]) => resolveFileUuidByVersion(...(a as [])),
+    getDriveUrl: (...a: any[]) => getDriveUrl(...(a as [])),
   };
 });
+
 
 const { resolverArchivoEnvio, marcarError } = await import(
   "../../supabase/functions/_shared/envio-cola.ts"

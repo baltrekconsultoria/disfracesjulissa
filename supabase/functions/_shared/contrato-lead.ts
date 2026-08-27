@@ -70,6 +70,8 @@ export async function resolveLeadForContrato(
 
   let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
   let cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
+  /** Origen del lead recuperado: define si se puede o no crear otro lead. */
+  let leadSource: 'kommo_envios' | 'alquileres' | null = cachedLeadId ? 'kommo_envios' : null;
 
   // 2. Si la cola aún no tiene lead (el envío falló antes de completarse), se reutiliza el
   //    lead ya persistido en las filas de alquileres del MISMO contrato.
@@ -92,7 +94,10 @@ export async function resolveLeadForContrato(
         `Inconsistencia de datos: el contrato ${ctx.numeroContrato} tiene ${leadsUnicos.length} leads de Kommo distintos (${leadsUnicos.join(', ')}). Requiere revisión manual.`,
       );
     }
-    if (leadsUnicos.length === 1) cachedLeadId = Number(leadsUnicos[0]);
+    if (leadsUnicos.length === 1) {
+      cachedLeadId = Number(leadsUnicos[0]);
+      leadSource = 'alquileres';
+    }
   }
   // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).
 
@@ -113,10 +118,20 @@ export async function resolveLeadForContrato(
   });
 
   // 3. Antes de reutilizar cualquier lead recuperado, se valida que exista en Kommo.
-  if (cachedLeadId && (await leadExists(cfg, cachedLeadId))) {
-    await persistIds(admin, ctx, contactId, cachedLeadId);
-    return { contactId, leadId: cachedLeadId, created: false };
+  if (cachedLeadId) {
+    if (await leadExists(cfg, cachedLeadId)) {
+      await persistIds(admin, ctx, contactId, cachedLeadId);
+      return { contactId, leadId: cachedLeadId, created: false };
+    }
+    // Fail-closed: el vínculo fue establecido explícitamente en alquileres (p. ej. un lead
+    // preexistente de Kommo). Si no existe, NO se crea otro lead: requiere revisión humana.
+    if (leadSource === 'alquileres') {
+      throw new Error(
+        `El Lead Kommo #${cachedLeadId} asociado al contrato ${ctx.numeroContrato} no existe o no está disponible. Revise el vínculo antes de reintentar. Por seguridad no se creará otro lead.`,
+      );
+    }
   }
+
 
 
   const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;

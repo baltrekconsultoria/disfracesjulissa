@@ -524,13 +524,13 @@ function partLimitFromError(e: unknown): number | null {
   return partLimitFromMessage(e instanceof Error ? e.message : String(e));
 }
 
-/** Resultado de la subida binaria: versión creada + host del Drive usado. */
-export interface UploadedVersion { driveUrl: string; versionUuid: string }
+/** Resultado de la subida binaria: archivo creado + host del Drive usado. */
+export interface UploadedVersion { driveUrl: string; fileUuid: string }
 
 /**
- * Sube el PDF y devuelve ÚNICAMENTE el uuid de la versión (checkpoint reanudable).
- * No resuelve el file_uuid: eso lo hace resolveFileUuidByVersion por separado, para
- * que el versionUuid pueda persistirse antes de intentar la resolución.
+ * Sube el PDF y devuelve el FILE_UUID que informa la respuesta final del upload
+ * (checkpoint reanudable). El version_uuid real NO lo devuelve el upload: se obtiene
+ * después con `fetchFileByUuid` (GET /v1.0/files/{file_uuid}).
  */
 export async function uploadFileVersion(
   cfg: KommoConfig,
@@ -603,28 +603,108 @@ export async function uploadFileVersion(
     last = await subirPorPartes(await abrirSesion(), limite);
   }
 
-
-
-  // El `uuid` de la respuesta final es el UUID DE LA VERSIÓN del archivo.
-  const versionUuid = last?.uuid ?? last?.version_uuid ?? null;
-  if (!versionUuid) {
-    throw new KommoError('Kommo Files API no devolvió el uuid de la versión subida.');
+  // Verificado contra la Files API oficial: el `uuid` de la respuesta final es el
+  // UUID DEL ARCHIVO (GET /v1.0/files/{ese uuid} devuelve 200 con uuid === valor).
+  const fileUuid = last?.uuid ?? last?.file_uuid ?? null;
+  if (!fileUuid) {
+    throw new KommoError('Kommo Files API no devolvió el uuid del archivo subido.');
   }
 
-  return { driveUrl, versionUuid: String(versionUuid) };
+  return { driveUrl, fileUuid: String(fileUuid) };
 }
 
-/** Sube el archivo y resuelve su file_uuid (flujo completo, sin checkpoint intermedio). */
+/** Objeto de archivo devuelto por GET /v1.0/files/{file_uuid}. */
+export interface DriveFile { uuid: string; versionUuid: string | null; size: number | null; name: string | null }
+
+/** Normaliza el objeto de archivo del Drive de Kommo. */
+export function parseDriveFile(data: any): DriveFile {
+  const size = Number(data?.size);
+  return {
+    uuid: data?.uuid ? String(data.uuid) : '',
+    versionUuid: data?.version_uuid ? String(data.version_uuid) : null,
+    size: Number.isFinite(size) && size > 0 ? size : null,
+    name: data?.name != null ? String(data.name) : null,
+  };
+}
+
+/** GET oficial del archivo. Los errores HTTP se propagan tal cual (401/403/404 incluidos). */
+export async function fetchFileByUuid(driveUrl: string, cfg: KommoConfig, fileUuid: string): Promise<DriveFile> {
+  const data = await driveFetch(`${driveUrl}/v1.0/files/${fileUuid}`, cfg);
+  return parseDriveFile(data);
+}
+
+/**
+ * Camino normal: conocido el file_uuid, obtiene el version_uuid REAL directamente del
+ * objeto de archivo. Fail-closed ante cualquier incoherencia (uuid distinto, versión
+ * vacía o tamaño que no cuadra con el PDF subido). No usa búsquedas por nombre/tamaño.
+ */
+export async function resolveVersionUuidByFile(
+  driveUrl: string,
+  cfg: KommoConfig,
+  fileUuid: string,
+  expectedSize?: number,
+): Promise<string> {
+  const file = await fetchFileByUuid(driveUrl, cfg, fileUuid);
+  if (file.uuid !== fileUuid) {
+    throw new KommoError(
+      'Inconsistencia en el Drive de Kommo: GET /files devolvió un uuid distinto al solicitado.',
+      0,
+      false,
+    );
+  }
+  if (!file.versionUuid) {
+    throw new KommoError(
+      'El archivo del Drive de Kommo no expone version_uuid. Reintente en unos minutos.',
+      0,
+      true,
+    );
+  }
+  if (Number.isInteger(expectedSize) && (expectedSize as number) > 0 && file.size != null && file.size !== expectedSize) {
+    throw new KommoError(
+      `Inconsistencia de tamaño en el Drive de Kommo: el archivo mide ${file.size} bytes y el PDF subido ${expectedSize}.`,
+      0,
+      false,
+    );
+  }
+  console.log('[kommo] resolveVersionUuidByFile: uuidOk=si versionUuid=si sizeChecked=' + (file.size != null ? 'si' : 'no'));
+  return file.versionUuid;
+}
+
+/**
+ * Compatibilidad con checkpoints legacy: durante el bug anterior se persistió el
+ * FILE_UUID en la columna `kommo_version_uuid`. Si GET /files/{valor} responde 200 con
+ * uuid === valor, el checkpoint estaba mal etiquetado y se devuelve la corrección.
+ * 404 → no es un archivo (checkpoint de versión real) → null.
+ * Cualquier otro error HTTP se propaga (nunca se convierte en silencio).
+ */
+export async function classifyLegacyCheckpoint(
+  driveUrl: string,
+  cfg: KommoConfig,
+  valor: string,
+): Promise<{ fileUuid: string; versionUuid: string | null } | null> {
+  let file: DriveFile;
+  try {
+    file = await fetchFileByUuid(driveUrl, cfg, valor);
+  } catch (e) {
+    if (e instanceof KommoError && e.status === 404) return null;
+    throw e;
+  }
+  if (file.uuid !== valor) return null;
+  return { fileUuid: file.uuid, versionUuid: file.versionUuid };
+}
+
+/** Sube el archivo y resuelve su version_uuid (flujo completo, sin checkpoint intermedio). */
 export async function uploadFile(
   cfg: KommoConfig,
   bytes: Uint8Array,
   fileName: string,
   contentType = 'application/pdf',
 ): Promise<UploadedFile> {
-  const { driveUrl, versionUuid } = await uploadFileVersion(cfg, bytes, fileName, contentType);
-  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid);
+  const { driveUrl, fileUuid } = await uploadFileVersion(cfg, bytes, fileName, contentType);
+  const versionUuid = await resolveVersionUuidByFile(driveUrl, cfg, fileUuid, bytes.byteLength);
   return { uuid: fileUuid, versionUuid };
 }
+
 
 
 /**

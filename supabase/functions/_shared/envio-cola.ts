@@ -190,26 +190,8 @@ export async function procesarEnvio(
     );
   }
 
-  let etapaVerificada: { pipelineId: number | null; statusId: number | null } | null = null;
+  const etapaVerificada = await aplicarEtapaLead(cfg, leadId, fields, stageId, pipelineId, warnings);
 
-  if (fields.length || stageId) {
-    if (stageId) {
-      // La etapa es parte del objetivo funcional: si no se puede mover o no queda en la
-      // etapa esperada, el envío NO puede declararse exitoso.
-      await updateLeadFields(cfg, leadId, fields, { statusId: stageId, pipelineId });
-      const check = await verifyLeadStage(cfg, leadId, { statusId: stageId, pipelineId });
-      etapaVerificada = check.actual;
-      if (!check.ok) {
-        throw new Error(`El lead no quedó en la etapa esperada (${check.detalle}).`);
-      }
-    } else {
-      try {
-        await updateLeadFields(cfg, leadId, fields, { statusId: null, pipelineId });
-      } catch (e) {
-        warnings.push(`Campos del lead no actualizados: ${e instanceof Error ? e.message : e}`);
-      }
-    }
-  }
 
 
   await admin

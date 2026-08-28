@@ -31,13 +31,14 @@ function mockFetch(bytes: Uint8Array, maxPartSize: number) {
       parts.push({ url, body: init.body, headers });
       parte += 1;
       const enviados = parts.reduce((a, p) => a + (p.body as Uint8Array).byteLength, 0);
-      if (enviados >= bytes.byteLength) return json({ uuid: "version-uuid-final" });
+      if (enviados >= bytes.byteLength) return json({ uuid: "file-uuid-final" });
       return json({ next_url: `https://drive.kommo.test/part/${parte + 1}` });
     }
 
-    if (url.includes("/v1.0/files")) {
-      return json({ _embedded: { files: [{ uuid: "file-uuid-final", name: "contrato.pdf", version_uuid: "version-uuid-final" }] } });
+    if (url.includes("/v1.0/files/file-uuid-final")) {
+      return json({ uuid: "file-uuid-final", version_uuid: "version-uuid-final", name: "contrato.pdf", size: bytes.byteLength });
     }
+
 
     throw new Error(`URL inesperada en el mock: ${url}`);
   });

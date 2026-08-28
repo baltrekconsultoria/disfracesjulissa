@@ -26,3 +26,7 @@ verify_jwt = true
 
 [functions.kommo-convert-prereserva]
 verify_jwt = true
+
+[functions.kommo-files-probe]
+verify_jwt = false
+

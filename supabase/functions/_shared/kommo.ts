@@ -778,17 +778,27 @@ export async function leadHasFile(cfg: KommoConfig, leadId: number, fileUuid: st
 }
 
 /** Estado real del lead leído de Kommo (fuente de verdad para la verificación). */
-export interface LeadStage { pipelineId: number | null; statusId: number | null }
+export interface LeadStage { id: number | null; pipelineId: number | null; statusId: number | null }
 
-/** Lee el lead y devuelve su embudo y etapa reales. */
+/** Lee el lead y devuelve su id, embudo y etapa reales. */
 export async function getLeadStage(cfg: KommoConfig, leadId: number): Promise<LeadStage> {
   const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}`);
+  const id = Number(data?.id);
   const pipelineId = Number(data?.pipeline_id);
   const statusId = Number(data?.status_id);
   return {
+    id: Number.isFinite(id) && id > 0 ? id : null,
     pipelineId: Number.isFinite(pipelineId) && pipelineId > 0 ? pipelineId : null,
     statusId: Number.isFinite(statusId) && statusId > 0 ? statusId : null,
   };
+}
+
+export function describeLeadStage(
+  leadId: number,
+  actual: LeadStage,
+  expected: { statusId?: number | null; pipelineId?: number | null },
+): string {
+  return `lead ${leadId}: embudo ${actual.pipelineId ?? '—'} (esperado ${expected.pipelineId ?? 'cualquiera'}), etapa ${actual.statusId ?? '—'} (esperada ${expected.statusId ?? 'cualquiera'})`;
 }
 
 /**
@@ -803,9 +813,33 @@ export async function verifyLeadStage(
   const actual = await getLeadStage(cfg, leadId);
   const stageOk = !expected.statusId || actual.statusId === expected.statusId;
   const pipeOk = !expected.pipelineId || actual.pipelineId === expected.pipelineId;
-  const detalle = `lead ${leadId}: embudo ${actual.pipelineId ?? '—'} (esperado ${expected.pipelineId ?? 'cualquiera'}), etapa ${actual.statusId ?? '—'} (esperada ${expected.statusId ?? 'cualquiera'})`;
-  return { ok: stageOk && pipeOk, actual, detalle };
+  return { ok: stageOk && pipeOk, actual, detalle: describeLeadStage(leadId, actual, expected) };
 }
+
+/** Esperas (ms) entre las lecturas de verificación de etapa: inmediata, ~1s, ~2.5s. */
+export const STAGE_VERIFY_DELAYS_MS = [0, 1000, 2500];
+
+/**
+ * Verificación acotada de la etapa con backoff (3 intentos totales, ~3.5 s máximo).
+ * Kommo puede tardar en reflejar el PATCH; nunca hace loops indefinidos.
+ */
+export async function verifyLeadStageWithBackoff(
+  cfg: KommoConfig,
+  leadId: number,
+  expected: { statusId?: number | null; pipelineId?: number | null },
+  opts?: { sleep?: (ms: number) => Promise<void> },
+): Promise<{ ok: boolean; actual: LeadStage; detalle: string; intentos: number }> {
+  const sleep = opts?.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let last: { ok: boolean; actual: LeadStage; detalle: string } | null = null;
+  for (let i = 0; i < STAGE_VERIFY_DELAYS_MS.length; i++) {
+    if (STAGE_VERIFY_DELAYS_MS[i] > 0) await sleep(STAGE_VERIFY_DELAYS_MS[i]);
+    last = await verifyLeadStage(cfg, leadId, expected);
+    console.log(`[kommo] verificación de etapa intento ${i + 1}/${STAGE_VERIFY_DELAYS_MS.length}: ${last.ok ? 'ok' : 'aún no refleja el cambio'}`);
+    if (last.ok) return { ...last, intentos: i + 1 };
+  }
+  return { ...(last as { ok: boolean; actual: LeadStage; detalle: string }), intentos: STAGE_VERIFY_DELAYS_MS.length };
+}
+
 
 
 export function envNumber(name: string): number | null {

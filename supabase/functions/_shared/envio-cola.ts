@@ -15,9 +15,11 @@ import {
   resolveFileUuidByVersion,
   resolveVersionUuidByFile,
   updateLeadFields,
-  verifyLeadStage,
+  getLeadStage,
+  verifyLeadStageWithBackoff,
   uploadFileVersion,
   type KommoConfig,
+  type LeadStage,
   type UploadedFile,
 } from './kommo.ts';
 

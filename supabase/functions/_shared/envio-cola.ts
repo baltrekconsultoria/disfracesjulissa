@@ -5,6 +5,7 @@ import {
   addLeadNote,
   attachFileToLead,
   clasificarError,
+  classifyLegacyCheckpoint,
   envNumber,
   getDriveUrl,
   getKommoConfig,
@@ -12,12 +13,14 @@ import {
   leadHasFile,
   proximoIntento,
   resolveFileUuidByVersion,
+  resolveVersionUuidByFile,
   updateLeadFields,
   verifyLeadStage,
   uploadFileVersion,
   type KommoConfig,
   type UploadedFile,
 } from './kommo.ts';
+
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
 
 

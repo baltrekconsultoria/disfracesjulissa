@@ -130,6 +130,85 @@ export async function resolverArchivoEnvio(
 }
 
 
+/**
+ * Mueve el lead a la etapa objetivo de forma endurecida (fail-closed):
+ *  0) stageId ausente → no se toca la etapa; solo campos personalizados (best-effort).
+ *  1) stageId presente exige KOMMO_PIPELINE_ID: nunca se hace PATCH con status_id sin pipeline_id.
+ *  2) GET previo del lead: se valida id y que pertenezca al embudo esperado (no se arrastran
+ *     leads de otro embudo).
+ *  3) Idempotencia: si ya está en (pipeline, etapa) objetivo no se hace PATCH.
+ *  4) PATCH con status_id + pipeline_id y verificación con backoff acotado (3 lecturas).
+ */
+export async function aplicarEtapaLead(
+  cfg: KommoConfig,
+  leadId: number,
+  fields: { field_id: number; value: string | number }[],
+  stageId: number | null,
+  pipelineId: number | null,
+  warnings: string[],
+  opts?: { sleep?: (ms: number) => Promise<void> },
+): Promise<LeadStage | null> {
+  // Sin etapa configurada: comportamiento actual (omisión con warning ya registrado).
+  if (!stageId) {
+    if (fields.length) {
+      try {
+        await updateLeadFields(cfg, leadId, fields, { statusId: null, pipelineId });
+      } catch (e) {
+        warnings.push(`Campos del lead no actualizados: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    return null;
+  }
+
+  // 1) Configuración incompleta: etapa sin embudo es un movimiento ciego.
+  if (!pipelineId) {
+    throw new KommoError(
+      'Configuración incompleta: hay una etapa configurada pero falta KOMMO_PIPELINE_ID. No se mueve el lead.',
+      0,
+      false,
+    );
+  }
+
+  // 2) Lectura previa obligatoria (un error HTTP aquí aborta: no se mueve a ciegas).
+  const previo = await getLeadStage(cfg, leadId);
+  if (previo.id !== leadId) {
+    throw new KommoError(
+      `Kommo devolvió un lead distinto al solicitado (esperado ${leadId}, recibido ${previo.id ?? '—'}).`,
+      0,
+      false,
+    );
+  }
+  if (previo.pipelineId !== pipelineId) {
+    throw new KommoError(
+      `El lead ${leadId} pertenece al embudo ${previo.pipelineId ?? '—'} y el esperado es ${pipelineId}. No se mueve la etapa.`,
+      0,
+      false,
+    );
+  }
+
+  // 3) Idempotencia: ya está donde debe estar.
+  if (previo.statusId === stageId) {
+    console.log(`[kommo] etapa ya correcta para el lead ${leadId} (${pipelineId}/${stageId}): no se hace PATCH`);
+    if (fields.length) {
+      try {
+        await updateLeadFields(cfg, leadId, fields, { statusId: null, pipelineId: null });
+      } catch (e) {
+        warnings.push(`Campos del lead no actualizados: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    return previo;
+  }
+
+  // 4) PATCH + verificación con backoff.
+  await updateLeadFields(cfg, leadId, fields, { statusId: stageId, pipelineId });
+  const check = await verifyLeadStageWithBackoff(cfg, leadId, { statusId: stageId, pipelineId }, opts);
+  if (!check.ok) {
+    throw new Error(`El lead no quedó en la etapa esperada (${check.detalle}).`);
+  }
+  return check.actual;
+}
+
+
 export async function procesarEnvio(
 
   admin: any,

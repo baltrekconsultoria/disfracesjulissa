@@ -5,6 +5,7 @@ import {
   addLeadNote,
   attachFileToLead,
   clasificarError,
+  classifyLegacyCheckpoint,
   envNumber,
   getDriveUrl,
   getKommoConfig,
@@ -12,12 +13,14 @@ import {
   leadHasFile,
   proximoIntento,
   resolveFileUuidByVersion,
+  resolveVersionUuidByFile,
   updateLeadFields,
   verifyLeadStage,
   uploadFileVersion,
   type KommoConfig,
   type UploadedFile,
 } from './kommo.ts';
+
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
 
 
@@ -71,10 +74,13 @@ async function guardarCheckpoint(admin: any, envioId: string, patch: Record<stri
 
 /**
  * Obtiene el archivo listo para adjuntar, reanudando desde el último checkpoint:
- *  A) kommo_file_uuid presente  → se reutiliza (sin upload ni resolución).
- *  B) solo kommo_version_uuid   → sin upload, se resuelve el file_uuid con esa versión.
- *  C) sin checkpoints           → upload, se persiste el version_uuid ANTES de resolver.
- * En todos los casos el file_uuid resuelto se persiste ANTES de continuar al attach.
+ *  A) kommo_file_uuid presente  → se reutiliza (sin upload ni consultas).
+ *  B) solo kommo_version_uuid   → puede ser un checkpoint LEGACY mal etiquetado (contiene
+ *     en realidad un file_uuid): se comprueba con GET /files/{valor}. Si es archivo se
+ *     corrigen ambos checkpoints sin reupload; si responde 404 se usa la resolución
+ *     legacy por listado (versión real).
+ *  C) sin checkpoints           → upload (devuelve el file_uuid), GET /files/{file_uuid}
+ *     para el version_uuid real y persistencia de AMBOS antes del attach.
  */
 export async function resolverArchivoEnvio(
   admin: any,
@@ -87,36 +93,42 @@ export async function resolverArchivoEnvio(
     return { uuid: String(envio.kommo_file_uuid), versionUuid: envio.kommo_version_uuid ?? null };
   }
 
-  let versionUuid: string | null = envio.kommo_version_uuid ? String(envio.kommo_version_uuid) : null;
-  let driveUrl: string;
-  let fileSize: number | undefined;
+  const legacyValor: string | null = envio.kommo_version_uuid ? String(envio.kommo_version_uuid) : null;
 
-  // Los bytes del PDF se leen UNA sola vez: sirven para subir (caso C) y, en ambos
-  // casos, para conocer el tamaño real que usa el resolver como filtro de búsqueda.
+  // Los bytes del PDF se leen UNA sola vez: sirven para subir (caso C) y para validar
+  // el tamaño real del archivo en el Drive.
   const { data: pdf, error: dlErr } = await admin.storage.from('contratos').download(envio.pdf_path);
   if (dlErr || !pdf) throw new Error(`No se pudo leer el PDF: ${dlErr?.message ?? 'archivo no encontrado'}`);
   const bytes = new Uint8Array(await pdf.arrayBuffer());
-  fileSize = bytes.byteLength;
+  const fileSize = bytes.byteLength;
 
-  if (versionUuid) {
+  if (legacyValor) {
     // CASO B: la subida ya ocurrió en un intento anterior; no se vuelve a subir el PDF.
-    console.log('[kommo] envio reanudado desde checkpoint de version_uuid (sin reupload)');
-    driveUrl = await getDriveUrl(cfg);
-  } else {
-    // CASO C: subida nueva.
-    const subida = await uploadFileVersion(cfg, bytes, fileName);
-    driveUrl = subida.driveUrl;
-    versionUuid = subida.versionUuid;
-    // Checkpoint inmediato: antes de resolver el file_uuid.
-    await guardarCheckpoint(admin, envio.id, { kommo_version_uuid: versionUuid });
+    console.log('[kommo] envio reanudado desde checkpoint previo (sin reupload)');
+    const driveUrl = await getDriveUrl(cfg);
+    const legacy = await classifyLegacyCheckpoint(driveUrl, cfg, legacyValor);
+    if (legacy) {
+      console.log('[kommo] checkpoint legacy detectado: el version_uuid guardado era en realidad el file_uuid');
+      await guardarCheckpoint(admin, envio.id, {
+        kommo_file_uuid: legacy.fileUuid,
+        kommo_version_uuid: legacy.versionUuid,
+      });
+      return { uuid: legacy.fileUuid, versionUuid: legacy.versionUuid };
+    }
+    // Checkpoint de versión real (legacy): resolución por listado.
+    const fileUuidLegacy = await resolveFileUuidByVersion(driveUrl, cfg, fileName, legacyValor, undefined, fileSize);
+    await guardarCheckpoint(admin, envio.id, { kommo_file_uuid: fileUuidLegacy });
+    return { uuid: fileUuidLegacy, versionUuid: legacyValor };
   }
 
-  const fileUuid = await resolveFileUuidByVersion(driveUrl, cfg, fileName, versionUuid, undefined, fileSize);
-
-  // Checkpoint inmediato: antes del attach.
-  await guardarCheckpoint(admin, envio.id, { kommo_file_uuid: fileUuid });
+  // CASO C: subida nueva. El upload devuelve el FILE_UUID.
+  const { driveUrl, fileUuid } = await uploadFileVersion(cfg, bytes, fileName);
+  const versionUuid = await resolveVersionUuidByFile(driveUrl, cfg, fileUuid, fileSize);
+  // Checkpoint inmediato de AMBOS valores: antes del attach.
+  await guardarCheckpoint(admin, envio.id, { kommo_file_uuid: fileUuid, kommo_version_uuid: versionUuid });
   return { uuid: fileUuid, versionUuid };
 }
+
 
 export async function procesarEnvio(
 

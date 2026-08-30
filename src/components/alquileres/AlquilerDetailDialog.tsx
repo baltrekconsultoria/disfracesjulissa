@@ -80,6 +80,31 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           : "cerrado_sin_recibi";
 
 
+  const items = useMemo(() => {
+    const list = ((alquiler as any)?.items ?? []) as any[];
+    if (list.length > 0) return list;
+    return alquiler
+      ? [{
+          id: alquiler.id,
+          estado: alquiler.estado,
+          total: alquiler.total,
+          a_cuenta: alquiler.a_cuenta,
+          requiere_traslado: alquiler.requiere_traslado,
+          detalles: alquiler.detalles,
+          disfraces: alquiler.disfraces,
+        }]
+      : [];
+  }, [alquiler]);
+
+  const totalContrato = useMemo(
+    () => items.reduce((s, it) => s + Number(it.total ?? 0), 0),
+    [items]
+  );
+  const aCuentaContrato = useMemo(
+    () => items.reduce((s, it) => s + Number(it.a_cuenta ?? 0), 0),
+    [items]
+  );
+
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),

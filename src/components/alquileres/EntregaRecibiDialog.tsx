@@ -160,8 +160,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     if (newDocType && !garantiaOtraPersona) {
       if (recogeMode === "otro" && recogeDocNumero.trim()) {
         setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
-      } else if (newDocType === "dni" && !garantiaDoc && alquiler?.clientes?.dni) {
-        setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+      } else if (newDocType === "dni" && !garantiaDoc && alquiler?.contratos?.cliente_dni_snapshot) {
+        setGarantiaDoc(String(alquiler.contratos.cliente_dni_snapshot).toUpperCase());
       }
     }
     if (!newDocType) setGarantiaDoc("");
@@ -272,7 +272,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
   if (!alquiler) return null;
 
-  const titular = alquiler.clientes?.nombre ?? "—";
+  const titular = alquiler.contratos?.cliente_nombre_snapshot ?? "—";
+  const titularDni = alquiler.contratos?.cliente_dni_snapshot ?? null;
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
@@ -287,7 +288,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
         <div className="space-y-4 text-sm">
           <div className="rounded-md border p-3 bg-muted/30 space-y-1">
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
-            <p><b>Titular:</b> {titular} {alquiler.clientes?.dni ? `· DNI ${alquiler.clientes.dni}` : ""}</p>
+            <p><b>Titular:</b> {titular} {titularDni ? `· DNI ${titularDni}` : ""}</p>
           </div>
 
           {hermanosLoading ? (
@@ -434,8 +435,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
                       if (docType) {
                         if (recogeMode === "otro" && recogeDocNumero.trim()) {
                           setGarantiaDoc(recogeDocNumero.trim().toUpperCase());
-                        } else if (docType === "dni" && alquiler?.clientes?.dni) {
-                          setGarantiaDoc(String(alquiler.clientes.dni).toUpperCase());
+                        } else if (docType === "dni" && alquiler?.contratos?.cliente_dni_snapshot) {
+                          setGarantiaDoc(String(alquiler.contratos.cliente_dni_snapshot).toUpperCase());
                         } else {
                           setGarantiaDoc("");
                         }

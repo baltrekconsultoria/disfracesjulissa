@@ -98,7 +98,7 @@ function useAlquilerActivoPorSKU(termino: string) {
 
       const { data: alquileres } = await supabase
         .from("alquileres")
-        .select("*, clientes(nombre, dni, telefono)")
+        .select("*, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot)")
         .in("disfraz_id", ids)
         .in("estado", ["activo", "reservado"]);
 
@@ -114,7 +114,7 @@ function useAlquilerActivoPorSKU(termino: string) {
       if (disfracesSinActivo.length > 0) {
         const { data: ultimos } = await supabase
           .from("alquileres")
-          .select("*, clientes(nombre, dni, telefono)")
+          .select("*, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot)")
           .in("disfraz_id", disfracesSinActivo.map((d) => d.id))
           .order("updated_at", { ascending: false });
 
@@ -185,7 +185,7 @@ export default function Recepcion() {
     }
     const { data: alquileres } = await supabase
       .from("alquileres")
-      .select("*, clientes(nombre, dni, telefono)")
+      .select("*, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot)")
       .eq("disfraz_id", scannedId)
       .in("estado", ["activo", "reservado"])
       .limit(1);
@@ -194,7 +194,7 @@ export default function Recepcion() {
     if (!alquilerActivo) {
       const { data: ultimo } = await supabase
         .from("alquileres")
-        .select("*, clientes(nombre, dni, telefono)")
+        .select("*, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot)")
         .eq("disfraz_id", scannedId)
         .order("updated_at", { ascending: false })
         .limit(1);
@@ -329,8 +329,8 @@ export default function Recepcion() {
                             {ALQUILER_ESTADOS.find((e) => e.value === disfrazEscaneado.alquilerActivo.estado)?.label || disfrazEscaneado.alquilerActivo.estado}
                           </Badge>
                           <span className="text-xs text-muted-foreground">
-                            Cliente: {disfrazEscaneado.alquilerActivo.clientes?.nombre}
-                            {disfrazEscaneado.alquilerActivo.clientes?.telefono && ` · Tel: ${disfrazEscaneado.alquilerActivo.clientes.telefono}`}
+                            Cliente: {disfrazEscaneado.alquilerActivo.contratos?.cliente_nombre_snapshot}
+                            {disfrazEscaneado.alquilerActivo.contratos?.cliente_telefono_snapshot && ` · Tel: ${disfrazEscaneado.alquilerActivo.contratos.cliente_telefono_snapshot}`}
                           </span>
                         </div>
                         <div className="text-xs text-muted-foreground">
@@ -358,7 +358,7 @@ export default function Recepcion() {
                             {ALQUILER_ESTADOS.find((e) => e.value === disfrazEscaneado.ultimoAlquiler.estado)?.label || disfrazEscaneado.ultimoAlquiler.estado}
                           </Badge>
                           <span className="text-xs text-muted-foreground">
-                            {disfrazEscaneado.ultimoAlquiler.clientes?.nombre}
+                            {disfrazEscaneado.ultimoAlquiler.contratos?.cliente_nombre_snapshot}
                             {disfrazEscaneado.ultimoAlquiler.fecha_devolucion_real
                               ? ` · Devuelto: ${format(new Date(disfrazEscaneado.ultimoAlquiler.fecha_devolucion_real), "dd/MM/yyyy", { locale: es })}`
                               : ` · Salida: ${format(new Date(disfrazEscaneado.ultimoAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}`
@@ -456,7 +456,7 @@ export default function Recepcion() {
                           <div className="flex justify-between items-start">
                             <div>
                               <p className="font-medium text-sm">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
-                              <p className="text-xs text-muted-foreground">Cliente: {r.clientes?.nombre} {r.clientes?.dni ? `(${r.clientes.dni})` : ""}</p>
+                               <p className="text-xs text-muted-foreground">Cliente: {r.contratos?.cliente_nombre_snapshot} {r.contratos?.cliente_dni_snapshot ? `(${r.contratos.cliente_dni_snapshot})` : ""}</p>
                             </div>
                             <Badge variant="outline" className={ESTADO_COLORS[r.estado]}>
                               {ALQUILER_ESTADOS.find((e) => e.value === r.estado)?.label}
@@ -500,8 +500,8 @@ export default function Recepcion() {
                             <span>· Estado: <span className="font-medium text-foreground">{ESTADO_DISFRAZ_LABELS[item.disfraz.estado_alquiler] || item.disfraz.estado_alquiler}</span></span>
                           </div>
                           <p className="text-xs text-foreground/80">{msg}</p>
-                          {u?.clientes?.nombre && (
-                            <p className="text-xs text-muted-foreground">Último cliente: {u.clientes.nombre}{u.clientes.telefono ? ` · Tel: ${u.clientes.telefono}` : ""}</p>
+                           {u?.contratos?.cliente_nombre_snapshot && (
+                             <p className="text-xs text-muted-foreground">Último cliente: {u.contratos.cliente_nombre_snapshot}{u.contratos.cliente_telefono_snapshot ? ` · Tel: ${u.contratos.cliente_telefono_snapshot}` : ""}</p>
                           )}
                           <Button
                             className="w-full mt-1"
@@ -544,8 +544,8 @@ export default function Recepcion() {
                         </p>
                       ) : (
                         <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                          <User className="h-3.5 w-3.5" /> {selectedAlquiler.clientes?.nombre}
-                          {selectedAlquiler.clientes?.telefono && ` · Tel: ${selectedAlquiler.clientes.telefono}`}
+                           <User className="h-3.5 w-3.5" /> {selectedAlquiler.contratos?.cliente_nombre_snapshot}
+                           {selectedAlquiler.contratos?.cliente_telefono_snapshot && ` · Tel: ${selectedAlquiler.contratos.cliente_telefono_snapshot}`}
                         </p>
                       )}
                     </div>
@@ -714,7 +714,7 @@ export default function Recepcion() {
                         <p className="font-medium text-sm">{a.disfraces?.nombre}</p>
                         <p className="text-xs text-muted-foreground">{a.disfraces?.sku}</p>
                       </TableCell>
-                      <TableCell className="text-sm">{a.clientes?.nombre}</TableCell>
+                       <TableCell className="text-sm">{a.contratos?.cliente_nombre_snapshot}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={ESTADO_COLORS[a.estado] || ""}>{ALQUILER_ESTADOS.find((e) => e.value === a.estado)?.label}</Badge>
                       </TableCell>

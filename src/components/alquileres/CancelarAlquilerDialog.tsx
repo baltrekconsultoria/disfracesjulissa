@@ -82,7 +82,7 @@ export default function CancelarAlquilerDialog({ alquiler, open, onClose, onCanc
         ) : (
           <div className="space-y-4 text-sm">
             <div className="rounded-md border p-3 space-y-1">
-              <p><b>Cliente:</b> {alquiler?.clientes?.nombre ?? "—"}</p>
+              <p><b>Cliente:</b> {alquiler?.contratos?.cliente_nombre_snapshot ?? "—"}</p>
               <p>
                 <b>Disfraces afectados:</b> {hermanos.length}
               </p>

@@ -164,10 +164,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     }]);
     setCliente({
       id: alquiler.cliente_id,
-      nombre: alquiler.clientes?.nombre ?? "",
-      dni: alquiler.clientes?.dni ?? null,
-      telefono: alquiler.clientes?.telefono ?? null,
-      direccion: alquiler.clientes?.direccion ?? null,
+      nombre: alquiler.contratos?.cliente_nombre_snapshot ?? alquiler.clientes?.nombre ?? "",
+      dni: alquiler.contratos?.cliente_dni_snapshot ?? alquiler.clientes?.dni ?? null,
+      telefono: alquiler.contratos?.cliente_telefono_snapshot ?? alquiler.clientes?.telefono ?? null,
+      direccion: alquiler.contratos?.cliente_direccion_snapshot ?? alquiler.clientes?.direccion ?? null,
       email: null,
       notas: null,
       activo: true,

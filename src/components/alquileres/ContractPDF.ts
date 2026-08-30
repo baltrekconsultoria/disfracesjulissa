@@ -998,6 +998,7 @@ export interface AlquilerForPDF {
   recoge_relacion?: string|null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null; acepta_datos_personales?: boolean|null } | null;
+  contratos?: { cliente_nombre_snapshot: string; cliente_dni_snapshot?: string|null; cliente_telefono_snapshot?: string|null; cliente_direccion_snapshot?: string|null; cliente_acepta_datos_snapshot?: boolean|null } | null;
 }
 
 async function fetchPiezas(disfrazId: string): Promise<string[]> {
@@ -1017,11 +1018,11 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
   return {
     numero_contrato: a.numero_contrato,
     cliente: {
-      nombre: a.clientes?.nombre ?? "—",
-      telefono: a.clientes?.telefono ?? null,
-      direccion: a.clientes?.direccion ?? null,
-      dni: a.clientes?.dni ?? null,
-      acepta_datos_personales: a.clientes?.acepta_datos_personales ?? null,
+      nombre: a.contratos?.cliente_nombre_snapshot ?? "—",
+      telefono: a.contratos?.cliente_telefono_snapshot ?? null,
+      direccion: a.contratos?.cliente_direccion_snapshot ?? null,
+      dni: a.contratos?.cliente_dni_snapshot ?? null,
+      acepta_datos_personales: a.contratos?.cliente_acepta_datos_snapshot ?? null,
     },
     garantia_tipo: a.garantia_tipo ?? null,
     medio_pago: a.medio_pago ?? null,
@@ -1330,7 +1331,7 @@ export function generarContratoPDFFromAlquileres(
 async function fetchContratoRows(numeroContrato: string): Promise<AlquilerForPDF[]> {
   const { data, error } = await supabase
     .from("alquileres")
-    .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
+    .select("*, disfraces(sku, nombre, talla), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot)")
     .eq("numero_contrato", numeroContrato)
     .order("created_at", { ascending: true });
   if (error || !data) return [];

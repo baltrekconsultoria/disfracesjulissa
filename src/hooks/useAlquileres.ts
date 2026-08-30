@@ -52,6 +52,17 @@ export interface Alquiler {
   updated_at: string;
   disfraces?: { sku: string; nombre: string; ubicacion_id?: string | null; talla?: string | null; precio_alquiler?: number | null } | null;
   clientes?: { nombre: string; dni: string | null; telefono: string | null; direccion: string | null } | null;
+  contratos?: {
+    cliente_nombre_snapshot: string;
+    cliente_dni_snapshot: string | null;
+    cliente_telefono_snapshot: string | null;
+    cliente_direccion_snapshot: string | null;
+    cliente_acepta_datos_snapshot: boolean;
+    cliente_acepta_datos_at_snapshot: string | null;
+    snapshot_origen: string;
+    snapshot_confianza: "ALTA" | "MEDIA" | "REQUIERE_REVISION";
+    sellado_at: string | null;
+  } | null;
   traslado?: { id: string; estado: string; fecha_limite: string | null; almacen_origen_id: string | null; almacen_destino_id: string | null } | null;
 }
 
@@ -127,7 +138,7 @@ export function useAlquileres(params: AlquilerFetchParams) {
 
       let query = supabase
         .from("alquileres")
-        .select("*, disfraces(sku, nombre), clientes(nombre, dni)", { count: "exact" });
+        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)", { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
@@ -178,7 +189,7 @@ export function useAlquiler(id: string | null) {
       const { data, error } = await supabase
         .from("alquileres")
         .select(
-          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)"
+          "*, disfraces(sku, nombre, talla, ubicacion_id, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)"
         )
         .eq("id", id!)
         .single();
@@ -680,7 +691,7 @@ export function useGenerarContrato() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (p: GenerarContratoPayload) => {
-      if (p.cliente?.id) {
+      if (p.cliente?.id && !p.keep_timestamp) {
         const { id: cid, ...c } = p.cliente;
         const cleaned: any = {};
         Object.entries(c).forEach(([k, v]) => {
@@ -716,7 +727,7 @@ export function useGenerarContrato() {
         .from("alquileres")
         .update(update)
         .eq("id", p.id)
-        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
+        .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)")
         .single();
       if (error) throw error;
       return data as any;
@@ -852,7 +863,7 @@ export function useFirmarRecibi() {
       // 5. Devolver fila representativa
       const { data: row, error: rowErr } = await supabase
         .from("alquileres")
-        .select("*, disfraces(sku, nombre, talla), clientes(nombre, dni, telefono, direccion, acepta_datos_personales)")
+        .select("*, disfraces(sku, nombre, talla), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)")
         .eq("id", p.id)
         .single();
       if (rowErr) throw rowErr;

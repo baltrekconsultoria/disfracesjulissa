@@ -105,8 +105,8 @@ export default function Alquileres() {
     return (
       a.numero_contrato.toLowerCase().includes(s) ||
       a.disfraces?.sku.toLowerCase().includes(s) ||
-      a.clientes?.nombre.toLowerCase().includes(s) ||
-      a.clientes?.dni?.toLowerCase().includes(s)
+      a.contratos?.cliente_nombre_snapshot.toLowerCase().includes(s) ||
+      a.contratos?.cliente_dni_snapshot?.toLowerCase().includes(s)
     );
   });
 
@@ -159,7 +159,7 @@ export default function Alquileres() {
     qc.invalidateQueries({ queryKey: ["alquileres"] });
     const { data: filas, error } = await supabase
       .from("alquileres")
-      .select("*, disfraces(sku, nombre), clientes(nombre, dni), traslados!traslados_alquiler_id_fkey(estado)")
+      .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at), traslados!traslados_alquiler_id_fkey(estado)")
       .eq("numero_contrato", numeroContrato)
       .order("created_at", { ascending: true });
     if (error || !filas?.length) {
@@ -342,7 +342,7 @@ export default function Alquileres() {
                   return (
                     <TableRow key={a.id}>
                       <TableCell className="font-mono font-medium">{a.numero_contrato}</TableCell>
-                      <TableCell>{a.clientes?.nombre ?? "—"}</TableCell>
+                      <TableCell>{a.contratos?.cliente_nombre_snapshot ?? "—"}</TableCell>
                       <TableCell>
                         <div className="text-xs">
                           <div className="font-medium">{a.disfraces?.nombre}</div>

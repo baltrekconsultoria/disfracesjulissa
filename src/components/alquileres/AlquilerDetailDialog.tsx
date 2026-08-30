@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle, Ban } from "lucide-react";
+import { FileSignature, FileText, Printer, Truck, CheckCircle2, UserCog, AlertTriangle, Ban, LockKeyhole } from "lucide-react";
 import { useAlquiler, type Alquiler } from "@/hooks/useAlquileres";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
@@ -49,7 +49,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const [editCliente, setEditCliente] = useState(false);
   const [cancelarOpen, setCancelarOpen] = useState(false);
   const qc = useQueryClient();
-  const faltantesCliente = motivosFichaIncompleta(alquiler?.clientes ?? null);
+  const identidadContrato = alquiler?.contratos ? {
+    nombre: alquiler.contratos.cliente_nombre_snapshot,
+    dni: alquiler.contratos.cliente_dni_snapshot,
+    telefono: alquiler.contratos.cliente_telefono_snapshot,
+    direccion: alquiler.contratos.cliente_direccion_snapshot,
+  } : alquiler?.clientes ?? null;
+  const faltantesCliente = motivosFichaIncompleta(identidadContrato);
 
   const nameOf = (id?: string | null) =>
     id ? ubicaciones.find((u) => u.id === id)?.nombre ?? "—" : "—";
@@ -142,17 +148,23 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <div className="mb-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                      Ficha de cliente incompleta (falta {faltantesCliente.join(", ")}). Corrige los datos
-                      y luego reimprime el contrato / reintenta el envío por WhatsApp.
+                       Los datos registrados en este contrato están incompletos (falta {faltantesCliente.join(", ")}).
+                       Un contrato firmado solo puede corregirse mediante el procedimiento legal administrado.
                     </span>
                   </div>
                 )}
-                <p><b>Nombre:</b> {alquiler.clientes?.nombre ?? "—"}</p>
-                <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"} · <b>Teléfono:</b> {alquiler.clientes?.telefono ?? "—"}</p>
-                <p><b>Dirección:</b> {alquiler.clientes?.direccion ?? "—"}</p>
-                <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditCliente(true)}>
-                  <UserCog className="h-4 w-4 mr-2" /> Editar datos del cliente
-                </Button>
+                 <p><b>Nombre:</b> {identidadContrato?.nombre ?? "—"}</p>
+                 <p><b>DNI:</b> {identidadContrato?.dni ?? "—"} · <b>Teléfono:</b> {identidadContrato?.telefono ?? "—"}</p>
+                 <p><b>Dirección:</b> {identidadContrato?.direccion ?? "—"}</p>
+                 {contratoGenerado ? (
+                   <p className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
+                     <LockKeyhole className="h-3.5 w-3.5" /> Datos preservados al firmar ACEPTADO
+                   </p>
+                 ) : (
+                   <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditCliente(true)}>
+                     <UserCog className="h-4 w-4 mr-2" /> Editar ficha para este contrato
+                   </Button>
+                 )}
                 {alquiler.garantia_tipo ? (
                   <p><b>Garantía:</b> {(alquiler.garantia_tipo ?? "—").toUpperCase()} · <b>Monto:</b> S/ {Number(alquiler.garantia ?? 0).toFixed(2)}{alquiler.garantia_doc ? ` · N° ${alquiler.garantia_doc}` : ""}</p>
                 ) : (
@@ -195,8 +207,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <p className="font-semibold text-foreground mb-1 flex items-center gap-1">
                     {contratoGenerado && <CheckCircle2 className="h-3.5 w-3.5 text-success" />} ACEPTADO
                   </p>
-                  <p><b>Cliente:</b> {alquiler.clientes?.nombre ?? "—"}</p>
-                  <p><b>DNI:</b> {alquiler.clientes?.dni ?? "—"}</p>
+                   <p><b>Cliente:</b> {identidadContrato?.nombre ?? "—"}</p>
+                   <p><b>DNI:</b> {identidadContrato?.dni ?? "—"}</p>
                   <p><b>Firmado:</b> {fmtDateTime((alquiler as any).firma_cliente_at)}</p>
                 </div>
                 <div>
@@ -205,7 +217,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   </p>
                   {recibiFirmado ? (
                     <>
-                      <p><b>Recoge:</b> {alquiler.recoge_nombre ?? alquiler.clientes?.nombre ?? "—"}</p>
+                       <p><b>Recoge:</b> {alquiler.recoge_nombre ?? identidadContrato?.nombre ?? "—"}</p>
                       {alquiler.recoge_doc_numero && (
                         <p><b>{alquiler.recoge_doc_tipo}:</b> {alquiler.recoge_doc_numero}</p>
                       )}
@@ -262,7 +274,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 numeroContrato={alquiler.numero_contrato}
                 momentos={alquiler.firma_recibi ? ["ACEPTADO", "RECIBI"] : ["ACEPTADO"]}
                 clienteId={alquiler.cliente_id}
-                clienteTelefono={alquiler.clientes?.telefono ?? null}
+                 clienteTelefono={identidadContrato?.telefono ?? null}
               />
             )}
 
@@ -371,33 +383,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           qc.invalidateQueries({ queryKey: ["alquiler"] });
           qc.invalidateQueries({ queryKey: ["alquileres"] });
           qc.invalidateQueries({ queryKey: ["clientes"] });
-          setConfirmRegenerarPDF(true);
+          qc.invalidateQueries({ queryKey: ["contratos"] });
         }}
       />
 
-      <AlertDialog open={confirmRegenerarPDF} onOpenChange={setConfirmRegenerarPDF}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Datos actualizados. ¿Generar el PDF corregido?</AlertDialogTitle>
-            <AlertDialogDescription>
-              El número de contrato y la firma se mantienen; solo se actualizan los datos del
-              cliente. Si el contrato ya se envió por WhatsApp, reintenta el envío con el archivo
-              corregido.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Ahora no</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmRegenerarPDF(false);
-                setTimeout(() => handleReimprimir(), 300);
-              }}
-            >
-              <Printer className="h-4 w-4 mr-2" /> Generar PDF
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Dialog>
   );
 }

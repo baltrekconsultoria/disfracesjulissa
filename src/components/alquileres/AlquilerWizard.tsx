@@ -467,7 +467,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           firma_cliente: firmaDataUrl ?? null,
           firma_cliente_at: firmaDataUrl ? new Date().toISOString() : null,
           disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
-          clientes: clienteForPDF,
+           contratos: {
+             cliente_nombre_snapshot: clienteForPDF.nombre,
+             cliente_dni_snapshot: clienteForPDF.dni,
+             cliente_telefono_snapshot: clienteForPDF.telefono,
+             cliente_direccion_snapshot: clienteForPDF.direccion,
+             cliente_acepta_datos_snapshot: cliente.acepta_datos_personales,
+           },
         };
       });
       const trasladoNotes = disfraces

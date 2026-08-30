@@ -339,10 +339,20 @@ export default function Alquileres() {
                 {rows.map((a) => {
                   const total = Number(a.total ?? 0);
                   const aCuenta = Number(a.a_cuenta ?? 0);
+                  const hermanos = rows.filter((r) => r.numero_contrato === a.numero_contrato);
+                  const idx = hermanos.findIndex((r) => r.id === a.id) + 1;
                   return (
                     <TableRow key={a.id}>
-                      <TableCell className="font-mono font-medium">{a.numero_contrato}</TableCell>
+                      <TableCell className="font-mono font-medium">
+                        {a.numero_contrato}
+                        {hermanos.length > 1 && (
+                          <Badge variant="outline" className="ml-2 text-[10px] font-sans">
+                            {idx} de {hermanos.length}
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell>{a.contratos?.cliente_nombre_snapshot ?? "—"}</TableCell>
+
                       <TableCell>
                         <div className="text-xs">
                           <div className="font-medium">{a.disfraces?.nombre}</div>

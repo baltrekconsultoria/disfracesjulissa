@@ -80,6 +80,31 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           : "cerrado_sin_recibi";
 
 
+  const items = useMemo(() => {
+    const list = ((alquiler as any)?.items ?? []) as any[];
+    if (list.length > 0) return list;
+    return alquiler
+      ? [{
+          id: alquiler.id,
+          estado: alquiler.estado,
+          total: alquiler.total,
+          a_cuenta: alquiler.a_cuenta,
+          requiere_traslado: alquiler.requiere_traslado,
+          detalles: alquiler.detalles,
+          disfraces: alquiler.disfraces,
+        }]
+      : [];
+  }, [alquiler]);
+
+  const totalContrato = useMemo(
+    () => items.reduce((s, it) => s + Number(it.total ?? 0), 0),
+    [items]
+  );
+  const aCuentaContrato = useMemo(
+    () => items.reduce((s, it) => s + Number(it.a_cuenta ?? 0), 0),
+    [items]
+  );
+
 
   const almacenOrigen = useMemo(
     () => nameOf(alquiler?.almacen_origen_id ?? traslado?.almacen_origen_id),
@@ -177,13 +202,31 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
             </section>
 
             <section>
-              <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Disfraz</h3>
-              <div className="rounded-md border p-3 space-y-1">
-                <p>
-                  <span className="font-mono">{alquiler.disfraces?.sku}</span> — {alquiler.disfraces?.nombre}
-                  {(alquiler.disfraces as any)?.talla ? ` (Talla ${(alquiler.disfraces as any).talla})` : ""}
-                </p>
-                {alquiler.detalles && <p className="text-muted-foreground">{alquiler.detalles}</p>}
+              <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">
+                {items.length > 1 ? `Disfraces (${items.length})` : "Disfraz"}
+              </h3>
+              <div className="rounded-md border divide-y">
+                {items.map((it: any) => (
+                  <div key={it.id} className="p-3 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono">{it.disfraces?.sku}</span>
+                      <span>— {it.disfraces?.nombre}</span>
+                      {it.disfraces?.talla ? <span>(Talla {it.disfraces.talla})</span> : null}
+                      {it.estado && (
+                        <Badge variant="outline" className={estadoColor[it.estado]}>{estadoLabel(it.estado)}</Badge>
+                      )}
+                      {it.requiere_traslado && (
+                        <Badge variant="outline" className="border-warning text-warning text-[10px]">
+                          <Truck className="h-3 w-3 mr-1" /> Traslado
+                        </Badge>
+                      )}
+                      {it.total != null && (
+                        <span className="ml-auto text-muted-foreground">{money(it.total)}</span>
+                      )}
+                    </div>
+                    {it.detalles && <p className="text-muted-foreground text-xs">{it.detalles}</p>}
+                  </div>
+                ))}
               </div>
             </section>
 
@@ -192,12 +235,18 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
               <div className="rounded-md border p-3 grid grid-cols-2 gap-y-1">
                 <p><b>Recoge:</b> {fmtFechaCalendario(alquiler.fecha_recoge)}</p>
                 <p><b>Devuelve:</b> {fmtFechaCalendario(alquiler.fecha_devuelve)}</p>
-                <p><b>Total:</b> {money(alquiler.total)}</p>
-                <p><b>A cuenta:</b> {money(alquiler.a_cuenta)}</p>
-                <p><b>Resta:</b> {money((alquiler.total ?? 0) - (alquiler.a_cuenta ?? 0))}</p>
+                <p><b>Total:</b> {money(totalContrato)}</p>
+                <p><b>A cuenta:</b> {money(aCuentaContrato)}</p>
+                <p><b>Resta:</b> {money(totalContrato - aCuentaContrato)}</p>
+                {items.length > 1 && (
+                  <p className="col-span-2 text-xs text-muted-foreground">
+                    Montos consolidados de los {items.length} disfraces del contrato.
+                  </p>
+                )}
                 {alquiler.actividad && <p className="col-span-2"><b>Actividad:</b> {alquiler.actividad}</p>}
               </div>
             </section>
+
 
             <section>
               <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Firmas</h3>

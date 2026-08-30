@@ -37,13 +37,22 @@ En el buscador de clientes del asistente, marcar las fichas con muchos contratos
 **"Ficha compartida / genérica"** y advertir antes de seleccionarla, para que el operador
 cree un cliente propio.
 
-### 3. Corrección de datos históricos (a coordinar contigo)
-El nombre correcto de cada uno de los 247 contratos ya no está en la base (solo queda el
-último valor de la ficha). Propuesta mínima y segura:
+### 3. Corrección de datos históricos — respuesta honesta
+El nombre correcto de cada uno de los 247 contratos **no está en la base**: solo queda el
+último valor de la ficha compartida. El sistema nunca guardó el nombre por contrato, así que
+**no se pueden recuperar automáticamente**.
 
-- Separar los contratos recientes afectados (000398 y los del 25–27/08) creando su cliente
-  real y reasignándolos uno por uno, con tu confirmación del nombre correcto por contrato.
-- Los contratos antiguos quedan apuntando a la ficha genérica hasta que decidas depurarlos.
+Lo que sí se puede hacer:
+
+- **Contratos recientes que tú recuerdes** (000398, y los del 25–27/08): los separamos
+  creando su cliente real y reasignando solo ese contrato, con tu confirmación del nombre
+  correcto por contrato. Estos sí quedan corregidos.
+- **Los 247 contratos antiguos**: no hay forma segura de saber a quién correspondía cada
+  uno. Quedan apuntando a la ficha genérica. Si quieres, los marcamos como "ficha
+  compartida" para que un operador los revise a mano uno por uno cuando tenga tiempo.
+
+Importante: con la medida 1 y 2, **esto no vuelve a pasar** con contratos nuevos. La
+corrección de los 247 viejos es manual y gradual, no automática.
 
 Nada de esto toca firmas, números de contrato ni la integración de WhatsApp/Kommo.
 

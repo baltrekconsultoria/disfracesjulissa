@@ -189,6 +189,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "alquileres_contrato_fkey"
+            columns: ["numero_contrato"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["numero_contrato"]
+          },
+          {
             foreignKeyName: "alquileres_disfraz_id_fkey"
             columns: ["disfraz_id"]
             isOneToOne: false
@@ -311,6 +318,110 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      contrato_correcciones: {
+        Row: {
+          antes: Json
+          corregido_por: string
+          created_at: string
+          despues: Json
+          id: string
+          motivo: string
+          numero_contrato: string
+        }
+        Insert: {
+          antes: Json
+          corregido_por: string
+          created_at?: string
+          despues: Json
+          id?: string
+          motivo: string
+          numero_contrato: string
+        }
+        Update: {
+          antes?: Json
+          corregido_por?: string
+          created_at?: string
+          despues?: Json
+          id?: string
+          motivo?: string
+          numero_contrato?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contrato_correcciones_numero_contrato_fkey"
+            columns: ["numero_contrato"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["numero_contrato"]
+          },
+        ]
+      }
+      contratos: {
+        Row: {
+          cliente_acepta_datos_at_snapshot: string | null
+          cliente_acepta_datos_snapshot: boolean
+          cliente_direccion_snapshot: string | null
+          cliente_dni_snapshot: string | null
+          cliente_id: string
+          cliente_nombre_snapshot: string
+          cliente_telefono_snapshot: string | null
+          created_at: string
+          numero_contrato: string
+          sellado_at: string | null
+          sellado_por: string | null
+          snapshot_confianza: string
+          snapshot_origen: string
+          updated_at: string
+        }
+        Insert: {
+          cliente_acepta_datos_at_snapshot?: string | null
+          cliente_acepta_datos_snapshot?: boolean
+          cliente_direccion_snapshot?: string | null
+          cliente_dni_snapshot?: string | null
+          cliente_id: string
+          cliente_nombre_snapshot: string
+          cliente_telefono_snapshot?: string | null
+          created_at?: string
+          numero_contrato: string
+          sellado_at?: string | null
+          sellado_por?: string | null
+          snapshot_confianza?: string
+          snapshot_origen?: string
+          updated_at?: string
+        }
+        Update: {
+          cliente_acepta_datos_at_snapshot?: string | null
+          cliente_acepta_datos_snapshot?: boolean
+          cliente_direccion_snapshot?: string | null
+          cliente_dni_snapshot?: string | null
+          cliente_id?: string
+          cliente_nombre_snapshot?: string
+          cliente_telefono_snapshot?: string | null
+          created_at?: string
+          numero_contrato?: string
+          sellado_at?: string | null
+          sellado_por?: string | null
+          snapshot_confianza?: string
+          snapshot_origen?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contratos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       disfraces: {
         Row: {
@@ -1624,6 +1735,17 @@ export type Database = {
     Functions: {
       cancelar_alquiler_contrato: {
         Args: { _motivo: string; _numero_contrato: string }
+        Returns: Json
+      }
+      corregir_identidad_contrato: {
+        Args: {
+          _direccion: string
+          _dni: string
+          _motivo: string
+          _nombre: string
+          _numero_contrato: string
+          _telefono: string
+        }
         Returns: Json
       }
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }

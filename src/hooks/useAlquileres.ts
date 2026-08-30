@@ -205,7 +205,16 @@ export function useAlquiler(id: string | null) {
           .maybeSingle();
         traslado = tr;
       }
-      return { ...(data as any), traslado } as any;
+
+      // Todos los disfraces que comparten el mismo número de contrato
+      const { data: items } = await supabase
+        .from("alquileres")
+        .select("id, estado, total, a_cuenta, requiere_traslado, detalles, disfraces(sku, nombre, talla)")
+        .eq("numero_contrato", (data as any).numero_contrato)
+        .order("created_at", { ascending: true });
+
+      return { ...(data as any), traslado, items: (items ?? []) as any[] } as any;
+
 
 
     },

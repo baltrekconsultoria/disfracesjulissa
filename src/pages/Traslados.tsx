@@ -106,7 +106,7 @@ function useTrasladosRange(range: DateRange) {
         const { data, error } = await supabase
           .from("traslados")
           .select(
-            "*, disfraces(sku, nombre, imagen_url), almacen_origen:ubicaciones!traslados_almacen_origen_id_fkey(nombre), almacen_destino:ubicaciones!traslados_almacen_destino_id_fkey(nombre), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
+            "*, disfraces(sku, nombre, imagen_url), almacen_origen:ubicaciones!traslados_almacen_origen_id_fkey(nombre), almacen_destino:ubicaciones!traslados_almacen_destino_id_fkey(nombre), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, contratos(cliente_nombre_snapshot))"
           )
           .in("estado", dbStates)
           .gte(dateField, fromIso)
@@ -179,7 +179,7 @@ export default function Traslados() {
         t.disfraces?.sku,
         t.disfraces?.nombre,
         t.alquileres?.numero_contrato,
-        t.alquileres?.clientes?.nombre,
+        t.alquileres?.contratos?.cliente_nombre_snapshot,
         t.almacen_origen?.nombre,
         t.almacen_destino?.nombre,
       ]
@@ -352,9 +352,9 @@ export default function Traslados() {
                           {t.alquileres ? (
                             <div className="min-w-0">
                               <span className="font-mono">{t.alquileres.numero_contrato}</span>
-                              {t.alquileres.clientes?.nombre && (
+                               {t.alquileres.contratos?.cliente_nombre_snapshot && (
                                 <span className="text-muted-foreground block truncate max-w-[160px]">
-                                  {t.alquileres.clientes.nombre}
+                                   {t.alquileres.contratos.cliente_nombre_snapshot}
                                 </span>
                               )}
                             </div>

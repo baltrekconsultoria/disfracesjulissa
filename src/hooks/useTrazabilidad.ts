@@ -97,7 +97,7 @@ export function useTrazabilidad(disfrazId: string | null) {
       // Fetch alquileres
       const { data: alqs } = await supabase
         .from("alquileres")
-        .select("*, clientes(nombre)")
+        .select("*, contratos(cliente_nombre_snapshot)")
         .eq("disfraz_id", disfrazId!)
         .order("created_at", { ascending: false });
 
@@ -109,7 +109,7 @@ export function useTrazabilidad(disfrazId: string | null) {
           tipo: a.estado,
           modulo: "alquiler",
           descripcion: ALQUILER_TITULOS[a.estado] || `Alquiler: ${a.estado}`,
-          detalle: a.clientes?.nombre ? `Cliente: ${a.clientes.nombre}${a.notas ? ` — ${a.notas}` : ""}` : a.notas || undefined,
+          detalle: a.contratos?.cliente_nombre_snapshot ? `Cliente: ${a.contratos.cliente_nombre_snapshot}${a.notas ? ` — ${a.notas}` : ""}` : a.notas || undefined,
           esAutomatico: false,
           costo: a.monto || undefined,
         });

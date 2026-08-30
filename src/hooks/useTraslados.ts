@@ -40,7 +40,7 @@ export interface Traslado {
   almacen_origen?: { nombre: string } | null;
   almacen_destino?: { nombre: string } | null;
   ubicacion_destino_final?: { nombre: string; path: string } | null;
-  alquileres?: { numero_contrato: string; fecha_recoge: string | null; clientes: { nombre: string } | null } | null;
+  alquileres?: { numero_contrato: string; fecha_recoge: string | null; contratos: { cliente_nombre_snapshot: string } | null } | null;
   solicitante_profile?: { nombre_completo: string } | null;
   preparador_profile?: { nombre_completo: string } | null;
   trasladador_profile?: { nombre_completo: string } | null;
@@ -138,7 +138,7 @@ export function useTraslados(estado?: TrasladoEstado | "todos") {
       let q = supabase
         .from("traslados")
         .select(
-          "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, clientes(nombre))"
+          "*, disfraces(sku, nombre, imagen_url), almacen_origen:almacen_origen_id(nombre), almacen_destino:almacen_destino_id(nombre), ubicacion_destino_final:ubicacion_destino_final_id(nombre, path), alquileres!traslados_alquiler_id_fkey(numero_contrato, fecha_recoge, contratos(cliente_nombre_snapshot))"
         )
         .order("fecha_limite", { ascending: true });
       if (estado && estado !== "todos") q = q.eq("estado", estado);

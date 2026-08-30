@@ -164,10 +164,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     }]);
     setCliente({
       id: alquiler.cliente_id,
-      nombre: alquiler.clientes?.nombre ?? "",
-      dni: alquiler.clientes?.dni ?? null,
-      telefono: alquiler.clientes?.telefono ?? null,
-      direccion: alquiler.clientes?.direccion ?? null,
+      nombre: alquiler.contratos?.cliente_nombre_snapshot ?? alquiler.clientes?.nombre ?? "",
+      dni: alquiler.contratos?.cliente_dni_snapshot ?? alquiler.clientes?.dni ?? null,
+      telefono: alquiler.contratos?.cliente_telefono_snapshot ?? alquiler.clientes?.telefono ?? null,
+      direccion: alquiler.contratos?.cliente_direccion_snapshot ?? alquiler.clientes?.direccion ?? null,
       email: null,
       notas: null,
       activo: true,
@@ -467,7 +467,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           firma_cliente: firmaDataUrl ?? null,
           firma_cliente_at: firmaDataUrl ? new Date().toISOString() : null,
           disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
-          clientes: clienteForPDF,
+           contratos: {
+             cliente_nombre_snapshot: clienteForPDF.nombre,
+             cliente_dni_snapshot: clienteForPDF.dni,
+             cliente_telefono_snapshot: clienteForPDF.telefono,
+             cliente_direccion_snapshot: clienteForPDF.direccion,
+             cliente_acepta_datos_snapshot: cliente.acepta_datos_personales,
+           },
         };
       });
       const trasladoNotes = disfraces

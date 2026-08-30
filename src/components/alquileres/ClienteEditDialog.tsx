@@ -57,8 +57,8 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
         <DialogHeader>
           <DialogTitle>Editar datos del cliente</DialogTitle>
           <DialogDescription>
-            Los cambios se reflejan en los contratos existentes de este cliente. Vuelve a
-            imprimir el contrato y reintenta el envío por WhatsApp después de guardar.
+            Este cambio actualiza la ficha para operaciones futuras. Los contratos ya firmados
+            conservan los datos con los que fueron generados.
           </DialogDescription>
         </DialogHeader>
 

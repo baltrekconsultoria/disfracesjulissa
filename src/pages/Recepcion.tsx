@@ -442,6 +442,12 @@ export default function Recepcion() {
                                       Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
                                       {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
                                     </p>
+                                    {(r.garantia_doc || r.garantia_titular_doc_numero) && (
+                                      <p className="text-xs text-muted-foreground">
+                                        Garantía: {r.garantia_doc || r.garantia_titular_doc_numero}
+                                        {r.garantia_titular_nombre ? ` (${r.garantia_titular_nombre})` : ""}
+                                      </p>
+                                    )}
                                   </div>
                                   <Button size="sm" onClick={() => handleSelectAlquiler(r)}>
                                     <PackageCheck className="h-3.5 w-3.5 mr-1" />
@@ -476,6 +482,12 @@ export default function Recepcion() {
                             Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
                             {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
                           </p>
+                          {(r.garantia_doc || r.garantia_titular_doc_numero) && (
+                            <p className="text-xs text-muted-foreground">
+                              Garantía: {r.garantia_doc || r.garantia_titular_doc_numero}
+                              {r.garantia_titular_nombre ? ` (${r.garantia_titular_nombre})` : ""}
+                            </p>
+                          )}
                         </button>
                       ))}
                     </div>

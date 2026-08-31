@@ -23,6 +23,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlquilerDraftSummary, clearAlquilerDraft } from "@/hooks/useAlquilerDraft";
 import { useAuth } from "@/hooks/useAuth";
+import { useDebounce } from "@/hooks/useDebounce";
+
 import { muestraPendienteRecibi, contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
 import { useQueryClient } from "@tanstack/react-query";
 import { fmtFechaCalendario } from "@/lib/fechas";
@@ -327,8 +329,9 @@ export default function Alquileres() {
                   <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
                 )}
                 {!isLoading && rows.length === 0 && (
-                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Sin alquileres.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">{debouncedSearch ? `No se encontraron alquileres para «${debouncedSearch}».` : "Sin alquileres."}</TableCell></TableRow>
                 )}
+
 
                 {rows.map((a) => {
                   const total = Number(a.total ?? 0);

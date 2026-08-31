@@ -98,14 +98,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
       : [];
   }, [alquiler]);
 
-  const totalContrato = useMemo(
-    () => items.reduce((s, it) => s + Number(it.total ?? 0), 0),
-    [items]
-  );
-  const aCuentaContrato = useMemo(
-    () => items.reduce((s, it) => s + Number(it.a_cuenta ?? 0), 0),
-    [items]
-  );
+  // Los montos son a nivel de CONTRATO: se guardan repetidos en cada fila del
+  // mismo numero_contrato. Nunca deben sumarse por ítem.
+  const totalContrato = Number(alquiler?.total ?? 0);
+  const aCuentaContrato = Number(alquiler?.a_cuenta ?? 0);
 
 
   const almacenOrigen = useMemo(

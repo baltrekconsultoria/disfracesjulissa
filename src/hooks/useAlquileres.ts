@@ -248,7 +248,7 @@ export function useAlquiler(id: string | null) {
       // Todos los disfraces que comparten el mismo número de contrato
       const { data: items } = await supabase
         .from("alquileres")
-        .select("id, estado, total, a_cuenta, requiere_traslado, detalles, disfraces(sku, nombre, talla)")
+        .select("id, estado, total, a_cuenta, requiere_traslado, detalles, disfraces(sku, nombre, talla, precio_alquiler)")
         .eq("numero_contrato", (data as any).numero_contrato)
         .order("created_at", { ascending: true });
 

@@ -26,6 +26,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useDebounce } from "@/hooks/useDebounce";
 
 import { muestraPendienteRecibi, contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
+import { esAlquilerLegado } from "@/lib/legado";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { fmtFechaCalendario } from "@/lib/fechas";
 

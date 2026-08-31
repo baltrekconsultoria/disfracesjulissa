@@ -98,17 +98,11 @@ export default function Alquileres() {
 
 
 
-  const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search });
-  const rows = (data?.data ?? []).filter((a) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      a.numero_contrato.toLowerCase().includes(s) ||
-      a.disfraces?.sku.toLowerCase().includes(s) ||
-      a.contratos?.cliente_nombre_snapshot.toLowerCase().includes(s) ||
-      a.contratos?.cliente_dni_snapshot?.toLowerCase().includes(s)
-    );
-  });
+  const debouncedSearch = useDebounce(search, 300);
+  useEffect(() => { setPage(0); }, [debouncedSearch]);
+  const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search: debouncedSearch });
+  const rows = data?.data ?? [];
+
 
   // Auto-discard draft when a contract for the same disfraz already exists (by current user)
   useEffect(() => {

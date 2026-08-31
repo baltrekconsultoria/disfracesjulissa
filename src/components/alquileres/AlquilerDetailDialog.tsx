@@ -21,6 +21,8 @@ import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta } from "@/lib/cliente";
 import { muestraPendienteRecibi } from "@/lib/recibi";
+import { esAlquilerLegado, identidadNoVerificada } from "@/lib/legado";
+
 import { muestraAccionCancelar } from "@/lib/cancelacion";
 import CancelarAlquilerDialog from "./CancelarAlquilerDialog";
 

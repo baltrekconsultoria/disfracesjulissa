@@ -348,7 +348,15 @@ export default function Alquileres() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell>{a.contratos?.cliente_nombre_snapshot ?? "—"}</TableCell>
+                      <TableCell>
+                        {a.contratos?.cliente_nombre_snapshot ?? "—"}
+                        {esAlquilerLegado(a as any) && (
+                          <Badge variant="outline" className="ml-2 text-[10px] bg-muted text-muted-foreground border-border">
+                            Histórico
+                          </Badge>
+                        )}
+                      </TableCell>
+
 
                       <TableCell>
                         <div className="text-xs">

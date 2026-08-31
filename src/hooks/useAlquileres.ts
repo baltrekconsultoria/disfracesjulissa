@@ -136,20 +136,59 @@ export function useAlquileres(params: AlquilerFetchParams) {
         }
       }
 
+      // Búsqueda server-side: resuelve coincidencias en disfraces y en la
+      // identidad sellada del contrato, y las combina con el número de contrato.
+      const term = (params.search ?? "").trim();
+      let orFilter: string | null = null;
+      if (term) {
+        const like = term.replace(/[%,()]/g, " ");
+        const [{ data: dMatch }, { data: cMatch }] = await Promise.all([
+          supabase
+            .from("disfraces")
+            .select("id")
+            .or(`sku.ilike.%${like}%,nombre.ilike.%${like}%`)
+            .limit(500),
+          supabase
+            .from("contratos")
+            .select("numero_contrato")
+            .or(
+              `cliente_nombre_snapshot.ilike.%${like}%,cliente_dni_snapshot.ilike.%${like}%`
+            )
+            .limit(500),
+        ]);
+
+        const clauses: string[] = [`numero_contrato.ilike.%${like}%`];
+        // "297" debe encontrar "000297"
+        if (/^\d{1,6}$/.test(term)) {
+          clauses.push(`numero_contrato.eq.${term.padStart(6, "0")}`);
+        }
+        const dIds = (dMatch ?? []).map((d: any) => d.id);
+        if (dIds.length) clauses.push(`disfraz_id.in.(${dIds.join(",")})`);
+        const nums = (cMatch ?? []).map((c: any) => c.numero_contrato);
+        if (nums.length) clauses.push(`numero_contrato.in.(${nums.join(",")})`);
+        orFilter = clauses.join(",");
+      }
+
       let query = supabase
         .from("alquileres")
         .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)", { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
-      } else {
+      } else if (!term) {
         // Los contratos anulados solo se ven si se filtran explícitamente
+        // o si el usuario está buscando algo concreto.
         query = query.neq("estado", "anulado");
+      }
+
+      if (orFilter) {
+        query = query.or(orFilter);
       }
 
       if (disfrazIds) {
         query = query.in("disfraz_id", disfrazIds);
       }
+
 
       const from = params.page * params.pageSize;
       const to = from + params.pageSize - 1;

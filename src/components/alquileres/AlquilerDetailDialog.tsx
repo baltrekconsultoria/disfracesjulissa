@@ -230,8 +230,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                           <Truck className="h-3 w-3 mr-1" /> Traslado
                         </Badge>
                       )}
-                      {it.total != null && (
-                        <span className="ml-auto text-muted-foreground">{money(it.total)}</span>
+                      {it.disfraces?.precio_alquiler != null && (
+                        <span className="ml-auto text-muted-foreground">{money(it.disfraces.precio_alquiler)}</span>
                       )}
                     </div>
                     {it.detalles && <p className="text-muted-foreground text-xs">{it.detalles}</p>}
@@ -250,7 +250,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Resta:</b> {money(totalContrato - aCuentaContrato)}</p>
                 {items.length > 1 && (
                   <p className="col-span-2 text-xs text-muted-foreground">
-                    Montos consolidados de los {items.length} disfraces del contrato.
+                    Montos del contrato completo ({items.length} disfraces).
                   </p>
                 )}
                 {alquiler.actividad && <p className="col-span-2"><b>Actividad:</b> {alquiler.actividad}</p>}

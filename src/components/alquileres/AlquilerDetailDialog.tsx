@@ -98,14 +98,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
       : [];
   }, [alquiler]);
 
-  const totalContrato = useMemo(
-    () => items.reduce((s, it) => s + Number(it.total ?? 0), 0),
-    [items]
-  );
-  const aCuentaContrato = useMemo(
-    () => items.reduce((s, it) => s + Number(it.a_cuenta ?? 0), 0),
-    [items]
-  );
+  // Los montos son a nivel de CONTRATO: se guardan repetidos en cada fila del
+  // mismo numero_contrato. Nunca deben sumarse por ítem.
+  const totalContrato = Number(alquiler?.total ?? 0);
+  const aCuentaContrato = Number(alquiler?.a_cuenta ?? 0);
 
 
   const almacenOrigen = useMemo(
@@ -234,8 +230,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                           <Truck className="h-3 w-3 mr-1" /> Traslado
                         </Badge>
                       )}
-                      {it.total != null && (
-                        <span className="ml-auto text-muted-foreground">{money(it.total)}</span>
+                      {it.disfraces?.precio_alquiler != null && (
+                        <span className="ml-auto text-muted-foreground">{money(it.disfraces.precio_alquiler)}</span>
                       )}
                     </div>
                     {it.detalles && <p className="text-muted-foreground text-xs">{it.detalles}</p>}
@@ -254,7 +250,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Resta:</b> {money(totalContrato - aCuentaContrato)}</p>
                 {items.length > 1 && (
                   <p className="col-span-2 text-xs text-muted-foreground">
-                    Montos consolidados de los {items.length} disfraces del contrato.
+                    Montos del contrato completo ({items.length} disfraces).
                   </p>
                 )}
                 {alquiler.actividad && <p className="col-span-2"><b>Actividad:</b> {alquiler.actividad}</p>}

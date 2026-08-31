@@ -77,6 +77,16 @@ function useAlquilerActivoPorSKU(termino: string) {
             new Set((alqDeClientes ?? []).map((a: any) => a.disfraz_id).filter(Boolean))
           );
         }
+
+        // 2b. Buscar por documento dejado como garantía (propio o de un tercero titular)
+        const { data: alqPorGarantia } = await supabase
+          .from("alquileres")
+          .select("disfraz_id")
+          .or(`garantia_doc.ilike.%${termino}%,garantia_titular_doc_numero.ilike.%${termino}%`);
+        const idsPorGarantia = (alqPorGarantia ?? []).map((a: any) => a.disfraz_id).filter(Boolean);
+        if (idsPorGarantia.length > 0) {
+          disfrazIdsPorCliente = Array.from(new Set([...disfrazIdsPorCliente, ...idsPorGarantia]));
+        }
       }
 
       // 3. Cargar disfraces de clientes coincidentes (si no estaban ya)
@@ -261,12 +271,12 @@ export default function Recepcion() {
           <CardContent className="space-y-4">
             {!selectedAlquiler ? (
               <div>
-                <Label>Buscar por SKU, documento del cliente (DNI / CE / RUC) o escanear QR</Label>
+                <Label>Buscar por SKU, documento del cliente o de la garantía (DNI / CE / RUC), o escanear QR</Label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Escanee QR, ingrese SKU o documento del cliente..."
+                      placeholder="Escanee QR, ingrese SKU, documento del cliente o DNI de garantía..."
                       value={searchSKU}
                       autoFocus
                       onChange={(e) => {

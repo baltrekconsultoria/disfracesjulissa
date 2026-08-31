@@ -21,6 +21,8 @@ import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta } from "@/lib/cliente";
 import { muestraPendienteRecibi } from "@/lib/recibi";
+import { esAlquilerLegado, identidadNoVerificada } from "@/lib/legado";
+
 import { muestraAccionCancelar } from "@/lib/cancelacion";
 import CancelarAlquilerDialog from "./CancelarAlquilerDialog";
 
@@ -163,7 +165,13 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <Truck className="h-3 w-3 mr-1" /> Traslado: {traslado?.estado ?? "—"}
                 </Badge>
               )}
+              {esAlquilerLegado(alquiler) && (
+                <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
+                  Registro histórico · previo al flujo de contratos
+                </Badge>
+              )}
             </div>
+
 
             <section>
               <h3 className="font-medium mb-1 text-muted-foreground text-xs uppercase tracking-wide">Cliente</h3>
@@ -178,6 +186,12 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   </div>
                 )}
                  <p><b>Nombre:</b> {identidadContrato?.nombre ?? "—"}</p>
+                 {identidadNoVerificada(identidadContrato?.nombre) && (
+                   <p className="text-xs text-muted-foreground">
+                     Identidad no verificada: registro histórico sin nombre real recuperable.
+                   </p>
+                 )}
+
                  <p><b>DNI:</b> {identidadContrato?.dni ?? "—"} · <b>Teléfono:</b> {identidadContrato?.telefono ?? "—"}</p>
                  <p><b>Dirección:</b> {identidadContrato?.direccion ?? "—"}</p>
                  {contratoGenerado ? (

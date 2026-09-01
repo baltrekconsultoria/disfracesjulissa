@@ -76,10 +76,39 @@ describe("F2.1 · eventos inbound", () => {
     expect(FN_PROCESS).toContain("rescatar_eventos_inbound_colgados");
   });
 
-  it("6. evento fuera de orden no sobrescribe la prereserva", () => {
-    expect(decidirOrden(100, 200)).toEqual({ procesar: false, motivo: "evento_fuera_de_orden" });
-    expect(decidirOrden(200, 200)).toEqual({ procesar: false, motivo: "evento_fuera_de_orden" });
-    expect(decidirOrden(300, 200)).toEqual({ procesar: true });
+  it("6. evento fuera de orden no sobrescribe la prereserva; igualdad sí procesa (dedupe_key UNIQUE protege el replay)", () => {
+    // A. entrante < almacenado → ignorado
+    expect(decidirOrden(199, 200)).toEqual({ procesar: false, motivo: "evento_fuera_de_orden" });
+    // B. entrante == almacenado → procesa (dos cambios distintos dentro del mismo segundo)
+    expect(decidirOrden(200, 200)).toEqual({ procesar: true });
+    // C. entrante > almacenado → procesa
+    expect(decidirOrden(201, 200)).toEqual({ procesar: true });
+  });
+
+  it("6c. dos eventos mismo lead + mismo last_modified pero status_id distinto → dedupe_key distinto → ambos pueden entrar", () => {
+    const base = { accountId: 31, leadId: 62620625, lastModified: 1755600000 };
+    const a = parseKommoWebhook([["leads[status][0][id]", "62620625"], ["leads[status][0][status_id]", "110350100"], ["leads[status][0][last_modified]", "1755600000"], ["account[id]", "31"]])[0];
+    const b = parseKommoWebhook([["leads[status][0][id]", "62620625"], ["leads[status][0][status_id]", "96344683"], ["leads[status][0][last_modified]", "1755600000"], ["account[id]", "31"]])[0];
+    expect(a.lastModified).toBe(base.lastModified);
+    expect(b.lastModified).toBe(base.lastModified);
+    expect(a.dedupeKey).not.toBe(b.dedupeKey);
+    // Ambos pasarían el guard de orden si llegaran con igual marca almacenada
+    expect(decidirOrden(a.lastModified, a.lastModified)).toEqual({ procesar: true });
+    expect(decidirOrden(b.lastModified, b.lastModified)).toEqual({ procesar: true });
+  });
+
+  it("6d. replay exacto mismo account/lead/status/last_modified → misma dedupe_key", () => {
+    const pairs: [string, string][] = [
+      ["account[id]", "31"],
+      ["leads[status][0][id]", "62620625"],
+      ["leads[status][0][status_id]", "110350100"],
+      ["leads[status][0][last_modified]", "1755600000"],
+    ];
+    const a = parseKommoWebhook([...pairs])[0];
+    const b = parseKommoWebhook([...pairs])[0];
+    expect(a.dedupeKey).toBe(b.dedupeKey);
+    // La UNIQUE de dedupe_key en la migración elimina el segundo (replay exacto)
+    expect(SQL).toMatch(/dedupe_key\s+text NOT NULL UNIQUE/);
   });
 
   it("6b. last_modified ausente: fail-closed solo si ya existe prereserva con marca", () => {

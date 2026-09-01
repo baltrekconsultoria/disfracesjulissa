@@ -49,10 +49,17 @@ export type DecisionOrden =
 /**
  * Decide si un evento puede aplicarse sobre la prereserva existente.
  *
+ * Kommo entrega `last_modified` en epoch-segundos: dos cambios distintos del
+ * mismo lead pueden ocurrir dentro del mismo segundo. Si `status_id` difiere,
+ * `dedupe_key` también difiere, por lo que el replay exacto (mismo
+ * account/lead/status/last_modified) ya queda protegido por la UNIQUE de
+ * `dedupe_key` y NO necesitamos rechazar la igualdad aquí.
+ *
  * Reglas:
  *  - sin prereserva previa (o sin `kommo_last_modified`) → se procesa;
  *  - entrante < almacenado → se ignora (`evento_fuera_de_orden`);
- *  - entrante == almacenado → se ignora: ese estado ya fue aplicado;
+ *  - entrante == almacenado → se procesa (dedupe_key UNIQUE protege el replay);
+ *  - entrante > almacenado → se procesa;
  *  - entrante sin `last_modified` y ya existe una prereserva con marca temporal →
  *    FAIL-CLOSED: se ignora con `last_modified_ausente`, porque no se puede
  *    demostrar que el evento sea más nuevo y sobrescribir sería destructivo.
@@ -65,9 +72,6 @@ export function decidirOrden(
   if (almacenadoLastModified == null) return { procesar: true };
   if (incomingLastModified == null) return { procesar: false, motivo: 'last_modified_ausente' };
   if (incomingLastModified < almacenadoLastModified) {
-    return { procesar: false, motivo: 'evento_fuera_de_orden' };
-  }
-  if (incomingLastModified === almacenadoLastModified) {
     return { procesar: false, motivo: 'evento_fuera_de_orden' };
   }
   return { procesar: true };

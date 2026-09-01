@@ -1,0 +1,211 @@
+// Lógica PURA del inbound Kommo (F2.1): reintentos, guard de orden, clasificación
+// de SKU/texto libre, merge conservador de cliente y contrato HTTP del webhook.
+// Sin Deno, sin Supabase, sin red: 100% testeable en local.
+
+export const MAX_INTENTOS_INBOUND = 5;
+/** Un evento en "procesando" más de 15 minutos se considera colgado. */
+export const STUCK_MINUTES_INBOUND = 15;
+
+/** Backoff determinista por número de intento ya consumido (1..5), en minutos. */
+const BACKOFF_MINUTOS = [1, 5, 15, 60, 180];
+
+/** Próximo intento a partir del contador de intentos ya consumidos. */
+export function proximoIntentoInbound(intentos: number, desde: Date = new Date()): string {
+  const idx = Math.min(Math.max(intentos, 1), BACKOFF_MINUTOS.length) - 1;
+  return new Date(desde.getTime() + BACKOFF_MINUTOS[idx] * 60_000).toISOString();
+}
+
+/** ¿El evento quedó agotado tras este intento? */
+export function agotado(intentos: number): boolean {
+  return intentos >= MAX_INTENTOS_INBOUND;
+}
+
+/** ¿Un evento en `procesando` lleva demasiado tiempo colgado? */
+export function estaColgado(
+  ultimoIntentoAt: string | null | undefined,
+  ahora: Date = new Date(),
+  minutos: number = STUCK_MINUTES_INBOUND,
+): boolean {
+  if (!ultimoIntentoAt) return true;
+  const t = Date.parse(ultimoIntentoAt);
+  if (!Number.isFinite(t)) return true;
+  return ahora.getTime() - t > minutos * 60_000;
+}
+
+// ---------------------------------------------------------------------------
+// Guard de eventos fuera de orden
+// ---------------------------------------------------------------------------
+
+export type MotivoIgnorado =
+  | 'evento_fuera_de_orden'
+  | 'last_modified_ausente'
+  | 'pipeline_distinto'
+  | 'stage_distinto';
+
+export type DecisionOrden =
+  | { procesar: true }
+  | { procesar: false; motivo: MotivoIgnorado };
+
+/**
+ * Decide si un evento puede aplicarse sobre la prereserva existente.
+ *
+ * Reglas:
+ *  - sin prereserva previa (o sin `kommo_last_modified`) → se procesa;
+ *  - entrante < almacenado → se ignora (`evento_fuera_de_orden`);
+ *  - entrante == almacenado → se ignora: ese estado ya fue aplicado;
+ *  - entrante sin `last_modified` y ya existe una prereserva con marca temporal →
+ *    FAIL-CLOSED: se ignora con `last_modified_ausente`, porque no se puede
+ *    demostrar que el evento sea más nuevo y sobrescribir sería destructivo.
+ *    (Si no hay prereserva previa no hay nada que destruir y sí se procesa.)
+ */
+export function decidirOrden(
+  incomingLastModified: number | null | undefined,
+  almacenadoLastModified: number | null | undefined,
+): DecisionOrden {
+  if (almacenadoLastModified == null) return { procesar: true };
+  if (incomingLastModified == null) return { procesar: false, motivo: 'last_modified_ausente' };
+  if (incomingLastModified < almacenadoLastModified) {
+    return { procesar: false, motivo: 'evento_fuera_de_orden' };
+  }
+  if (incomingLastModified === almacenadoLastModified) {
+    return { procesar: false, motivo: 'evento_fuera_de_orden' };
+  }
+  return { procesar: true };
+}
+
+// ---------------------------------------------------------------------------
+// SKU vs. texto libre
+// ---------------------------------------------------------------------------
+
+const SKU_RE = /^DJ-\d{6}$/;
+
+export interface ClasificacionSku {
+  /** SKUs con forma válida (DJ-000000). */
+  skus: string[];
+  /** Texto que no tiene forma de SKU y debe revisarlo un humano. */
+  textoLibre: string | null;
+  /** true cuando TODO el contenido tiene forma de SKU. */
+  esSkuExacto: boolean;
+}
+
+/**
+ * Separa el dato recibido de Kommo en SKUs con forma válida y texto libre.
+ * No hace matching difuso: si algo no tiene forma de SKU se marca para revisión.
+ */
+export function clasificarSkuTexto(raw: string | null | undefined): ClasificacionSku {
+  const value = (raw ?? '').trim();
+  if (!value) return { skus: [], textoLibre: null, esSkuExacto: false };
+
+  const partes = value.split(/[,;\n\r|]+/).map((p) => p.trim()).filter(Boolean);
+  const skus: string[] = [];
+  const otros: string[] = [];
+  for (const p of partes) {
+    const up = p.toUpperCase();
+    if (SKU_RE.test(up)) {
+      if (!skus.includes(up)) skus.push(up);
+    } else {
+      otros.push(p);
+    }
+  }
+  return {
+    skus,
+    textoLibre: otros.length ? otros.join(' | ') : null,
+    esSkuExacto: skus.length > 0 && otros.length === 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Merge conservador de cliente (espejo en TS de la regla implementada en la RPC)
+// ---------------------------------------------------------------------------
+
+export interface CamposCliente {
+  nombre?: string | null;
+  dni?: string | null;
+  telefono?: string | null;
+  direccion?: string | null;
+  kommo_contact_id?: number | null;
+}
+
+/**
+ * Devuelve SOLO los campos que deben escribirse sobre un cliente existente:
+ * se completan los vacíos/nulos y jamás se sobrescribe un valor existente.
+ */
+export function mergeCamposCliente(
+  existente: CamposCliente,
+  entrante: CamposCliente,
+): Partial<CamposCliente> {
+  const patch: Partial<CamposCliente> = {};
+  const vacio = (v: unknown) => v == null || String(v).trim() === '';
+  for (const k of ['nombre', 'dni', 'telefono', 'direccion'] as const) {
+    if (vacio(existente[k]) && !vacio(entrante[k])) {
+      patch[k] = String(entrante[k]).trim();
+    }
+  }
+  if (existente.kommo_contact_id == null && entrante.kommo_contact_id != null) {
+    patch.kommo_contact_id = entrante.kommo_contact_id;
+  }
+  return patch;
+}
+
+/** Diferencias entre el dato de Kommo y el cliente existente, para revisión posterior. */
+export function discrepanciasCliente(
+  existente: CamposCliente,
+  entrante: CamposCliente,
+): string[] {
+  const out: string[] = [];
+  const norm = (v: unknown) => (v == null ? '' : String(v).trim().toUpperCase());
+  for (const k of ['nombre', 'dni', 'telefono', 'direccion'] as const) {
+    const a = norm(existente[k]);
+    const b = norm(entrante[k]);
+    if (a && b && a !== b) out.push(k);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Contrato HTTP del webhook
+// ---------------------------------------------------------------------------
+
+export type WebhookOutcome =
+  | 'unauthorized'
+  | 'config_missing'
+  | 'bad_request'
+  | 'accepted'
+  | 'ignored'
+  | 'persist_error';
+
+export interface WebhookRespuesta {
+  status: number;
+  body: Record<string, unknown>;
+  /** false para autenticación y config: nunca se escribe payload en la BD. */
+  persiste: boolean;
+}
+
+/** Contrato HTTP determinista del webhook inbound. */
+export function respuestaWebhook(outcome: WebhookOutcome, extra: Record<string, unknown> = {}): WebhookRespuesta {
+  switch (outcome) {
+    case 'unauthorized':
+      return { status: 401, body: { accepted: false, error: 'unauthorized' }, persiste: false };
+    case 'config_missing':
+      return { status: 503, body: { accepted: false, error: 'config_missing' }, persiste: false };
+    case 'bad_request':
+      return { status: 400, body: { accepted: false, error: 'bad_request' }, persiste: false };
+    case 'ignored':
+      return { status: 200, body: { accepted: true, ignored: true, ...extra }, persiste: true };
+    case 'persist_error':
+      return { status: 500, body: { accepted: false, error: 'persist_error' }, persiste: false };
+    case 'accepted':
+    default:
+      return { status: 200, body: { accepted: true, ignored: false, ...extra }, persiste: true };
+  }
+}
+
+/** Recorta y limpia un mensaje de error antes de persistirlo o devolverlo. */
+export function sanitizarError(e: unknown, max = 500): string {
+  const raw = e instanceof Error ? e.message : typeof e === 'string' ? e : 'Error desconocido';
+  return raw
+    .replace(/\btoken=[^\s&]+/gi, 'token=***')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer ***')
+    .split('\n')[0]
+    .slice(0, max);
+}

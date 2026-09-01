@@ -1,5 +1,6 @@
-// Procesador manual (operador/admin) de eventos inbound de Kommo.
-// INERTE: no crea alquileres ni toca inventario. Solo llena `kommo_prereservas`.
+// Procesador manual (operador/admin) de eventos inbound de Kommo — F2.1.
+// No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
+// La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
@@ -13,8 +14,15 @@ import {
   normalizePhone,
   envNumber,
 } from '../_shared/kommo.ts';
-
-const MAX_INTENTOS = 5;
+import {
+  MAX_INTENTOS_INBOUND,
+  STUCK_MINUTES_INBOUND,
+  agotado,
+  clasificarSkuTexto,
+  decidirOrden,
+  proximoIntentoInbound,
+  sanitizarError,
+} from '../_shared/inbound.ts';
 
 const BodySchema = z.object({
   limite: z.number().int().min(1).max(20).optional(),
@@ -61,36 +69,77 @@ Deno.serve(async (req) => {
 
   let cfg;
   try { cfg = getKommoConfig(); }
-  catch (e) { return json(200, { success: false, message: e instanceof Error ? e.message : 'Kommo sin configurar.' }); }
+  catch (e) { return json(503, { success: false, message: sanitizarError(e) }); }
 
-  // Selección de candidatos
+  // Rescate previo: devuelve a la cola lo que quedó colgado en "procesando".
+  let rescatados = 0;
+  try {
+    const { data } = await admin.rpc('rescatar_eventos_inbound_colgados', { p_minutos: STUCK_MINUTES_INBOUND });
+    rescatados = Number(data ?? 0) || 0;
+  } catch { rescatados = 0; }
+
+  // Candidatos elegibles: no agotados, reintentables y con el backoff cumplido.
+  const ahoraIso = new Date().toISOString();
   let query = admin
     .from('kommo_eventos_inbound')
-    .select('id, kommo_lead_id, pipeline_id, status_id, intentos, estado')
+    .select('id, kommo_lead_id, pipeline_id, status_id, last_modified, intentos, estado')
     .in('estado', ['pendiente', 'error'])
-    .lt('intentos', MAX_INTENTOS)
+    .eq('reintentable', true)
+    .lt('intentos', MAX_INTENTOS_INBOUND)
+    .or(`proximo_intento_at.is.null,proximo_intento_at.lte.${ahoraIso}`)
     .order('created_at', { ascending: true })
     .limit(limite);
   if (parsed.data.evento_id) query = query.eq('id', parsed.data.evento_id);
 
   const { data: candidatos, error: errSel } = await query;
-  if (errSel) return json(500, { success: false, message: errSel.message });
-  if (!candidatos?.length) return json(200, { success: true, procesados: 0, resultados: [] });
+  if (errSel) return json(500, { success: false, message: sanitizarError(errSel.message) });
+  if (!candidatos?.length) return json(200, { success: true, procesados: 0, rescatados, resultados: [] });
 
   const resultados: Record<string, unknown>[] = [];
 
   for (const ev of candidatos) {
-    // Claim idempotente: solo avanza quien logra pasar de pendiente/error a procesando.
+    const intentos = (ev.intentos ?? 0) + 1;
+
+    // Claim atómico: solo avanza quien logra pasar de pendiente/error a procesando.
     const { data: claimed } = await admin
       .from('kommo_eventos_inbound')
-      .update({ estado: 'procesando', intentos: (ev.intentos ?? 0) + 1 })
+      .update({
+        estado: 'procesando',
+        intentos,
+        ultimo_intento_at: new Date().toISOString(),
+      })
       .eq('id', ev.id)
       .in('estado', ['pendiente', 'error'])
+      .eq('reintentable', true)
+      .lt('intentos', MAX_INTENTOS_INBOUND)
       .select('id')
       .maybeSingle();
     if (!claimed) { resultados.push({ id: ev.id, estado: 'omitido' }); continue; }
 
     try {
+      // Guard de orden: nunca dejar que un webhook antiguo pise datos más nuevos.
+      const { data: previa } = await admin
+        .from('kommo_prereservas')
+        .select('id, kommo_last_modified, estado')
+        .eq('kommo_lead_id', Number(ev.kommo_lead_id))
+        .maybeSingle();
+
+      const decision = decidirOrden(ev.last_modified ?? null, previa?.kommo_last_modified ?? null);
+      if (!decision.procesar) {
+        await admin
+          .from('kommo_eventos_inbound')
+          .update({
+            estado: 'ignorado',
+            motivo_ignorado: decision.motivo,
+            reintentable: false,
+            proximo_intento_at: null,
+            procesado_at: new Date().toISOString(),
+          })
+          .eq('id', ev.id);
+        resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo: decision.motivo });
+        continue;
+      }
+
       const lead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
       const contactId = mainContactId(lead);
       const contacto = contactId ? await getContact(cfg, contactId) : null;
@@ -105,10 +154,15 @@ Deno.serve(async (req) => {
         customFieldValue(contacto, envNumber('KOMMO_FIELD_DIRECCION'));
       const fechaRecoge = toIsoDate(customFieldValue(lead, envNumber('KOMMO_FIELD_FECHA_RECOGE')));
       const fechaDevuelve = toIsoDate(customFieldValue(lead, envNumber('KOMMO_FIELD_FECHA_DEVUELVE')));
-      const skuTexto = customFieldValue(lead, envNumber('KOMMO_FIELD_SKU'));
+      const skuCrudo = customFieldValue(lead, envNumber('KOMMO_FIELD_SKU'));
       const aCuenta = toNumberOrNull(customFieldValue(lead, envNumber('KOMMO_FIELD_A_CUENTA')));
       const medioPago = customFieldValue(lead, envNumber('KOMMO_FIELD_MEDIO_PAGO'));
       const total = Number.isFinite(Number(lead?.price)) ? Number(lead.price) : null;
+
+      // El dato de disfraz puede ser SKU exacto o texto libre: nunca se asume SKU.
+      const clasif = clasificarSkuTexto(skuCrudo);
+      const skuTexto = clasif.esSkuExacto ? clasif.skus.join(', ') : null;
+      const textoLibre = clasif.esSkuExacto ? null : (skuCrudo ?? null);
 
       const campos: Record<string, unknown> = {
         nombre, dni, telefono, direccion,
@@ -127,7 +181,9 @@ Deno.serve(async (req) => {
           kommo_contact_id: contactId,
           pipeline_id: lead?.pipeline_id ?? ev.pipeline_id ?? null,
           status_id: lead?.status_id ?? ev.status_id ?? null,
+          kommo_last_modified: ev.last_modified ?? null,
           ...campos,
+          texto_disfraz_solicitado: textoLibre,
           total,
           a_cuenta: aCuenta,
           medio_pago: medioPago,
@@ -143,20 +199,37 @@ Deno.serve(async (req) => {
 
       await admin
         .from('kommo_eventos_inbound')
-        .update({ estado: 'procesado', procesado_at: new Date().toISOString(), ultimo_error: null })
+        .update({
+          estado: 'procesado',
+          procesado_at: new Date().toISOString(),
+          proximo_intento_at: null,
+          ultimo_error: null,
+        })
         .eq('id', ev.id);
 
-      resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'procesado', faltantes });
+      resultados.push({
+        id: ev.id,
+        lead_id: ev.kommo_lead_id,
+        estado: 'procesado',
+        faltantes,
+        requiere_revision_disfraz: !clasif.esSkuExacto,
+      });
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Error desconocido';
-      console.error('kommo-process-inbound:', message);
+      const message = sanitizarError(e);
+      const seAgoto = agotado(intentos);
+      console.error(JSON.stringify({ evt: 'kommo_process_inbound_error', evento: ev.id, intentos, detalle: message }));
       await admin
         .from('kommo_eventos_inbound')
-        .update({ estado: 'error', ultimo_error: message.slice(0, 500) })
+        .update({
+          estado: 'error',
+          ultimo_error: message,
+          reintentable: !seAgoto,
+          proximo_intento_at: seAgoto ? null : proximoIntentoInbound(intentos),
+        })
         .eq('id', ev.id);
-      resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'error', mensaje: message });
+      resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'error', agotado: seAgoto, mensaje: message });
     }
   }
 
-  return json(200, { success: true, procesados: resultados.length, resultados });
+  return json(200, { success: true, procesados: resultados.length, rescatados, resultados });
 });

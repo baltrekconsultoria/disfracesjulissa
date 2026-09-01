@@ -1,8 +1,14 @@
-// Convierte una prereserva Kommo en una reserva real del aplicativo.
-// INERTE hasta despliegue. No genera PDF, no llama a Kommo, no mueve etapas.
+// Convierte una prereserva Kommo en una reserva real del aplicativo — F2.1.
+// No genera PDF, no llama a Kommo, no mueve etapas: el outbound de Fase 1 se
+// dispara después, en el flujo normal de firma.
+//
+// La RPC es transaccional: si falla, TODO se revierte (incluida cualquier marca de
+// error escrita dentro de ella). Por eso el estado 'error' se persiste AQUÍ, en un
+// UPDATE separado y posterior al fallo.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
+import { sanitizarError } from '../_shared/inbound.ts';
 
 const BodySchema = z.object({ prereserva_id: z.string().uuid() });
 
@@ -35,10 +41,17 @@ Deno.serve(async (req) => {
   });
 
   if (error) {
-    console.error('convert_kommo_prereserva error:', error.message);
+    const mensaje = sanitizarError(error.message);
+    console.error(JSON.stringify({ evt: 'kommo_convert_error', prereserva: parsed.data.prereserva_id, detalle: mensaje }));
+    // UPDATE separado: la transacción de la RPC ya se revirtió por completo.
+    await auth.admin
+      .from('kommo_prereservas')
+      .update({ estado: 'error', ultimo_error: mensaje })
+      .eq('id', parsed.data.prereserva_id)
+      .neq('estado', 'convertida');
     return json(400, {
       success: false,
-      message: 'No se pudo convertir la prereserva: ' + (error.message ?? 'error desconocido'),
+      message: 'No se pudo convertir la prereserva: ' + mensaje,
     });
   }
 

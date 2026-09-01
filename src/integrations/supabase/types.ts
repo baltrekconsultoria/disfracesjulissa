@@ -761,6 +761,183 @@ export type Database = {
           },
         ]
       }
+      kommo_eventos_inbound: {
+        Row: {
+          account_id: number | null
+          created_at: string
+          dedupe_key: string
+          estado: string
+          id: string
+          intentos: number
+          kommo_lead_id: number
+          last_modified: number | null
+          motivo_ignorado: string | null
+          old_status_id: number | null
+          payload: Json
+          pipeline_id: number | null
+          procesado_at: string | null
+          proximo_intento_at: string | null
+          reintentable: boolean
+          status_id: number | null
+          ultimo_error: string | null
+          ultimo_intento_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id?: number | null
+          created_at?: string
+          dedupe_key: string
+          estado?: string
+          id?: string
+          intentos?: number
+          kommo_lead_id: number
+          last_modified?: number | null
+          motivo_ignorado?: string | null
+          old_status_id?: number | null
+          payload?: Json
+          pipeline_id?: number | null
+          procesado_at?: string | null
+          proximo_intento_at?: string | null
+          reintentable?: boolean
+          status_id?: number | null
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: number | null
+          created_at?: string
+          dedupe_key?: string
+          estado?: string
+          id?: string
+          intentos?: number
+          kommo_lead_id?: number
+          last_modified?: number | null
+          motivo_ignorado?: string | null
+          old_status_id?: number | null
+          payload?: Json
+          pipeline_id?: number | null
+          procesado_at?: string | null
+          proximo_intento_at?: string | null
+          reintentable?: boolean
+          status_id?: number | null
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kommo_prereservas: {
+        Row: {
+          a_cuenta: number | null
+          alquiler_numero_contrato: string | null
+          canal_origen: string | null
+          cliente_id: string | null
+          cliente_match_origen: string | null
+          created_at: string
+          direccion: string | null
+          dni: string | null
+          estado: string
+          faltantes: string[]
+          fecha_devuelve: string | null
+          fecha_recoge: string | null
+          id: string
+          kommo_contact_id: number | null
+          kommo_last_modified: number | null
+          kommo_lead_id: number
+          medio_pago: string | null
+          nombre: string | null
+          payload: Json
+          pipeline_id: number | null
+          revisado_at: string | null
+          revisado_por: string | null
+          sku_texto: string | null
+          status_id: number | null
+          telefono: string | null
+          texto_disfraz_solicitado: string | null
+          total: number | null
+          ultimo_error: string | null
+          updated_at: string
+        }
+        Insert: {
+          a_cuenta?: number | null
+          alquiler_numero_contrato?: string | null
+          canal_origen?: string | null
+          cliente_id?: string | null
+          cliente_match_origen?: string | null
+          created_at?: string
+          direccion?: string | null
+          dni?: string | null
+          estado?: string
+          faltantes?: string[]
+          fecha_devuelve?: string | null
+          fecha_recoge?: string | null
+          id?: string
+          kommo_contact_id?: number | null
+          kommo_last_modified?: number | null
+          kommo_lead_id: number
+          medio_pago?: string | null
+          nombre?: string | null
+          payload?: Json
+          pipeline_id?: number | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          sku_texto?: string | null
+          status_id?: number | null
+          telefono?: string | null
+          texto_disfraz_solicitado?: string | null
+          total?: number | null
+          ultimo_error?: string | null
+          updated_at?: string
+        }
+        Update: {
+          a_cuenta?: number | null
+          alquiler_numero_contrato?: string | null
+          canal_origen?: string | null
+          cliente_id?: string | null
+          cliente_match_origen?: string | null
+          created_at?: string
+          direccion?: string | null
+          dni?: string | null
+          estado?: string
+          faltantes?: string[]
+          fecha_devuelve?: string | null
+          fecha_recoge?: string | null
+          id?: string
+          kommo_contact_id?: number | null
+          kommo_last_modified?: number | null
+          kommo_lead_id?: number
+          medio_pago?: string | null
+          nombre?: string | null
+          payload?: Json
+          pipeline_id?: number | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          sku_texto?: string | null
+          status_id?: number | null
+          telefono?: string | null
+          texto_disfraz_solicitado?: string | null
+          total?: number | null
+          ultimo_error?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_prereservas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kommo_prereservas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       movimientos: {
         Row: {
           created_at: string
@@ -1737,6 +1914,15 @@ export type Database = {
         Args: { _motivo: string; _numero_contrato: string }
         Returns: Json
       }
+      convert_kommo_prereserva: {
+        Args: { p_prereserva_id: string; p_user_id: string }
+        Returns: {
+          cantidad_disfraces: number
+          cliente_id: string
+          kommo_lead_id: number
+          numero_contrato: string
+        }[]
+      }
       corregir_identidad_contrato: {
         Args: {
           _direccion: string
@@ -1774,6 +1960,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      rescatar_eventos_inbound_colgados: {
+        Args: { p_minutos?: number }
+        Returns: number
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

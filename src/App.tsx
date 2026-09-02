@@ -19,6 +19,7 @@ const Taller = lazy(() => import("./pages/Taller"));
 const Trazabilidad = lazy(() => import("./pages/Trazabilidad"));
 const Catalogos = lazy(() => import("./pages/Catalogos"));
 const Alquileres = lazy(() => import("./pages/Alquileres"));
+const PrereservasKommo = lazy(() => import("./pages/PrereservasKommo"));
 const Traslados = lazy(() => import("./pages/Traslados"));
 const Transferencias = lazy(() => import("./pages/Transferencias"));
 const KommoTest = lazy(() => import("./pages/KommoTest"));
@@ -63,6 +64,7 @@ const App = () => (
             <Route path="/trazabilidad" element={<ProtectedRoute><Trazabilidad /></ProtectedRoute>} />
             <Route path="/catalogos" element={<ProtectedRoute><Catalogos /></ProtectedRoute>} />
             <Route path="/alquileres" element={<ProtectedRoute requiredModule="alquileres"><Alquileres /></ProtectedRoute>} />
+            <Route path="/alquileres/prereservas" element={<ProtectedRoute requiredModule="alquileres"><PrereservasKommo /></ProtectedRoute>} />
             <Route path="/traslados" element={<ProtectedRoute requiredModule="traslados"><Traslados /></ProtectedRoute>} />
             <Route path="/transferencias" element={<ProtectedRoute requiredModule="transferencias"><Transferencias /></ProtectedRoute>} />
             <Route path="/kommo-test" element={<ProtectedRoute><KommoTest /></ProtectedRoute>} />

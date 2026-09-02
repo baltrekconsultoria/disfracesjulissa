@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { parseLeadIdParam } from "@/lib/kommoLead";
 
 import AppLayout from "@/components/layout/AppLayout";
@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Eye, FileSignature, FileText, Plus, Search, Truck, X, Package } from "lucide-react";
+import { Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
@@ -59,6 +59,7 @@ export default function Alquileres() {
   const { profile } = useAuth();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   // ?lead_id=<entero positivo>: vincula el contrato a un lead YA EXISTENTE de Kommo.
   const rawLeadId = searchParams.get("lead_id");
@@ -256,6 +257,9 @@ export default function Alquileres() {
                 </PopoverContent>
               </Popover>
             )}
+            <Button variant="outline" onClick={() => navigate("/alquileres/prereservas")}>
+              <Inbox className="h-4 w-4 mr-2" /> Prereservas Kommo
+            </Button>
             <Button onClick={() => setWizardOpen(true)}>
               <Plus className="h-4 w-4 mr-2" /> Nuevo contrato
             </Button>

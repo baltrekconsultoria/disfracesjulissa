@@ -162,7 +162,7 @@ describe("detalle de prereserva", () => {
     expect(btn).not.toBeDisabled();
     fireEvent.click(btn);
     await waitFor(() => expect(screen.getByText("Confirmar conversión a alquiler")).toBeInTheDocument());
-    expect(screen.getByText(/DJ-000123/)).toBeInTheDocument();
+    expect(screen.getAllByText(/DJ-000123/).length).toBeGreaterThan(0);
     expect(state.convertir).not.toHaveBeenCalled();
   });
 

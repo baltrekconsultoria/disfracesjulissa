@@ -312,7 +312,7 @@ export async function procesarEnvio(
   }
 
   // Campos personalizados opcionales (se omiten si no hay IDs configurados)
-  const fields: { field_id: number; value: string | number }[] = [];
+  const fields: CampoKommo[] = [];
   const fContrato = envNumber('KOMMO_FIELD_CONTRATO');
   const fEstado = envNumber('KOMMO_FIELD_CONTRATO_ESTADO');
   const fRecoge = envNumber('KOMMO_FIELD_FECHA_RECOGE');
@@ -322,18 +322,37 @@ export async function procesarEnvio(
   if (fRecoge && ctx.fechaRecoge) fields.push({ field_id: fRecoge, value: Math.floor(new Date(ctx.fechaRecoge).getTime() / 1000) });
   if (fDevuelve && ctx.fechaDevuelve) fields.push({ field_id: fDevuelve, value: Math.floor(new Date(ctx.fechaDevuelve).getTime() / 1000) });
 
+  // Caso de negocio (indicador persistente, nunca inferido por timestamps).
+  const salidaInmediata = await esSalidaInmediata(admin, envio);
+  const caso = casoEnvio(tipo, salidaInmediata);
+
   // Etapa por evento (opcional y explícita: nunca se inventan IDs).
-  const stageId = tipo === 'ACEPTADO'
+  let stageId = tipo === 'ACEPTADO'
     ? envNumber('KOMMO_STAGE_ACEPTADO_ID')
     : envNumber('KOMMO_STAGE_ENTREGADO_ID');
   const pipelineId = envNumber('KOMMO_PIPELINE_ID');
-  if (!stageId) {
-    warnings.push(
-      `Etapa omitida: configure ${tipo === 'ACEPTADO' ? 'KOMMO_STAGE_ACEPTADO_ID' : 'KOMMO_STAGE_ENTREGADO_ID'} para mover el lead automáticamente.`,
-    );
+
+  let urlPublica: string | null = null;
+  if (caso === 'RESERVA_OMITIDA') {
+    // OMISIÓN INTENCIONAL (salida inmediata): el PDF se sube y adjunta, pero no se marca
+    // el evento de RESERVA ni se mueve la etapa, para no disparar el Salesbot de reserva.
+    // El WhatsApp saldrá una sola vez con el momento RECIBÍ (SALIDA_INMEDIATA).
+    stageId = null;
+    warnings.push('Salida inmediata: envío de WhatsApp de reserva omitido intencionalmente; se notificará con la entrega.');
+  } else {
+    if (!stageId) {
+      warnings.push(
+        `Etapa omitida: configure ${tipo === 'ACEPTADO' ? 'KOMMO_STAGE_ACEPTADO_ID' : 'KOMMO_STAGE_ENTREGADO_ID'} para mover el lead automáticamente.`,
+      );
+    }
+    // Secuencia obligatoria: PDF → URL → casilla → verificación → ETAPA.
+    urlPublica = contratoPublicoUrl(envio.id);
+    await prepararEventoWhatsapp(cfg, leadId, caso, urlPublica);
   }
 
   const etapaVerificada = await aplicarEtapaLead(cfg, leadId, fields, stageId, pipelineId, warnings);
+
+
 
 
 

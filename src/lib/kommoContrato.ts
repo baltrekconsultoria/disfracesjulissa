@@ -49,7 +49,7 @@ async function invocarEnvio(envioId: string, pdfPath?: string | null): Promise<E
 export async function enviarContratoAKommo(
   numeroContrato: string,
   tipo: MomentoContrato,
-  extra?: { notas_traslado?: string | null },
+  extra?: { notas_traslado?: string | null; salida_inmediata?: boolean },
 ): Promise<EnvioKommoResult> {
   if (!numeroContrato) return { ok: false, message: "Contrato sin número." };
 
@@ -94,6 +94,8 @@ export async function enviarContratoAKommo(
     if (upErr) throw upErr;
 
     // 4. Registro de cola (INSERT: nunca resetea estados existentes).
+    // `salida_inmediata` se sella aquí: es el indicador PERSISTENTE de "el cliente se lo
+    // lleva ahora" que usará la edge function (sobrevive a refresh y reintentos).
     const first: any = rows[0] ?? {};
     const { data: envio, error: envErr } = await supabase
       .from("kommo_envios")
@@ -104,6 +106,7 @@ export async function enviarContratoAKommo(
         cliente_id: first.cliente_id ?? null,
         pdf_path: pdfPath,
         estado: "pendiente",
+        respuesta: { salida_inmediata: extra?.salida_inmediata === true },
       } as never)
       .select("id")
       .single();
@@ -140,7 +143,7 @@ export async function enviarContratoAKommo(
 export function dispararEnvioKommo(
   numeroContrato: string,
   tipo: MomentoContrato,
-  extra?: { notas_traslado?: string | null },
+  extra?: { notas_traslado?: string | null; salida_inmediata?: boolean },
 ): void {
   void enviarContratoAKommo(numeroContrato, tipo, extra).then((res) => {
     if (!res.ok) {

@@ -370,6 +370,11 @@ export async function procesarEnvio(
       reintentable: true,
       proximo_intento_at: null,
       respuesta: {
+        // El indicador de salida inmediata es persistente: nunca se pierde al cerrar el envío.
+        ...(envio.respuesta ?? {}),
+        salida_inmediata: salidaInmediata,
+        caso,
+        contrato_url: urlPublica,
         adjunto: true,
         lead_id: leadId,
         contact_id: contactId,

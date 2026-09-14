@@ -24,6 +24,7 @@ const Traslados = lazy(() => import("./pages/Traslados"));
 const Transferencias = lazy(() => import("./pages/Transferencias"));
 const KommoTest = lazy(() => import("./pages/KommoTest"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const ContratoPublico = lazy(() => import("./pages/ContratoPublico"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,6 +53,8 @@ const App = () => (
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/login" element={<Login />} />
+            {/* Pública: enlace de WhatsApp al contrato. Nunca pasa por el guard de sesión. */}
+            <Route path="/contrato/:token" element={<ContratoPublico />} />
             <Route path="/" element={<ProtectedRoute requiredModule="inventario"><Index /></ProtectedRoute>} />
             <Route path="/usabilidad" element={<ProtectedRoute requiredModule="dashboard"><Usabilidad /></ProtectedRoute>} />
             <Route path="/ubicaciones" element={<ProtectedRoute requiredModule="ubicaciones"><Ubicaciones /></ProtectedRoute>} />

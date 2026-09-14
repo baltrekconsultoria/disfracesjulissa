@@ -24,6 +24,18 @@ import {
 } from './kommo.ts';
 
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
+import {
+  assertSinFlagsSalesbot,
+  camposEvento,
+  casoEnvio,
+  contratoPublicoUrl,
+  detectarConflicto,
+  leerEventosLead,
+  verificarCampos,
+  type CampoKommo,
+  type CasoEnvio,
+} from './contrato-whatsapp.ts';
+import { getLeadWithContacts } from './kommo.ts';
 
 
 export const MAX_INTENTOS = 5;
@@ -144,7 +156,7 @@ export async function resolverArchivoEnvio(
 export async function aplicarEtapaLead(
   cfg: KommoConfig,
   leadId: number,
-  fields: { field_id: number; value: string | number }[],
+  fields: CampoKommo[],
   stageId: number | null,
   pipelineId: number | null,
   warnings: string[],
@@ -210,6 +222,56 @@ export async function aplicarEtapaLead(
   return check.actual;
 }
 
+/**
+ * ¿El contrato fue creado como SALIDA INMEDIATA ("el cliente se lo lleva ahora")?
+ *
+ * Indicador PERSISTENTE: se sella en `kommo_envios.respuesta.salida_inmediata` de la fila
+ * ACEPTADO en el momento de crear el contrato. Sobrevive a refresh, retry y a la ejecución
+ * posterior de la edge function. Nunca se infiere por timestamps.
+ */
+export async function esSalidaInmediata(admin: any, envio: any): Promise<boolean> {
+  if (envio?.respuesta?.salida_inmediata === true) return true;
+  if (envio?.tipo === 'ACEPTADO') return false;
+  const { data } = await admin
+    .from('kommo_envios')
+    .select('respuesta')
+    .eq('numero_contrato', envio.numero_contrato)
+    .eq('tipo', 'ACEPTADO')
+    .maybeSingle();
+  return (data as any)?.respuesta?.salida_inmediata === true;
+}
+
+/**
+ * Prepara el lead para el Salesbot de WhatsApp: URL pública + casilla de evento,
+ * SIEMPRE antes de mover la etapa. Fail-closed: cualquier fallo lanza y la etapa no se toca.
+ */
+export async function prepararEventoWhatsapp(
+  cfg: KommoConfig,
+  leadId: number,
+  caso: CasoEnvio,
+  url: string,
+): Promise<void> {
+  const leadPrevio = await getLeadWithContacts(cfg, leadId);
+  const conflicto = detectarConflicto(caso, leerEventosLead(leadPrevio));
+  if (conflicto) {
+    throw new KommoError(
+      `Conflicto de casillas en el lead ${leadId} para ${caso}: ${conflicto}. No se movió la etapa ni se modificó el lead.`,
+      0,
+      false,
+    );
+  }
+
+  const campos = camposEvento(caso, url);
+  assertSinFlagsSalesbot(campos);
+  await updateLeadFields(cfg, leadId, campos, { statusId: null, pipelineId: null });
+
+  const leadPost = await getLeadWithContacts(cfg, leadId);
+  const check = verificarCampos(caso, leadPost, url);
+  if (!check.ok) throw new Error(`No se pudo preparar el envío por WhatsApp (${check.detalle}).`);
+}
+
+
+
 
 export async function procesarEnvio(
 
@@ -250,7 +312,7 @@ export async function procesarEnvio(
   }
 
   // Campos personalizados opcionales (se omiten si no hay IDs configurados)
-  const fields: { field_id: number; value: string | number }[] = [];
+  const fields: CampoKommo[] = [];
   const fContrato = envNumber('KOMMO_FIELD_CONTRATO');
   const fEstado = envNumber('KOMMO_FIELD_CONTRATO_ESTADO');
   const fRecoge = envNumber('KOMMO_FIELD_FECHA_RECOGE');
@@ -260,18 +322,37 @@ export async function procesarEnvio(
   if (fRecoge && ctx.fechaRecoge) fields.push({ field_id: fRecoge, value: Math.floor(new Date(ctx.fechaRecoge).getTime() / 1000) });
   if (fDevuelve && ctx.fechaDevuelve) fields.push({ field_id: fDevuelve, value: Math.floor(new Date(ctx.fechaDevuelve).getTime() / 1000) });
 
+  // Caso de negocio (indicador persistente, nunca inferido por timestamps).
+  const salidaInmediata = await esSalidaInmediata(admin, envio);
+  const caso = casoEnvio(tipo, salidaInmediata);
+
   // Etapa por evento (opcional y explícita: nunca se inventan IDs).
-  const stageId = tipo === 'ACEPTADO'
+  let stageId = tipo === 'ACEPTADO'
     ? envNumber('KOMMO_STAGE_ACEPTADO_ID')
     : envNumber('KOMMO_STAGE_ENTREGADO_ID');
   const pipelineId = envNumber('KOMMO_PIPELINE_ID');
-  if (!stageId) {
-    warnings.push(
-      `Etapa omitida: configure ${tipo === 'ACEPTADO' ? 'KOMMO_STAGE_ACEPTADO_ID' : 'KOMMO_STAGE_ENTREGADO_ID'} para mover el lead automáticamente.`,
-    );
+
+  let urlPublica: string | null = null;
+  if (caso === 'RESERVA_OMITIDA') {
+    // OMISIÓN INTENCIONAL (salida inmediata): el PDF se sube y adjunta, pero no se marca
+    // el evento de RESERVA ni se mueve la etapa, para no disparar el Salesbot de reserva.
+    // El WhatsApp saldrá una sola vez con el momento RECIBÍ (SALIDA_INMEDIATA).
+    stageId = null;
+    warnings.push('Salida inmediata: envío de WhatsApp de reserva omitido intencionalmente; se notificará con la entrega.');
+  } else {
+    if (!stageId) {
+      warnings.push(
+        `Etapa omitida: configure ${tipo === 'ACEPTADO' ? 'KOMMO_STAGE_ACEPTADO_ID' : 'KOMMO_STAGE_ENTREGADO_ID'} para mover el lead automáticamente.`,
+      );
+    }
+    // Secuencia obligatoria: PDF → URL → casilla → verificación → ETAPA.
+    urlPublica = contratoPublicoUrl(envio.id);
+    await prepararEventoWhatsapp(cfg, leadId, caso, urlPublica);
   }
 
   const etapaVerificada = await aplicarEtapaLead(cfg, leadId, fields, stageId, pipelineId, warnings);
+
+
 
 
 
@@ -289,6 +370,11 @@ export async function procesarEnvio(
       reintentable: true,
       proximo_intento_at: null,
       respuesta: {
+        // El indicador de salida inmediata es persistente: nunca se pierde al cerrar el envío.
+        ...(envio.respuesta ?? {}),
+        salida_inmediata: salidaInmediata,
+        caso,
+        contrato_url: urlPublica,
         adjunto: true,
         lead_id: leadId,
         contact_id: contactId,

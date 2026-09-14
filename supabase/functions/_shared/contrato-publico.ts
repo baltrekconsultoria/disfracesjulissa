@@ -83,7 +83,8 @@ export async function handleContratoPublico(
     return plain(410, 'Contrato no disponible.', cors);
   }
 
-  return new Response(req.method === 'HEAD' ? null : bytes, {
+  const body = req.method === 'HEAD' ? null : (bytes as unknown as BodyInit);
+  return new Response(body, {
     status: 200,
     headers: {
       ...headersBase,

@@ -24,6 +24,18 @@ import {
 } from './kommo.ts';
 
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
+import {
+  assertSinFlagsSalesbot,
+  camposEvento,
+  casoEnvio,
+  contratoPublicoUrl,
+  detectarConflicto,
+  leerEventosLead,
+  verificarCampos,
+  type CampoKommo,
+  type CasoEnvio,
+} from './contrato-whatsapp.ts';
+import { getLeadWithContacts } from './kommo.ts';
 
 
 export const MAX_INTENTOS = 5;

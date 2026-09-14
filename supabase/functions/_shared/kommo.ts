@@ -207,7 +207,7 @@ export async function leadExists(cfg: KommoConfig, leadId: number): Promise<bool
 export async function updateLeadFields(
   cfg: KommoConfig,
   leadId: number,
-  fields: { field_id: number; value: string | number }[],
+  fields: { field_id: number; value: string | number | boolean }[],
   extra?: { statusId?: number | null; pipelineId?: number | null },
 ): Promise<void> {
   const body: any = {};

@@ -156,7 +156,7 @@ export async function resolverArchivoEnvio(
 export async function aplicarEtapaLead(
   cfg: KommoConfig,
   leadId: number,
-  fields: { field_id: number; value: string | number }[],
+  fields: CampoKommo[],
   stageId: number | null,
   pipelineId: number | null,
   warnings: string[],
@@ -221,6 +221,56 @@ export async function aplicarEtapaLead(
   }
   return check.actual;
 }
+
+/**
+ * ¿El contrato fue creado como SALIDA INMEDIATA ("el cliente se lo lleva ahora")?
+ *
+ * Indicador PERSISTENTE: se sella en `kommo_envios.respuesta.salida_inmediata` de la fila
+ * ACEPTADO en el momento de crear el contrato. Sobrevive a refresh, retry y a la ejecución
+ * posterior de la edge function. Nunca se infiere por timestamps.
+ */
+export async function esSalidaInmediata(admin: any, envio: any): Promise<boolean> {
+  if (envio?.respuesta?.salida_inmediata === true) return true;
+  if (envio?.tipo === 'ACEPTADO') return false;
+  const { data } = await admin
+    .from('kommo_envios')
+    .select('respuesta')
+    .eq('numero_contrato', envio.numero_contrato)
+    .eq('tipo', 'ACEPTADO')
+    .maybeSingle();
+  return (data as any)?.respuesta?.salida_inmediata === true;
+}
+
+/**
+ * Prepara el lead para el Salesbot de WhatsApp: URL pública + casilla de evento,
+ * SIEMPRE antes de mover la etapa. Fail-closed: cualquier fallo lanza y la etapa no se toca.
+ */
+export async function prepararEventoWhatsapp(
+  cfg: KommoConfig,
+  leadId: number,
+  caso: CasoEnvio,
+  url: string,
+): Promise<void> {
+  const leadPrevio = await getLeadWithContacts(cfg, leadId);
+  const conflicto = detectarConflicto(caso, leerEventosLead(leadPrevio));
+  if (conflicto) {
+    throw new KommoError(
+      `Conflicto de casillas en el lead ${leadId} para ${caso}: ${conflicto}. No se movió la etapa ni se modificó el lead.`,
+      0,
+      false,
+    );
+  }
+
+  const campos = camposEvento(caso, url);
+  assertSinFlagsSalesbot(campos);
+  await updateLeadFields(cfg, leadId, campos, { statusId: null, pipelineId: null });
+
+  const leadPost = await getLeadWithContacts(cfg, leadId);
+  const check = verificarCampos(caso, leadPost, url);
+  if (!check.ok) throw new Error(`No se pudo preparar el envío por WhatsApp (${check.detalle}).`);
+}
+
+
 
 
 export async function procesarEnvio(

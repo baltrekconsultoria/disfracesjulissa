@@ -482,7 +482,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         .join(" · ");
       generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
       // Envío automático a Kommo (no bloquea el flujo de firma)
-      dispararEnvioKommo(res.numero_contrato, "ACEPTADO", { notas_traslado: trasladoNotes || null });
+      // `salida_inmediata` queda sellado en el envío: decide si el WhatsApp de reserva
+      // se omite (el cliente se lleva el disfraz ahora y solo recibirá el de entrega).
+      dispararEnvioKommo(res.numero_contrato, "ACEPTADO", {
+        notas_traslado: trasladoNotes || null,
+        salida_inmediata: entregaAhora,
+      });
 
       const continuar = entregaAhora;
       const numeroCreado = res.numero_contrato;

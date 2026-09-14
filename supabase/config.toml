@@ -27,3 +27,6 @@ verify_jwt = true
 [functions.kommo-convert-prereserva]
 verify_jwt = true
 
+[functions.contrato-publico]
+verify_jwt = false
+

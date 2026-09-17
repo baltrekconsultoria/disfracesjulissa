@@ -34,9 +34,16 @@ export interface AlquilerDraft {
   disfraces: any[];
   cliente: any | null;
   form: Record<string, any>;
+  /** Continuidad de UI: "el cliente se lo lleva ahora". */
+  entregaAhora: boolean;
+  /** Lead de Kommo tecleado o recibido por URL. */
+  kommoLeadInput: string;
+  /** El total fue editado a mano (no debe recalcularse automáticamente). */
+  totalEditadoManual: boolean;
   resumen: DraftResumen;
   savedAt: string;
 }
+
 
 export type DraftConflict =
   | { ok: true }

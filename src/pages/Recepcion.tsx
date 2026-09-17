@@ -21,6 +21,7 @@ import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock, Info, 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { fmtFechaCalendario } from "@/lib/fechas";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -165,8 +166,10 @@ export default function Recepcion() {
   const [disfrazEscaneado, setDisfrazEscaneado] = useState<{ disfraz: any; alquilerActivo: any | null; ultimoAlquiler: any | null } | null>(null);
   const [prioridad, setPrioridad] = useState<OrdenPrioridad>("media");
 
-  // Fecha pactada de devolución del contrato (campo nuevo), con respaldo al campo histórico.
-  const devEsperada = (a: any): string | null => a?.fecha_devuelve ?? a?.fecha_devolucion_esperada ?? null;
+  // Fechas calendario pactadas en el contrato. No convertirlas a Date: la medianoche
+  // UTC retrocede un día en Perú. No sustituirlas con timestamps operativos.
+  const salidaPactada = (a: any): string | null => a?.fecha_recoge ?? null;
+  const devEsperada = (a: any): string | null => a?.fecha_devuelve ?? null;
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   // Estados pendientes de recepción: ordenar por devolución esperada (lo más próximo primero).
@@ -181,8 +184,8 @@ export default function Recepcion() {
     orderBy: esPendienteRecepcion
       ? [
           { column: "fecha_devuelve", ascending: true, nullsFirst: false },
-          { column: "fecha_devolucion_esperada", ascending: true, nullsFirst: false },
-          { column: "fecha_salida", ascending: true, nullsFirst: false },
+          { column: "fecha_recoge", ascending: true, nullsFirst: false },
+          { column: "numero_contrato", ascending: true, nullsFirst: false },
         ]
       : [{ column: "fecha_devolucion_real", ascending: false, nullsFirst: false }],
   });
@@ -363,9 +366,9 @@ export default function Recepcion() {
                           </span>
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Salida: {format(new Date(disfrazEscaneado.alquilerActivo.fecha_salida), "dd/MM/yyyy", { locale: es })}
+                          Salida: {fmtFechaCalendario(salidaPactada(disfrazEscaneado.alquilerActivo))}
                           {devEsperada(disfrazEscaneado.alquilerActivo) && (
-                            <span> · Dev. esperada: {format(new Date(devEsperada(disfrazEscaneado.alquilerActivo)!), "dd/MM/yyyy", { locale: es })}</span>
+                            <span> · Dev. esperada: {fmtFechaCalendario(devEsperada(disfrazEscaneado.alquilerActivo))}</span>
                           )}
                         </div>
                         <Button
@@ -458,8 +461,8 @@ export default function Recepcion() {
                                     <p className="font-medium text-sm truncate">{r.disfraz?.sku} — {r.disfraz?.nombre}</p>
                                     <p className="text-xs text-muted-foreground">
                                       {r.disfraz?.talla && `Talla ${r.disfraz.talla} · `}
-                                      Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                                      {devEsperada(r) && ` · Dev. esperada: ${format(new Date(devEsperada(r)!), "dd/MM/yyyy", { locale: es })}`}
+                                      Salida: {fmtFechaCalendario(salidaPactada(r))}
+                                      {devEsperada(r) && ` · Dev. esperada: ${fmtFechaCalendario(devEsperada(r))}`}
                                     </p>
                                     {(r.garantia_doc || r.garantia_titular_doc_numero) && (
                                       <p className="text-xs text-muted-foreground">
@@ -498,8 +501,8 @@ export default function Recepcion() {
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                            {devEsperada(r) && ` · Dev. esperada: ${format(new Date(devEsperada(r)!), "dd/MM/yyyy", { locale: es })}`}
+                            Salida: {fmtFechaCalendario(salidaPactada(r))}
+                            {devEsperada(r) && ` · Dev. esperada: ${fmtFechaCalendario(devEsperada(r))}`}
                           </p>
                           {(r.garantia_doc || r.garantia_titular_doc_numero) && (
                             <p className="text-xs text-muted-foreground">
@@ -594,9 +597,9 @@ export default function Recepcion() {
                   </div>
                   {!selectedAlquiler.__sinContrato && (
                     <div className="flex gap-4 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {format(new Date(selectedAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}</span>
+                      <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {fmtFechaCalendario(salidaPactada(selectedAlquiler))}</span>
                       {devEsperada(selectedAlquiler) && (
-                        <span>Dev. esperada: {format(new Date(devEsperada(selectedAlquiler)!), "dd/MM/yyyy", { locale: es })}</span>
+                        <span>Dev. esperada: {fmtFechaCalendario(devEsperada(selectedAlquiler))}</span>
                       )}
                       {selectedAlquiler.monto && <span>Monto: S/ {selectedAlquiler.monto}</span>}
                     </div>
@@ -733,7 +736,14 @@ export default function Recepcion() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{esPendienteRecepcion ? "Devolución esperada" : "Fecha Devolución"}</TableHead>
+                  {esPendienteRecepcion ? (
+                    <>
+                      <TableHead>Fecha de salida</TableHead>
+                      <TableHead>Devolución esperada</TableHead>
+                    </>
+                  ) : (
+                    <TableHead>Fecha de devolución</TableHead>
+                  )}
                   <TableHead>Disfraz</TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Estado</TableHead>
@@ -742,35 +752,24 @@ export default function Recepcion() {
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={esPendienteRecepcion ? 6 : 5} className="text-center py-8 text-muted-foreground">Cargando...</TableCell></TableRow>
                 ) : historial?.data.length === 0 ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Sin recepciones registradas</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={esPendienteRecepcion ? 6 : 5} className="text-center py-8 text-muted-foreground">Sin recepciones registradas</TableCell></TableRow>
                 ) : (
                   historial?.data.map((a) => (
                     <TableRow key={a.id}>
-                      <TableCell className="text-sm">
-                        {esPendienteRecepcion ? (
-                          devEsperada(a) ? (
-                            <>
-                              <p>{format(new Date(devEsperada(a)!), "dd/MM/yy", { locale: es })}</p>
-                              <p className="text-xs text-muted-foreground">
-                                Salida: {format(new Date(a.fecha_recoge ?? a.fecha_salida), "dd/MM/yy", { locale: es })}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <p>—</p>
-                              <p className="text-xs text-muted-foreground">
-                                Salida: {format(new Date(a.fecha_recoge ?? a.fecha_salida), "dd/MM/yy", { locale: es })}
-                              </p>
-                            </>
-                          )
-                        ) : a.fecha_devolucion_real ? (
-                          format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es })
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
+                      {esPendienteRecepcion ? (
+                        <>
+                          <TableCell className="text-sm whitespace-nowrap">{fmtFechaCalendario(salidaPactada(a))}</TableCell>
+                          <TableCell className="text-sm font-medium whitespace-nowrap">{fmtFechaCalendario(devEsperada(a))}</TableCell>
+                        </>
+                      ) : (
+                        <TableCell className="text-sm whitespace-nowrap">
+                          {a.fecha_devolucion_real
+                            ? format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es })
+                            : "—"}
+                        </TableCell>
+                      )}
                       <TableCell>
                         <p className="font-medium text-sm">{a.disfraces?.nombre}</p>
                         <p className="text-xs text-muted-foreground">{a.disfraces?.sku}</p>

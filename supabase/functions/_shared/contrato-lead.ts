@@ -71,8 +71,6 @@ export async function resolveLeadForContrato(
 
   let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
   let cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
-  /** Origen del lead recuperado: define si se puede o no crear otro lead. */
-  let leadSource: 'kommo_envios' | 'alquileres' | null = cachedLeadId ? 'kommo_envios' : null;
 
   // 2. Si la cola aún no tiene lead (el envío falló antes de completarse), se reutiliza el
   //    lead ya persistido en las filas de alquileres del MISMO contrato.
@@ -97,7 +95,6 @@ export async function resolveLeadForContrato(
     }
     if (leadsUnicos.length === 1) {
       cachedLeadId = Number(leadsUnicos[0]);
-      leadSource = 'alquileres';
     }
   }
   // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).

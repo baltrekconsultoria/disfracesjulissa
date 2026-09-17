@@ -470,8 +470,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
   const clienteOk = !!cliente && faltantesCliente.length === 0;
-  const vinculoKommoOk = puedeContinuarPaso2(isFinalize ? "local" : origenCliente, vinculoLead, true);
-  const canStep3 = !!disfraz && clienteOk && vinculoKommoOk;
+  const origenEfectivo = isFinalize ? "local" : origenCliente;
+  const vinculoKommoOk = puedeContinuarPaso2(origenEfectivo, vinculoLead, true);
+  // Se recalcula en cada render: cambiar de cliente o de lead actualiza el bloqueo solo.
+  const conflictoLead = conflictoClienteLead(origenEfectivo, vinculoLead, cliente?.kommo_contact_id);
+  const canStep3 = !!disfraz && clienteOk && vinculoKommoOk && !conflictoLead;
   const canConfirm =
     canStep3 &&
     !!form.fecha_recoge &&

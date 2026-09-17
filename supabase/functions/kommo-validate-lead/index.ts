@@ -1,0 +1,82 @@
+// Verificación SOLO LECTURA de un Lead existente de Kommo antes de vincularlo a un contrato.
+// No crea, no modifica y no persiste absolutamente nada (ni en Kommo ni en la base).
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { z } from 'npm:zod@3.23.8';
+import {
+  customFieldByCode,
+  envNumber,
+  getContact,
+  getLeadWithContacts,
+  getKommoConfig,
+} from '../_shared/kommo.ts';
+import { evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
+import { authorize } from '../_shared/authorize.ts';
+
+const BodySchema = z.object({
+  lead_id: z.number().int().positive(),
+});
+
+function json(status: number, payload: Record<string, unknown>) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
+
+  const auth = await authorize(req, 'alquileres', 'write');
+  if (!auth.ok) return json(auth.status, { success: false, message: auth.message });
+
+  let raw: unknown;
+  try { raw = await req.json(); } catch { return json(400, { success: false, message: 'Body inválido.' }); }
+  const parsed = BodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return json(400, { success: false, message: 'El Lead de Kommo debe ser un número entero positivo.' });
+  }
+  const leadId = parsed.data.lead_id;
+
+  try {
+    const cfg = getKommoConfig();
+
+    let lead: unknown = null;
+    try {
+      lead = await getLeadWithContacts(cfg, leadId);
+    } catch {
+      lead = null;
+    }
+
+    const evaluacion = evaluarLead(lead, envNumber('KOMMO_PIPELINE_ID'));
+    if (!evaluacion.valid) {
+      return json(200, {
+        success: true,
+        valid: false,
+        reason: evaluacion.reason,
+        message: mensajeLeadInvalido(evaluacion.reason, leadId),
+      });
+    }
+
+    // Datos informativos del contacto (solo lectura, nunca se escriben).
+    let contactoNombre: string | null = null;
+    let contactoTelefono: string | null = null;
+    try {
+      const contacto = await getContact(cfg, evaluacion.info.contact_id);
+      contactoNombre = contacto?.name ? String(contacto.name) : null;
+      contactoTelefono = customFieldByCode(contacto, 'PHONE');
+    } catch { /* informativo: no bloquea la verificación */ }
+
+    return json(200, {
+      success: true,
+      valid: true,
+      ...evaluacion.info,
+      contacto_nombre: contactoNombre,
+      contacto_telefono: contactoTelefono,
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Error desconocido';
+    console.error('kommo-validate-lead:', message);
+    return json(200, { success: false, valid: false, message });
+  }
+});

@@ -12,6 +12,9 @@ verify_jwt = false
 [functions.kommo-sync-lead]
 verify_jwt = true
 
+[functions.kommo-validate-lead]
+verify_jwt = true
+
 [functions.kommo-send-contrato]
 verify_jwt = true
 

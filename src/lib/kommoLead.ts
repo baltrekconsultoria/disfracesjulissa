@@ -56,3 +56,85 @@ export async function buscarContratosConLead(
   ).sort();
   return { numeros, errored: false };
 }
+
+/* ------------------------------------------------------------------ *
+ * Origen del cliente en el paso 2: local (presencial) o Lead de Kommo *
+ * ------------------------------------------------------------------ */
+
+export type OrigenCliente = "local" | "kommo";
+
+/** Un ?lead_id= válido selecciona automáticamente la modalidad "Lead de Kommo". */
+export function origenInicialCliente(leadId: number | null | undefined): OrigenCliente {
+  return Number.isSafeInteger(Number(leadId)) && Number(leadId) > 0 ? "kommo" : "local";
+}
+
+export interface LeadVerificado {
+  lead_id: number;
+  lead_nombre: string | null;
+  pipeline_id: number | null;
+  status_id: number | null;
+  contact_id: number;
+  contacto_nombre: string | null;
+  contacto_telefono: string | null;
+}
+
+export type VinculoLead =
+  | { estado: "idle" }
+  | { estado: "verificando" }
+  | { estado: "valido"; lead: LeadVerificado }
+  | { estado: "invalido"; mensaje: string };
+
+/**
+ * Interpreta la respuesta de la función de verificación (solo lectura).
+ * Todo lo que no sea un lead explícitamente válido bloquea el vínculo.
+ */
+export function interpretarValidacionLead(raw: unknown): VinculoLead {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") {
+    return { estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo." };
+  }
+  const leadId = Number(r.lead_id);
+  const contactId = Number(r.contact_id);
+  if (r.valid === true && leadId > 0 && contactId > 0) {
+    return {
+      estado: "valido",
+      lead: {
+        lead_id: leadId,
+        lead_nombre: (r.lead_nombre as string) ?? null,
+        pipeline_id: r.pipeline_id == null ? null : Number(r.pipeline_id),
+        status_id: r.status_id == null ? null : Number(r.status_id),
+        contact_id: contactId,
+        contacto_nombre: (r.contacto_nombre as string) ?? null,
+        contacto_telefono: (r.contacto_telefono as string) ?? null,
+      },
+    };
+  }
+  const mensaje = typeof r.message === "string" && r.message
+    ? r.message
+    : "El Lead de Kommo no es válido para vincularlo a un contrato.";
+  return { estado: "invalido", mensaje };
+}
+
+/** En modalidad "Lead de Kommo" no se puede avanzar sin un vínculo verificado. */
+export function puedeContinuarPaso2(
+  origen: OrigenCliente,
+  vinculo: VinculoLead,
+  clienteOk: boolean,
+): boolean {
+  if (!clienteOk) return false;
+  if (origen === "local") return true;
+  return vinculo.estado === "valido";
+}
+
+/**
+ * Datos de Kommo utilizables como SUGERENCIA para la ficha local.
+ * Nunca alteran la identidad CRM (lead_id + contact_id del lead verificado).
+ */
+export function sugerenciasClienteDesdeLead(
+  lead: LeadVerificado,
+): { nombre: string | null; telefono: string | null } {
+  return {
+    nombre: lead.contacto_nombre ?? lead.lead_nombre ?? null,
+    telefono: lead.contacto_telefono ?? null,
+  };
+}

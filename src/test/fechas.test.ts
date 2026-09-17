@@ -12,6 +12,11 @@ describe("fmtFechaCalendario", () => {
     expect(fmtFechaCalendario("2026-08-24T00:00:00Z")).toBe("24/08/2026");
   });
 
+  it("mantiene salida y devolución del contrato 000456 / DJ-000604", () => {
+    expect(fmtFechaCalendario("2026-09-18T00:00:00+00:00")).toBe("18/09/2026");
+    expect(fmtFechaCalendario("2026-09-21T00:00:00+00:00")).toBe("21/09/2026");
+  });
+
   it("acepta el valor plano de un input type=date", () => {
     expect(fmtFechaCalendario("2026-08-28")).toBe("28/08/2026");
   });

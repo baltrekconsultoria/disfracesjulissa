@@ -509,7 +509,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
 
-  const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
+  const handleConfirmCreate = async (firmaDataUrl?: string | null, datosRecibi?: DatosRecibi) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 

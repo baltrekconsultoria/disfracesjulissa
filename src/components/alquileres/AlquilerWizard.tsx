@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -392,6 +392,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   /** Cierre con confirmación: evita perder el avance por un clic fuera o Escape. */
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const isPendingRef = useRef(false);
 
   const requestClose = () => {
     if (isPendingRef.current) return; // no cerrar mientras se genera el contrato
@@ -669,6 +670,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const isPending = isFinalize ? generarContrato.isPending : createGrupo.isPending;
+  isPendingRef.current = isPending || firmaLoading;
 
   const title = isEdit
     ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`

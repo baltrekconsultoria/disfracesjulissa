@@ -138,3 +138,25 @@ export function sugerenciasClienteDesdeLead(
     telefono: lead.contacto_telefono ?? null,
   };
 }
+
+/**
+ * Compatibilidad entre el cliente local y el contacto REAL del lead verificado.
+ * Nunca sustituye, fusiona ni desvincula: solo informa del conflicto (fail-closed en UI).
+ */
+export function conflictoClienteLead(
+  origen: OrigenCliente,
+  vinculo: VinculoLead,
+  clienteContactId: number | null | undefined,
+): string | null {
+  if (origen !== "kommo") return null;
+  if (vinculo.estado !== "valido") return null;
+  const propio = Number(clienteContactId);
+  if (!Number.isSafeInteger(propio) || propio <= 0) return null;
+  if (propio === vinculo.lead.contact_id) return null;
+  return (
+    `Este cliente local está vinculado a otro contacto de Kommo. ` +
+    `El Lead #${vinculo.lead.lead_id} pertenece a un contacto diferente. ` +
+    `Revise la identidad antes de continuar. ` +
+    `(Contacto cliente: #${propio} · Contacto del Lead: #${vinculo.lead.contact_id})`
+  );
+}

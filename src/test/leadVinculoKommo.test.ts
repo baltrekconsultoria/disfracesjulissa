@@ -9,6 +9,7 @@ import {
   origenInicialCliente,
   puedeContinuarPaso2,
   sugerenciasClienteDesdeLead,
+  conflictoClienteLead,
 } from "@/lib/kommoLead";
 
 const lead = (over: Record<string, unknown> = {}) => ({
@@ -133,5 +134,52 @@ describe("UI paso 2 — origen del cliente y verificación del lead", () => {
   it("cliente local mantiene el flujo actual (sin lead)", () => {
     expect(puedeContinuarPaso2("local", { estado: "idle" }, true)).toBe(true);
     expect(puedeContinuarPaso2("local", { estado: "idle" }, false)).toBe(false);
+  });
+});
+
+describe("Paso 2 — compatibilidad cliente local vs contacto del Lead", () => {
+  const leadValido = (contactId = 76347599, leadId = 62104171) =>
+    interpretarValidacionLead({ valid: true, lead_id: leadId, contact_id: contactId });
+
+  it("CASO 1: lead válido + cliente sin contacto Kommo → permite continuar", () => {
+    const v = leadValido();
+    expect(conflictoClienteLead("kommo", v, null)).toBeNull();
+    expect(conflictoClienteLead("kommo", v, undefined)).toBeNull();
+    expect(conflictoClienteLead("kommo", v, 0)).toBeNull();
+  });
+
+  it("CASO 2: mismo contacto → permite continuar", () => {
+    expect(conflictoClienteLead("kommo", leadValido(), 76347599)).toBeNull();
+  });
+
+  it("CASO 3 y 4: contacto distinto → bloquea avance y creación, con IDs técnicos", () => {
+    const msg = conflictoClienteLead("kommo", leadValido(), 77545535);
+    expect(msg).toContain("otro contacto de Kommo");
+    expect(msg).toContain("#62104171");
+    expect(msg).toContain("#77545535");
+    expect(msg).toContain("#76347599");
+  });
+
+  it("CASO 5: cambiar a un cliente compatible o nuevo desbloquea", () => {
+    const v = leadValido();
+    expect(conflictoClienteLead("kommo", v, 77545535)).not.toBeNull();
+    expect(conflictoClienteLead("kommo", v, 76347599)).toBeNull();
+    expect(conflictoClienteLead("kommo", v, null)).toBeNull();
+  });
+
+  it("CASO 6: cambiar el Lead recalcula el conflicto", () => {
+    expect(conflictoClienteLead("kommo", leadValido(76347599), 77545535)).not.toBeNull();
+    expect(conflictoClienteLead("kommo", leadValido(77545535, 63317815), 77545535)).toBeNull();
+    // Sin lead verificado no hay bloqueo por identidad (el backend sigue siendo la última defensa).
+    expect(conflictoClienteLead("kommo", { estado: "idle" }, 77545535)).toBeNull();
+  });
+
+  it("CASO 7: el flujo iniciado con ?lead_id= no tiene excepción alguna", () => {
+    expect(origenInicialCliente(62104171)).toBe("kommo");
+    expect(conflictoClienteLead(origenInicialCliente(62104171), leadValido(), 77545535)).not.toBeNull();
+  });
+
+  it("CASO 8: modalidad Cliente local mantiene el comportamiento histórico", () => {
+    expect(conflictoClienteLead("local", leadValido(), 77545535)).toBeNull();
   });
 });

@@ -24,7 +24,7 @@ import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import {
   parseLeadIdParam, buscarContratosConLead,
-  interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2,
+  interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2, conflictoClienteLead,
   sugerenciasClienteDesdeLead,
   type OrigenCliente, type VinculoLead,
 } from "@/lib/kommoLead";
@@ -470,8 +470,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
   const clienteOk = !!cliente && faltantesCliente.length === 0;
-  const vinculoKommoOk = puedeContinuarPaso2(isFinalize ? "local" : origenCliente, vinculoLead, true);
-  const canStep3 = !!disfraz && clienteOk && vinculoKommoOk;
+  const origenEfectivo = isFinalize ? "local" : origenCliente;
+  const vinculoKommoOk = puedeContinuarPaso2(origenEfectivo, vinculoLead, true);
+  // Se recalcula en cada render: cambiar de cliente o de lead actualiza el bloqueo solo.
+  const conflictoLead = conflictoClienteLead(origenEfectivo, vinculoLead, cliente?.kommo_contact_id);
+  const canStep3 = !!disfraz && clienteOk && vinculoKommoOk && !conflictoLead;
   const canConfirm =
     canStep3 &&
     !!form.fecha_recoge &&
@@ -697,6 +700,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const handleConfirm = async () => {
     if (leadInputInvalido) {
       toast.error("El Lead de Kommo debe ser un número entero positivo.");
+      return;
+    }
+    // Guardia final: aunque el paso 2 ya validó, el estado pudo cambiar después.
+    if (conflictoLead) {
+      toast.error(conflictoLead);
       return;
     }
     if (!isFinalize && origenCliente === "kommo" && vinculoLead.estado !== "valido") {
@@ -964,6 +972,19 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 Vinculado a Lead Kommo #{vinculoLead.lead.lead_id}
               </Badge>
             )}
+            {conflictoLead && (
+              <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+                <p className="flex items-start gap-1 font-medium">
+                  <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                  <span>Identidad de Kommo incompatible</span>
+                </p>
+                <p>{conflictoLead}</p>
+                <p className="text-[11px]">
+                  No se modificará ningún contacto: elige otro cliente local (o uno nuevo) o revisa
+                  la identidad en Kommo antes de continuar.
+                </p>
+              </div>
+            )}
             {disfraz && (
               <div className="rounded-md border bg-muted/30 p-3 text-sm">
                 <p className="font-medium">{disfraz.nombre}</p>
@@ -1003,7 +1024,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                     faltantes={faltantesCliente}
                     onEditar={() => setEditClienteOpen(true)}
                   />
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk}>
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk || !!conflictoLead}>
                     Continuar
                   </Button>
                 </div>
@@ -1030,7 +1051,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
-                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk}>Continuar →</Button>
+                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk || !!conflictoLead}>Continuar →</Button>
                 </div>
               </div>
             )}

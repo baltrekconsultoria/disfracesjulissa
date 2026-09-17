@@ -614,6 +614,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       });
       generarContratoPDFByNumero(updated.numero_contrato);
       dispararEnvioKommo(updated.numero_contrato, "ACEPTADO");
+      if (scope) clearScopedDraft(scope, userId);
+      setDraftMeta({ savedAt: null, hasPending: false });
       handleClose();
     } catch { /* toast handled in hook */ }
   };
@@ -680,8 +682,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(o) => { if (!o) requestClose(); }}>
+      <DialogContent
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onInteractOutside={(e) => { e.preventDefault(); requestClose(); }}
+        onEscapeKeyDown={(e) => { e.preventDefault(); requestClose(); }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
@@ -706,7 +712,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           </Alert>
         )}
 
-        {!isFinalize && draftMeta.hasPending && draftMeta.savedAt && (
+        {draftMeta.hasPending && draftMeta.savedAt && (isFinalize ? !!scope : true) && (
           <Alert>
             <FileText className="h-4 w-4" />
             <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
@@ -718,7 +724,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 . ¿Continuar donde lo dejaste?
               </span>
               <span className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar nuevo</Button>
+                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar de nuevo</Button>
                 <Button size="sm" onClick={handleContinueDraft}>Continuar borrador</Button>
               </span>
             </AlertDescription>
@@ -1230,17 +1236,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         )}
 
         <DialogFooter className="gap-2 sm:justify-between">
-          {!isFinalize && draftMeta.savedAt ? (
+          {draftMeta.savedAt ? (
             <span className="text-[11px] text-muted-foreground">
               ✓ Borrador guardado {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
             </span>
           ) : <span />}
           <div className="flex gap-2">
           {step > (isFinalize ? 2 : 1) && (
-            <Button variant="outline" onClick={() => setStep((step - 1) as Step)}>Atrás</Button>
+            <Button variant="outline" onClick={() => goStep((step - 1) as Step)}>Atrás</Button>
           )}
-          {step === 2 && isFinalize && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
-          {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
+          {step === 2 && isFinalize && <Button onClick={() => goStep(3)} disabled={!canStep3}>Siguiente</Button>}
+          {step === 3 && <Button onClick={() => goStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
             <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido}>
               {isPending
@@ -1284,6 +1290,22 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         onClose={() => setEditClienteOpen(false)}
         onSaved={(c) => setCliente({ ...(cliente as Cliente), ...c })}
       />
+
+      <AlertDialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Cerrar sin terminar el contrato?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Puedes guardar lo avanzado y continuar más tarde desde este mismo equipo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>Seguir editando</AlertDialogCancel>
+            <Button variant="outline" onClick={descartarYSalir}>Descartar avance</Button>
+            <AlertDialogAction onClick={guardarYSalir}>Guardar y salir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

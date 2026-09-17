@@ -695,6 +695,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       toast.error("El Lead de Kommo debe ser un número entero positivo.");
       return;
     }
+    if (!isFinalize && origenCliente === "kommo" && vinculoLead.estado !== "valido") {
+      toast.error("Verifica el Lead de Kommo antes de crear el contrato.");
+      return;
+    }
     if (!(await verificarLeadAntesDeConfirmar())) return;
     if (requiresFirma) {
       setFirmaDialogOpen(true);

@@ -77,7 +77,7 @@ export function useRegistrarPago() {
       invalidar(qc);
       toast.success("Pago registrado");
     },
-    onError: (e: Error) => toast.error("Error al registrar el pago: " + e.message),
+    onError: (e: Error) => toast.error("Error al registrar el pago: " + mensajeErrorPago(e)),
   });
 }
 
@@ -104,6 +104,6 @@ export function useAnularPago() {
       invalidar(qc);
       toast.success("Pago anulado");
     },
-    onError: (e: Error) => toast.error("Error al anular el pago: " + e.message),
+    onError: (e: Error) => toast.error("Error al anular el pago: " + mensajeErrorPago(e)),
   });
 }

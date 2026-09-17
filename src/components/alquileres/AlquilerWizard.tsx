@@ -22,7 +22,12 @@ import { useParametroNumero } from "@/hooks/useParametros";
 import { supabase } from "@/integrations/supabase/client";
 import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./ContractPDF";
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
-import { parseLeadIdParam, buscarContratosConLead } from "@/lib/kommoLead";
+import {
+  parseLeadIdParam, buscarContratosConLead,
+  interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2,
+  sugerenciasClienteDesdeLead,
+  type OrigenCliente, type VinculoLead,
+} from "@/lib/kommoLead";
 
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import ClienteEditDialog from "./ClienteEditDialog";

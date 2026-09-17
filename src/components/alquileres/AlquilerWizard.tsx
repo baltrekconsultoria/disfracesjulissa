@@ -257,7 +257,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       notas: "",
     });
     setTotalEditadoManual(false);
-    setEntregaAhora(false);
+    setEntregaAhora(true);
     setKommoLeadInput("");
     setLeadDesdeUrl(false);
     setLeadDuplicado(null);
@@ -398,7 +398,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
       if (draft.totalEditadoManual || (draft.form.total && draft.form.total !== "")) setTotalEditadoManual(true);
     }
-    setEntregaAhora(draft.entregaAhora === true);
+    // Borradores antiguos sin el campo asumen la nueva preselección "se lo lleva ahora".
+    setEntregaAhora(draft.entregaAhora !== false);
     if (draft.kommoLeadInput) {
       setKommoLeadInput(draft.kommoLeadInput);
       // El vínculo debe volver a verificarse al retomar el borrador (nunca se asume válido).

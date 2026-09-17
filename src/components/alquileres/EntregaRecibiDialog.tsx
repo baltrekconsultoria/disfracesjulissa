@@ -402,7 +402,26 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <div className="rounded-md border p-3 bg-muted/30 space-y-1">
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
             <p><b>Titular:</b> {titular} {titularDni ? `· DNI ${titularDni}` : ""}</p>
+            <p>
+              <b>Total:</b> {moneyPago(Number(alquiler.total ?? 0))} · <b>Pagado:</b> {moneyPago(pagadoRecibi)} ·{" "}
+              <b>Saldo:</b> {moneyPago(saldoRecibi)}
+            </p>
           </div>
+
+          {saldoRecibi > 0 && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-sm">
+                  Este contrato tiene un saldo pendiente de <b>{moneyPago(saldoRecibi)}</b>. Cóbralo antes de entregar.
+                </span>
+                <Button type="button" size="sm" variant="outline" onClick={() => setPagoOpen(true)}>
+                  Registrar pago
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
 
           {draftMeta.hasPending && draftMeta.savedAt && (
             <Alert>

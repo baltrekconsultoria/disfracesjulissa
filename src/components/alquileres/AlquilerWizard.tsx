@@ -1514,6 +1514,23 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         loading={firmaLoading}
       />
 
+      <EntregaInmediataDialog
+        open={entregaInmediataOpen}
+        onClose={() => !firmaLoading && setEntregaInmediataOpen(false)}
+        loading={firmaLoading}
+        clienteId={cliente?.id ?? null}
+        clienteNombre={cliente?.nombre}
+        clienteDni={cliente?.dni ?? null}
+        clienteTelefono={cliente?.telefono ?? null}
+        clienteDireccion={cliente?.direccion ?? null}
+        onClienteActualizado={(c) => setCliente({ ...(cliente as Cliente), ...c })}
+        disfraces={disfraces.map((d) => ({ sku: d.sku, nombre: d.nombre, talla: d.talla }))}
+        total={total}
+        aCuenta={aCuenta}
+        requiereTraslado={anyRequiereTraslado}
+        onConfirm={handleEntregaInmediata}
+      />
+
       <ClienteEditDialog
         cliente={cliente ? (cliente as any) : null}
         open={editClienteOpen}

@@ -34,7 +34,7 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
   const handleSave = async () => {
     if (!cliente) return;
     if (!form.nombre.trim()) { toast.error("El nombre es obligatorio"); return; }
-    if (!docValido(form.dni)) { toast.error("Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12"); return; }
+    if (!docValido(form.dni)) { toast.error("Documento inválido: DNI 8 · CE 8-12 · RUC 11"); return; }
     if (!telefonoValido(form.telefono)) { toast.error("Ingrese un teléfono válido"); return; }
     try {
       const saved = await update.mutateAsync({
@@ -73,7 +73,7 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>{DOC_CLIENTE_LABEL} *</Label>
-              <Input value={form.dni} maxLength={12} placeholder="DNI 8 · RUC 11 · CE 8-12" onChange={(e) => setForm({ ...form, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
+              <Input value={form.dni} maxLength={12} placeholder="DNI 8 · CE 8-12 · RUC 11" onChange={(e) => setForm({ ...form, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
             </div>
             <div>
               <Label>Teléfono *</Label>

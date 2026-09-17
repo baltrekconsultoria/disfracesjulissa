@@ -466,7 +466,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
   const clienteOk = !!cliente && faltantesCliente.length === 0;
-  const canStep3 = !!disfraz && clienteOk;
+  const vinculoKommoOk = puedeContinuarPaso2(isFinalize ? "local" : origenCliente, vinculoLead, true);
+  const canStep3 = !!disfraz && clienteOk && vinculoKommoOk;
   const canConfirm =
     canStep3 &&
     !!form.fecha_recoge &&

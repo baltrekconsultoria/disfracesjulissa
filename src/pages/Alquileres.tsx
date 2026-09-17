@@ -466,7 +466,12 @@ export default function Alquileres() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
+                        {muestraPendienteRecibi(a as any) && (
+                          <Button size="sm" variant="outline" className="mr-1" onClick={() => void abrirEntregaRecibi(a)}>
+                            <FileSignature className="h-4 w-4 mr-1" /> Entregar
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" onClick={() => setDetailId(a.id)}>
                           <Eye className="h-4 w-4 mr-1" /> Ver
                         </Button>
@@ -514,7 +519,10 @@ export default function Alquileres() {
       <EntregaRecibiDialog
         alquiler={entregarAlquiler}
         open={!!entregarAlquiler}
-        onClose={() => setEntregarAlquiler(null)}
+        onClose={() => {
+          setEntregarAlquiler(null);
+          qc.invalidateQueries({ queryKey: ["pendientes-recibi"] });
+        }}
       />
 
 

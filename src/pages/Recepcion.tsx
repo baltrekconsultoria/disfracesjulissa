@@ -165,6 +165,9 @@ export default function Recepcion() {
   const [disfrazEscaneado, setDisfrazEscaneado] = useState<{ disfraz: any; alquilerActivo: any | null; ultimoAlquiler: any | null } | null>(null);
   const [prioridad, setPrioridad] = useState<OrdenPrioridad>("media");
 
+  // Fecha pactada de devolución del contrato (campo nuevo), con respaldo al campo histórico.
+  const devEsperada = (a: any): string | null => a?.fecha_devuelve ?? a?.fecha_devolucion_esperada ?? null;
+
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
   // Estados pendientes de recepción: ordenar por devolución esperada (lo más próximo primero).
   // Estados ya recibidos: ordenar por fecha real de devolución (lo último recibido primero).
@@ -177,6 +180,7 @@ export default function Recepcion() {
     categoria: categoriaFilter,
     orderBy: esPendienteRecepcion
       ? [
+          { column: "fecha_devuelve", ascending: true, nullsFirst: false },
           { column: "fecha_devolucion_esperada", ascending: true, nullsFirst: false },
           { column: "fecha_salida", ascending: true, nullsFirst: false },
         ]
@@ -360,8 +364,8 @@ export default function Recepcion() {
                         </div>
                         <div className="text-xs text-muted-foreground">
                           Salida: {format(new Date(disfrazEscaneado.alquilerActivo.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                          {disfrazEscaneado.alquilerActivo.fecha_devolucion_esperada && (
-                            <span> · Dev. esperada: {format(new Date(disfrazEscaneado.alquilerActivo.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
+                          {devEsperada(disfrazEscaneado.alquilerActivo) && (
+                            <span> · Dev. esperada: {format(new Date(devEsperada(disfrazEscaneado.alquilerActivo)!), "dd/MM/yyyy", { locale: es })}</span>
                           )}
                         </div>
                         <Button
@@ -455,7 +459,7 @@ export default function Recepcion() {
                                     <p className="text-xs text-muted-foreground">
                                       {r.disfraz?.talla && `Talla ${r.disfraz.talla} · `}
                                       Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                                      {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
+                                      {devEsperada(r) && ` · Dev. esperada: ${format(new Date(devEsperada(r)!), "dd/MM/yyyy", { locale: es })}`}
                                     </p>
                                     {(r.garantia_doc || r.garantia_titular_doc_numero) && (
                                       <p className="text-xs text-muted-foreground">
@@ -495,7 +499,7 @@ export default function Recepcion() {
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">
                             Salida: {format(new Date(r.fecha_salida), "dd/MM/yyyy", { locale: es })}
-                            {r.fecha_devolucion_esperada && ` · Dev. esperada: ${format(new Date(r.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}`}
+                            {devEsperada(r) && ` · Dev. esperada: ${format(new Date(devEsperada(r)!), "dd/MM/yyyy", { locale: es })}`}
                           </p>
                           {(r.garantia_doc || r.garantia_titular_doc_numero) && (
                             <p className="text-xs text-muted-foreground">
@@ -591,8 +595,8 @@ export default function Recepcion() {
                   {!selectedAlquiler.__sinContrato && (
                     <div className="flex gap-4 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Salida: {format(new Date(selectedAlquiler.fecha_salida), "dd/MM/yyyy", { locale: es })}</span>
-                      {selectedAlquiler.fecha_devolucion_esperada && (
-                        <span>Dev. esperada: {format(new Date(selectedAlquiler.fecha_devolucion_esperada), "dd/MM/yyyy", { locale: es })}</span>
+                      {devEsperada(selectedAlquiler) && (
+                        <span>Dev. esperada: {format(new Date(devEsperada(selectedAlquiler)!), "dd/MM/yyyy", { locale: es })}</span>
                       )}
                       {selectedAlquiler.monto && <span>Monto: S/ {selectedAlquiler.monto}</span>}
                     </div>
@@ -746,17 +750,20 @@ export default function Recepcion() {
                     <TableRow key={a.id}>
                       <TableCell className="text-sm">
                         {esPendienteRecepcion ? (
-                          a.fecha_devolucion_esperada ? (
+                          devEsperada(a) ? (
                             <>
-                              <p>{format(new Date(a.fecha_devolucion_esperada), "dd/MM/yy", { locale: es })}</p>
+                              <p>{format(new Date(devEsperada(a)!), "dd/MM/yy", { locale: es })}</p>
                               <p className="text-xs text-muted-foreground">
-                                Salida: {format(new Date(a.fecha_salida), "dd/MM/yy", { locale: es })}
+                                Salida: {format(new Date(a.fecha_recoge ?? a.fecha_salida), "dd/MM/yy", { locale: es })}
                               </p>
                             </>
                           ) : (
-                            <p className="text-xs text-muted-foreground">
-                              Salida: {format(new Date(a.fecha_salida), "dd/MM/yy", { locale: es })}
-                            </p>
+                            <>
+                              <p>—</p>
+                              <p className="text-xs text-muted-foreground">
+                                Salida: {format(new Date(a.fecha_recoge ?? a.fecha_salida), "dd/MM/yy", { locale: es })}
+                              </p>
+                            </>
                           )
                         ) : a.fecha_devolucion_real ? (
                           format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es })

@@ -17,6 +17,9 @@ import { contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
 import { useAuth } from "@/hooks/useAuth";
 import { readScopedDraft, saveScopedDraft, clearScopedDraft } from "@/hooks/useAlquilerDraft";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAlquilerPagos } from "@/hooks/useAlquilerPagos";
+import { totalPagado as totalPagadoPagos, saldo as saldoPagos, money as moneyPago } from "@/lib/pagos";
+import RegistrarPagoDialog from "./RegistrarPagoDialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,

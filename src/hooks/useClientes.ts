@@ -164,3 +164,96 @@ export function useUpdateCliente() {
     onError: (e: Error) => toast.error("Error: " + e.message),
   });
 }
+
+const ESTADOS_EN_CURSO = ["reservado", "activo", "vencido", "observado"];
+
+export interface ClienteUsage {
+  alquileres: number;
+  enCurso: number;
+  contratos: number;
+}
+
+/** Cuenta historial del cliente para decidir si se puede borrar de raíz. */
+export function useClienteUsage(clienteId: string | null) {
+  return useQuery({
+    queryKey: ["cliente-usage", clienteId],
+    enabled: !!clienteId,
+    staleTime: 0,
+    queryFn: async (): Promise<ClienteUsage> => {
+      const [alqRes, contRes] = await Promise.all([
+        supabase.from("alquileres").select("id, estado").eq("cliente_id", clienteId!),
+        supabase
+          .from("contratos")
+          .select("numero_contrato", { count: "exact", head: true })
+          .eq("cliente_id", clienteId!),
+      ]);
+      if (alqRes.error) throw alqRes.error;
+      const rows = alqRes.data ?? [];
+      return {
+        alquileres: rows.length,
+        enCurso: rows.filter((r: any) => ESTADOS_EN_CURSO.includes(r.estado)).length,
+        contratos: contRes.count ?? 0,
+      };
+    },
+  });
+}
+
+function invalidarClientes(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["clientes"] });
+  qc.invalidateQueries({ queryKey: ["cliente-by-dni"] });
+  qc.invalidateQueries({ queryKey: ["clientes-by-telefono"] });
+  qc.invalidateQueries({ queryKey: ["clientes-by-nombre"] });
+  qc.invalidateQueries({ queryKey: ["cliente-usage"] });
+  qc.invalidateQueries({ queryKey: ["alquileres"] });
+}
+
+async function llamarDelete(clienteId: string, modo: "hard" | "archive") {
+  const { data, error } = await supabase.functions.invoke("admin-delete-cliente", {
+    body: { cliente_id: clienteId, modo },
+  });
+  if (error) {
+    // El cuerpo de error (409/403/404) viene en la respuesta
+    let detalle = error.message;
+    try {
+      const ctx: any = (error as any).context;
+      const body = ctx && typeof ctx.json === "function" ? await ctx.json() : null;
+      if (body?.error) detalle = body.error;
+    } catch {
+      /* usa mensaje genérico */
+    }
+    throw new Error(detalle);
+  }
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return data as any;
+}
+
+/** Borrado de raíz (solo administradores, bloqueado si hay alquileres en curso). */
+export function useDeleteCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ clienteId }: { clienteId: string }) => llamarDelete(clienteId, "hard"),
+    onSuccess: (data) => {
+      invalidarClientes(qc);
+      const r = data?.resumen;
+      toast.success(
+        r
+          ? `Cliente eliminado (${r.contratos} contratos, ${r.alquileres} alquileres)`
+          : "Cliente eliminado"
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** Oculta el cliente de las listas sin tocar su historial. */
+export function useArchiveCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ clienteId }: { clienteId: string }) => llamarDelete(clienteId, "archive"),
+    onSuccess: () => {
+      invalidarClientes(qc);
+      toast.success("Cliente oculto de la lista");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}

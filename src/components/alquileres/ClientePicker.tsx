@@ -12,10 +12,18 @@ import {
   type Cliente,
 } from "@/hooks/useClientes";
 import { useDebounce } from "@/hooks/useDebounce";
-import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
+import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck, MoreVertical, Trash2, EyeOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { useAuth } from "@/hooks/useAuth";
+import ClienteDeleteDialog from "./ClienteDeleteDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;
@@ -28,6 +36,8 @@ export default function ClientePicker({ onSelect }: Props) {
   const [creating, setCreating] = useState(false);
   const { data: clientes = [] } = useClientes(search);
   const createCliente = useCreateCliente();
+  const { isAdmin } = useAuth();
+  const [clienteAEliminar, setClienteAEliminar] = useState<Cliente | null>(null);
 
   const [nuevo, setNuevo] = useState({
     nombre: "",
@@ -321,31 +331,68 @@ export default function ClientePicker({ onSelect }: Props) {
         {clientes.map((c) => {
           const faltantes = motivosFichaIncompleta(c);
           return (
-          <button
+          <div
             key={c.id}
-            type="button"
-            onClick={() => onSelect(c)}
-            className={`w-full rounded-lg border bg-card p-3 text-left hover:border-primary hover:bg-accent/30 transition-colors flex items-start gap-3 ${faltantes.length ? "border-warning/50" : "border-border"}`}
+            className={`w-full rounded-lg border bg-card transition-colors flex items-start gap-1 ${faltantes.length ? "border-warning/50" : "border-border"} hover:border-primary`}
           >
-            <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0">
-              <User className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium truncate">{c.nombre}</p>
-              <p className="text-xs text-muted-foreground">
-                {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin teléfono"}
-              </p>
-              {c.direccion && <p className="text-xs text-muted-foreground truncate">{c.direccion}</p>}
-              {faltantes.length > 0 && (
-                <p className="mt-1 text-[11px] text-warning flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" /> Ficha incompleta (falta {faltantes.join(", ")})
+            <button
+              type="button"
+              onClick={() => onSelect(c)}
+              className="flex-1 min-w-0 p-3 text-left flex items-start gap-3 hover:bg-accent/30 rounded-l-lg"
+            >
+              <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0">
+                <User className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium truncate">{c.nombre}</p>
+                <p className="text-xs text-muted-foreground">
+                  {c.dni ?? "Sin documento"} · {c.telefono ?? "Sin teléfono"}
                 </p>
-              )}
-            </div>
-          </button>
+                {c.direccion && <p className="text-xs text-muted-foreground truncate">{c.direccion}</p>}
+                {faltantes.length > 0 && (
+                  <p className="mt-1 text-[11px] text-warning flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Ficha incompleta (falta {faltantes.join(", ")})
+                  </p>
+                )}
+              </div>
+            </button>
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="mt-2 mr-1 h-8 w-8 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`Acciones de ${c.nombre}`}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => setClienteAEliminar(c)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" /> Eliminar definitivamente
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setClienteAEliminar(c)}>
+                    <EyeOff className="h-4 w-4 mr-2" /> Ocultar de la lista
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           );
         })}
       </div>
+
+      <ClienteDeleteDialog
+        cliente={clienteAEliminar}
+        open={!!clienteAEliminar}
+        onClose={() => setClienteAEliminar(null)}
+      />
     </div>
   );
 }

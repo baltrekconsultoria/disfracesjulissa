@@ -102,38 +102,47 @@ export async function resolveLeadForContrato(
   }
   // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).
 
-  if (!cachedContactId && ctx.clienteId) {
+  let clienteContactId: number | null = null;
+  if (ctx.clienteId) {
     const { data: cli } = await admin
       .from('clientes')
       .select('kommo_contact_id')
       .eq('id', ctx.clienteId)
       .maybeSingle();
-    cachedContactId = (cli as any)?.kommo_contact_id ?? null;
+    clienteContactId = (cli as any)?.kommo_contact_id ?? null;
+  }
+  if (!cachedContactId) cachedContactId = clienteContactId;
+
+  // 3. RUTA A — hay un lead explícito/persistido: ESE lead y su contacto principal son la
+  //    fuente de verdad del CRM. No se busca contacto por teléfono ni se crea nada.
+  if (cachedLeadId) {
+    let lead: unknown = null;
+    try {
+      lead = await getLeadWithContacts(cfg, cachedLeadId);
+    } catch {
+      lead = null;
+    }
+    const evaluacion = evaluarLead(lead, envNumber('KOMMO_PIPELINE_ID'));
+    if (!evaluacion.valid) {
+      throw new Error(
+        `${mensajeLeadInvalido(evaluacion.reason, cachedLeadId)} (contrato ${ctx.numeroContrato}). Por seguridad no se creará otro lead ni otro contacto.`,
+      );
+    }
+    const contactoLead = evaluacion.info.contact_id;
+    const conflicto = conflictoContacto(clienteContactId, contactoLead, cachedLeadId);
+    if (conflicto) throw new Error(`${conflicto} (contrato ${ctx.numeroContrato}).`);
+
+    await persistIds(admin, ctx, contactoLead, cachedLeadId);
+    return { contactId: contactoLead, leadId: cachedLeadId, created: false };
   }
 
+  // 4. RUTA B — cliente local/presencial: comportamiento histórico intacto.
   const contactId = await findOrCreateContact(cfg, {
     nombre: ctx.clienteNombre,
     telefono: ctx.clienteTelefono,
     dni: ctx.clienteDni,
     cachedContactId,
   });
-
-  // 3. Antes de reutilizar cualquier lead recuperado, se valida que exista en Kommo.
-  if (cachedLeadId) {
-    if (await leadExists(cfg, cachedLeadId)) {
-      await persistIds(admin, ctx, contactId, cachedLeadId);
-      return { contactId, leadId: cachedLeadId, created: false };
-    }
-    // Fail-closed: el vínculo fue establecido explícitamente en alquileres (p. ej. un lead
-    // preexistente de Kommo). Si no existe, NO se crea otro lead: requiere revisión humana.
-    if (leadSource === 'alquileres') {
-      throw new Error(
-        `El Lead Kommo #${cachedLeadId} asociado al contrato ${ctx.numeroContrato} no existe o no está disponible. Revise el vínculo antes de reintentar. Por seguridad no se creará otro lead.`,
-      );
-    }
-  }
-
-
 
   const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
   // Sin status inicial: Kommo usa el estado por defecto del pipeline y las etapas por

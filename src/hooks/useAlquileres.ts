@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 import { esElegibleRecibi, trasladoPendiente } from "@/lib/recibi";
+import { mensajeErrorPago } from "@/hooks/useAlquilerPagos";
 
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido" | "anulado";

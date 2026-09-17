@@ -156,14 +156,29 @@ export default function Alquileres() {
    */
   const abrirEntregaTrasCrear = async (numeroContrato: string) => {
     qc.invalidateQueries({ queryKey: ["alquileres"] });
-    const { data: filas, error } = await supabase
-      .from("alquileres")
-      .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at), traslados!traslados_alquiler_id_fkey(estado)")
-      .eq("numero_contrato", numeroContrato)
-      .order("created_at", { ascending: true });
+    qc.invalidateQueries({ queryKey: ["pendientes-recibi"] });
+    // La ventana de entrega debe abrirse sí o sí: se espera al cierre del asistente
+    // y se reintenta la lectura antes de rendirse.
+    const leer = async () =>
+      await supabase
+        .from("alquileres")
+        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at), traslados!traslados_alquiler_id_fkey(estado)")
+        .eq("numero_contrato", numeroContrato)
+        .order("created_at", { ascending: true });
+
+    await new Promise((r) => setTimeout(r, 150));
+    let { data: filas, error } = await leer();
+    if (error || !filas?.length) {
+      await new Promise((r) => setTimeout(r, 600));
+      ({ data: filas, error } = await leer());
+    }
     if (error || !filas?.length) {
       toast.error(
-        `Contrato N° ${numeroContrato} creado. Ábrelo desde el listado para registrar la entrega (RECIBÍ).`
+        `Contrato N° ${numeroContrato} creado, pero no se pudo abrir la entrega. Reintenta desde el aviso o el botón «Entregar».`,
+        {
+          duration: 15000,
+          action: { label: "Reintentar", onClick: () => void abrirEntregaTrasCrear(numeroContrato) },
+        }
       );
       return;
     }

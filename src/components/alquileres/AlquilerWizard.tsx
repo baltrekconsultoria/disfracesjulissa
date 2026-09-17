@@ -125,11 +125,42 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     }
   }, [open, isFinalize, initialKommoLeadId]);
 
-  // Cualquier cambio del lead invalida la confirmación previa de duplicado.
+  // ---- Origen del cliente (paso 2): local/presencial o Lead de Kommo ----
+  const [origenCliente, setOrigenCliente] = useState<OrigenCliente>("local");
+  const [vinculoLead, setVinculoLead] = useState<VinculoLead>({ estado: "idle" });
+
+  useEffect(() => {
+    if (!open || isFinalize) return;
+    setOrigenCliente(origenInicialCliente(initialKommoLeadId));
+  }, [open, isFinalize, initialKommoLeadId]);
+
+  // Cualquier cambio del lead invalida la confirmación previa y la verificación.
   useEffect(() => {
     setLeadDuplicado(null);
     setLeadDuplicadoAceptado(false);
+    setVinculoLead({ estado: "idle" });
   }, [kommoLeadInput]);
+
+  /** Verificación SOLO LECTURA del lead en Kommo: no crea ni modifica nada. */
+  const verificarLeadKommo = async () => {
+    if (!kommoLeadId) {
+      toast.error("Indica un Lead de Kommo válido (número entero positivo).");
+      return;
+    }
+    setVinculoLead({ estado: "verificando" });
+    try {
+      const { data, error } = await supabase.functions.invoke("kommo-validate-lead", {
+        body: { lead_id: kommoLeadId },
+      });
+      if (error) {
+        setVinculoLead({ estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo. Intenta de nuevo." });
+        return;
+      }
+      setVinculoLead(interpretarValidacionLead(data));
+    } catch {
+      setVinculoLead({ estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo. Intenta de nuevo." });
+    }
+  };
 
 
   const [form, setForm] = useState({

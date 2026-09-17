@@ -12,10 +12,18 @@ import {
   type Cliente,
 } from "@/hooks/useClientes";
 import { useDebounce } from "@/hooks/useDebounce";
-import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck } from "lucide-react";
+import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck, MoreVertical, Trash2, EyeOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { useAuth } from "@/hooks/useAuth";
+import ClienteDeleteDialog from "./ClienteDeleteDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Props {
   onSelect: (cliente: Cliente) => void;

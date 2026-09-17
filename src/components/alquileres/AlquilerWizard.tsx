@@ -396,7 +396,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       if (draft.totalEditadoManual || (draft.form.total && draft.form.total !== "")) setTotalEditadoManual(true);
     }
     setEntregaAhora(draft.entregaAhora === true);
-    if (draft.kommoLeadInput) setKommoLeadInput(draft.kommoLeadInput);
+    if (draft.kommoLeadInput) {
+      setKommoLeadInput(draft.kommoLeadInput);
+      // El vínculo debe volver a verificarse al retomar el borrador (nunca se asume válido).
+      setOrigenCliente("kommo");
+    }
     if (draft.step) {
       const target = Math.min(4, Math.max(1, draft.step)) as Step;
       // Si la ficha del cliente del borrador está incompleta, retomar en el paso de cliente.

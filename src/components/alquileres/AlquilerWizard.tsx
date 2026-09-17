@@ -862,6 +862,100 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
         {step === 2 && (
           <div className="space-y-3">
+            {!isFinalize && (
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  Origen del cliente
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={origenCliente === "local" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setOrigenCliente("local")}
+                  >
+                    <User className="h-3.5 w-3.5 mr-1" /> Cliente local
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={origenCliente === "kommo" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setOrigenCliente("kommo")}
+                  >
+                    <Link2 className="h-3.5 w-3.5 mr-1" /> Lead de Kommo
+                  </Button>
+                </div>
+
+                {origenCliente === "kommo" && (
+                  <div className="space-y-2 pt-1">
+                    <Label htmlFor="kommo-lead-paso2" className="text-xs">Lead ID de Kommo</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="kommo-lead-paso2"
+                        inputMode="numeric"
+                        placeholder="Ej. 62104171"
+                        value={kommoLeadInput}
+                        onChange={(e) => { setKommoLeadInput(e.target.value); setLeadDesdeUrl(false); }}
+                        className="max-w-[220px]"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void verificarLeadKommo()}
+                        disabled={!kommoLeadId || vinculoLead.estado === "verificando"}
+                      >
+                        {vinculoLead.estado === "verificando" ? "Verificando…" : "Verificar"}
+                      </Button>
+                    </div>
+                    {leadInputInvalido && (
+                      <p className="text-xs text-destructive">
+                        El Lead de Kommo debe ser un número entero positivo.
+                      </p>
+                    )}
+                    {vinculoLead.estado === "valido" && (
+                      <div className="rounded border border-success/40 bg-success/10 p-2 text-xs space-y-0.5">
+                        <p className="font-medium text-success">✓ Lead Kommo vinculado</p>
+                        <p>Lead #{vinculoLead.lead.lead_id}</p>
+                        <p>Nombre del lead: {vinculoLead.lead.lead_nombre ?? "—"}</p>
+                        <p>
+                          Contacto principal: {vinculoLead.lead.contacto_nombre ?? "—"} (#{vinculoLead.lead.contact_id})
+                          {vinculoLead.lead.contacto_telefono ? ` · ${vinculoLead.lead.contacto_telefono}` : ""}
+                        </p>
+                        <p>Etapa actual: {vinculoLead.lead.status_id ?? "—"}</p>
+                        <p>Estado: Válido</p>
+                        {cliente && (() => {
+                          const sug = sugerenciasClienteDesdeLead(vinculoLead.lead);
+                          return sug.nombre || sug.telefono ? (
+                            <p className="text-muted-foreground pt-1">
+                              Sugerencia desde Kommo: {sug.nombre ?? "—"}
+                              {sug.telefono ? ` · ${sug.telefono}` : ""} (los datos del contrato se
+                              editan en la ficha local y no cambian la identidad en Kommo).
+                            </p>
+                          ) : null;
+                        })()}
+                      </div>
+                    )}
+                    {vinculoLead.estado === "invalido" && (
+                      <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+                        {vinculoLead.mensaje}
+                      </div>
+                    )}
+                    {vinculoLead.estado !== "valido" && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Verifica el lead para continuar. Se usará su contacto principal y su
+                        conversación; no se creará otro contacto ni otro lead.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {!isFinalize && origenCliente === "kommo" && vinculoLead.estado === "valido" && (
+              <Badge variant="outline" className="border-primary text-primary text-[11px]">
+                Vinculado a Lead Kommo #{vinculoLead.lead.lead_id}
+              </Badge>
+            )}
             {disfraz && (
               <div className="rounded-md border bg-muted/30 p-3 text-sm">
                 <p className="font-medium">{disfraz.nombre}</p>

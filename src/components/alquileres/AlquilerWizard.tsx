@@ -959,6 +959,15 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
               <div>
                 <Label>A cuenta (S/)</Label>
                 <Input type="number" step="0.01" value={form.a_cuenta} onChange={(e) => setForm({ ...form, a_cuenta: e.target.value })} />
+                <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5"
+                    checked={!!form.total && form.a_cuenta === form.total}
+                    onChange={(e) => setForm({ ...form, a_cuenta: e.target.checked ? form.total : "" })}
+                  />
+                  Pagó todo (contrato CANCELADO)
+                </label>
               </div>
               <div className="sm:col-span-2">
                 <Label>Medio de pago *</Label>

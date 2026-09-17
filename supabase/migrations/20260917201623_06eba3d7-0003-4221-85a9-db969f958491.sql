@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.fn_sync_a_cuenta_contrato() FROM PUBLIC, anon, authenticated;

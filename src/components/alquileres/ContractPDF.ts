@@ -546,8 +546,8 @@ function drawMontosRow(
 
   const cols: Array<{ label: string; value: string; valueLine2?: string; multi?: typeof garantiaLines }> = [
     { label: "TOTAL", value: money(total) },
-    { label: "A CUENTA", value: money(aCuenta) },
-    { label: "RESTA", value: money((total ?? 0) - (aCuenta ?? 0)) },
+    { label: "PAGADO", value: money(aCuenta) },
+    { label: "SALDO", value: money(Math.max(0, (total ?? 0) - (aCuenta ?? 0))) },
     isMulti
       ? { label: "GARANTÍA", value: "", multi: garantiaLines }
       : { label: "GARANTÍA", value: garantiaLines[0].tipo, valueLine2: garantiaLines[0].detalle },
@@ -618,6 +618,100 @@ function drawMontosRow(
   }
 
   return y + H;
+}
+
+export interface PagoPDF {
+  fecha: string;
+  medio: string | null;
+  monto: number;
+}
+
+/** Línea compacta con el detalle de pagos del contrato (fecha · medio · monto). */
+function drawPagosLinea(doc: jsPDF, y: number, pagos: PagoPDF[]): number {
+  if (!pagos.length) return y;
+  const W = doc.internal.pageSize.getWidth();
+  const M = 12;
+  const texto =
+    "PAGOS: " +
+    pagos
+      .map((p) => `${p.fecha}${p.medio ? ` ${p.medio}` : ""} ${money(p.monto)}`)
+      .join("   |   ");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  const lines = (doc.splitTextToSize(texto, W - 2 * M - 4) as string[]).slice(0, 2);
+  setText(doc, SOFT);
+  lines.forEach((ln, i) => doc.text(ln, M + 2, y + 3 + i * 3.2));
+  return y + 3 + lines.length * 3.2;
+}
+
+export type EstadoSello = "CANCELADO" | "PENDIENTE" | "ANULADO";
+
+/** Sello grande en diagonal que certifica el estado de pago del contrato. */
+function drawSelloEstadoPago(
+  doc: jsPDF,
+  estado: EstadoSello,
+  saldoPendiente: number,
+  fecha?: string | null,
+) {
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const texto =
+    estado === "CANCELADO" ? "CANCELADO" : estado === "ANULADO" ? "ANULADO" : "PENDIENTE DE PAGO";
+  const color: [number, number, number] =
+    estado === "CANCELADO" ? [16, 122, 66] : estado === "ANULADO" ? [90, 90, 100] : RED;
+
+  const gs = (doc as any).GState ? new (doc as any).GState({ opacity: 0.16 }) : null;
+  if (gs) (doc as any).setGState(gs);
+
+  setText(doc, color);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(estado === "PENDIENTE" ? 40 : 58);
+  doc.text(texto, W / 2, H / 2, { align: "center", angle: 30 });
+
+  doc.setFontSize(14);
+  const sub =
+    estado === "CANCELADO"
+      ? `PAGADO AL 100%${fecha ? ` · ${fecha}` : ""}`
+      : estado === "ANULADO"
+        ? "CONTRATO ANULADO"
+        : `SALDO ${money(saldoPendiente)}`;
+  doc.text(sub, W / 2, H / 2 + 14, { align: "center", angle: 30 });
+
+  if (gs) (doc as any).setGState(new (doc as any).GState({ opacity: 1 }));
+  setText(doc, TEXT);
+}
+
+/** Decide y dibuja el sello del contrato según su estado de pago. */
+function aplicarSello(doc: jsPDF, c: ContractData) {
+  const total = Number(c.total ?? 0);
+  const pagado = Number(c.a_cuenta ?? 0);
+  const saldoPend = Math.max(0, Math.round((total - pagado) * 100) / 100);
+  if (String(c.estado_alquiler ?? "").toLowerCase() === "anulado") {
+    drawSelloEstadoPago(doc, "ANULADO", saldoPend);
+    return;
+  }
+  if (total > 0 && saldoPend <= 0.009) {
+    const ultima = c.pagos?.length ? c.pagos[c.pagos.length - 1].fecha : null;
+    drawSelloEstadoPago(doc, "CANCELADO", 0, ultima);
+    return;
+  }
+  if (saldoPend > 0) drawSelloEstadoPago(doc, "PENDIENTE", saldoPend);
+}
+
+async function fetchPagosContrato(numeroContrato: string): Promise<PagoPDF[]> {
+  if (!numeroContrato) return [];
+  const { data, error } = await supabase
+    .from("alquiler_pagos")
+    .select("monto, medio_pago, created_at, anulado_at")
+    .eq("numero_contrato", numeroContrato)
+    .is("anulado_at", null)
+    .order("created_at", { ascending: true });
+  if (error || !data) return [];
+  return (data as any[]).map((p) => ({
+    fecha: new Date(p.created_at).toLocaleDateString("es-PE"),
+    medio: p.medio_pago ?? null,
+    monto: Number(p.monto ?? 0),
+  }));
 }
 
 function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, devuelve: string|null|undefined) {
@@ -884,6 +978,10 @@ export interface ContractData {
   piezas: string[];
   total?: number|null;
   a_cuenta?: number|null;
+  /** Pagos vigentes del contrato (para el detalle y el sello CANCELADO). */
+  pagos?: PagoPDF[];
+  /** Estado del alquiler: si es "anulado" el sello del PDF lo refleja. */
+  estado_alquiler?: string|null;
   actividad?: string|null;
   fecha_recoge?: string|null;
   fecha_devuelve?: string|null;
@@ -921,6 +1019,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   y = drawDetallesBox(doc, y, c.piezas, jacket);
   y += 3;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
+  y = drawPagosLinea(doc, y, c.pagos ?? []);
   y += 3;
   y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
   y += 5;
@@ -955,6 +1054,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
     firmaRecibiAt: c.firma_recibi_at ?? null,
   });
 
+  aplicarSello(doc, c);
 
   return doc;
 }
@@ -979,6 +1079,7 @@ export interface AlquilerForPDF {
   fecha_devuelve?: string|null;
   total?: number|null;
   a_cuenta?: number|null;
+  estado?: string|null;
   garantia?: number|null;
   garantia_tipo?: string|null;
   garantia_doc?: string|null;
@@ -1036,6 +1137,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     piezas,
     total: a.total ?? null,
     a_cuenta: a.a_cuenta ?? null,
+    estado_alquiler: a.estado ?? null,
     actividad: a.actividad ?? null,
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
@@ -1223,12 +1325,14 @@ async function buildContratoDoc(
   extra?: { notas_traslado?: string|null }
 ): Promise<jsPDF | null> {
   if (!rows.length) return null;
+  const pagos = await fetchPagosContrato(rows[0].numero_contrato);
   if (rows.length === 1) {
     const b = await baseFromAlquiler(rows[0]);
-    return buildContratoDocSingle({ ...b, notas_traslado: extra?.notas_traslado ?? null });
+    return buildContratoDocSingle({ ...b, pagos, notas_traslado: extra?.notas_traslado ?? null });
   }
   {
-    const bases = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
+    const basesRaw = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
+    const bases = basesRaw.map((b) => ({ ...b, pagos }));
     const [logo, jacket, whatsapp] = await Promise.all([
       loadAsset(logoUrl),
       loadAsset(jacketUrl),
@@ -1277,6 +1381,7 @@ async function buildContratoDoc(
     y += 3;
 
     y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
+    y = drawPagosLinea(doc, y, c0.pagos ?? []);
     y += 3;
     y = drawFechasRow(doc, y, c0.fecha_recoge, c0.fecha_devuelve);
     y += 5;
@@ -1308,6 +1413,8 @@ async function buildContratoDoc(
       recogeRelacion: c0.recoge_relacion ?? null,
       firmaRecibiAt: c0.firma_recibi_at ?? null,
     });
+
+    aplicarSello(doc, c0);
 
     void numero;
     return doc;

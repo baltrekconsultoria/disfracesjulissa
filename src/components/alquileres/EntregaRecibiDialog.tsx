@@ -17,6 +17,9 @@ import { contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
 import { useAuth } from "@/hooks/useAuth";
 import { readScopedDraft, saveScopedDraft, clearScopedDraft } from "@/hooks/useAlquilerDraft";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAlquilerPagos } from "@/hooks/useAlquilerPagos";
+import { totalPagado as totalPagadoPagos, saldo as saldoPagos, money as moneyPago } from "@/lib/pagos";
+import RegistrarPagoDialog from "./RegistrarPagoDialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -154,6 +157,10 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const scope = alquiler?.numero_contrato ? `recibi_${alquiler.numero_contrato}` : null;
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const [pagoOpen, setPagoOpen] = useState(false);
+  const { data: pagosRecibi = [] } = useAlquilerPagos(alquiler?.numero_contrato ?? null);
+  const pagadoRecibi = totalPagadoPagos(pagosRecibi);
+  const saldoRecibi = saldoPagos(Number(alquiler?.total ?? 0), pagosRecibi);
 
   type RecibiDraft = {
     recogeMode: RecogeMode; recogeNombre: string; recogeDocTipo: string; recogeDocNumero: string; recogeRelacion: string;
@@ -402,7 +409,26 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <div className="rounded-md border p-3 bg-muted/30 space-y-1">
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
             <p><b>Titular:</b> {titular} {titularDni ? `· DNI ${titularDni}` : ""}</p>
+            <p>
+              <b>Total:</b> {moneyPago(Number(alquiler.total ?? 0))} · <b>Pagado:</b> {moneyPago(pagadoRecibi)} ·{" "}
+              <b>Saldo:</b> {moneyPago(saldoRecibi)}
+            </p>
           </div>
+
+          {saldoRecibi > 0 && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-sm">
+                  Este contrato tiene un saldo pendiente de <b>{moneyPago(saldoRecibi)}</b>. Cóbralo antes de entregar.
+                </span>
+                <Button type="button" size="sm" variant="outline" onClick={() => setPagoOpen(true)}>
+                  Registrar pago
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
 
           {draftMeta.hasPending && draftMeta.savedAt && (
             <Alert>
@@ -663,6 +689,16 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {alquiler && (
+        <RegistrarPagoDialog
+          open={pagoOpen}
+          onClose={() => setPagoOpen(false)}
+          numeroContrato={alquiler.numero_contrato}
+          saldoPendiente={saldoRecibi}
+          medioPagoSugerido={alquiler.medio_pago}
+        />
+      )}
     </Dialog>
   );
 }

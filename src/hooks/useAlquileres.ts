@@ -470,6 +470,18 @@ export function useCreateAlquilerGrupo() {
         }
       }
 
+      // 4. Pago inicial del contrato (lo que el cliente deja al reservar)
+      const montoInicial = Number(payload.a_cuenta ?? 0);
+      if (montoInicial > 0) {
+        await supabase.from("alquiler_pagos").insert({
+          numero_contrato: numeroContrato,
+          monto: montoInicial,
+          medio_pago: payload.medio_pago ?? null,
+          nota: "PAGO INICIAL AL GENERAR EL CONTRATO",
+          registrado_por: uid,
+        } as any);
+      }
+
       return { numero_contrato: numeroContrato, rows: created as Alquiler[], failures };
     },
     onSuccess: (res) => {
@@ -778,11 +790,39 @@ export function useGenerarContrato() {
         .select("*, disfraces(sku, nombre, talla, precio_alquiler), clientes(nombre, dni, telefono, direccion, acepta_datos_personales), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)")
         .single();
       if (error) throw error;
+
+      // Reconciliación de pagos: si el operador ajustó "a cuenta" en el contrato,
+      // la diferencia se registra como un pago para que el historial cuadre.
+      if (p.a_cuenta !== undefined) {
+        const numero = (data as any)?.numero_contrato as string | undefined;
+        const objetivo = Number(p.a_cuenta ?? 0);
+        if (numero) {
+          const { data: pagos } = await supabase
+            .from("alquiler_pagos")
+            .select("monto")
+            .eq("numero_contrato", numero)
+            .is("anulado_at", null);
+          const actual = (pagos ?? []).reduce((acc: number, r: any) => acc + Number(r.monto ?? 0), 0);
+          const diff = Math.round((objetivo - actual) * 100) / 100;
+          if (diff > 0) {
+            const { data: auth } = await supabase.auth.getUser();
+            await supabase.from("alquiler_pagos").insert({
+              numero_contrato: numero,
+              monto: diff,
+              medio_pago: p.medio_pago ?? null,
+              nota: "PAGO REGISTRADO DESDE EL CONTRATO",
+              registrado_por: auth.user?.id ?? null,
+            } as any);
+          }
+        }
+      }
+
       return data as any;
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });
       qc.invalidateQueries({ queryKey: ["alquiler", vars.id] });
+      qc.invalidateQueries({ queryKey: ["alquiler-pagos"] });
       qc.invalidateQueries({ queryKey: ["clientes"] });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
       qc.invalidateQueries({ queryKey: ["disfraz"] });

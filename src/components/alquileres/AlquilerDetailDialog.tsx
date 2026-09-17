@@ -26,6 +26,9 @@ import { esAlquilerLegado, identidadNoVerificada } from "@/lib/legado";
 import { muestraAccionCancelar } from "@/lib/cancelacion";
 import CancelarAlquilerDialog from "./CancelarAlquilerDialog";
 
+import { useAlquilerPagos, useAnularPago } from "@/hooks/useAlquilerPagos";
+import { totalPagado, saldo, estadoPago } from "@/lib/pagos";
+import RegistrarPagoDialog from "./RegistrarPagoDialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 
@@ -49,6 +52,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const [confirmTraslado, setConfirmTraslado] = useState(false);
   const [editCliente, setEditCliente] = useState(false);
   const [cancelarOpen, setCancelarOpen] = useState(false);
+  const [pagoOpen, setPagoOpen] = useState(false);
   const qc = useQueryClient();
   const identidadContrato = alquiler?.contratos ? {
     nombre: alquiler.contratos.cliente_nombre_snapshot,
@@ -101,7 +105,11 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   // Los montos son a nivel de CONTRATO: se guardan repetidos en cada fila del
   // mismo numero_contrato. Nunca deben sumarse por ítem.
   const totalContrato = Number(alquiler?.total ?? 0);
-  const aCuentaContrato = Number(alquiler?.a_cuenta ?? 0);
+  const { data: pagos = [] } = useAlquilerPagos(alquiler?.numero_contrato ?? null);
+  const anularPago = useAnularPago();
+  const pagadoContrato = totalPagado(pagos);
+  const saldoContrato = saldo(totalContrato, pagos);
+  const estado = estadoPago(totalContrato, pagos);
 
 
   const almacenOrigen = useMemo(
@@ -246,8 +254,8 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Recoge:</b> {fmtFechaCalendario(alquiler.fecha_recoge)}</p>
                 <p><b>Devuelve:</b> {fmtFechaCalendario(alquiler.fecha_devuelve)}</p>
                 <p><b>Total:</b> {money(totalContrato)}</p>
-                <p><b>A cuenta:</b> {money(aCuentaContrato)}</p>
-                <p><b>Resta:</b> {money(totalContrato - aCuentaContrato)}</p>
+                <p><b>Pagado:</b> {money(pagadoContrato)}</p>
+                <p><b>Saldo:</b> {money(saldoContrato)}</p>
                 {items.length > 1 && (
                   <p className="col-span-2 text-xs text-muted-foreground">
                     Montos del contrato completo ({items.length} disfraces).
@@ -256,6 +264,54 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 {alquiler.actividad && <p className="col-span-2"><b>Actividad:</b> {alquiler.actividad}</p>}
               </div>
             </section>
+
+            <section>
+              <div className="mb-1 flex items-center justify-between">
+                <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Pagos</h3>
+                <Badge
+                  variant="outline"
+                  className={
+                    estado === "CANCELADO"
+                      ? "bg-success/10 text-success border-success/20"
+                      : estado === "PARCIAL"
+                        ? "bg-warning/10 text-warning border-warning/20"
+                        : "bg-destructive/10 text-destructive border-destructive/20"
+                  }
+                >
+                  {estado === "CANCELADO" ? "CANCELADO" : estado === "PARCIAL" ? "PAGO PARCIAL" : "PENDIENTE DE PAGO"}
+                </Badge>
+              </div>
+              <div className="rounded-md border p-3 space-y-2 text-xs">
+                {pagos.length === 0 && <p className="text-muted-foreground">Sin pagos registrados.</p>}
+                {pagos.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2">
+                    <span className={p.anulado_at ? "line-through text-muted-foreground" : ""}>
+                      {fmtDateTime(p.created_at)} · {p.medio_pago ?? "—"}
+                      {p.nota ? ` · ${p.nota}` : ""}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <b className={p.anulado_at ? "line-through text-muted-foreground" : ""}>{money(Number(p.monto))}</b>
+                      {!p.anulado_at && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => anularPago.mutate({ id: p.id, numeroContrato: alquiler.numero_contrato })}
+                        >
+                          Anular
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                ))}
+                {saldoContrato > 0 && (
+                  <Button size="sm" className="mt-1" onClick={() => setPagoOpen(true)}>
+                    Registrar pago (saldo {money(saldoContrato)})
+                  </Button>
+                )}
+              </div>
+            </section>
+
 
 
             <section>
@@ -432,6 +488,16 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
         onClose={() => setCancelarOpen(false)}
         onCancelado={onClose}
       />
+
+      {alquiler && (
+        <RegistrarPagoDialog
+          open={pagoOpen}
+          onClose={() => setPagoOpen(false)}
+          numeroContrato={alquiler.numero_contrato}
+          saldoPendiente={saldoContrato}
+          medioPagoSugerido={alquiler.medio_pago}
+        />
+      )}
 
       <ClienteEditDialog
         cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}

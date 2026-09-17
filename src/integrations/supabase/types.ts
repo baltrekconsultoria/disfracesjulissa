@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      alquiler_pagos: {
+        Row: {
+          anulado_at: string | null
+          anulado_por: string | null
+          created_at: string
+          id: string
+          medio_pago: string | null
+          monto: number
+          motivo_anulacion: string | null
+          nota: string | null
+          numero_contrato: string
+          registrado_por: string | null
+          updated_at: string
+        }
+        Insert: {
+          anulado_at?: string | null
+          anulado_por?: string | null
+          created_at?: string
+          id?: string
+          medio_pago?: string | null
+          monto: number
+          motivo_anulacion?: string | null
+          nota?: string | null
+          numero_contrato: string
+          registrado_por?: string | null
+          updated_at?: string
+        }
+        Update: {
+          anulado_at?: string | null
+          anulado_por?: string | null
+          created_at?: string
+          id?: string
+          medio_pago?: string | null
+          monto?: number
+          motivo_anulacion?: string | null
+          nota?: string | null
+          numero_contrato?: string
+          registrado_por?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alquiler_pagos_numero_contrato_fkey"
+            columns: ["numero_contrato"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["numero_contrato"]
+          },
+        ]
+      }
       alquileres: {
         Row: {
           a_cuenta: number | null

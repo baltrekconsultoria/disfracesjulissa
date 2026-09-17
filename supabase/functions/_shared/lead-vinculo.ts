@@ -65,7 +65,7 @@ export function evaluarLead(
   }
 
   const contacto = contactoPrincipalInequivoco(lead);
-  if (!contacto.ok) return { valid: false, reason: contacto.reason };
+  if (contacto.ok === false) return { valid: false, reason: contacto.reason };
 
   const statusId = Number((lead as any)?.status_id);
   return {

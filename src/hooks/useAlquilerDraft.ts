@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_PREFIX_V2 = "alquiler_draft_v2_";
 const STORAGE_PREFIX_V1 = "alquiler_draft_v1_";
+/** Los borradores caducan a los 7 días para no retomar datos viejos. */
+export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 
 export interface DraftDisfrazResumen {
   id: string;
@@ -31,9 +34,16 @@ export interface AlquilerDraft {
   disfraces: any[];
   cliente: any | null;
   form: Record<string, any>;
+  /** Continuidad de UI: "el cliente se lo lleva ahora". */
+  entregaAhora: boolean;
+  /** Lead de Kommo tecleado o recibido por URL. */
+  kommoLeadInput: string;
+  /** El total fue editado a mano (no debe recalcularse automáticamente). */
+  totalEditadoManual: boolean;
   resumen: DraftResumen;
   savedAt: string;
 }
+
 
 export type DraftConflict =
   | { ok: true }
@@ -88,6 +98,9 @@ export function readAlquilerDraft(userId: string | null | undefined): AlquilerDr
             disfraces: list,
             cliente: parsed.cliente ?? null,
             form: parsed.form ?? {},
+            entregaAhora: false,
+            kommoLeadInput: "",
+            totalEditadoManual: !!parsed.form?.total,
             resumen: buildResumen(list, parsed.cliente ?? null),
             savedAt: parsed.savedAt ?? new Date().toISOString(),
           };
@@ -99,6 +112,10 @@ export function readAlquilerDraft(userId: string | null | undefined): AlquilerDr
     }
     if (!raw) return null;
     const parsed = JSON.parse(raw) as any;
+    if (expirado(parsed.savedAt)) {
+      clearAlquilerDraft(userId);
+      return null;
+    }
     const list = normalizeDisfraces(parsed);
     const draft: AlquilerDraft = {
       step: parsed.step ?? 1,
@@ -106,6 +123,9 @@ export function readAlquilerDraft(userId: string | null | undefined): AlquilerDr
       disfraces: list,
       cliente: parsed.cliente ?? null,
       form: parsed.form ?? {},
+      entregaAhora: parsed.entregaAhora === true,
+      kommoLeadInput: typeof parsed.kommoLeadInput === "string" ? parsed.kommoLeadInput : "",
+      totalEditadoManual: parsed.totalEditadoManual === true || (parsed.totalEditadoManual == null && !!parsed.form?.total),
       resumen: parsed.resumen?.disfraces ? parsed.resumen : buildResumen(list, parsed.cliente ?? null),
       savedAt: parsed.savedAt ?? new Date().toISOString(),
     };
@@ -113,6 +133,14 @@ export function readAlquilerDraft(userId: string | null | undefined): AlquilerDr
   } catch {
     return null;
   }
+}
+
+/** true si el borrador superó el TTL. */
+export function expirado(savedAt: string | null | undefined, ttlMs = DRAFT_TTL_MS): boolean {
+  if (!savedAt) return false;
+  const t = new Date(savedAt).getTime();
+  if (!Number.isFinite(t)) return false;
+  return Date.now() - t > ttlMs;
 }
 
 export function clearAlquilerDraft(userId: string | null | undefined) {
@@ -125,7 +153,16 @@ export function clearAlquilerDraft(userId: string | null | undefined) {
 
 export function saveAlquilerDraft(
   userId: string | null | undefined,
-  draft: { step: number; disfraces: any[]; cliente: any | null; form: Record<string, any>; resumen?: DraftResumen }
+  draft: {
+    step: number;
+    disfraces: any[];
+    cliente: any | null;
+    form: Record<string, any>;
+    entregaAhora?: boolean;
+    kommoLeadInput?: string;
+    totalEditadoManual?: boolean;
+    resumen?: DraftResumen;
+  }
 ) {
   try {
     const list = draft.disfraces ?? [];
@@ -135,6 +172,9 @@ export function saveAlquilerDraft(
       disfraces: list,
       cliente: draft.cliente,
       form: draft.form,
+      entregaAhora: draft.entregaAhora === true,
+      kommoLeadInput: draft.kommoLeadInput ?? "",
+      totalEditadoManual: draft.totalEditadoManual === true,
       resumen: draft.resumen ?? buildResumen(list, draft.cliente),
       savedAt: new Date().toISOString(),
     };
@@ -142,6 +182,58 @@ export function saveAlquilerDraft(
     emitDraftChanged();
   } catch { /* ignore */ }
 }
+
+// ---------------------------------------------------------------------------
+// Borradores con ámbito (contrato definitivo / entrega RECIBÍ)
+// ---------------------------------------------------------------------------
+
+const SCOPED_PREFIX = "alquiler_scoped_draft_v1_";
+
+export type DraftScope = `finalize_${string}` | `recibi_${string}`;
+
+export function scopedKey(scope: string, userId: string | null | undefined) {
+  return `${SCOPED_PREFIX}${userId ?? "anon"}_${scope}`;
+}
+
+export interface ScopedDraft<T> {
+  data: T;
+  savedAt: string;
+}
+
+export function readScopedDraft<T = any>(
+  scope: string,
+  userId: string | null | undefined
+): ScopedDraft<T> | null {
+  try {
+    const raw = localStorage.getItem(scopedKey(scope, userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ScopedDraft<T>;
+    if (!parsed || typeof parsed !== "object" || !("data" in parsed)) return null;
+    if (expirado(parsed.savedAt)) {
+      clearScopedDraft(scope, userId);
+      return null;
+    }
+    return { data: parsed.data, savedAt: parsed.savedAt ?? new Date().toISOString() };
+  } catch {
+    return null;
+  }
+}
+
+export function saveScopedDraft<T>(scope: string, userId: string | null | undefined, data: T): string {
+  const savedAt = new Date().toISOString();
+  try {
+    localStorage.setItem(scopedKey(scope, userId), JSON.stringify({ data, savedAt }));
+  } catch { /* ignore */ }
+  return savedAt;
+}
+
+export function clearScopedDraft(scope: string, userId: string | null | undefined) {
+  try {
+    localStorage.removeItem(scopedKey(scope, userId));
+  } catch { /* ignore */ }
+}
+
+
 
 export function emitDraftChanged() {
   try { window.dispatchEvent(new Event("alquiler-draft-changed")); } catch { /* ignore */ }

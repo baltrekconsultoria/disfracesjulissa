@@ -14,6 +14,15 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
+import { useAuth } from "@/hooks/useAuth";
+import { readScopedDraft, saveScopedDraft, clearScopedDraft } from "@/hooks/useAlquilerDraft";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 
 
 interface Props {
@@ -39,6 +48,8 @@ const GARANTIA_LABEL: Record<string, string> = {
 export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) {
   const padRef = useRef<SignaturePadHandle>(null);
   const firmar = useFirmarRecibi();
+  const { profile } = useAuth();
+  const userId = (profile as any)?.id ?? null;
 
   const [recogeMode, setRecogeMode] = useState<RecogeMode>("titular");
   const [recogeNombre, setRecogeNombre] = useState("");
@@ -139,7 +150,103 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     }
   }, [open, alquiler]);
 
+  // ---- Borrador de la entrega (por contrato). Nunca guarda la firma. ----
+  const scope = alquiler?.numero_contrato ? `recibi_${alquiler.numero_contrato}` : null;
+  const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+
+  type RecibiDraft = {
+    recogeMode: RecogeMode; recogeNombre: string; recogeDocTipo: string; recogeDocNumero: string; recogeRelacion: string;
+    garantiaTipos: GarantiaTipo[]; garantiaDoc: string; garantiaMonto: string;
+    garantiaOtraPersona: boolean; terceroNombre: string; terceroDocTipo: string; terceroDocNumero: string; terceroRelacion: string;
+  };
+
+  const snapshot = (): RecibiDraft => ({
+    recogeMode, recogeNombre, recogeDocTipo, recogeDocNumero, recogeRelacion,
+    garantiaTipos, garantiaDoc, garantiaMonto,
+    garantiaOtraPersona, terceroNombre, terceroDocTipo, terceroDocNumero, terceroRelacion,
+  });
+
+  // Lee el borrador pendiente ANTES de que el auto-guardado lo sobrescriba.
+  useEffect(() => {
+    if (!open || !scope) return;
+    const d = readScopedDraft<RecibiDraft>(scope, userId);
+    setDraftMeta({ savedAt: d?.savedAt ?? null, hasPending: !!d });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scope, userId]);
+
+  const flushDraft = () => {
+    if (!open || !scope) return;
+    const savedAt = saveScopedDraft(scope, userId, snapshot());
+    setDraftMeta((m) => ({ ...m, savedAt }));
+  };
+
+  useEffect(() => {
+    if (!open || !scope) return;
+    const t = setTimeout(() => flushDraft(), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scope, userId, recogeMode, recogeNombre, recogeDocTipo, recogeDocNumero, recogeRelacion,
+      garantiaTipos, garantiaDoc, garantiaMonto, garantiaOtraPersona, terceroNombre, terceroDocTipo,
+      terceroDocNumero, terceroRelacion]);
+
+  useEffect(() => {
+    if (!open || !scope) return;
+    const flush = () => flushDraft();
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scope, userId, recogeMode, recogeNombre, recogeDocTipo, recogeDocNumero, recogeRelacion,
+      garantiaTipos, garantiaDoc, garantiaMonto, garantiaOtraPersona, terceroNombre, terceroDocTipo,
+      terceroDocNumero, terceroRelacion]);
+
+  const continuarBorrador = () => {
+    if (!scope) return;
+    const d = readScopedDraft<RecibiDraft>(scope, userId);
+    if (!d) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
+    const v = d.data;
+    setRecogeMode(v.recogeMode ?? "titular");
+    setRecogeNombre(v.recogeNombre ?? "");
+    setRecogeDocTipo(v.recogeDocTipo ?? "DNI");
+    setRecogeDocNumero(v.recogeDocNumero ?? "");
+    setRecogeRelacion(v.recogeRelacion ?? "FAMILIAR");
+    setGarantiaTipos(Array.isArray(v.garantiaTipos) ? v.garantiaTipos : []);
+    setGarantiaDoc(v.garantiaDoc ?? "");
+    setGarantiaMonto(v.garantiaMonto ?? "");
+    setGarantiaOtraPersona(!!v.garantiaOtraPersona);
+    setTerceroNombre(v.terceroNombre ?? "");
+    setTerceroDocTipo(v.terceroDocTipo ?? "DNI");
+    setTerceroDocNumero(v.terceroDocNumero ?? "");
+    setTerceroRelacion(v.terceroRelacion ?? "");
+    setDraftMeta({ savedAt: d.savedAt, hasPending: false });
+  };
+
+  const descartarBorrador = () => {
+    if (scope) clearScopedDraft(scope, userId);
+    setDraftMeta({ savedAt: null, hasPending: false });
+  };
+
   const handleClose = () => { reset(); onClose(); };
+
+  const requestClose = () => {
+    if (firmar.isPending) return;
+    setConfirmCloseOpen(true);
+  };
+
+  const guardarYSalir = () => { flushDraft(); setConfirmCloseOpen(false); handleClose(); };
+  const descartarYSalir = () => {
+    if (scope) clearScopedDraft(scope, userId);
+    setDraftMeta({ savedAt: null, hasPending: false });
+    setConfirmCloseOpen(false);
+    handleClose();
+  };
 
   // Handler del toggle de garantía con misma regla que el wizard original
   const handleGarantiaTiposChange = (vals: string[]) => {
@@ -267,6 +374,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     generarContratoPDFByNumero(updated.numero_contrato);
     // Segundo envío del mismo contrato: momento RECIBÍ (un solo PDF grupal)
     dispararEnvioKommo(updated.numero_contrato, "RECIBI");
+    if (scope) clearScopedDraft(scope, userId);
+    setDraftMeta({ savedAt: null, hasPending: false });
     handleClose();
   };
 
@@ -276,8 +385,12 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const titularDni = alquiler.contratos?.cliente_dni_snapshot ?? null;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(v) => { if (!v) requestClose(); }}>
+      <DialogContent
+        className="max-w-2xl max-h-[92vh] overflow-y-auto"
+        onInteractOutside={(e) => { e.preventDefault(); requestClose(); }}
+        onEscapeKeyDown={(e) => { e.preventDefault(); requestClose(); }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSignature className="h-5 w-5 text-primary" />
@@ -290,6 +403,23 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
             <p className="text-xs uppercase text-muted-foreground tracking-wide">Contrato N° {alquiler.numero_contrato}</p>
             <p><b>Titular:</b> {titular} {titularDni ? `· DNI ${titularDni}` : ""}</p>
           </div>
+
+          {draftMeta.hasPending && draftMeta.savedAt && (
+            <Alert>
+              <FileSignature className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-sm">
+                  Hay datos de entrega guardados{" "}
+                  <b>{formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}</b>.
+                  ¿Continuar donde lo dejaste?
+                </span>
+                <span className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={descartarBorrador}>Empezar de nuevo</Button>
+                  <Button size="sm" onClick={continuarBorrador}>Continuar borrador</Button>
+                </span>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {hermanosLoading ? (
             <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
@@ -500,8 +630,13 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           )}
         </div>
 
-        <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={handleClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
+        <DialogFooter className="gap-2 sm:justify-between">
+          {draftMeta.savedAt ? (
+            <span className="text-[11px] text-muted-foreground">
+              ✓ Avance guardado {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
+            </span>
+          ) : <span />}
+          <Button variant="ghost" onClick={requestClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
           {formListo && (
             <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
               <FileSignature className="h-4 w-4 mr-2" />
@@ -512,6 +647,22 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
 
 
       </DialogContent>
+
+      <AlertDialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Cerrar la entrega sin registrarla?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Puedes guardar los datos escritos y continuar más tarde. La firma deberá volver a hacerse.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>Seguir editando</AlertDialogCancel>
+            <Button variant="outline" onClick={descartarYSalir}>Descartar avance</Button>
+            <AlertDialogAction onClick={guardarYSalir}>Guardar y salir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

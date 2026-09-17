@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +33,15 @@ import { toast } from "sonner";
 import {
   readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft,
   validateDraftAgainstServer,
+  readScopedDraft, saveScopedDraft, clearScopedDraft,
 } from "@/hooks/useAlquilerDraft";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
+
 
 interface Props {
   open: boolean;
@@ -268,39 +274,81 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     });
   }, [open, isFinalize, userId]);
 
-  // Auto-save draft on changes (creation mode only)
+  // ---- Borrador con ámbito para el modo finalize / edición ----
+  const scope = isFinalize && alquiler?.numero_contrato ? `finalize_${alquiler.numero_contrato}` : null;
+
+  // Lee el borrador pendiente del contrato ANTES de que el auto-guardado lo sobrescriba.
   useEffect(() => {
-    if (!open || isFinalize) return;
-    const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
-      Array.isArray(v) ? v.length > 0 : !!v
-    );
-    if (!hasSomething) return;
+    if (!open || !scope) return;
+    const d = readScopedDraft<{ step: number; form: Record<string, any> }>(scope, userId);
+    setDraftMeta({ savedAt: d?.savedAt ?? null, hasPending: !!d });
+  }, [open, scope, userId]);
+
+  const hasSomething = () =>
+    disfraces.length > 0 || !!cliente || Object.values(form).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
+
+  /** Guarda el avance inmediatamente (sin esperar al debounce). */
+  const flushDraft = () => {
+    if (!open) return;
+    if (scope) {
+      const savedAt = saveScopedDraft(scope, userId, { step, form });
+      setDraftMeta((m) => ({ ...m, savedAt }));
+      return;
+    }
+    if (isFinalize) return;
+    if (!hasSomething()) return;
+    saveAlquilerDraft(userId, { step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual });
+    setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+  };
+
+  // Auto-save draft on changes
+  useEffect(() => {
+    if (!open) return;
+    if (!scope && (isFinalize || !hasSomething())) return;
     const t = setTimeout(() => {
-      saveAlquilerDraft(userId, { step, disfraces, cliente, form });
-      setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+      if (scope) {
+        const savedAt = saveScopedDraft(scope, userId, { step, form });
+        setDraftMeta((m) => ({ ...m, savedAt }));
+      } else {
+        saveAlquilerDraft(userId, { step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual });
+        setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+      }
     }, 250);
     return () => clearTimeout(t);
-  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isFinalize, scope, step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual, userId]);
 
-  // Flush on tab close / hide
+  // Flush al ocultar/cerrar la pestaña o cambiar de app (móvil incluido)
   useEffect(() => {
-    if (!open || isFinalize) return;
-    const flush = () => {
-      const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
-        Array.isArray(v) ? v.length > 0 : !!v
-      );
-      if (hasSomething) saveAlquilerDraft(userId, { step, disfraces, cliente, form });
-    };
+    if (!open) return;
+    const flush = () => flushDraft();
     const onVis = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isFinalize, scope, step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual, userId]);
+
+  const goStep = (n: Step) => {
+    setStep(n);
+    // Guardado inmediato al cambiar de paso.
+    setTimeout(() => flushDraft(), 0);
+  };
 
   const handleContinueDraft = () => {
+    if (scope) {
+      const d = readScopedDraft<{ step: number; form: Record<string, any> }>(scope, userId);
+      if (!d) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
+      if (d.data?.form) setForm((f) => ({ ...f, ...d.data.form }));
+      if (d.data?.step) setStep(Math.min(4, Math.max(2, d.data.step)) as Step);
+      setDraftMeta({ savedAt: d.savedAt, hasPending: false });
+      return;
+    }
     const draft = readAlquilerDraft(userId);
     if (!draft) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
     if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
@@ -309,8 +357,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (draft.form) {
       setForm((f) => ({ ...f, ...draft.form }));
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
-      if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
+      if (draft.totalEditadoManual || (draft.form.total && draft.form.total !== "")) setTotalEditadoManual(true);
     }
+    setEntregaAhora(draft.entregaAhora === true);
+    if (draft.kommoLeadInput) setKommoLeadInput(draft.kommoLeadInput);
     if (draft.step) {
       const target = Math.min(4, Math.max(1, draft.step)) as Step;
       // Si la ficha del cliente del borrador está incompleta, retomar en el paso de cliente.
@@ -324,6 +374,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const handleDiscardDraft = () => {
+    if (scope) {
+      clearScopedDraft(scope, userId);
+      setDraftMeta({ savedAt: null, hasPending: false });
+      return;
+    }
     clearAlquilerDraft(userId);
     reset();
     setDraftMeta({ savedAt: null, hasPending: false });
@@ -334,6 +389,32 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (isFinalize) reset();
     onClose();
   };
+
+  /** Cierre con confirmación: evita perder el avance por un clic fuera o Escape. */
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const isPendingRef = useRef(false);
+
+  const requestClose = () => {
+    if (isPendingRef.current) return; // no cerrar mientras se genera el contrato
+    if (hasSomething()) { setConfirmCloseOpen(true); return; }
+    handleClose();
+  };
+
+  const guardarYSalir = () => {
+    flushDraft();
+    setConfirmCloseOpen(false);
+    handleClose();
+  };
+
+  const descartarYSalir = () => {
+    if (scope) clearScopedDraft(scope, userId);
+    else clearAlquilerDraft(userId);
+    reset();
+    setDraftMeta({ savedAt: null, hasPending: false });
+    setConfirmCloseOpen(false);
+    handleClose();
+  };
+
 
   const total = Number(form.total) || 0;
   const aCuenta = Number(form.a_cuenta) || 0;
@@ -533,6 +614,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       });
       generarContratoPDFByNumero(updated.numero_contrato);
       dispararEnvioKommo(updated.numero_contrato, "ACEPTADO");
+      if (scope) clearScopedDraft(scope, userId);
+      setDraftMeta({ savedAt: null, hasPending: false });
       handleClose();
     } catch { /* toast handled in hook */ }
   };
@@ -589,6 +672,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const isPending = isFinalize ? generarContrato.isPending : createGrupo.isPending;
+  isPendingRef.current = isPending || firmaLoading;
 
   const title = isEdit
     ? `Editar contrato — N° ${alquiler?.numero_contrato} (Paso ${step} de 4)`
@@ -598,8 +682,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(o) => { if (!o) requestClose(); }}>
+      <DialogContent
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onInteractOutside={(e) => { e.preventDefault(); requestClose(); }}
+        onEscapeKeyDown={(e) => { e.preventDefault(); requestClose(); }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
@@ -624,7 +712,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           </Alert>
         )}
 
-        {!isFinalize && draftMeta.hasPending && draftMeta.savedAt && (
+        {draftMeta.hasPending && draftMeta.savedAt && (isFinalize ? !!scope : true) && (
           <Alert>
             <FileText className="h-4 w-4" />
             <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
@@ -636,7 +724,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 . ¿Continuar donde lo dejaste?
               </span>
               <span className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar nuevo</Button>
+                <Button size="sm" variant="outline" onClick={handleDiscardDraft}>Empezar de nuevo</Button>
                 <Button size="sm" onClick={handleContinueDraft}>Continuar borrador</Button>
               </span>
             </AlertDescription>
@@ -1148,17 +1236,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         )}
 
         <DialogFooter className="gap-2 sm:justify-between">
-          {!isFinalize && draftMeta.savedAt ? (
+          {draftMeta.savedAt ? (
             <span className="text-[11px] text-muted-foreground">
               ✓ Borrador guardado {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
             </span>
           ) : <span />}
           <div className="flex gap-2">
           {step > (isFinalize ? 2 : 1) && (
-            <Button variant="outline" onClick={() => setStep((step - 1) as Step)}>Atrás</Button>
+            <Button variant="outline" onClick={() => goStep((step - 1) as Step)}>Atrás</Button>
           )}
-          {step === 2 && isFinalize && <Button onClick={() => setStep(3)} disabled={!canStep3}>Siguiente</Button>}
-          {step === 3 && <Button onClick={() => setStep(4)} disabled={!canConfirm}>Siguiente</Button>}
+          {step === 2 && isFinalize && <Button onClick={() => goStep(3)} disabled={!canStep3}>Siguiente</Button>}
+          {step === 3 && <Button onClick={() => goStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
             <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido}>
               {isPending
@@ -1202,6 +1290,22 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         onClose={() => setEditClienteOpen(false)}
         onSaved={(c) => setCliente({ ...(cliente as Cliente), ...c })}
       />
+
+      <AlertDialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Cerrar sin terminar el contrato?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Puedes guardar lo avanzado y continuar más tarde desde este mismo equipo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>Seguir editando</AlertDialogCancel>
+            <Button variant="outline" onClick={descartarYSalir}>Descartar avance</Button>
+            <AlertDialogAction onClick={guardarYSalir}>Guardar y salir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

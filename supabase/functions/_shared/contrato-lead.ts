@@ -5,8 +5,9 @@ import {
   createLead,
   envNumber,
   findOrCreateContact,
-  leadExists,
+  getLeadWithContacts,
 } from './kommo.ts';
+import { conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
 
 export interface ContratoContext {
   numeroContrato: string;

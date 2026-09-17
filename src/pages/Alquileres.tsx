@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
+import { AlertTriangle, Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
@@ -28,7 +28,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { muestraPendienteRecibi, contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
 import { esAlquilerLegado } from "@/lib/legado";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtFechaCalendario } from "@/lib/fechas";
 
 

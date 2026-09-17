@@ -33,6 +33,16 @@ export function useAlquilerPagos(numeroContrato?: string | null) {
   });
 }
 
+/** Traduce errores técnicos de permisos a un mensaje entendible. */
+export function mensajeErrorPago(e: unknown): string {
+  const msg = (e as any)?.message ? String((e as any).message) : String(e ?? "");
+  const code = (e as any)?.code ? String((e as any).code) : "";
+  if (code === "42501" || /row-level security|permission denied/i.test(msg)) {
+    return "No tienes permiso para registrar pagos en alquileres";
+  }
+  return msg;
+}
+
 function invalidar(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["alquiler-pagos"] });
   qc.invalidateQueries({ queryKey: ["alquiler"] });
@@ -67,7 +77,7 @@ export function useRegistrarPago() {
       invalidar(qc);
       toast.success("Pago registrado");
     },
-    onError: (e: Error) => toast.error("Error al registrar el pago: " + e.message),
+    onError: (e: Error) => toast.error("Error al registrar el pago: " + mensajeErrorPago(e)),
   });
 }
 
@@ -94,6 +104,6 @@ export function useAnularPago() {
       invalidar(qc);
       toast.success("Pago anulado");
     },
-    onError: (e: Error) => toast.error("Error al anular el pago: " + e.message),
+    onError: (e: Error) => toast.error("Error al anular el pago: " + mensajeErrorPago(e)),
   });
 }

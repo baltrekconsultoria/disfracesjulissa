@@ -46,3 +46,19 @@ describe("pagos del contrato", () => {
     expect(round2(10.004)).toBe(10);
   });
 });
+
+import { mensajeErrorPago } from "@/hooks/useAlquilerPagos";
+
+describe("mensajeErrorPago", () => {
+  it("traduce el error de permisos de RLS", () => {
+    expect(mensajeErrorPago({ code: "42501", message: 'new row violates row-level security policy for table "alquiler_pagos"' }))
+      .toBe("No tienes permiso para registrar pagos en alquileres");
+  });
+  it("traduce por texto aunque no venga el código", () => {
+    expect(mensajeErrorPago({ message: 'new row violates row-level security policy' }))
+      .toBe("No tienes permiso para registrar pagos en alquileres");
+  });
+  it("deja pasar otros errores tal cual", () => {
+    expect(mensajeErrorPago({ message: "monto debe ser mayor a 0" })).toBe("monto debe ser mayor a 0");
+  });
+});

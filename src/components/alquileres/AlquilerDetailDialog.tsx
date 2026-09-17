@@ -296,7 +296,10 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                           size="sm"
                           variant="ghost"
                           className="h-6 px-2 text-xs"
-                          onClick={() => anularPago.mutate({ id: p.id, numeroContrato: alquiler.numero_contrato })}
+                          onClick={() => {
+                            const motivo = window.prompt("Motivo de la anulación del pago:");
+                            if (motivo && motivo.trim()) anularPago.mutate({ id: p.id, motivo });
+                          }}
                         >
                           Anular
                         </Button>

@@ -309,6 +309,32 @@ export default function Alquileres() {
           </div>
         </div>
 
+        {pendientesRecibi.length > 0 && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+              Entregas sin firma RECIBÍ ({pendientesRecibi.length})
+            </div>
+            <p className="text-xs text-destructive/90">
+              El disfraz se lleva hoy pero falta la firma de entrega. Complétala para cerrar el contrato.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {pendientesRecibi.map((a: any) => (
+                <Button
+                  key={a.id}
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => void abrirEntregaRecibi(a as Alquiler)}
+                >
+                  <FileSignature className="h-3.5 w-3.5 mr-1" />
+                  N° {a.numero_contrato}
+                  {a.contratos?.cliente_nombre_snapshot ? ` · ${a.contratos.cliente_nombre_snapshot}` : ""}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <KommoPendientesPanel />
 
         <Card>

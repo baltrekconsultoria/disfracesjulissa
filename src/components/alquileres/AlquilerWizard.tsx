@@ -24,7 +24,7 @@ import { generarContratoPDFFromAlquileres, generarContratoPDFByNumero } from "./
 import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import {
   parseLeadIdParam, buscarContratosConLead,
-  interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2,
+  interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2, conflictoClienteLead,
   sugerenciasClienteDesdeLead,
   type OrigenCliente, type VinculoLead,
 } from "@/lib/kommoLead";
@@ -702,6 +702,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       toast.error("El Lead de Kommo debe ser un número entero positivo.");
       return;
     }
+    // Guardia final: aunque el paso 2 ya validó, el estado pudo cambiar después.
+    if (conflictoLead) {
+      toast.error(conflictoLead);
+      return;
+    }
     if (!isFinalize && origenCliente === "kommo" && vinculoLead.estado !== "valido") {
       toast.error("Verifica el Lead de Kommo antes de crear el contrato.");
       return;
@@ -1006,7 +1011,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                     faltantes={faltantesCliente}
                     onEditar={() => setEditClienteOpen(true)}
                   />
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk}>
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk || !!conflictoLead}>
                     Continuar
                   </Button>
                 </div>
@@ -1033,7 +1038,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 />
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" size="sm" onClick={() => setCliente(null)}>Cambiar cliente</Button>
-                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk}>Continuar →</Button>
+                  <Button size="sm" onClick={() => setStep(3)} disabled={!clienteOk || !vinculoKommoOk || !!conflictoLead}>Continuar →</Button>
                 </div>
               </div>
             )}

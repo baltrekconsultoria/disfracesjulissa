@@ -19,7 +19,7 @@ vi.mock("@/components/alquileres/SignaturePad", () => {
           type="button"
           onClick={() => { estado.empty = false; props.onChange?.(false); }}
         >
-          firmar-{pads.length}
+          firmar
         </button>
       );
     }),
@@ -63,8 +63,9 @@ describe("ventana única de entrega inmediata", () => {
   it("exige una garantía antes de registrar la entrega", async () => {
     const onConfirm = vi.fn();
     render(<EntregaInmediataDialog {...baseProps} onConfirm={onConfirm} />);
-    fireEvent.click(screen.getByText("firmar-1"));
-    fireEvent.click(screen.getByText("firmar-2"));
+    const firmas = screen.getAllByText("firmar");
+    fireEvent.click(firmas[0]);
+    fireEvent.click(firmas[1]);
     fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
     fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
     await waitFor(() => expect(onConfirm).not.toHaveBeenCalled());

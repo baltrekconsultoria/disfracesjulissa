@@ -473,13 +473,19 @@ export function useCreateAlquilerGrupo() {
       // 4. Pago inicial del contrato (lo que el cliente deja al reservar)
       const montoInicial = Number(payload.a_cuenta ?? 0);
       if (montoInicial > 0) {
-        await supabase.from("alquiler_pagos").insert({
+        const { error: pagoErr } = await supabase.from("alquiler_pagos").insert({
           numero_contrato: numeroContrato,
           monto: montoInicial,
           medio_pago: payload.medio_pago ?? null,
           nota: "PAGO INICIAL AL GENERAR EL CONTRATO",
           registrado_por: uid,
         } as any);
+        if (pagoErr) {
+          toast.error(
+            `Contrato N° ${numeroContrato}: el adelanto no se pudo registrar. ${mensajeErrorPago(pagoErr)}`,
+            { duration: 12000 }
+          );
+        }
       }
 
       return { numero_contrato: numeroContrato, rows: created as Alquiler[], failures };
@@ -806,13 +812,19 @@ export function useGenerarContrato() {
           const diff = Math.round((objetivo - actual) * 100) / 100;
           if (diff > 0) {
             const { data: auth } = await supabase.auth.getUser();
-            await supabase.from("alquiler_pagos").insert({
+            const { error: pagoErr } = await supabase.from("alquiler_pagos").insert({
               numero_contrato: numero,
               monto: diff,
               medio_pago: p.medio_pago ?? null,
               nota: "PAGO REGISTRADO DESDE EL CONTRATO",
               registrado_por: auth.user?.id ?? null,
             } as any);
+            if (pagoErr) {
+              toast.error(
+                `El pago de S/ ${diff.toFixed(2)} no se pudo registrar. ${mensajeErrorPago(pagoErr)}`,
+                { duration: 12000 }
+              );
+            }
           }
         }
       }

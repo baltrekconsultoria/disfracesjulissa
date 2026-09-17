@@ -448,7 +448,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     event.preventDefault();
     const target = event.target;
     if (!(target instanceof Element) || !target.closest("[data-dialog-overlay]")) return;
-    if (firmaDialogOpen || editClienteOpen || confirmCloseOpen) return;
+    if (firmaDialogOpen || entregaInmediataOpen || editClienteOpen || confirmCloseOpen) return;
     requestClose();
   };
 
@@ -736,6 +736,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       return;
     }
     if (!(await verificarLeadAntesDeConfirmar())) return;
+    // El cliente se lo lleva ahora: una sola ventana con firma ACEPTADO + entrega RECIBÍ.
+    if (!isFinalize && entregaAhora) {
+      setEntregaInmediataOpen(true);
+      return;
+    }
     if (requiresFirma) {
       setFirmaDialogOpen(true);
       return;
@@ -751,6 +756,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       if (isFinalize) await handleConfirmFinalize(dataUrl);
       else await handleConfirmCreate(dataUrl);
       setFirmaDialogOpen(false);
+    } finally {
+      setFirmaLoading(false);
+    }
+  };
+
+  /** Confirmación de la ventana única: crea el contrato y registra la entrega seguida. */
+  const handleEntregaInmediata = async (p: { firmaAceptado: string; recibi: DatosRecibi }) => {
+    setFirmaLoading(true);
+    try {
+      await handleConfirmCreate(p.firmaAceptado, p.recibi);
+      setEntregaInmediataOpen(false);
     } finally {
       setFirmaLoading(false);
     }

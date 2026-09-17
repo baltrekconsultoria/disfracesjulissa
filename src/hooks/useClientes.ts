@@ -18,6 +18,9 @@ export interface Cliente {
   acepta_datos_personales?: boolean | null;
   acepta_datos_personales_at?: string | null;
   acepta_datos_personales_version?: string | null;
+  /** Identidad CRM ya vinculada a este cliente local (solo lectura en el wizard). */
+  kommo_contact_id?: number | null;
+  kommo_lead_id?: number | null;
 }
 
 export interface ClienteInsert {

@@ -112,6 +112,11 @@ export interface AlquilerFetchParams {
   estado?: AlquilerEstado | "";
   search?: string;
   categoria?: "vestuario" | "muñeco" | "";
+  /**
+   * Orden opcional; si se omite, se usa created_at descendente (histórico).
+   * Cada criterio se aplica en orden; nullsFirst=false deja los nulos al final.
+   */
+  orderBy?: { column: string; ascending: boolean; nullsFirst?: boolean }[];
 }
 
 export interface PiezaInspeccion {
@@ -194,9 +199,15 @@ export function useAlquileres(params: AlquilerFetchParams) {
       const from = params.page * params.pageSize;
       const to = from + params.pageSize - 1;
 
-      const { data, error, count } = await query
-        .order("created_at", { ascending: false })
-        .range(from, to);
+      if (params.orderBy && params.orderBy.length > 0) {
+        params.orderBy.forEach((o) => {
+          query = query.order(o.column, { ascending: o.ascending, nullsFirst: o.nullsFirst ?? false });
+        });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
+
+      const { data, error, count } = await query.range(from, to);
 
       if (error) throw error;
 

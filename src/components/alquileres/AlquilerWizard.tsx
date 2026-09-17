@@ -274,39 +274,81 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     });
   }, [open, isFinalize, userId]);
 
-  // Auto-save draft on changes (creation mode only)
+  // ---- Borrador con ámbito para el modo finalize / edición ----
+  const scope = isFinalize && alquiler?.numero_contrato ? `finalize_${alquiler.numero_contrato}` : null;
+
+  // Lee el borrador pendiente del contrato ANTES de que el auto-guardado lo sobrescriba.
   useEffect(() => {
-    if (!open || isFinalize) return;
-    const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
-      Array.isArray(v) ? v.length > 0 : !!v
-    );
-    if (!hasSomething) return;
+    if (!open || !scope) return;
+    const d = readScopedDraft<{ step: number; form: Record<string, any> }>(scope, userId);
+    setDraftMeta({ savedAt: d?.savedAt ?? null, hasPending: !!d });
+  }, [open, scope, userId]);
+
+  const hasSomething = () =>
+    disfraces.length > 0 || !!cliente || Object.values(form).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
+
+  /** Guarda el avance inmediatamente (sin esperar al debounce). */
+  const flushDraft = () => {
+    if (!open) return;
+    if (scope) {
+      const savedAt = saveScopedDraft(scope, userId, { step, form });
+      setDraftMeta((m) => ({ ...m, savedAt }));
+      return;
+    }
+    if (isFinalize) return;
+    if (!hasSomething()) return;
+    saveAlquilerDraft(userId, { step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual });
+    setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+  };
+
+  // Auto-save draft on changes
+  useEffect(() => {
+    if (!open) return;
+    if (!scope && (isFinalize || !hasSomething())) return;
     const t = setTimeout(() => {
-      saveAlquilerDraft(userId, { step, disfraces, cliente, form });
-      setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+      if (scope) {
+        const savedAt = saveScopedDraft(scope, userId, { step, form });
+        setDraftMeta((m) => ({ ...m, savedAt }));
+      } else {
+        saveAlquilerDraft(userId, { step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual });
+        setDraftMeta((m) => ({ ...m, savedAt: new Date().toISOString() }));
+      }
     }, 250);
     return () => clearTimeout(t);
-  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isFinalize, scope, step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual, userId]);
 
-  // Flush on tab close / hide
+  // Flush al ocultar/cerrar la pestaña o cambiar de app (móvil incluido)
   useEffect(() => {
-    if (!open || isFinalize) return;
-    const flush = () => {
-      const hasSomething = disfraces.length > 0 || !!cliente || Object.values(form).some((v) =>
-        Array.isArray(v) ? v.length > 0 : !!v
-      );
-      if (hasSomething) saveAlquilerDraft(userId, { step, disfraces, cliente, form });
-    };
+    if (!open) return;
+    const flush = () => flushDraft();
     const onVis = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [open, isFinalize, step, disfraces, cliente, form, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isFinalize, scope, step, disfraces, cliente, form, entregaAhora, kommoLeadInput, totalEditadoManual, userId]);
+
+  const goStep = (n: Step) => {
+    setStep(n);
+    // Guardado inmediato al cambiar de paso.
+    setTimeout(() => flushDraft(), 0);
+  };
 
   const handleContinueDraft = () => {
+    if (scope) {
+      const d = readScopedDraft<{ step: number; form: Record<string, any> }>(scope, userId);
+      if (!d) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
+      if (d.data?.form) setForm((f) => ({ ...f, ...d.data.form }));
+      if (d.data?.step) setStep(Math.min(4, Math.max(2, d.data.step)) as Step);
+      setDraftMeta({ savedAt: d.savedAt, hasPending: false });
+      return;
+    }
     const draft = readAlquilerDraft(userId);
     if (!draft) { setDraftMeta({ savedAt: null, hasPending: false }); return; }
     if (draft.disfraces?.length) setDisfraces(draft.disfraces as DisfrazSel[]);
@@ -315,8 +357,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (draft.form) {
       setForm((f) => ({ ...f, ...draft.form }));
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
-      if (draft.form.total && draft.form.total !== "") setTotalEditadoManual(true);
+      if (draft.totalEditadoManual || (draft.form.total && draft.form.total !== "")) setTotalEditadoManual(true);
     }
+    setEntregaAhora(draft.entregaAhora === true);
+    if (draft.kommoLeadInput) setKommoLeadInput(draft.kommoLeadInput);
     if (draft.step) {
       const target = Math.min(4, Math.max(1, draft.step)) as Step;
       // Si la ficha del cliente del borrador está incompleta, retomar en el paso de cliente.
@@ -330,6 +374,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const handleDiscardDraft = () => {
+    if (scope) {
+      clearScopedDraft(scope, userId);
+      setDraftMeta({ savedAt: null, hasPending: false });
+      return;
+    }
     clearAlquilerDraft(userId);
     reset();
     setDraftMeta({ savedAt: null, hasPending: false });
@@ -340,6 +389,31 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (isFinalize) reset();
     onClose();
   };
+
+  /** Cierre con confirmación: evita perder el avance por un clic fuera o Escape. */
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+
+  const requestClose = () => {
+    if (isPendingRef.current) return; // no cerrar mientras se genera el contrato
+    if (hasSomething()) { setConfirmCloseOpen(true); return; }
+    handleClose();
+  };
+
+  const guardarYSalir = () => {
+    flushDraft();
+    setConfirmCloseOpen(false);
+    handleClose();
+  };
+
+  const descartarYSalir = () => {
+    if (scope) clearScopedDraft(scope, userId);
+    else clearAlquilerDraft(userId);
+    reset();
+    setDraftMeta({ savedAt: null, hasPending: false });
+    setConfirmCloseOpen(false);
+    handleClose();
+  };
+
 
   const total = Number(form.total) || 0;
   const aCuenta = Number(form.a_cuenta) || 0;

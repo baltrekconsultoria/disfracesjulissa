@@ -36,6 +36,8 @@ export default function ClientePicker({ onSelect }: Props) {
   const [creating, setCreating] = useState(false);
   const { data: clientes = [] } = useClientes(search);
   const createCliente = useCreateCliente();
+  const { isAdmin } = useAuth();
+  const [clienteAEliminar, setClienteAEliminar] = useState<Cliente | null>(null);
 
   const [nuevo, setNuevo] = useState({
     nombre: "",

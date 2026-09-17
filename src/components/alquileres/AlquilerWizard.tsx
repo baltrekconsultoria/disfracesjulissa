@@ -93,6 +93,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
   const createGrupo = useCreateAlquilerGrupo();
   const generarContrato = useGenerarContrato();
+  const firmarRecibi = useFirmarRecibi();
 
   const isFinalize = !!alquiler;
 

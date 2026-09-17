@@ -33,9 +33,15 @@ import { toast } from "sonner";
 import {
   readAlquilerDraft, saveAlquilerDraft, clearAlquilerDraft,
   validateDraftAgainstServer,
+  readScopedDraft, saveScopedDraft, clearScopedDraft,
 } from "@/hooks/useAlquilerDraft";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
+
 
 interface Props {
   open: boolean;

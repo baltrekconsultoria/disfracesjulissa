@@ -157,6 +157,10 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const scope = alquiler?.numero_contrato ? `recibi_${alquiler.numero_contrato}` : null;
   const [draftMeta, setDraftMeta] = useState<{ savedAt: string | null; hasPending: boolean }>({ savedAt: null, hasPending: false });
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const [pagoOpen, setPagoOpen] = useState(false);
+  const { data: pagosRecibi = [] } = useAlquilerPagos(alquiler?.numero_contrato ?? null);
+  const pagadoRecibi = totalPagadoPagos(pagosRecibi);
+  const saldoRecibi = saldoPagos(Number(alquiler?.total ?? 0), pagosRecibi);
 
   type RecibiDraft = {
     recogeMode: RecogeMode; recogeNombre: string; recogeDocTipo: string; recogeDocNumero: string; recogeRelacion: string;

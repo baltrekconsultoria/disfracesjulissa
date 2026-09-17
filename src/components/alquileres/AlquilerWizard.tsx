@@ -103,8 +103,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [editClienteOpen, setEditClienteOpen] = useState(false);
+  /** Ventana única (firma ACEPTADO + entrega RECIBÍ) cuando el cliente se lo lleva ahora. */
+  const [entregaInmediataOpen, setEntregaInmediataOpen] = useState(false);
   /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
-  const [entregaAhora, setEntregaAhora] = useState(false);
+  const [entregaAhora, setEntregaAhora] = useState(true);
 
   // ---- Integración Kommo: vínculo con un lead YA EXISTENTE (opcional) ----
   const [kommoLeadInput, setKommoLeadInput] = useState("");

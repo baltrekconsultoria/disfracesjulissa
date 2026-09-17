@@ -15,7 +15,7 @@ import { usePiezas } from "@/hooks/useDisfraces";
 
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquilerGrupo, useGenerarContrato, useFirmarRecibi, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/kommoLead";
 
 import FirmaClienteDialog from "./FirmaClienteDialog";
+import EntregaInmediataDialog, { type DatosRecibi } from "./EntregaInmediataDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
 import { fmtFechaCalendario, fechaCalendarioISO, hoyNegocioISO, sumarDiasCalendario } from "@/lib/fechas";
@@ -92,6 +93,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
   const createGrupo = useCreateAlquilerGrupo();
   const generarContrato = useGenerarContrato();
+  const firmarRecibi = useFirmarRecibi();
 
   const isFinalize = !!alquiler;
 
@@ -102,8 +104,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [editClienteOpen, setEditClienteOpen] = useState(false);
+  /** Ventana única (firma ACEPTADO + entrega RECIBÍ) cuando el cliente se lo lleva ahora. */
+  const [entregaInmediataOpen, setEntregaInmediataOpen] = useState(false);
   /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
-  const [entregaAhora, setEntregaAhora] = useState(false);
+  const [entregaAhora, setEntregaAhora] = useState(true);
 
   // ---- Integración Kommo: vínculo con un lead YA EXISTENTE (opcional) ----
   const [kommoLeadInput, setKommoLeadInput] = useState("");
@@ -254,7 +258,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       notas: "",
     });
     setTotalEditadoManual(false);
-    setEntregaAhora(false);
+    setEntregaAhora(true);
     setKommoLeadInput("");
     setLeadDesdeUrl(false);
     setLeadDuplicado(null);
@@ -395,7 +399,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       // Si el draft trae total guardado, respetarlo y no recalcular auto.
       if (draft.totalEditadoManual || (draft.form.total && draft.form.total !== "")) setTotalEditadoManual(true);
     }
-    setEntregaAhora(draft.entregaAhora === true);
+    // Borradores antiguos sin el campo asumen la nueva preselección "se lo lleva ahora".
+    setEntregaAhora(draft.entregaAhora !== false);
     if (draft.kommoLeadInput) {
       setKommoLeadInput(draft.kommoLeadInput);
       // El vínculo debe volver a verificarse al retomar el borrador (nunca se asume válido).
@@ -444,7 +449,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     event.preventDefault();
     const target = event.target;
     if (!(target instanceof Element) || !target.closest("[data-dialog-overlay]")) return;
-    if (firmaDialogOpen || editClienteOpen || confirmCloseOpen) return;
+    if (firmaDialogOpen || entregaInmediataOpen || editClienteOpen || confirmCloseOpen) return;
     requestClose();
   };
 
@@ -509,7 +514,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
 
-  const handleConfirmCreate = async (firmaDataUrl?: string | null) => {
+  const handleConfirmCreate = async (firmaDataUrl?: string | null, datosRecibi?: DatosRecibi) => {
     if (!disfraces.length || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
@@ -613,7 +618,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         .filter((d) => d.requiere_traslado)
         .map((d) => `${trasladoUrgente ? "TRASLADO URGENTE: " : ""}${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
         .join(" · ");
-      generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
+      // En entrega inmediata el PDF definitivo se imprime al final, ya con ambas firmas.
+      if (!datosRecibi) generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
       // Envío automático a Kommo (no bloquea el flujo de firma)
       // `salida_inmediata` queda sellado en el envío: decide si el WhatsApp de reserva
       // se omite (el cliente se lleva el disfraz ahora y solo recibirá el de entrega).
@@ -625,6 +631,26 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       const continuar = entregaAhora;
       const numeroCreado = res.numero_contrato;
 
+      // Entrega en la misma ventana: se firma el RECIBÍ inmediatamente después de crear.
+      if (datosRecibi) {
+        const baseId = res.rows[0]?.id;
+        if (!baseId) {
+          toast.error(`Contrato N° ${numeroCreado} creado, pero no se pudo registrar la entrega. Complétala con el botón «Entregar».`);
+        } else {
+          try {
+            await firmarRecibi.mutateAsync({
+              ...datosRecibi,
+              id: baseId,
+              forzar_traslado_pendiente: true,
+            });
+            generarContratoPDFByNumero(numeroCreado);
+            dispararEnvioKommo(numeroCreado, "RECIBI");
+          } catch {
+            toast.error(`Contrato N° ${numeroCreado} creado, pero la entrega quedó pendiente. Complétala con el botón «Entregar».`);
+          }
+        }
+      }
+
       clearAlquilerDraft(userId);
       reset();
       handleClose();
@@ -632,9 +658,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       // Evita que un mismo ?lead_id= quede reutilizable para un segundo contrato.
       onContratoCreado?.(numeroCreado);
 
-      // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
-      // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
-      if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+      // Continuidad ACEPTADO → RECIBÍ cuando la entrega no se firmó en la misma ventana.
+      if (!datosRecibi && continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
 
 
     } catch { /* toast handled in hook */ }
@@ -712,6 +737,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       return;
     }
     if (!(await verificarLeadAntesDeConfirmar())) return;
+    // El cliente se lo lleva ahora: una sola ventana con firma ACEPTADO + entrega RECIBÍ.
+    if (!isFinalize && entregaAhora) {
+      setEntregaInmediataOpen(true);
+      return;
+    }
     if (requiresFirma) {
       setFirmaDialogOpen(true);
       return;
@@ -727,6 +757,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       if (isFinalize) await handleConfirmFinalize(dataUrl);
       else await handleConfirmCreate(dataUrl);
       setFirmaDialogOpen(false);
+    } finally {
+      setFirmaLoading(false);
+    }
+  };
+
+  /** Confirmación de la ventana única: crea el contrato y registra la entrega seguida. */
+  const handleEntregaInmediata = async (p: { firmaAceptado: string; recibi: DatosRecibi }) => {
+    setFirmaLoading(true);
+    try {
+      await handleConfirmCreate(p.firmaAceptado, p.recibi);
+      setEntregaInmediataOpen(false);
     } finally {
       setFirmaLoading(false);
     }
@@ -1471,6 +1512,23 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         disfrazNombre={disfraz?.nombre}
         onConfirm={handleFirmaConfirm}
         loading={firmaLoading}
+      />
+
+      <EntregaInmediataDialog
+        open={entregaInmediataOpen}
+        onClose={() => !firmaLoading && setEntregaInmediataOpen(false)}
+        loading={firmaLoading}
+        clienteId={cliente?.id ?? null}
+        clienteNombre={cliente?.nombre}
+        clienteDni={cliente?.dni ?? null}
+        clienteTelefono={cliente?.telefono ?? null}
+        clienteDireccion={cliente?.direccion ?? null}
+        onClienteActualizado={(c) => setCliente({ ...(cliente as Cliente), ...c })}
+        disfraces={disfraces.map((d) => ({ sku: d.sku, nombre: d.nombre, talla: d.talla }))}
+        total={total}
+        aCuenta={aCuenta}
+        requiereTraslado={anyRequiereTraslado}
+        onConfirm={handleEntregaInmediata}
       />
 
       <ClienteEditDialog

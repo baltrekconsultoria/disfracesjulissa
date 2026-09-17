@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_PREFIX_V2 = "alquiler_draft_v2_";
 const STORAGE_PREFIX_V1 = "alquiler_draft_v1_";
+/** Los borradores caducan a los 7 días para no retomar datos viejos. */
+export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 
 export interface DraftDisfrazResumen {
   id: string;

@@ -14,7 +14,7 @@ export function docValido(dni?: string | null): boolean {
   const v = (dni ?? "").trim().toUpperCase();
   if (!v) return false;
   if (/^0+$/.test(v)) return false; // 00000000, 00000000000 y similares
-  if (/^\d+$/.test(v)) return v.length === 7 || v.length === 8 || v.length === 11;
+  if (/^\d+$/.test(v)) return v.length >= 7 && v.length <= 12;
   return /^[A-Z0-9]{8,12}$/.test(v);
 }
 

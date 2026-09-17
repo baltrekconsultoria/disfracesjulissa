@@ -689,6 +689,16 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {alquiler && (
+        <RegistrarPagoDialog
+          open={pagoOpen}
+          onClose={() => setPagoOpen(false)}
+          numeroContrato={alquiler.numero_contrato}
+          saldoPendiente={saldoRecibi}
+          medioPagoSugerido={alquiler.medio_pago}
+        />
+      )}
     </Dialog>
   );
 }

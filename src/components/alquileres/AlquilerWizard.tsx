@@ -972,6 +972,19 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 Vinculado a Lead Kommo #{vinculoLead.lead.lead_id}
               </Badge>
             )}
+            {conflictoLead && (
+              <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+                <p className="flex items-start gap-1 font-medium">
+                  <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                  <span>Identidad de Kommo incompatible</span>
+                </p>
+                <p>{conflictoLead}</p>
+                <p className="text-[11px]">
+                  No se modificará ningún contacto: elige otro cliente local (o uno nuevo) o revisa
+                  la identidad en Kommo antes de continuar.
+                </p>
+              </div>
+            )}
             {disfraz && (
               <div className="rounded-md border bg-muted/30 p-3 text-sm">
                 <p className="font-medium">{disfraz.nombre}</p>

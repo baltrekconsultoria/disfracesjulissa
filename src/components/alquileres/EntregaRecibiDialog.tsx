@@ -247,6 +247,14 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
     setConfirmCloseOpen(true);
   };
 
+  const handleOutsideClick = (event: Event) => {
+    event.preventDefault();
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest("[data-dialog-overlay]")) return;
+    if (pagoOpen || confirmCloseOpen) return;
+    requestClose();
+  };
+
   const guardarYSalir = () => { flushDraft(); setConfirmCloseOpen(false); handleClose(); };
   const descartarYSalir = () => {
     if (scope) clearScopedDraft(scope, userId);
@@ -392,11 +400,10 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
   const titularDni = alquiler.contratos?.cliente_dni_snapshot ?? null;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) requestClose(); }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
       <DialogContent
         className="max-w-2xl max-h-[92vh] overflow-y-auto"
-        onInteractOutside={(e) => { e.preventDefault(); requestClose(); }}
-        onEscapeKeyDown={(e) => { e.preventDefault(); requestClose(); }}
+        onPointerDownOutside={handleOutsideClick}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -662,7 +669,7 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
               ✓ Avance guardado {formatDistanceToNow(new Date(draftMeta.savedAt), { addSuffix: true, locale: es })}
             </span>
           ) : <span />}
-          <Button variant="ghost" onClick={requestClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
+          <Button variant="ghost" onClick={handleClose}>{formListo ? "Cancelar" : "Cerrar"}</Button>
           {formListo && (
             <Button onClick={handleSubmit} disabled={firmar.isPending || firmaEmpty}>
               <FileSignature className="h-4 w-4 mr-2" />
@@ -684,7 +691,9 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel>Seguir editando</AlertDialogCancel>
-            <Button variant="outline" onClick={descartarYSalir}>Descartar avance</Button>
+            <AlertDialogAction className="bg-transparent text-foreground border border-input hover:bg-accent hover:text-accent-foreground" onClick={descartarYSalir}>
+              Descartar avance
+            </AlertDialogAction>
             <AlertDialogAction onClick={guardarYSalir}>Guardar y salir</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

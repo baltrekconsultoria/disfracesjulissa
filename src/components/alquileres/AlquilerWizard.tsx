@@ -400,6 +400,14 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     handleClose();
   };
 
+  const handleOutsideClick = (event: Event) => {
+    event.preventDefault();
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest("[data-dialog-overlay]")) return;
+    if (firmaDialogOpen || editClienteOpen || confirmCloseOpen) return;
+    requestClose();
+  };
+
   const guardarYSalir = () => {
     flushDraft();
     setConfirmCloseOpen(false);
@@ -682,11 +690,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) requestClose(); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
       <DialogContent
         className="max-w-2xl max-h-[90vh] overflow-y-auto"
-        onInteractOutside={(e) => { e.preventDefault(); requestClose(); }}
-        onEscapeKeyDown={(e) => { e.preventDefault(); requestClose(); }}
+        onPointerDownOutside={handleOutsideClick}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -1310,7 +1317,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel>Seguir editando</AlertDialogCancel>
-            <Button variant="outline" onClick={descartarYSalir}>Descartar avance</Button>
+            <AlertDialogAction className="bg-transparent text-foreground border border-input hover:bg-accent hover:text-accent-foreground" onClick={descartarYSalir}>
+              Descartar avance
+            </AlertDialogAction>
             <AlertDialogAction onClick={guardarYSalir}>Guardar y salir</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

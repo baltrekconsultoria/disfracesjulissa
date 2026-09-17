@@ -73,7 +73,7 @@ export default function ClientePicker({ onSelect }: Props) {
     if (!nuevo.nombre.trim()) return;
     const dni = normalizarDoc(nuevo.dni);
     if (dni && !docValido(dni)) {
-      toast.error("Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12");
+      toast.error("Documento inválido: DNI 8 · CE 8-12 · RUC 11");
       return;
     }
     if (dniBloquea) {
@@ -145,7 +145,7 @@ export default function ClientePicker({ onSelect }: Props) {
             <Input
               value={nuevo.dni}
               maxLength={12}
-              placeholder="DNI 8 · RUC 11 · CE 8-12"
+              placeholder="DNI 8 · CE 8-12 · RUC 11"
               onChange={(e) => {
                 setNuevo({ ...nuevo, dni: normalizarDoc(e.target.value).slice(0, 12) });
                 setForzarDuplicado(false);
@@ -153,7 +153,7 @@ export default function ClientePicker({ onSelect }: Props) {
             />
             {dniFormatoInvalido && (
               <p className="text-xs text-amber-600 mt-1">
-                Documento inválido: DNI 7-8 dígitos, RUC 11 dígitos o CE alfanumérico de 8 a 12.
+                Documento inválido: DNI 8 · CE 8-12 · RUC 11.
               </p>
             )}
             {dniMatch && (

@@ -925,7 +925,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   </div>
                   <div>
                     <Label>Documento (DNI / CE / RUC)</Label>
-                    <Input value={cliente.dni ?? ""} maxLength={12} placeholder="DNI 8 · RUC 11 · CE 8-12" onChange={(e) => setCliente({ ...cliente, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
+                    <Input value={cliente.dni ?? ""} maxLength={12} placeholder="DNI 8 · CE 8-12 · RUC 11" onChange={(e) => setCliente({ ...cliente, dni: normalizarDoc(e.target.value).slice(0, 12) })} />
                   </div>
                   <div>
                     <Label>Teléfono</Label>

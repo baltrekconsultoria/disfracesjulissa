@@ -7,6 +7,9 @@ describe("docValido", () => {
     expect(docValido("20451717368")).toBe(true);
     expect(docValido("CE123456")).toBe(true);
     expect(docValido("ABC123456789")).toBe(true);
+    expect(docValido("003566585")).toBe(true);
+    expect(docValido("0012345678")).toBe(true);
+    expect(docValido("000000000")).toBe(false);
     expect(docValido("00000000")).toBe(false);
     expect(docValido("00000000000")).toBe(false);
     expect(docValido("")).toBe(false);

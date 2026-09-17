@@ -15,7 +15,7 @@ import { usePiezas } from "@/hooks/useDisfraces";
 
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
-import { useCreateAlquilerGrupo, useGenerarContrato, type Alquiler } from "@/hooks/useAlquileres";
+import { useCreateAlquilerGrupo, useGenerarContrato, useFirmarRecibi, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { useParametroNumero } from "@/hooks/useParametros";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/kommoLead";
 
 import FirmaClienteDialog from "./FirmaClienteDialog";
+import EntregaInmediataDialog, { type DatosRecibi } from "./EntregaInmediataDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
 import { fmtFechaCalendario, fechaCalendarioISO, hoyNegocioISO, sumarDiasCalendario } from "@/lib/fechas";

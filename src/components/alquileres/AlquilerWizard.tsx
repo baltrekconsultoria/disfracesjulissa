@@ -613,7 +613,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         .filter((d) => d.requiere_traslado)
         .map((d) => `${trasladoUrgente ? "TRASLADO URGENTE: " : ""}${d.sku} requiere traslado interno desde ${d.almacen_nombre ?? "—"} → ${almacenOperativo?.nombre ?? "—"} (límite ${new Date(trasladoFechaLimite).toLocaleDateString("es-PE")}). Disfraz se entrega al cliente al recoger.`)
         .join(" · ");
-      generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
+      // En entrega inmediata el PDF definitivo se imprime al final, ya con ambas firmas.
+      if (!datosRecibi) generarContratoPDFFromAlquileres(pdfRows, { notas_traslado: trasladoNotes || null });
       // Envío automático a Kommo (no bloquea el flujo de firma)
       // `salida_inmediata` queda sellado en el envío: decide si el WhatsApp de reserva
       // se omite (el cliente se lleva el disfraz ahora y solo recibirá el de entrega).
@@ -625,6 +626,26 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       const continuar = entregaAhora;
       const numeroCreado = res.numero_contrato;
 
+      // Entrega en la misma ventana: se firma el RECIBÍ inmediatamente después de crear.
+      if (datosRecibi) {
+        const baseId = res.rows[0]?.id;
+        if (!baseId) {
+          toast.error(`Contrato N° ${numeroCreado} creado, pero no se pudo registrar la entrega. Complétala con el botón «Entregar».`);
+        } else {
+          try {
+            await firmarRecibi.mutateAsync({
+              ...datosRecibi,
+              id: baseId,
+              forzar_traslado_pendiente: true,
+            });
+            generarContratoPDFByNumero(numeroCreado);
+            dispararEnvioKommo(numeroCreado, "RECIBI");
+          } catch {
+            toast.error(`Contrato N° ${numeroCreado} creado, pero la entrega quedó pendiente. Complétala con el botón «Entregar».`);
+          }
+        }
+      }
+
       clearAlquilerDraft(userId);
       reset();
       handleClose();
@@ -632,9 +653,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       // Evita que un mismo ?lead_id= quede reutilizable para un segundo contrato.
       onContratoCreado?.(numeroCreado);
 
-      // Continuidad ACEPTADO → RECIBÍ en la misma atención. El contrato ya quedó
-      // persistido: si el operador cierra RECIBÍ, sigue válido y pendiente de firma.
-      if (continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
+      // Continuidad ACEPTADO → RECIBÍ cuando la entrega no se firmó en la misma ventana.
+      if (!datosRecibi && continuar && numeroCreado) onEntregaInmediata?.(numeroCreado);
 
 
     } catch { /* toast handled in hook */ }

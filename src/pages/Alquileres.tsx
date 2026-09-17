@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
+import { AlertTriangle, Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
@@ -28,7 +28,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { muestraPendienteRecibi, contarElegiblesRecibi, esElegibleRecibi } from "@/lib/recibi";
 import { esAlquilerLegado } from "@/lib/legado";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtFechaCalendario } from "@/lib/fechas";
 
 
@@ -156,14 +156,29 @@ export default function Alquileres() {
    */
   const abrirEntregaTrasCrear = async (numeroContrato: string) => {
     qc.invalidateQueries({ queryKey: ["alquileres"] });
-    const { data: filas, error } = await supabase
-      .from("alquileres")
-      .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at), traslados!traslados_alquiler_id_fkey(estado)")
-      .eq("numero_contrato", numeroContrato)
-      .order("created_at", { ascending: true });
+    qc.invalidateQueries({ queryKey: ["pendientes-recibi"] });
+    // La ventana de entrega debe abrirse sí o sí: se espera al cierre del asistente
+    // y se reintenta la lectura antes de rendirse.
+    const leer = async () =>
+      await supabase
+        .from("alquileres")
+        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at), traslados!traslados_alquiler_id_fkey(estado)")
+        .eq("numero_contrato", numeroContrato)
+        .order("created_at", { ascending: true });
+
+    await new Promise((r) => setTimeout(r, 150));
+    let { data: filas, error } = await leer();
+    if (error || !filas?.length) {
+      await new Promise((r) => setTimeout(r, 600));
+      ({ data: filas, error } = await leer());
+    }
     if (error || !filas?.length) {
       toast.error(
-        `Contrato N° ${numeroContrato} creado. Ábrelo desde el listado para registrar la entrega (RECIBÍ).`
+        `Contrato N° ${numeroContrato} creado, pero no se pudo abrir la entrega. Reintenta desde el aviso o el botón «Entregar».`,
+        {
+          duration: 15000,
+          action: { label: "Reintentar", onClick: () => void abrirEntregaTrasCrear(numeroContrato) },
+        }
       );
       return;
     }
@@ -178,7 +193,35 @@ export default function Alquileres() {
 
   };
 
-
+  /**
+   * Entregas del día sin firma RECIBÍ: aviso insistente hasta completarlas.
+   * Se consideran los contratos ya generados cuya fecha de recojo es hoy o anterior.
+   */
+  const { data: pendientesRecibi = [] } = useQuery({
+    queryKey: ["pendientes-recibi"],
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const finDeHoy = new Date();
+      finDeHoy.setHours(23, 59, 59, 999);
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot), traslados!traslados_alquiler_id_fkey(estado)")
+        .not("contrato_generado_at", "is", null)
+        .is("firma_recibi", null)
+        .in("estado", ["activo", "reservado"])
+        .lte("fecha_recoge", finDeHoy.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      const vistos = new Set<string>();
+      return (data ?? []).filter((r: any) => {
+        if (!esElegibleRecibi({ ...r, traslado: Array.isArray(r.traslados) ? r.traslados[0] ?? null : r.traslados }, true)) return false;
+        if (vistos.has(r.numero_contrato)) return false;
+        vistos.add(r.numero_contrato);
+        return true;
+      }) as any[];
+    },
+  });
 
   return (
     <AppLayout>
@@ -265,6 +308,32 @@ export default function Alquileres() {
             </Button>
           </div>
         </div>
+
+        {pendientesRecibi.length > 0 && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+              Entregas sin firma RECIBÍ ({pendientesRecibi.length})
+            </div>
+            <p className="text-xs text-destructive/90">
+              El disfraz se lleva hoy pero falta la firma de entrega. Complétala para cerrar el contrato.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {pendientesRecibi.map((a: any) => (
+                <Button
+                  key={a.id}
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => void abrirEntregaRecibi(a as Alquiler)}
+                >
+                  <FileSignature className="h-3.5 w-3.5 mr-1" />
+                  N° {a.numero_contrato}
+                  {a.contratos?.cliente_nombre_snapshot ? ` · ${a.contratos.cliente_nombre_snapshot}` : ""}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <KommoPendientesPanel />
 
@@ -397,7 +466,12 @@ export default function Alquileres() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
+                        {muestraPendienteRecibi(a as any) && (
+                          <Button size="sm" variant="outline" className="mr-1" onClick={() => void abrirEntregaRecibi(a)}>
+                            <FileSignature className="h-4 w-4 mr-1" /> Entregar
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" onClick={() => setDetailId(a.id)}>
                           <Eye className="h-4 w-4 mr-1" /> Ver
                         </Button>
@@ -445,7 +519,10 @@ export default function Alquileres() {
       <EntregaRecibiDialog
         alquiler={entregarAlquiler}
         open={!!entregarAlquiler}
-        onClose={() => setEntregarAlquiler(null)}
+        onClose={() => {
+          setEntregarAlquiler(null);
+          qc.invalidateQueries({ queryKey: ["pendientes-recibi"] });
+        }}
       />
 
 

@@ -686,7 +686,8 @@ export default function EntregaRecibiDialog({ alquiler, open, onClose }: Props) 
           <AlertDialogHeader>
             <AlertDialogTitle>¿Cerrar la entrega sin registrarla?</AlertDialogTitle>
             <AlertDialogDescription>
-              Puedes guardar los datos escritos y continuar más tarde. La firma deberá volver a hacerse.
+              El contrato quedará como «Pendiente RECIBÍ» hasta que se firme la entrega. Puedes retomarla
+              con el botón «Entregar» del listado de alquileres. La firma deberá volver a hacerse.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">

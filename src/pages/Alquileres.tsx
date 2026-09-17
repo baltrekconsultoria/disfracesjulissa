@@ -193,7 +193,35 @@ export default function Alquileres() {
 
   };
 
-
+  /**
+   * Entregas del día sin firma RECIBÍ: aviso insistente hasta completarlas.
+   * Se consideran los contratos ya generados cuya fecha de recojo es hoy o anterior.
+   */
+  const { data: pendientesRecibi = [] } = useQuery({
+    queryKey: ["pendientes-recibi"],
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const finDeHoy = new Date();
+      finDeHoy.setHours(23, 59, 59, 999);
+      const { data, error } = await supabase
+        .from("alquileres")
+        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot), traslados!traslados_alquiler_id_fkey(estado)")
+        .not("contrato_generado_at", "is", null)
+        .is("firma_recibi", null)
+        .in("estado", ["activo", "reservado"])
+        .lte("fecha_recoge", finDeHoy.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      const vistos = new Set<string>();
+      return (data ?? []).filter((r: any) => {
+        if (!esElegibleRecibi({ ...r, traslado: Array.isArray(r.traslados) ? r.traslados[0] ?? null : r.traslados }, true)) return false;
+        if (vistos.has(r.numero_contrato)) return false;
+        vistos.add(r.numero_contrato);
+        return true;
+      }) as any[];
+    },
+  });
 
   return (
     <AppLayout>

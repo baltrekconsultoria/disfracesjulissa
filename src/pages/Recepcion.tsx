@@ -166,7 +166,22 @@ export default function Recepcion() {
   const [prioridad, setPrioridad] = useState<OrdenPrioridad>("media");
 
   const { data: resultados } = useAlquilerActivoPorSKU(searchSKU);
-  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, estado: estadoFilter || "activo", categoria: categoriaFilter });
+  // Estados pendientes de recepción: ordenar por devolución esperada (lo más próximo primero).
+  // Estados ya recibidos: ordenar por fecha real de devolución (lo último recibido primero).
+  const estadoActual = estadoFilter || "activo";
+  const esPendienteRecepcion = ["activo", "reservado", "vencido"].includes(estadoActual);
+  const { data: historial, isLoading } = useAlquileres({
+    page,
+    pageSize: 15,
+    estado: estadoActual,
+    categoria: categoriaFilter,
+    orderBy: esPendienteRecepcion
+      ? [
+          { column: "fecha_devolucion_esperada", ascending: true, nullsFirst: false },
+          { column: "fecha_salida", ascending: true, nullsFirst: false },
+        ]
+      : [{ column: "fecha_devolucion_real", ascending: false, nullsFirst: false }],
+  });
   const devolucion = useDevolucionAlquiler();
   const ingresoSinContrato = useIngresoSinContrato();
 
@@ -714,7 +729,7 @@ export default function Recepcion() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Fecha Devolución</TableHead>
+                  <TableHead>{esPendienteRecepcion ? "Devolución esperada" : "Fecha Devolución"}</TableHead>
                   <TableHead>Disfraz</TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Estado</TableHead>
@@ -730,7 +745,24 @@ export default function Recepcion() {
                   historial?.data.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell className="text-sm">
-                        {a.fecha_devolucion_real ? format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es }) : "—"}
+                        {esPendienteRecepcion ? (
+                          a.fecha_devolucion_esperada ? (
+                            <>
+                              <p>{format(new Date(a.fecha_devolucion_esperada), "dd/MM/yy", { locale: es })}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Salida: {format(new Date(a.fecha_salida), "dd/MM/yy", { locale: es })}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              Salida: {format(new Date(a.fecha_salida), "dd/MM/yy", { locale: es })}
+                            </p>
+                          )
+                        ) : a.fecha_devolucion_real ? (
+                          format(new Date(a.fecha_devolucion_real), "dd/MM/yy HH:mm", { locale: es })
+                        ) : (
+                          "—"
+                        )}
                       </TableCell>
                       <TableCell>
                         <p className="font-medium text-sm">{a.disfraces?.nombre}</p>

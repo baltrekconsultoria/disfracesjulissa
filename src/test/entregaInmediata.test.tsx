@@ -78,8 +78,8 @@ describe("ventana única de entrega inmediata", () => {
     render(<EntregaInmediataDialog {...baseProps} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByText("firmar"));
     fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
-    fireEvent.click(screen.getByRole("button", { name: /^EFECTIVO$/i }));
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: /^DNI$/i }));
+
     fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
     const payload = onConfirm.mock.calls[0][0];

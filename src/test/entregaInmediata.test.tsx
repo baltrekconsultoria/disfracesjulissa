@@ -26,6 +26,8 @@ vi.mock("@/components/alquileres/SignaturePad", () => {
   };
 });
 
+vi.mock("sonner", () => ({ toast: { error: (m: string) => console.log("TOASTERR", m), warning: () => {}, success: () => {} } }));
+
 vi.mock("@/components/alquileres/ClienteEditDialog", () => ({ default: () => null }));
 
 import EntregaInmediataDialog from "@/components/alquileres/EntregaInmediataDialog";

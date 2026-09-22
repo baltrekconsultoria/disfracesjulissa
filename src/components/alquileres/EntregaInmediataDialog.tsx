@@ -74,10 +74,9 @@ export default function EntregaInmediataDialog({
   requiereTraslado,
   onConfirm,
 }: Props) {
-  const padAceptado = useRef<SignaturePadHandle>(null);
-  const padRecibi = useRef<SignaturePadHandle>(null);
-  const [aceptadoEmpty, setAceptadoEmpty] = useState(true);
-  const [recibiEmpty, setRecibiEmpty] = useState(true);
+  const padFirma = useRef<SignaturePadHandle>(null);
+  const [firmaEmpty, setFirmaEmpty] = useState(true);
+
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [editCliente, setEditCliente] = useState(false);

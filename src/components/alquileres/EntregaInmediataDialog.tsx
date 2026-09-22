@@ -180,10 +180,12 @@ export default function EntregaInmediataDialog({
       }
     }
 
+    const firma = padFirma.current!.toDataURL();
+
     await onConfirm({
-      firmaAceptado: padAceptado.current!.toDataURL(),
+      firmaAceptado: firma,
       recibi: {
-        firma_recibi: padRecibi.current!.toDataURL(),
+        firma_recibi: firma,
         recoge_nombre: recoge.nombre,
         recoge_doc_tipo: recoge.doc_tipo,
         recoge_doc_numero: recoge.doc_numero,

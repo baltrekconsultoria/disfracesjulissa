@@ -74,10 +74,9 @@ export default function EntregaInmediataDialog({
   requiereTraslado,
   onConfirm,
 }: Props) {
-  const padAceptado = useRef<SignaturePadHandle>(null);
-  const padRecibi = useRef<SignaturePadHandle>(null);
-  const [aceptadoEmpty, setAceptadoEmpty] = useState(true);
-  const [recibiEmpty, setRecibiEmpty] = useState(true);
+  const padFirma = useRef<SignaturePadHandle>(null);
+  const [firmaEmpty, setFirmaEmpty] = useState(true);
+
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [editCliente, setEditCliente] = useState(false);
@@ -130,9 +129,9 @@ export default function EntregaInmediataDialog({
   };
 
   const handleConfirm = async () => {
-    if (padAceptado.current?.isEmpty()) { toast.error("Falta la firma del contrato (ACEPTADO)"); return; }
+    if (padFirma.current?.isEmpty()) { toast.error("Falta la firma del cliente"); return; }
     if (!acepta) { toast.error("Falta marcar la aceptación de los términos y condiciones"); return; }
-    if (padRecibi.current?.isEmpty()) { toast.error("Falta la firma de recepción (RECIBÍ)"); return; }
+
 
     if (recogeMode === "otro") {
       if (!recogeNombre.trim()) { toast.error("Falta el nombre de quien recoge"); return; }
@@ -181,10 +180,12 @@ export default function EntregaInmediataDialog({
       }
     }
 
+    const firma = padFirma.current!.toDataURL();
+
     await onConfirm({
-      firmaAceptado: padAceptado.current!.toDataURL(),
+      firmaAceptado: firma,
       recibi: {
-        firma_recibi: padRecibi.current!.toDataURL(),
+        firma_recibi: firma,
         recoge_nombre: recoge.nombre,
         recoge_doc_tipo: recoge.doc_tipo,
         recoge_doc_numero: recoge.doc_numero,
@@ -371,25 +372,6 @@ export default function EntregaInmediataDialog({
               )}
             </div>
 
-            {/* Firma ACEPTADO */}
-            <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                1. Firma del contrato (ACEPTADO)
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                El cliente declara haber leído y aceptado las condiciones del contrato.
-              </p>
-              <SignaturePad ref={padAceptado} height={220} onChange={(e) => setAceptadoEmpty(e)} />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { padAceptado.current?.clear(); setAceptadoEmpty(true); }}
-                disabled={aceptadoEmpty || loading}
-              >
-                <Eraser className="h-4 w-4 mr-2" /> Borrar y volver a firmar
-              </Button>
-            </div>
-
             {/* Términos */}
             <div className="rounded-md border bg-muted/20 p-3 flex items-start gap-3">
               <Checkbox
@@ -409,21 +391,21 @@ export default function EntregaInmediataDialog({
               </div>
             </div>
 
-            {/* Firma RECIBÍ */}
+            {/* Firma única: vale para contrato (ACEPTADO) y recepción (RECIBÍ) */}
             <div className="space-y-2">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                2. Firma de recepción (RECIBÍ)
+                Firma del cliente (contrato y recepción)
               </Label>
               <p className="text-xs text-muted-foreground">
-                El cliente declara haber recibido el/los disfraz(ces) en buen estado.
+                El cliente declara haber leído y aceptado las condiciones del contrato y haber recibido el/los disfraz(ces) en buen estado.
               </p>
-              <SignaturePad ref={padRecibi} height={220} onChange={(e) => setRecibiEmpty(e)} />
+              <SignaturePad ref={padFirma} height={220} onChange={(e) => setFirmaEmpty(e)} />
               <div className="flex justify-between items-center gap-2 flex-wrap">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => { padRecibi.current?.clear(); setRecibiEmpty(true); }}
-                  disabled={recibiEmpty || loading}
+                  onClick={() => { padFirma.current?.clear(); setFirmaEmpty(true); }}
+                  disabled={firmaEmpty || loading}
                 >
                   <Eraser className="h-4 w-4 mr-2" /> Borrar y volver a firmar
                 </Button>
@@ -432,6 +414,7 @@ export default function EntregaInmediataDialog({
                 </p>
               </div>
             </div>
+
           </div>
 
           <DialogFooter className="gap-2 sm:gap-2">
@@ -441,7 +424,7 @@ export default function EntregaInmediataDialog({
             <Button
               size="lg"
               onClick={() => void handleConfirm()}
-              disabled={aceptadoEmpty || recibiEmpty || !acepta || loading}
+              disabled={firmaEmpty || !acepta || loading}
             >
               <FileSignature className="h-4 w-4 mr-2" />
               {loading ? "Guardando…" : "Generar contrato y registrar entrega"}

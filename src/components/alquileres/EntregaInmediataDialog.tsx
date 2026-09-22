@@ -424,7 +424,7 @@ export default function EntregaInmediataDialog({
             <Button
               size="lg"
               onClick={() => void handleConfirm()}
-              disabled={aceptadoEmpty || recibiEmpty || !acepta || loading}
+              disabled={firmaEmpty || !acepta || loading}
             >
               <FileSignature className="h-4 w-4 mr-2" />
               {loading ? "Guardando…" : "Generar contrato y registrar entrega"}

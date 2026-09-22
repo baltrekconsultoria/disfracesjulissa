@@ -129,9 +129,9 @@ export default function EntregaInmediataDialog({
   };
 
   const handleConfirm = async () => {
-    if (padAceptado.current?.isEmpty()) { toast.error("Falta la firma del contrato (ACEPTADO)"); return; }
+    if (padFirma.current?.isEmpty()) { toast.error("Falta la firma del cliente"); return; }
     if (!acepta) { toast.error("Falta marcar la aceptación de los términos y condiciones"); return; }
-    if (padRecibi.current?.isEmpty()) { toast.error("Falta la firma de recepción (RECIBÍ)"); return; }
+
 
     if (recogeMode === "otro") {
       if (!recogeNombre.trim()) { toast.error("Falta el nombre de quien recoge"); return; }

@@ -372,25 +372,6 @@ export default function EntregaInmediataDialog({
               )}
             </div>
 
-            {/* Firma ACEPTADO */}
-            <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                1. Firma del contrato (ACEPTADO)
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                El cliente declara haber leído y aceptado las condiciones del contrato.
-              </p>
-              <SignaturePad ref={padAceptado} height={220} onChange={(e) => setAceptadoEmpty(e)} />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { padAceptado.current?.clear(); setAceptadoEmpty(true); }}
-                disabled={aceptadoEmpty || loading}
-              >
-                <Eraser className="h-4 w-4 mr-2" /> Borrar y volver a firmar
-              </Button>
-            </div>
-
             {/* Términos */}
             <div className="rounded-md border bg-muted/20 p-3 flex items-start gap-3">
               <Checkbox
@@ -410,21 +391,21 @@ export default function EntregaInmediataDialog({
               </div>
             </div>
 
-            {/* Firma RECIBÍ */}
+            {/* Firma única: vale para contrato (ACEPTADO) y recepción (RECIBÍ) */}
             <div className="space-y-2">
               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                2. Firma de recepción (RECIBÍ)
+                Firma del cliente (contrato y recepción)
               </Label>
               <p className="text-xs text-muted-foreground">
-                El cliente declara haber recibido el/los disfraz(ces) en buen estado.
+                El cliente declara haber leído y aceptado las condiciones del contrato y haber recibido el/los disfraz(ces) en buen estado.
               </p>
-              <SignaturePad ref={padRecibi} height={220} onChange={(e) => setRecibiEmpty(e)} />
+              <SignaturePad ref={padFirma} height={220} onChange={(e) => setFirmaEmpty(e)} />
               <div className="flex justify-between items-center gap-2 flex-wrap">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => { padRecibi.current?.clear(); setRecibiEmpty(true); }}
-                  disabled={recibiEmpty || loading}
+                  onClick={() => { padFirma.current?.clear(); setFirmaEmpty(true); }}
+                  disabled={firmaEmpty || loading}
                 >
                   <Eraser className="h-4 w-4 mr-2" /> Borrar y volver a firmar
                 </Button>
@@ -433,6 +414,7 @@ export default function EntregaInmediataDialog({
                 </p>
               </div>
             </div>
+
           </div>
 
           <DialogFooter className="gap-2 sm:gap-2">

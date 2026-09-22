@@ -80,7 +80,9 @@ describe("ventana única de entrega inmediata", () => {
     fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
     fireEvent.click(screen.getByRole("button", { name: /^DNI$/i }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
+    const b = screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }) as HTMLButtonElement;
+    console.log("DISABLED", b.disabled);
+    fireEvent.click(b);
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
     const payload = onConfirm.mock.calls[0][0];
     expect(payload.firmaAceptado).toBe("data:image/png;base64,firma");

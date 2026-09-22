@@ -50,11 +50,15 @@ describe("ventana única de entrega inmediata", () => {
     expect(screen.getByText(/¿Quién recoge\?/i)).toBeTruthy();
     expect(screen.getByText(/Garantía recibida/i)).toBeTruthy();
     expect(screen.getByText(/acepta los términos y condiciones/i)).toBeTruthy();
-    expect(screen.getByText(/Firma del contrato \(ACEPTADO\)/i)).toBeTruthy();
-    expect(screen.getByText(/Firma de recepción \(RECIBÍ\)/i)).toBeTruthy();
+    expect(screen.getByText(/Firma del cliente \(contrato y recepción\)/i)).toBeTruthy();
   });
 
-  it("no permite confirmar sin ambas firmas ni sin aceptar los términos", () => {
+  it("muestra una sola ventana de firma", () => {
+    render(<EntregaInmediataDialog {...baseProps} onConfirm={vi.fn()} />);
+    expect(screen.getAllByText("firmar")).toHaveLength(1);
+  });
+
+  it("no permite confirmar sin firma ni sin aceptar los términos", () => {
     render(<EntregaInmediataDialog {...baseProps} onConfirm={vi.fn()} />);
     const boton = screen.getByRole("button", { name: /Generar contrato y registrar entrega/i });
     expect((boton as HTMLButtonElement).disabled).toBe(true);
@@ -63,11 +67,23 @@ describe("ventana única de entrega inmediata", () => {
   it("exige una garantía antes de registrar la entrega", async () => {
     const onConfirm = vi.fn();
     render(<EntregaInmediataDialog {...baseProps} onConfirm={onConfirm} />);
-    const firmas = screen.getAllByText("firmar");
-    fireEvent.click(firmas[0]);
-    fireEvent.click(firmas[1]);
+    fireEvent.click(screen.getByText("firmar"));
     fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
     fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
     await waitFor(() => expect(onConfirm).not.toHaveBeenCalled());
+  });
+
+  it("envía la misma firma para el contrato y para la recepción", async () => {
+    const onConfirm = vi.fn();
+    render(<EntregaInmediataDialog {...baseProps} onConfirm={onConfirm} />);
+    fireEvent.click(screen.getByText("firmar"));
+    fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
+    fireEvent.click(screen.getByRole("button", { name: /^EFECTIVO$/i }));
+    fireEvent.change(screen.getByPlaceholderText(/0.00/i), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    const payload = onConfirm.mock.calls[0][0];
+    expect(payload.firmaAceptado).toBe("data:image/png;base64,firma");
+    expect(payload.recibi.firma_recibi).toBe(payload.firmaAceptado);
   });
 });

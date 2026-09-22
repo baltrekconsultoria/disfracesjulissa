@@ -7,8 +7,9 @@ vi.mock("@/components/alquileres/SignaturePad", () => {
   const React = require("react");
   return {
     default: React.forwardRef((props: any, ref: any) => {
-      const estado = { empty: true };
-      pads.push(estado);
+      const estadoRef = React.useRef({ empty: true });
+      const estado = estadoRef.current;
+      if (!pads.includes(estado)) pads.push(estado);
       React.useImperativeHandle(ref, () => ({
         clear: () => { estado.empty = true; },
         isEmpty: () => estado.empty,
@@ -25,8 +26,6 @@ vi.mock("@/components/alquileres/SignaturePad", () => {
     }),
   };
 });
-
-vi.mock("sonner", () => ({ toast: { error: (m: string) => console.log("TOASTERR", m), warning: () => {}, success: () => {} } }));
 
 vi.mock("@/components/alquileres/ClienteEditDialog", () => ({ default: () => null }));
 
@@ -82,9 +81,7 @@ describe("ventana única de entrega inmediata", () => {
     fireEvent.click(screen.getByLabelText(/acepta los términos y condiciones/i));
     fireEvent.click(screen.getByRole("button", { name: /^DNI$/i }));
 
-    const b = screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }) as HTMLButtonElement;
-    console.log("DISABLED", b.disabled);
-    fireEvent.click(b);
+    fireEvent.click(screen.getByRole("button", { name: /Generar contrato y registrar entrega/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
     const payload = onConfirm.mock.calls[0][0];
     expect(payload.firmaAceptado).toBe("data:image/png;base64,firma");

@@ -530,6 +530,32 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
         />
       )}
 
+      {alquiler && (
+        <CorregirContratoDialog
+          numeroContrato={alquiler.numero_contrato}
+          identidad={identidadContrato}
+          open={corregirOpen}
+          onClose={() => setCorregirOpen(false)}
+          onSaved={() => setOfrecerPdf(true)}
+        />
+      )}
+
+      <AlertDialog open={ofrecerPdf} onOpenChange={setOfrecerPdf}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Datos actualizados. ¿Generar el PDF corregido?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se genera el contrato con los datos nuevos; firma, número, disfraces y montos se mantienen.
+              Si ya se envió por WhatsApp/Kommo, use "Reintentar" en el estado de envío para mandar el archivo corregido.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Ahora no</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setTimeout(handleReimprimir, 400)}>Generar PDF</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <ClienteEditDialog
         cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}
         open={editCliente}

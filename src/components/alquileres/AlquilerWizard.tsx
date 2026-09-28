@@ -475,6 +475,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const resta = total - aCuenta;
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
+  // Si cambia el cliente o sus datos, la verificación debe repetirse.
+  useEffect(() => {
+    setIdentidadConfirmada(false);
+  }, [cliente?.id, cliente?.nombre, cliente?.dni]);
   const clienteOk = !!cliente && faltantesCliente.length === 0;
   const origenEfectivo = isFinalize ? "local" : origenCliente;
   const vinculoKommoOk = puedeContinuarPaso2(origenEfectivo, vinculoLead, true);

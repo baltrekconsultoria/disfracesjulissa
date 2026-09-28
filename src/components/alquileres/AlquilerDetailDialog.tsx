@@ -19,6 +19,9 @@ import { useUbicaciones } from "@/hooks/useUbicaciones";
 import { generarContratoPDFByNumero } from "./ContractPDF";
 import KommoEnvioStatus from "./KommoEnvioStatus";
 import ClienteEditDialog from "./ClienteEditDialog";
+import CorregirContratoDialog, { puedeCorregirContrato, useContratoCorrecciones } from "./CorregirContratoDialog";
+import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { motivosFichaIncompleta } from "@/lib/cliente";
 import { muestraPendienteRecibi } from "@/lib/recibi";
 import { esAlquilerLegado, identidadNoVerificada } from "@/lib/legado";
@@ -54,6 +57,12 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
   const [cancelarOpen, setCancelarOpen] = useState(false);
   const [pagoOpen, setPagoOpen] = useState(false);
   const qc = useQueryClient();
+  const [corregirOpen, setCorregirOpen] = useState(false);
+  const [ofrecerPdf, setOfrecerPdf] = useState(false);
+  const { isAdmin } = useAuth();
+  const { hasPermission } = usePermissions();
+  const { data: correcciones = [] } = useContratoCorrecciones(alquiler?.contrato_generado_at ? alquiler.numero_contrato : null);
+  const puedeCorregir = puedeCorregirContrato(isAdmin, hasPermission("alquileres" as any, "write"), alquiler?.contratos?.sellado_at ?? alquiler?.contrato_generado_at);
   const identidadContrato = alquiler?.contratos ? {
     nombre: alquiler.contratos.cliente_nombre_snapshot,
     dni: alquiler.contratos.cliente_dni_snapshot,
@@ -199,9 +208,28 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                  <p><b>DNI:</b> {identidadContrato?.dni ?? "—"} · <b>Teléfono:</b> {identidadContrato?.telefono ?? "—"}</p>
                  <p><b>Dirección:</b> {identidadContrato?.direccion ?? "—"}</p>
                  {contratoGenerado ? (
-                   <p className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
-                     <LockKeyhole className="h-3.5 w-3.5" /> Datos preservados al firmar ACEPTADO
-                   </p>
+                   <>
+                     <p className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
+                       <LockKeyhole className="h-3.5 w-3.5" /> Datos preservados al firmar ACEPTADO
+                     </p>
+                     {alquiler.estado !== "anulado" && (puedeCorregir ? (
+                       <Button variant="outline" size="sm" className="mt-1" onClick={() => setCorregirOpen(true)}>
+                         <UserCog className="h-4 w-4 mr-2" /> Corregir datos del contrato
+                       </Button>
+                     ) : (
+                       <p className="text-xs text-muted-foreground">Pasaron más de 24 h desde la firma: solo Administración puede corregir los datos.</p>
+                     ))}
+                     {correcciones.length > 0 && (
+                       <div className="mt-2 rounded-md border bg-muted/30 p-2 text-xs space-y-1">
+                         <p className="font-medium">Correcciones de este contrato</p>
+                         {correcciones.map((c: any) => (
+                           <p key={c.id}>
+                             {fmtDateTime(c.created_at)} · {c.motivo} — antes: {c.antes?.cliente_nombre_snapshot ?? "—"} / {c.antes?.cliente_dni_snapshot ?? "—"}
+                           </p>
+                         ))}
+                       </div>
+                     )}
+                   </>
                  ) : (
                    <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditCliente(true)}>
                      <UserCog className="h-4 w-4 mr-2" /> Editar ficha para este contrato
@@ -501,6 +529,32 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
           medioPagoSugerido={alquiler.medio_pago}
         />
       )}
+
+      {alquiler && (
+        <CorregirContratoDialog
+          numeroContrato={alquiler.numero_contrato}
+          identidad={identidadContrato}
+          open={corregirOpen}
+          onClose={() => setCorregirOpen(false)}
+          onSaved={() => setOfrecerPdf(true)}
+        />
+      )}
+
+      <AlertDialog open={ofrecerPdf} onOpenChange={setOfrecerPdf}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Datos actualizados. ¿Generar el PDF corregido?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se genera el contrato con los datos nuevos; firma, número, disfraces y montos se mantienen.
+              Si ya se envió por WhatsApp/Kommo, use "Reintentar" en el estado de envío para mandar el archivo corregido.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Ahora no</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setTimeout(handleReimprimir, 400)}>Generar PDF</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ClienteEditDialog
         cliente={alquiler?.cliente_id ? { ...(alquiler.clientes ?? {}), id: alquiler.cliente_id } as any : null}

@@ -104,6 +104,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const [firmaDialogOpen, setFirmaDialogOpen] = useState(false);
   const [firmaLoading, setFirmaLoading] = useState(false);
   const [editClienteOpen, setEditClienteOpen] = useState(false);
+  const [identidadConfirmada, setIdentidadConfirmada] = useState(false);
   /** Ventana única (firma ACEPTADO + entrega RECIBÍ) cuando el cliente se lo lleva ahora. */
   const [entregaInmediataOpen, setEntregaInmediataOpen] = useState(false);
   /** Decisión de entrega del paso 4: sólo controla la continuidad de UI, no es estado de negocio. */
@@ -474,6 +475,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const resta = total - aCuenta;
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
+  // Si cambia el cliente o sus datos, la verificación debe repetirse.
+  useEffect(() => {
+    setIdentidadConfirmada(false);
+  }, [cliente?.id, cliente?.nombre, cliente?.dni]);
   const clienteOk = !!cliente && faltantesCliente.length === 0;
   const origenEfectivo = isFinalize ? "local" : origenCliente;
   const vinculoKommoOk = puedeContinuarPaso2(origenEfectivo, vinculoLead, true);
@@ -723,6 +728,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const handleConfirm = async () => {
+    if (!isFinalize && !identidadConfirmada) {
+      toast.error("Confirme nombre y DNI con el documento del cliente antes de firmar.");
+      return;
+    }
     if (leadInputInvalido) {
       toast.error("El Lead de Kommo debe ser un número entero positivo.");
       return;
@@ -1242,6 +1251,22 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
               </p>
               <ConsentEstadoLinea cliente={cliente} />
               <FichaClienteAviso faltantes={faltantesCliente} onEditar={() => setEditClienteOpen(true)} />
+              {!isFinalize && (
+                <label className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-sm cursor-pointer">
+                  <Checkbox
+                    checked={identidadConfirmada}
+                    onCheckedChange={(v) => setIdentidadConfirmada(v === true)}
+                    className="mt-0.5"
+                    aria-label="Confirmé nombre y DNI con el documento del cliente"
+                  />
+                  <span>
+                    <b>Confirmé nombre y DNI con el documento del cliente</b>
+                    <span className="block text-xs text-muted-foreground">
+                      Verifique: {cliente?.nombre ?? "—"} · Doc. {cliente?.dni ?? "—"} · Tel. {cliente?.telefono ?? "—"}
+                    </span>
+                  </span>
+                </label>
+              )}
               <Button variant="outline" size="sm" className="mt-1" onClick={() => setEditClienteOpen(true)}>
                 <UserCog className="h-3.5 w-3.5 mr-2" /> Editar datos del cliente
               </Button>
@@ -1478,7 +1503,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           {step === 2 && isFinalize && <Button onClick={() => goStep(3)} disabled={!canStep3}>Siguiente</Button>}
           {step === 3 && <Button onClick={() => goStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
-            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido}>
+            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido || (!isFinalize && !identidadConfirmada)}>
               {isPending
                 ? "Guardando…"
                 : isEdit

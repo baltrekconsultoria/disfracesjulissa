@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -25,11 +25,13 @@ interface Props {
     requiere_traslado: boolean;
     precio_alquiler: number | null;
   }) => void;
+  /** Disfraz a agregar automáticamente al abrir (ej. recién creado con "Guardar y alquilar"). */
+  initialDisfrazId?: string | null;
 }
 
 const ALQUILABLE = new Set(["disponible", "nuevo"]);
 
-export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
+export default function DisfrazPicker({ almacenOperativoId, onSelect, initialDisfrazId }: Props) {
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300);
   const { data: ubicaciones = [] } = useUbicaciones();
@@ -84,6 +86,13 @@ export default function DisfrazPicker({ almacenOperativoId, onSelect }: Props) {
       precio_alquiler: data.precio_alquiler != null ? Number(data.precio_alquiler) : null,
     });
   };
+
+  const initialDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialDisfrazId || initialDone.current === initialDisfrazId || ubicaciones.length === 0) return;
+    initialDone.current = initialDisfrazId;
+    void processScan(initialDisfrazId);
+  }, [initialDisfrazId, ubicaciones.length]);
 
   return (
     <div className="space-y-3">

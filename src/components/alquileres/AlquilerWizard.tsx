@@ -66,6 +66,8 @@ interface Props {
   initialKommoLeadId?: number | null;
   /** Se invoca tras crear el contrato correctamente (para limpiar el query param). */
   onContratoCreado?: (numeroContrato: string) => void;
+  /** Disfraz recién creado que debe agregarse al contrato al abrir. */
+  initialDisfrazId?: string | null;
 }
 
 
@@ -87,7 +89,7 @@ interface DisfrazSel {
 /** Prefill del input type="date": usa la fecha calendario tal cual, sin shift horario. */
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
-export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata, initialKommoLeadId, onContratoCreado }: Props) {
+export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata, initialKommoLeadId, onContratoCreado, initialDisfrazId }: Props) {
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
@@ -897,6 +899,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
             <DisfrazPicker
               almacenOperativoId={almacenOperativoId}
+              initialDisfrazId={initialDisfrazId}
               onSelect={(d) => {
                 setDisfraces((prev) => {
                   if (prev.some((x) => x.id === d.id)) {

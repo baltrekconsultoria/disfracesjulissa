@@ -501,6 +501,20 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     !!form.medio_pago &&
     aCuenta <= total;
 
+  // Mientras se cargan los datos del usuario no se juzga el almacén (evita aviso falso).
+  if (!isFinalize && !profile) {
+    return (
+      <Dialog open={open} onOpenChange={handleClose}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nuevo contrato</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground py-4 text-center">Cargando…</p>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   if (!isFinalize && !almacenOperativoId) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>

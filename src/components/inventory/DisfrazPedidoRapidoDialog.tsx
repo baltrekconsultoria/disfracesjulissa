@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import {
-  GENEROS, TALLAS_POR_GENERO, TEMPORADAS, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO, PIEZAS_VESTUARIO_FALLBACK,
+  GENEROS, TALLAS_POR_GENERO, TEMPORADAS, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO, PIEZAS_VESTUARIO,
   useCreateDisfraz, useCreatePieza,
 } from "@/hooks/useDisfraces";
 import UbicacionQuickSelect, { getRecientes, pushReciente } from "./alta/UbicacionQuickSelect";
@@ -82,7 +82,7 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
   const tallas = genero === "niño"
     ? (tallaNinoDb.length ? tallaNinoDb : TALLAS_POR_GENERO["niño"] ?? [])
     : (tallaAdultoDb.length ? tallaAdultoDb : TALLAS_POR_GENERO.adulto);
-  const catalogo = piezasDb.length ? piezasDb : PIEZAS_VESTUARIO_FALLBACK;
+  const catalogo = piezasDb.length ? piezasDb : PIEZAS_VESTUARIO;
   const resultados = useMemo(() => {
     const q = query.trim().toUpperCase();
     if (!q) return [];
@@ -251,12 +251,12 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
                 </div>
                 <div>
                   <Label>Subcategorías</Label>
-                  <MultiSelect summaryMode="count" options={(subDb.length ? subDb : SUBCATEGORIAS_VESTUARIO).map((s) => ({ label: s, value: s }))}
+                  <MultiSelect summaryMode="count" options={subDb.length ? subDb : SUBCATEGORIAS_VESTUARIO}
                     value={subcategorias} onChange={setSubcategorias} />
                 </div>
                 <div>
                   <Label>Ubicación</Label>
-                  <UbicacionQuickSelect value={ubic} onChange={(v: any) => setUbic({ id: v?.id ?? null, path: v?.path ?? null })} />
+                  <UbicacionQuickSelect value={ubic.id} onChange={(id, path) => setUbic({ id, path })} />
                 </div>
               </div>
             )}

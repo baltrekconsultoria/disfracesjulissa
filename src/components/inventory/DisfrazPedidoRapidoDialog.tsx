@@ -245,7 +245,6 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
       }
       if (ubic.id && ubic.path) pushReciente(profile?.dni, { id: ubic.id, path: ubic.path });
       clearPedidoRapidoDraft(profile?.dni);
-      toast.success(`Disfraz ${created.sku} creado`);
       setCreado({ id: created.id, sku: created.sku, alquilar });
     } catch (e: any) {
       toast.error(e?.message ?? "No se pudo crear el disfraz");

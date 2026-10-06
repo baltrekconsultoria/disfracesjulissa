@@ -538,7 +538,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                       )}
                       <SubcategoriaSuggestions
                         nombre={form.nombre}
-                        categoria={form.categoria}
+                        categoria={form.categoria === "otros" ? "vestuario" : form.categoria}
                         seleccionadas={form.subcategorias}
                         catalog={subOptions}
                         onAdd={(v) => {

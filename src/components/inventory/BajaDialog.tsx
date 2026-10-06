@@ -13,6 +13,8 @@ interface Props {
   nombre: string;
 }
 
+export const MOTIVO_DESARMADO = "DESARMADO: PIEZAS REGRESAN AL ALMACÉN";
+
 export default function BajaDialog({ open, onClose, onConfirm, nombre }: Props) {
   const [reason, setReason] = useState("");
 
@@ -33,6 +35,15 @@ export default function BajaDialog({ open, onClose, onConfirm, nombre }: Props) 
         </AlertDialogHeader>
         <div className="space-y-2">
           <Label htmlFor="reason">Motivo de baja (opcional)</Label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-full border px-3 py-1 text-xs hover:bg-muted"
+              onClick={() => setReason(MOTIVO_DESARMADO)}
+            >
+              Desarmado (piezas regresan al almacén)
+            </button>
+          </div>
           <Textarea
             id="reason"
             placeholder="Ej: Dañado irreparablemente, perdido, duplicado..."

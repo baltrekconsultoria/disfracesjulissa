@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   GENEROS, TALLAS_POR_GENERO, TEMPORADAS, CATEGORIAS_VESTUARIO, SUBCATEGORIAS_VESTUARIO, PIEZAS_VESTUARIO,
   useCreateDisfraz, useCreatePieza,
 } from "@/hooks/useDisfraces";
+import { readScopedDraft, saveScopedDraft, clearScopedDraft } from "@/hooks/useAlquilerDraft";
 import UbicacionQuickSelect, { getRecientes, pushReciente } from "./alta/UbicacionQuickSelect";
 import QRLabelPrint from "./QRLabelPrint";
 import { ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
@@ -37,6 +38,41 @@ export function validarPedidoRapido(f: { nombre: string; talla: string; piezas: 
   if (!f.talla) return "Elige la talla";
   if (f.piezas.length === 0) return "Agrega al menos una pieza";
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Borrador automático de la ventana (mismo mecanismo que el wizard de alquileres)
+// ---------------------------------------------------------------------------
+
+export const PEDIDO_RAPIDO_SCOPE = "pedido_rapido";
+
+export interface PedidoRapidoDraft {
+  nombre: string;
+  genero: string;
+  talla: string;
+  precio: string;
+  piezas: string[];
+  masDatos: boolean;
+  categoria: string;
+  subcategorias: string[];
+  temporada: string;
+  ubic: { id: string | null; path: string | null };
+}
+
+/** true si el borrador tiene contenido que valga la pena conservar. */
+export function pedidoDraftTieneContenido(d: Partial<PedidoRapidoDraft> | null | undefined): boolean {
+  if (!d) return false;
+  return !!(d.nombre?.trim()) || (d.piezas?.length ?? 0) > 0 || !!d.talla || !!d.precio?.trim();
+}
+
+export function readPedidoRapidoDraft(userId: string | null | undefined): PedidoRapidoDraft | null {
+  const d = readScopedDraft<PedidoRapidoDraft>(PEDIDO_RAPIDO_SCOPE, userId);
+  if (!d || !pedidoDraftTieneContenido(d.data)) return null;
+  return d.data;
+}
+
+export function clearPedidoRapidoDraft(userId: string | null | undefined) {
+  clearScopedDraft(PEDIDO_RAPIDO_SCOPE, userId);
 }
 
 interface Props {
@@ -69,15 +105,90 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
   const [ubic, setUbic] = useState<{ id: string | null; path: string | null }>({ id: null, path: null });
   const [saving, setSaving] = useState(false);
   const [creado, setCreado] = useState<{ id: string; sku: string; alquilar: boolean } | null>(null);
+  const [borradorRecuperado, setBorradorRecuperado] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
+  const draftActual: PedidoRapidoDraft = {
+    nombre, genero, talla, precio, piezas, masDatos, categoria, subcategorias, temporada, ubic,
+  };
+  const draftRef = useRef(draftActual);
+  draftRef.current = draftActual;
+
+  const resetForm = () => {
     setNombre(""); setGenero("adulto"); setTalla(""); setPrecio(""); setPiezas([]); setQuery("");
     setMasDatos(false); setCategoria(ESTANDAR_PEDIDO.categoria_vestuario);
     setSubcategorias([...ESTANDAR_PEDIDO.subcategorias]); setTemporada("");
     const r = getRecientes(profile?.dni)[0];
     setUbic(r ? { id: r.id, path: r.path } : { id: null, path: null });
+  };
+
+  // Al abrir: restaurar borrador si existe; si no, formulario limpio.
+  useEffect(() => {
+    if (!open) return;
+    const draft = readPedidoRapidoDraft(profile?.dni);
+    if (draft) {
+      setNombre(draft.nombre ?? ""); setGenero(draft.genero ?? "adulto"); setTalla(draft.talla ?? "");
+      setPrecio(draft.precio ?? ""); setPiezas(draft.piezas ?? []); setQuery("");
+      setMasDatos(draft.masDatos === true);
+      setCategoria(draft.categoria || ESTANDAR_PEDIDO.categoria_vestuario);
+      setSubcategorias(draft.subcategorias?.length ? draft.subcategorias : [...ESTANDAR_PEDIDO.subcategorias]);
+      setTemporada(draft.temporada ?? "");
+      setUbic(draft.ubic ?? { id: null, path: null });
+      setBorradorRecuperado(true);
+    } else {
+      resetForm();
+      setBorradorRecuperado(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Guardado automático con debounce de 250 ms mientras la ventana está abierta.
+  useEffect(() => {
+    if (!open || creado) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const d = draftRef.current;
+      if (pedidoDraftTieneContenido(d)) saveScopedDraft(PEDIDO_RAPIDO_SCOPE, profile?.dni, d);
+      else clearPedidoRapidoDraft(profile?.dni);
+    }, 250);
+    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+  }, [open, creado, nombre, genero, talla, precio, piezas, masDatos, categoria, subcategorias, temporada, ubic, profile?.dni]);
+
+  // Flush al perder visibilidad o descargar la página.
+  useEffect(() => {
+    if (!open) return;
+    const flush = () => {
+      const d = draftRef.current;
+      if (pedidoDraftTieneContenido(d)) saveScopedDraft(PEDIDO_RAPIDO_SCOPE, profile?.dni, d);
+    };
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, [open, profile?.dni]);
+
+  /** Cierre con contenido: el avance queda guardado como borrador (nunca se pierde). */
+  const solicitarCierre = () => {
+    if (saving) return;
+    const d = draftRef.current;
+    if (pedidoDraftTieneContenido(d)) {
+      saveScopedDraft(PEDIDO_RAPIDO_SCOPE, profile?.dni, d);
+      toast.info("Tu avance quedó guardado. Vuelve a abrir «Disfraz a pedido» para continuar.");
+    }
+    onClose();
+  };
+
+  const descartarBorrador = () => {
+    clearPedidoRapidoDraft(profile?.dni);
+    resetForm();
+    setBorradorRecuperado(false);
+    toast.success("Borrador descartado");
+  };
 
   const tallas = genero === "niño"
     ? (tallaNinoDb.length ? tallaNinoDb : TALLAS_POR_GENERO["niño"] ?? [])
@@ -100,6 +211,7 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
 
   const guardar = async (alquilar: boolean) => {
     if (error) { toast.error(error); return; }
+    if (saving) return; // protección contra doble clic / doble toque
     setSaving(true);
     try {
       const nombreN = nombre.trim().toUpperCase();
@@ -132,6 +244,7 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
         await createPieza.mutateAsync({ disfraz_id: created.id, nombre_pieza: piezas[i], estado_pieza: "ok", observaciones: null, orden: i } as any);
       }
       if (ubic.id && ubic.path) pushReciente(profile?.dni, { id: ubic.id, path: ubic.path });
+      clearPedidoRapidoDraft(profile?.dni);
       toast.success(`Disfraz ${created.sku} creado`);
       setCreado({ id: created.id, sku: created.sku, alquilar });
     } catch (e: any) {
@@ -150,12 +263,19 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
 
   return (
     <>
-      <Dialog open={open && !creado} onOpenChange={(o) => !o && onClose()}>
+      <Dialog open={open && !creado} onOpenChange={(o) => { if (!o) solicitarCierre(); }}>
         <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Disfraz a pedido</DialogTitle>
             <DialogDescription>Registra el disfraz que pide el cliente. Se genera un solo código y QR.</DialogDescription>
           </DialogHeader>
+
+          {borradorRecuperado && (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+              <span>Se recuperó tu avance anterior.</span>
+              <Button type="button" variant="ghost" size="sm" onClick={descartarBorrador}>Descartar</Button>
+            </div>
+          )}
 
           <div className="space-y-4">
             <div>
@@ -268,7 +388,7 @@ export default function DisfrazPedidoRapidoDialog({ open, onClose }: Props) {
           </div>
 
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+            <Button variant="ghost" onClick={solicitarCierre}>Cancelar</Button>
             <Button variant="outline" disabled={!!error || saving} onClick={() => guardar(false)}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Guardar
             </Button>

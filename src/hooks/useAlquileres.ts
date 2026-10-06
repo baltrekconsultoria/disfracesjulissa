@@ -135,7 +135,8 @@ export function useAlquileres(params: AlquilerFetchParams) {
         const { data: disfraces } = await supabase
           .from("disfraces")
           .select("id")
-          .eq("categoria", params.categoria);
+          // "Otros disfraces (a pedido)" se gestionan junto con Vestuario.
+          .in("categoria", (params.categoria === "vestuario" ? ["vestuario", "otros"] : [params.categoria]) as any);
         disfrazIds = disfraces?.map((d) => d.id) ?? [];
         if (disfrazIds.length === 0) {
           return { data: [] as Alquiler[], count: 0 };

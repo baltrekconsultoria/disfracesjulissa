@@ -1,52 +1,61 @@
-# Disfraces a pedido: armar con prendas sueltas, confeccionar prendas nuevas y decidir si se desarma o queda fijo
+# Disfraces a pedido desde Alta de Disfraz
 
-## Revisión del Alta de Disfraz (4 pasos)
+Regla base: **solo el disfraz tiene código y QR**. Las prendas (capas, gorros...) y las piezas no tienen código; se manejan como **cantidades** (ej. 10 capas, 5 gorros). Se reutiliza el Alta de Disfraz con sus 4 pasos; no se crea otro módulo.
 
-| Paso | Hoy | ¿Sirve para disfraces a pedido? |
+## Revisión del Alta actual
+
+| Paso | Hoy | Ajuste |
 |---|---|---|
-| 1. Identificación | Tipo Vestuario/Muñeco, 16 categorías, subcategorías, 15 tallas, 7 temporadas, cantidad N con código/QR propio | Casi. Falta el tipo **"Prenda suelta"** y su lista (CAPA, GORRO, MÁSCARA...) |
-| 2. Ubicación | Ubicación en almacén | Sí |
-| 3. Piezas | Piezas fijas del disfraz, sin código propio | No para prendas sueltas: es una sola pieza y se completa sola |
-| 4. Condición | Estado y resumen | Sí |
+| 1. Identificación | Nombre, cantidad, tipo Vestuario/Muñeco, categoría, subcategorías, género, talla, temporada, precio | Agregar el interruptor **"Disfraz a pedido"**. Categorías, tallas y temporadas actuales sirven; los valores que falten se agregan desde Taxonomías como hoy |
+| 2. Ubicación | Almacén y ubicación | Sin cambios |
+| 3. Piezas | Piezas fijas escritas a mano | Además se pueden **tomar prendas del stock** o marcarlas como **confeccionadas** |
+| 4. Condición | Estado y resumen | El resumen muestra el origen de cada pieza y qué se descuenta del stock |
 
-Conclusión: cada capa y cada gorro tiene **su propio código y QR**. Así se puede combinar, alquilar, lavar y volver al stock por separado.
+## Flujo para el usuario
+
+```text
+Alta de Disfraz
+ 1. Nombre: MAGO OSCURO   [x] Disfraz a pedido   Cliente/contrato (opcional)
+ 2. Ubicación
+ 3. Piezas:  + Del stock: CAPA NEGRA L (quedan 10)  -> 1
+             + Del stock: GORRO MAGO (quedan 5)     -> 1
+             + Confeccionar: TÚNICA BORDADA
+ 4. Condición -> Guardar = 1 código nuevo (DJ-xxxxxx), stock: capas 9, gorros 4
+```
+Después el disfraz se alquila normalmente desde Alquileres, con su código.
 
 ## Qué se va a hacer
 
-### 1. Alta de Disfraz: tipo "Prenda suelta"
-- Nuevo valor en "Disfraz": **Prenda suelta**.
-- "Tipo de prenda" con lista editable: CAPA, GORRO, SOMBRERO, MÁSCARA, PELUCA, CORONA, VARITA, ALAS, CAPUCHA, GUANTES, BOTAS, CINTURÓN. Se pueden agregar más desde Taxonomías.
-- Talla, temporada, género y precio de alquiler como hoy. El paso 3 se salta solo.
-- Filtro "Prendas sueltas" en Inventario.
+### 1. Stock de prendas sin código
+- Nueva pantalla **Inventario → Stock de prendas**: nombre (CAPA NEGRA), tipo, talla, cantidad disponible y cantidad en uso.
+- Botones **+ Ingresar** (compra o confección) y **− Retirar** (merma o daño), siempre con motivo e historial.
+- Los tipos de prenda salen de la lista de piezas que ya existe (72 valores), así no hay que escribir de nuevo.
 
-### 2. Alquileres: botón "Armar disfraz a pedido"
-1. Nombre del armado (ej. MAGO OSCURO).
-2. Agregar prendas de dos formas:
-   - **Del inventario:** buscar o escanear prendas disponibles; se ve cuántas hay libres por tipo y talla.
-   - **Confeccionar nueva:** si no existe la prenda, se registra al momento (nombre, tipo, talla, costo de confección opcional). Se crea con su código y QR, queda marcada "Confeccionada para contrato N°…" y entra al inventario.
-3. Precio total del armado (sugerido como suma de prendas, editable).
-4. **Al devolver:** elegir "Desarmar" (opción por defecto) o "Conservar como disfraz fijo". Se puede cambiar hasta la recepción.
-- Contrato y PDF muestran **"MAGO OSCURO (a pedido)"** con sus prendas y códigos debajo.
-- Mismas reglas de disponibilidad y fechas: una prenda ocupada no se puede usar en otro armado.
+### 2. Alta de Disfraz: "Disfraz a pedido"
+- Paso 1: el interruptor muestra un aviso ("Se armará con prendas del stock y/o confeccionadas") y fija la cantidad en 1.
+- Paso 3: cada pieza puede ser:
+  - **Pieza normal** (como hoy).
+  - **Del stock:** buscador con lo disponible. Si no alcanza la cantidad, se bloquea con el mensaje "Solo quedan N".
+  - **Confeccionada:** pieza nueva hecha para este disfraz, con costo opcional.
+- Al guardar se crea el disfraz con un solo código y se descuentan las prendas del stock en el mismo paso.
+- Etiqueta "A pedido" en Inventario y en el contrato.
 
-### 3. Prendas confeccionadas pendientes
-- Si la prenda todavía se está cosiendo, queda en estado **"En confección"** y el contrato muestra el aviso "Prendas por terminar".
-- Taller ve esas prendas en su lista. Al marcarlas terminadas pasan a disponible y quedan reservadas para el contrato.
-- La entrega (RECIBÍ) se bloquea mientras falte terminar una prenda.
+### 3. Qué pasa al terminar el alquiler
+En el detalle del disfraz a pedido, o en Recepción después de Lavandería, se elige:
+- **Desarmar:** las piezas tomadas del stock vuelven a su cantidad. Las confeccionadas se pueden sumar al stock como prenda nueva o darse de baja. El disfraz queda de baja con motivo "Desarmado" y su historial se conserva.
+- **Conservar como disfraz fijo:** queda como un disfraz más del catálogo y sus prendas siguen descontadas.
+- Si no se elige nada, el disfraz se queda armado. Desarmarlo después sigue disponible desde su detalle.
 
-### 4. Devolución en Recepción
-- Cada prenda se recibe por su código y sigue Lavandería → Inventario.
-- **Si se desarma:** cada prenda vuelve suelta a su stock.
-- **Si se conserva como disfraz fijo:** después de Lavandería se crea un disfraz nuevo, "MAGO OSCURO", con código y QR propios. Las prendas pasan a ser sus piezas y dejan de ofrecerse sueltas (se guarda de qué prenda vino cada pieza).
-- Más adelante se puede **desarmar** un disfraz fijo desde Inventario y las prendas vuelven a estar sueltas.
+### 4. Reglas y permisos
+- Un disfraz con alquiler en curso no se puede desarmar.
+- Si una pieza vuelve dañada o perdida, no regresa al stock y se registra como merma.
+- Ingresos y retiros de stock requieren permiso de Inventario. Todo queda en auditoría.
 
 ## Detalle técnico
-- Datos: `tipo_disfraz` += `PRENDA`; nuevo tipo de taxonomía `categoria_prenda` con valores iniciales. Las prendas usan `categoria='accesorios'` + `categoria_vestuario` = tipo de prenda.
 - Migración aditiva:
-  - `alquileres`: `armado_grupo uuid`, `armado_nombre text`, `armado_destino text default 'desarmar'` (desarmar|conservar).
-  - `disfraces`: `confeccion_contrato text`, `costo_confeccion numeric`, `en_confeccion boolean default false`, `armado_padre_id uuid` (la prenda forma parte de un disfraz fijo).
-  - `piezas`: `prenda_origen_id uuid`.
-  - RPCs SECURITY DEFINER con chequeo de permiso: `consolidar_armado(_grupo)` (crea el disfraz fijo, enlaza prendas y piezas, bloquea su alquiler suelto) y `desarmar_disfraz(_id)`.
-  - Validación en el trigger de disponibilidad: rechazar prendas con `armado_padre_id` o `en_confeccion` sin vínculo al mismo contrato.
-- Frontend: rama `isPrenda` en `DisfrazForm.tsx`; `ArmadoPedidoDialog.tsx` (inventario + confección rápida) en el wizard; `useCreateAlquilerGrupo` pasa campos de armado; agrupación en `ContractPDF`/`AlquilerDetailDialog`; selector de destino en Recepción; botón "Desarmar" en el detalle del disfraz; lista "En confección" en Taller.
-- Tests: alta de prenda, armado con prenda nueva, bloqueo de RECIBÍ en confección, consolidar y desarmar, prenda de disfraz fijo no alquilable suelta.
+  - `prendas_stock` (nombre, tipo, talla, cantidad_disponible, cantidad_en_uso, activo) y `prendas_stock_movimientos` (prenda_id, delta, motivo, disfraz_id, user_id), con GRANTs, RLS por `has_permission('inventario',…)` y auditoría.
+  - `disfraces`: `es_a_pedido boolean default false`, `armado_contrato text null`.
+  - `piezas`: `origen text default 'normal'` (normal|stock|confeccion), `prenda_stock_id uuid null`, `costo_confeccion numeric null`.
+  - RPCs SECURITY DEFINER con chequeo de permiso: `crear_disfraz_a_pedido_descontar(_disfraz_id, _items)` (bloquea si falta stock, `FOR UPDATE`) y `desarmar_disfraz(_disfraz_id, _confeccionadas_a_stock bool)` (rechaza si hay alquiler en curso).
+- Frontend: `DisfrazForm.tsx` (interruptor, `PiezasBuilder` con origen stock/confección y buscador), nueva página `StockPrendas.tsx` + hook `usePrendasStock`, acción "Desarmar / Conservar" en el detalle del disfraz y en Recepción, filtro y etiqueta "A pedido" en Inventario.
+- Tests: descuento correcto, bloqueo por falta de stock, desarmar devuelve cantidades, no desarmar con alquiler en curso, piezas dañadas no regresan.

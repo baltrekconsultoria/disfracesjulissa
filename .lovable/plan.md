@@ -1,42 +1,52 @@
-# Disfraces a pedido ("Otros disfraces") armados con prendas sueltas
+# Disfraces a pedido: armar con prendas sueltas, confeccionar prendas nuevas y decidir si se desarma o queda fijo
 
 ## Revisión del Alta de Disfraz (4 pasos)
 
-| Paso | Hoy | ¿Sirve para prendas sueltas? |
+| Paso | Hoy | ¿Sirve para disfraces a pedido? |
 |---|---|---|
-| 1. Identificación | Tipo Vestuario/Muñeco, 16 categorías, subcategorías, 15 tallas (XS–XXL, 1–16), 7 temporadas, cantidad N con SKU/QR propio | Casi. Falta un tipo **"Prenda suelta"** y su lista de categorías (CAPA, GORRO, SOMBRERO, MÁSCARA, PELUCA, VARITA, etc.) |
-| 2. Ubicación | Ubicación en almacén | Sí, sin cambios |
-| 3. Piezas | Piezas fijas del disfraz, sin código propio | No aplica: una prenda suelta es una sola pieza. Se completa sola |
-| 4. Condición | Estado y resumen | Sí, sin cambios |
+| 1. Identificación | Tipo Vestuario/Muñeco, 16 categorías, subcategorías, 15 tallas, 7 temporadas, cantidad N con código/QR propio | Casi. Falta el tipo **"Prenda suelta"** y su lista (CAPA, GORRO, MÁSCARA...) |
+| 2. Ubicación | Ubicación en almacén | Sí |
+| 3. Piezas | Piezas fijas del disfraz, sin código propio | No para prendas sueltas: es una sola pieza y se completa sola |
+| 4. Condición | Estado y resumen | Sí |
 
-Conclusión: cada capa y cada gorro se da de alta como **prenda suelta con su propio código y QR** (10 capas = 10 códigos). Así cada una se alquila, se lava, se repara y vuelve al stock por separado, como ya funciona hoy.
+Conclusión: cada capa y cada gorro tiene **su propio código y QR**. Así se puede combinar, alquilar, lavar y volver al stock por separado.
 
 ## Qué se va a hacer
 
 ### 1. Alta de Disfraz: tipo "Prenda suelta"
-- Nuevo valor en "Disfraz": **Prenda suelta**, junto a Vestuario y Muñeco.
-- Al elegirlo aparece "Tipo de prenda" con lista editable (CAPA, GORRO, SOMBRERO, MÁSCARA, PELUCA, CORONA, VARITA, ALAS, CAPUCHA, GUANTES, BOTAS, CINTURÓN). Se pueden agregar valores nuevos desde Taxonomías.
-- Talla, temporada, género y precio de alquiler se usan igual que hoy.
-- El paso 3 se salta solo (una pieza con el mismo nombre).
+- Nuevo valor en "Disfraz": **Prenda suelta**.
+- "Tipo de prenda" con lista editable: CAPA, GORRO, SOMBRERO, MÁSCARA, PELUCA, CORONA, VARITA, ALAS, CAPUCHA, GUANTES, BOTAS, CINTURÓN. Se pueden agregar más desde Taxonomías.
+- Talla, temporada, género y precio de alquiler como hoy. El paso 3 se salta solo.
 - Filtro "Prendas sueltas" en Inventario.
 
-### 2. Alquileres: botón "Disfraz a pedido"
-- En el paso de disfraces, un botón **"Armar disfraz a pedido"**:
-  1. Nombre del armado (ej. MAGO OSCURO).
-  2. Buscar o escanear prendas disponibles (capa, gorro...); muestra cuántas hay libres por tipo y talla.
-  3. Precio total del armado (sugerido como la suma de las prendas, editable).
-- En el contrato y el PDF se ve como **"MAGO OSCURO (a pedido)"** con sus prendas y códigos debajo.
-- Las reglas de disponibilidad, reservas y fechas son las mismas: una capa alquilada no se puede usar en otro armado en esas fechas.
+### 2. Alquileres: botón "Armar disfraz a pedido"
+1. Nombre del armado (ej. MAGO OSCURO).
+2. Agregar prendas de dos formas:
+   - **Del inventario:** buscar o escanear prendas disponibles; se ve cuántas hay libres por tipo y talla.
+   - **Confeccionar nueva:** si no existe la prenda, se registra al momento (nombre, tipo, talla, costo de confección opcional). Se crea con su código y QR, queda marcada "Confeccionada para contrato N°…" y entra al inventario.
+3. Precio total del armado (sugerido como suma de prendas, editable).
+4. **Al devolver:** elegir "Desarmar" (opción por defecto) o "Conservar como disfraz fijo". Se puede cambiar hasta la recepción.
+- Contrato y PDF muestran **"MAGO OSCURO (a pedido)"** con sus prendas y códigos debajo.
+- Mismas reglas de disponibilidad y fechas: una prenda ocupada no se puede usar en otro armado.
 
-### 3. Devolución
-- En Recepción cada prenda se recibe por su código y pasa por Lavandería → Inventario por separado.
-- El armado no queda guardado como disfraz: sigue existiendo solo en el historial del contrato.
-- Si falta una prenda, el contrato lo muestra pendiente.
+### 3. Prendas confeccionadas pendientes
+- Si la prenda todavía se está cosiendo, queda en estado **"En confección"** y el contrato muestra el aviso "Prendas por terminar".
+- Taller ve esas prendas en su lista. Al marcarlas terminadas pasan a disponible y quedan reservadas para el contrato.
+- La entrega (RECIBÍ) se bloquea mientras falte terminar una prenda.
+
+### 4. Devolución en Recepción
+- Cada prenda se recibe por su código y sigue Lavandería → Inventario.
+- **Si se desarma:** cada prenda vuelve suelta a su stock.
+- **Si se conserva como disfraz fijo:** después de Lavandería se crea un disfraz nuevo, "MAGO OSCURO", con código y QR propios. Las prendas pasan a ser sus piezas y dejan de ofrecerse sueltas (se guarda de qué prenda vino cada pieza).
+- Más adelante se puede **desarmar** un disfraz fijo desde Inventario y las prendas vuelven a estar sueltas.
 
 ## Detalle técnico
-- Datos: taxonomía `tipo_disfraz` += `PRENDA`; nuevo tipo `categoria_prenda` con los valores iniciales (se insertan como datos). Las prendas usan `categoria='accesorios'` (ya existe en el enum) + `categoria_vestuario` = tipo de prenda.
-- Migración aditiva en `alquileres`: `armado_grupo uuid NULL`, `armado_nombre text NULL`, con índice en `armado_grupo`. Sin cambios en tablas existentes.
-- `DisfrazForm.tsx`: rama `isPrenda` (lista de prenda, piezas auto `[{nombre}]`, saltar paso 3).
-- Nuevo `ArmadoPedidoDialog.tsx` en el wizard de alquiler: genera N filas del mismo contrato (flujo multi-disfraz actual) con el mismo `armado_grupo`/`armado_nombre` y reparte el precio. `useCreateAlquilerGrupo` acepta estos campos.
-- `ContractPDF` y `AlquilerDetailDialog`: agrupar filas por `armado_grupo`.
-- Tests: alta de prenda sin paso 3, armado crea N filas agrupadas, PDF agrupa, una prenda ocupada queda bloqueada.
+- Datos: `tipo_disfraz` += `PRENDA`; nuevo tipo de taxonomía `categoria_prenda` con valores iniciales. Las prendas usan `categoria='accesorios'` + `categoria_vestuario` = tipo de prenda.
+- Migración aditiva:
+  - `alquileres`: `armado_grupo uuid`, `armado_nombre text`, `armado_destino text default 'desarmar'` (desarmar|conservar).
+  - `disfraces`: `confeccion_contrato text`, `costo_confeccion numeric`, `en_confeccion boolean default false`, `armado_padre_id uuid` (la prenda forma parte de un disfraz fijo).
+  - `piezas`: `prenda_origen_id uuid`.
+  - RPCs SECURITY DEFINER con chequeo de permiso: `consolidar_armado(_grupo)` (crea el disfraz fijo, enlaza prendas y piezas, bloquea su alquiler suelto) y `desarmar_disfraz(_id)`.
+  - Validación en el trigger de disponibilidad: rechazar prendas con `armado_padre_id` o `en_confeccion` sin vínculo al mismo contrato.
+- Frontend: rama `isPrenda` en `DisfrazForm.tsx`; `ArmadoPedidoDialog.tsx` (inventario + confección rápida) en el wizard; `useCreateAlquilerGrupo` pasa campos de armado; agrupación en `ContractPDF`/`AlquilerDetailDialog`; selector de destino en Recepción; botón "Desarmar" en el detalle del disfraz; lista "En confección" en Taller.
+- Tests: alta de prenda, armado con prenda nueva, bloqueo de RECIBÍ en confección, consolidar y desarmar, prenda de disfraz fijo no alquilable suelta.

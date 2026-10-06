@@ -288,6 +288,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   // Hydrate draft on open (creation mode only) + validate against server
   useEffect(() => {
     if (!open || isFinalize) return;
+    // Viene de "Guardar y alquilar": el disfraz recién creado manda; el borrador
+    // anterior se descarta en silencio y nunca limpia el asistente precargado.
+    if (initialDisfrazId) {
+      clearAlquilerDraft(userId);
+      setDraftMeta({ savedAt: null, hasPending: false });
+      return;
+    }
     const draft = readAlquilerDraft(userId);
     if (!draft) {
       setDraftMeta({ savedAt: null, hasPending: false });
@@ -305,17 +312,17 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         setDraftMeta({ savedAt: null, hasPending: false });
         reset();
       } else if (result.reason === "taken_by_other") {
-        toast.warning(`Otro usuario tomó el disfraz ${result.sku ?? ""}. Se descartó tu borrador.`);
+        toast.info(`El disfraz ${result.sku ?? ""} del borrador anterior ya está alquilado o reservado. Se descartó ese borrador.`);
         clearAlquilerDraft(userId);
         setDraftMeta({ savedAt: null, hasPending: false });
         reset();
       } else if (result.reason === "not_available") {
-        toast.warning(
+        toast.info(
           `El disfraz del borrador ya no está disponible (estado: ${result.estado ?? "—"}). Cámbialo o descártalo.`
         );
       }
     });
-  }, [open, isFinalize, userId]);
+  }, [open, isFinalize, userId, initialDisfrazId]);
 
   // ---- Borrador con ámbito para el modo finalize / edición ----
   const scope = isFinalize && alquiler?.numero_contrato ? `finalize_${alquiler.numero_contrato}` : null;

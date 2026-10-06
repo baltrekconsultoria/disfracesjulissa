@@ -349,7 +349,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
           const aceptadas = sugeridas.filter((v) => form.subcategorias.includes(v));
           supabase.from("subcategoria_suggestions_feedback").insert({
             nombre: form.nombre,
-            categoria: form.categoria === "vestuario" ? "subcategoria_vestuario" : "subcategoria_muneco",
+            categoria: form.categoria !== "muñeco" ? "subcategoria_vestuario" : "subcategoria_muneco",
             sugeridas,
             aceptadas,
             user_id: profile?.id ?? null,
@@ -477,7 +477,7 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                 );
               })()}
               {(() => {
-                const isVest = form.categoria === "vestuario";
+                const isVest = form.categoria === "vestuario" || form.categoria === "otros";
                 const catFromDb = isVest ? catVestDb : catMunDb;
                 const subFromDb = isVest ? subVestDb : subMunDb;
                 const catOptions = catFromDb.length > 0 ? catFromDb : (isVest ? CATEGORIAS_VESTUARIO : CATEGORIAS_MUNECO);
@@ -669,19 +669,19 @@ export default function DisfrazForm({ open, onClose, disfraz }: Props) {
                   <span className="font-medium truncate">{form.nombre || "—"}</span>
                   <span className="text-muted-foreground">Disfraz:</span>
                   <span>{CATEGORIAS.find((c) => c.value === form.categoria)?.label}</span>
-                  {form.categoria === "vestuario" && form.categoria_vestuario && (
+                  {form.categoria !== "muñeco" && form.categoria_vestuario && (
                     <>
                       <span className="text-muted-foreground">Categoría:</span>
                       <span>{form.categoria_vestuario}</span>
                     </>
                   )}
-                  {form.categoria === "vestuario" && form.subcategorias.length > 0 && (
+                  {form.categoria !== "muñeco" && form.subcategorias.length > 0 && (
                     <>
                       <span className="text-muted-foreground">Subcategorías:</span>
                       <span className="truncate" title={form.subcategorias.join(", ")}>{form.subcategorias.join(", ")}</span>
                     </>
                   )}
-                  {form.categoria !== "vestuario" && form.subcategoria && (
+                  {form.categoria === "muñeco" && form.subcategoria && (
                     <>
                       <span className="text-muted-foreground">Subcategoría:</span>
                       <span>{form.subcategoria}</span>

@@ -385,6 +385,7 @@ export function useDeletePieza() {
 export const CATEGORIAS: { value: DisfrazCategoria; label: string }[] = [
   { value: "vestuario" as DisfrazCategoria, label: "Vestuario" },
   { value: "muñeco" as DisfrazCategoria, label: "Muñeco" },
+  { value: "otros" as DisfrazCategoria, label: "Otros disfraces (a pedido)" },
 ];
 
 // Solo para tipo Vestuario: clasificación temática

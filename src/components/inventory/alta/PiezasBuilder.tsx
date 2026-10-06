@@ -40,7 +40,7 @@ export default function PiezasBuilder({ piezas, onChange, categoria = "vestuario
   const [dialogOpen, setDialogOpen] = useState(false);
   const [query, setQuery] = useState("");
   const piezasDb = useTaxonomiaValues("pieza");
-  const piezasList = categoria === "vestuario"
+  const piezasList = categoria !== "muñeco"
     ? (piezasDb.length > 0 ? piezasDb : PIEZAS_VESTUARIO)
     : PIEZAS_MUNECO;
 

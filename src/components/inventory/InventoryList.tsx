@@ -20,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EstadoBadge, { EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
+import DisfrazPedidoRapidoDialog from "./DisfrazPedidoRapidoDialog";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -130,6 +131,7 @@ export default function InventoryList() {
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
+  const [pedidoOpen, setPedidoOpen] = useState(false);
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -365,6 +367,9 @@ export default function InventoryList() {
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => setSyncDriveOpen(true)}>
               <Cloud className="mr-2 h-4 w-4" /> Sincronizar Drive
+            </Button>
+            <Button variant="outline" onClick={() => setPedidoOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> Disfraz a pedido (rápido)
             </Button>
             <Button onClick={handleCreate}>
               <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
@@ -756,6 +761,7 @@ export default function InventoryList() {
         </div>
       )}
 
+      <DisfrazPedidoRapidoDialog open={pedidoOpen} onClose={() => setPedidoOpen(false)} />
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
         open={!!detailDisfraz || detailLoading} onClose={handleDetailClose} disfraz={detailDisfraz}

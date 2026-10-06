@@ -79,7 +79,7 @@ export function pushReciente(dni: string | undefined, item: Reciente) {
   }
 }
 
-function getRecientes(dni: string | undefined): Reciente[] {
+export function getRecientes(dni: string | undefined): Reciente[] {
   if (!dni) return [];
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + dni);

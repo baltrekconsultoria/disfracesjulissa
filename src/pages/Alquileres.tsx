@@ -72,6 +72,18 @@ export default function Alquileres() {
     }
   }, [rawLeadId, leadParse]);
 
+  // ?nuevo=1&disfraz=<uuid>: viene del alta rápida "Guardar y alquilar".
+  const disfrazFromUrl = searchParams.get("disfraz");
+  useEffect(() => {
+    if (searchParams.get("nuevo") === "1" && disfrazFromUrl) setWizardOpen(true);
+  }, [disfrazFromUrl]);
+  const limpiarDisfrazParam = () => {
+    if (!searchParams.has("disfraz") && !searchParams.has("nuevo")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("disfraz"); next.delete("nuevo");
+    setSearchParams(next, { replace: true });
+  };
+
   /** Limpia ?lead_id= tras crear el contrato para que no se reutilice en otro. */
   const limpiarLeadParam = () => {
     if (!searchParams.has("lead_id")) return;
@@ -496,9 +508,10 @@ export default function Alquileres() {
 
       <AlquilerWizard
         open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
+        onClose={() => { setWizardOpen(false); limpiarDisfrazParam(); }}
         initialKommoLeadId={leadIdFromUrl}
-        onContratoCreado={limpiarLeadParam}
+        initialDisfrazId={disfrazFromUrl}
+        onContratoCreado={(n) => { limpiarLeadParam(); limpiarDisfrazParam(); }}
         onEntregaInmediata={(numero) => void abrirEntregaTrasCrear(numero)}
       />
 

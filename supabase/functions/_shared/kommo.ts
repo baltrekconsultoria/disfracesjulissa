@@ -734,6 +734,13 @@ export function clasificarError(e: unknown): { reintentable: boolean; mensajeUsu
   if (status === 404) {
     return { reintentable: false, mensajeUsuario: 'Kommo no encontró el lead o contacto asociado al contrato.', tecnico };
   }
+  if (status === 409 && /files api/i.test(tecnico)) {
+    return {
+      reintentable: false,
+      mensajeUsuario: 'Kommo rechazó la subida del PDF por conflicto (409). No se reintenta solo: revise el Lead y reintente manualmente.',
+      tecnico,
+    };
+  }
   if (status === 429) {
     return { reintentable: true, mensajeUsuario: 'Kommo está limitando las peticiones. Se reintentará automáticamente.', tecnico };
   }

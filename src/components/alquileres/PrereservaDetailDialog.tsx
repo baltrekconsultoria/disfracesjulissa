@@ -182,12 +182,15 @@ export default function PrereservaDetailDialog({ prereserva, open, onClose }: Pr
               {prereserva.cliente_id ? (
                 <Badge variant="outline" className="bg-success/10 text-success border-success/20">
                   <UserCheck className="h-3 w-3 mr-1" /> Cliente identificado
-                  {prereserva.cliente_match_origen ? ` · ${prereserva.cliente_match_origen}` : ""}
+                  {etiquetaOrigenMatch(prereserva.cliente_match_origen) ? ` · ${etiquetaOrigenMatch(prereserva.cliente_match_origen)}` : ""}
                 </Badge>
               ) : (
                 <Badge variant="outline" className="text-muted-foreground">Cliente sin resolver</Badge>
               )}
             </div>
+            {!prereserva.cliente_id && motivoMatchPendiente((prereserva as any).payload) && (
+              <p className="text-xs text-warning">{motivoMatchPendiente((prereserva as any).payload)}</p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="pre-nombre">Nombre</Label>

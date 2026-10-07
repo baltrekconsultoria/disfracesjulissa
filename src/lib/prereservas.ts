@@ -280,3 +280,22 @@ export function mensajeErrorConversion(raw: unknown): string {
   if (/faltan|faltantes/i.test(m)) return "Faltan datos obligatorios en la prereserva: complétalos y reintenta.";
   return m.slice(0, 300);
 }
+
+/** Texto legible del origen del emparejamiento automático de cliente. */
+export function etiquetaOrigenMatch(origen: string | null | undefined): string | null {
+  switch (origen) {
+    case "CONTACTO": return "por contacto Kommo";
+    case "DNI": return "por documento";
+    case "TELEFONO": return "por teléfono";
+    case "MANUAL": return "elegido manualmente";
+    case "NUEVO": return "cliente nuevo";
+    default: return null;
+  }
+}
+
+/** Motivo por el que el emparejamiento automático no eligió cliente (ambigüedad o conflicto). */
+export function motivoMatchPendiente(payload: any): string | null {
+  const m = payload?.match;
+  if (!m || (m.motivo !== "ambiguo" && m.motivo !== "conflicto")) return null;
+  return typeof m.detalle === "string" ? m.detalle : "Requiere revisión de identidad.";
+}

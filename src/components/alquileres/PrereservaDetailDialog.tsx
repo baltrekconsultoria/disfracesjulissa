@@ -21,6 +21,7 @@ import {
   ETIQUETA_POR_RESOLVER, agregarSku, disfrazPorResolver, estadoEfectivo,
   faltantesPrereserva, hayDiscrepanciaEstado, labelEstado, mensajeErrorConversion,
   puedeConvertir, quitarSku, resumenConversion, skusDePrereserva, yaConvertida,
+  etiquetaOrigenMatch, motivoMatchPendiente,
   type Prereserva, type PrereservaEditable,
 } from "@/lib/prereservas";
 import { fmtFechaCalendario } from "@/lib/fechas";

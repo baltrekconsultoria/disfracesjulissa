@@ -1,9 +1,13 @@
-// Procesador manual (operador/admin) de eventos inbound de Kommo — F2.1.
+// Procesador de eventos inbound de Kommo — F2.1.
+// Acceso: operador/admin con permiso, o llamada interna del cron (cabecera x-cron-token,
+// mismo token interno que kommo-retry-queue).
 // No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
 // La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { phoneVariants } from '../_shared/prereserva.ts';
 import {
   getKommoConfig,
   getLeadWithContacts,
@@ -22,7 +26,32 @@ import {
   decidirOrden,
   proximoIntentoInbound,
   sanitizarError,
+  emparejarCliente,
 } from '../_shared/inbound.ts';
+
+function adminClient() {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+}
+
+/** Valida el token interno del cron contra app_internal_config (nunca se registra). */
+async function cronTokenValido(admin: any, token: string): Promise<boolean> {
+  if (!token) return false;
+  const { data } = await admin.from('app_internal_config').select('value').eq('key', 'kommo_cron_token').maybeSingle();
+  const esperado = (data as any)?.value;
+  return Boolean(esperado) && esperado === token;
+}
+
+/** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
+async function buscarCandidatos(admin: any, contactId: number | null, dni: string | null, telefono: string | null) {
+  const ids = async (q: any) => { const { data } = await q.limit(5); return (data ?? []).map((r: any) => String(r.id)); };
+  const base = () => admin.from('clientes').select('id').eq('activo', true);
+  const tels = phoneVariants(telefono);
+  return {
+    porContacto: contactId ? await ids(base().eq('kommo_contact_id', contactId)) : [],
+    porDocumento: dni && String(dni).trim() ? await ids(base().eq('dni', String(dni).trim())) : [],
+    porTelefono: tels.length ? await ids(base().in('telefono', tels)) : [],
+  };
+}
 
 const BodySchema = z.object({
   limite: z.number().int().min(1).max(20).optional(),
@@ -57,9 +86,17 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
-  const auth = await authorize(req, 'alquileres', 'write');
-  if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
-  const admin = auth.admin;
+  const cronToken = req.headers.get('x-cron-token') ?? '';
+  let admin: any;
+  if (cronToken) {
+    const svc = adminClient();
+    if (!(await cronTokenValido(svc, cronToken))) return json(401, { success: false, message: 'Token de tarea inválido.' });
+    admin = svc;
+  } else {
+    const auth = await authorize(req, 'alquileres', 'write');
+    if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
+    admin = auth.admin;
+  }
 
   let raw: unknown = {};
   try { raw = await req.json(); } catch { raw = {}; }
@@ -120,7 +157,7 @@ Deno.serve(async (req) => {
       // Guard de orden: nunca dejar que un webhook antiguo pise datos más nuevos.
       const { data: previa } = await admin
         .from('kommo_prereservas')
-        .select('id, kommo_last_modified, estado')
+        .select('id, kommo_last_modified, estado, cliente_id')
         .eq('kommo_lead_id', Number(ev.kommo_lead_id))
         .maybeSingle();
 
@@ -174,6 +211,22 @@ Deno.serve(async (req) => {
         .filter(([, v]) => v == null || v === '')
         .map(([k]) => k);
 
+      // Emparejamiento automático SOLO si es inequívoco; nunca se pisa una elección previa.
+      let matchPatch: Record<string, unknown> = {};
+      let matchInfo: Record<string, unknown> = { motivo: 'preexistente' };
+      let matchBloquea = false;
+      if (!previa?.cliente_id) {
+        const cand = await buscarCandidatos(admin, contactId, dni, telefono);
+        const m = emparejarCliente(cand);
+        if (m.ok) {
+          matchPatch = { cliente_id: m.clienteId, cliente_match_origen: m.origen };
+          matchInfo = { origen: m.origen };
+        } else {
+          matchInfo = { motivo: m.motivo, detalle: m.detalle };
+          matchBloquea = m.motivo !== 'sin_candidatos';
+        }
+      }
+
       const { error: errUp } = await admin
         .from('kommo_prereservas')
         .upsert({
@@ -183,15 +236,17 @@ Deno.serve(async (req) => {
           status_id: lead?.status_id ?? ev.status_id ?? null,
           kommo_last_modified: ev.last_modified ?? null,
           ...campos,
+          ...matchPatch,
           texto_disfraz_solicitado: textoLibre,
           total,
           a_cuenta: aCuenta,
           medio_pago: medioPago,
-          estado: faltantes.length ? 'requiere_revision' : 'completa',
+          estado: faltantes.length || matchBloquea ? 'requiere_revision' : 'completa',
           faltantes,
           payload: {
             lead: { id: lead?.id, name: lead?.name, price: lead?.price, pipeline_id: lead?.pipeline_id, status_id: lead?.status_id },
             contacto: { id: contacto?.id ?? null, name: contacto?.name ?? null },
+            match: matchInfo,
           },
           ultimo_error: null,
         }, { onConflict: 'kommo_lead_id' });
@@ -212,6 +267,7 @@ Deno.serve(async (req) => {
         lead_id: ev.kommo_lead_id,
         estado: 'procesado',
         faltantes,
+        match: matchInfo,
         requiere_revision_disfraz: !clasif.esSkuExacto,
       });
     } catch (e) {

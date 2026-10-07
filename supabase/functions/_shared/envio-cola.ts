@@ -455,3 +455,28 @@ export async function envíosPendientes(admin: any, max: number): Promise<string
     .limit(max);
   return (data ?? []).map((r: any) => r.id);
 }
+
+/**
+ * Adjunto idempotente del PDF al lead.
+ * 1) Si el archivo YA figura adjunto, no se repite el PUT.
+ * 2) Si el PUT responde 409 (ya existe), se verifica con el GET oficial;
+ *    confirmado → éxito; no confirmado → error.
+ * 3) Sin confirmación explícita tras el PUT → error (fail-closed).
+ */
+export async function adjuntarIdempotente(
+  attach: (fileUuid: string) => Promise<void>,
+  hasFile: (fileUuid: string) => Promise<boolean>,
+  fileUuid: string,
+): Promise<'ya_adjunto' | 'adjuntado' | 'adjuntado_tras_409'> {
+  if (await hasFile(fileUuid)) return 'ya_adjunto';
+  try {
+    await attach(fileUuid);
+  } catch (e) {
+    if ((e as any)?.status === 409 && (await hasFile(fileUuid))) return 'adjuntado_tras_409';
+    throw e;
+  }
+  if (!(await hasFile(fileUuid))) {
+    throw new Error('Kommo aceptó la petición pero el PDF no aparece adjunto al lead. Revise el scope "Access to files".');
+  }
+  return 'adjuntado';
+}

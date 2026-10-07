@@ -160,3 +160,35 @@ export function conflictoClienteLead(
     `(Contacto cliente: #${propio} · Contacto del Lead: #${vinculo.lead.contact_id})`
   );
 }
+
+// ---- Detección automática de Lead abierto del contacto del cliente ----
+export interface LeadDetectado { lead_id: number; lead_nombre: string | null; status_id: number | null }
+export type DeteccionLead =
+  | { tipo: "ninguno" }
+  | { tipo: "unico"; lead: LeadDetectado }
+  | { tipo: "varios"; candidatos: LeadDetectado[] }
+  | { tipo: "error"; mensaje: string };
+
+/** Interpreta la respuesta de `kommo-validate-lead` en modo detección. Nunca elige entre varios. */
+export function interpretarDeteccionLeads(data: any): DeteccionLead {
+  if (!data || data.success !== true) {
+    return { tipo: "error", mensaje: data?.message ?? "No se pudieron consultar los Leads del contacto." };
+  }
+  const lista: LeadDetectado[] = (Array.isArray(data.candidatos) ? data.candidatos : [])
+    .map((c: any) => ({
+      lead_id: Number(c?.lead_id),
+      lead_nombre: c?.lead_nombre ?? null,
+      status_id: c?.status_id ?? null,
+    }))
+    .filter((c: LeadDetectado) => Number.isSafeInteger(c.lead_id) && c.lead_id > 0);
+  const unicos = lista.filter((c, i) => lista.findIndex((x) => x.lead_id === c.lead_id) === i);
+  if (unicos.length === 0) return { tipo: "ninguno" };
+  if (unicos.length === 1) return { tipo: "unico", lead: unicos[0] };
+  return { tipo: "varios", candidatos: unicos };
+}
+
+/** Sólo se detecta automáticamente si el cliente tiene contacto y el operador no fijó un Lead. */
+export function debeDetectarLead(opts: { contactId: number | null | undefined; leadInput: string; leadDesdeUrl: boolean }): boolean {
+  const c = Number(opts.contactId);
+  return Number.isSafeInteger(c) && c > 0 && !opts.leadInput.trim() && !opts.leadDesdeUrl;
+}

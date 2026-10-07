@@ -111,3 +111,48 @@ export function conflictoContacto(
     `pertenece al contacto #${leadContactId}. Revise la identidad antes de continuar.`
   );
 }
+
+// ---------------------------------------------------------------------------
+// Detección automática de Lead abierto a partir del contacto del cliente (Fase A)
+// ---------------------------------------------------------------------------
+
+export interface LeadCandidato {
+  lead_id: number;
+  lead_nombre: string | null;
+  status_id: number | null;
+}
+
+export type DeteccionLeads =
+  | { tipo: 'ninguno'; candidatos: [] }
+  | { tipo: 'unico'; candidatos: [LeadCandidato] }
+  | { tipo: 'varios'; candidatos: LeadCandidato[] };
+
+/** Estados de cierre fijos de Kommo: 142 = ganado, 143 = perdido. */
+const STATUS_CERRADOS = new Set([142, 143]);
+
+/**
+ * Filtra los leads ABIERTOS del embudo configurado y clasifica 0/1/varios.
+ * Nunca elige uno entre varios: eso queda para revisión humana.
+ */
+export function clasificarLeadsAbiertos(leads: unknown[], pipelineConfigurado: number | null): DeteccionLeads {
+  const vistos = new Set<number>();
+  const abiertos: LeadCandidato[] = [];
+  for (const l of Array.isArray(leads) ? leads : []) {
+    const x = l as any;
+    const id = Number(x?.id);
+    if (!Number.isFinite(id) || id <= 0 || vistos.has(id)) continue;
+    const pipeline = Number(x?.pipeline_id);
+    if (pipelineConfigurado && pipeline !== pipelineConfigurado) continue;
+    const status = Number(x?.status_id);
+    if (x?.closed_at || x?.is_deleted || STATUS_CERRADOS.has(status)) continue;
+    vistos.add(id);
+    abiertos.push({
+      lead_id: id,
+      lead_nombre: x?.name ? String(x.name) : null,
+      status_id: Number.isFinite(status) && status > 0 ? status : null,
+    });
+  }
+  if (abiertos.length === 0) return { tipo: 'ninguno', candidatos: [] };
+  if (abiertos.length === 1) return { tipo: 'unico', candidatos: [abiertos[0]] };
+  return { tipo: 'varios', candidatos: abiertos };
+}

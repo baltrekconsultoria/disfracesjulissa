@@ -292,12 +292,13 @@ export async function procesarEnvio(
   const file = await resolverArchivoEnvio(admin, cfg, envio, fileName);
 
 
-  // El adjunto es obligatorio: si falla, el envío queda en error.
-  await attachFileToLead(cfg, leadId, file.uuid);
-  const adjuntado = await leadHasFile(cfg, leadId, file.uuid);
-  if (!adjuntado) {
-    throw new Error('Kommo aceptó la petición pero el PDF no aparece adjunto al lead. Revise el scope "Access to files".');
-  }
+  // El adjunto es obligatorio e idempotente: si ya está adjunto (o Kommo responde 409
+  // porque ya existe), se confirma con el GET oficial y no se reintenta indefinidamente.
+  await adjuntarIdempotente(
+    (u) => attachFileToLead(cfg, leadId, u),
+    (u) => leadHasFile(cfg, leadId, u),
+    file.uuid,
+  );
 
   try {
     await addLeadAttachmentNote(cfg, leadId, file, fileName);
@@ -453,4 +454,29 @@ export async function envíosPendientes(admin: any, max: number): Promise<string
     .order('created_at', { ascending: true })
     .limit(max);
   return (data ?? []).map((r: any) => r.id);
+}
+
+/**
+ * Adjunto idempotente del PDF al lead.
+ * 1) Si el archivo YA figura adjunto, no se repite el PUT.
+ * 2) Si el PUT responde 409 (ya existe), se verifica con el GET oficial;
+ *    confirmado → éxito; no confirmado → error.
+ * 3) Sin confirmación explícita tras el PUT → error (fail-closed).
+ */
+export async function adjuntarIdempotente(
+  attach: (fileUuid: string) => Promise<void>,
+  hasFile: (fileUuid: string) => Promise<boolean>,
+  fileUuid: string,
+): Promise<'ya_adjunto' | 'adjuntado' | 'adjuntado_tras_409'> {
+  if (await hasFile(fileUuid)) return 'ya_adjunto';
+  try {
+    await attach(fileUuid);
+  } catch (e) {
+    if ((e as any)?.status === 409 && (await hasFile(fileUuid))) return 'adjuntado_tras_409';
+    throw e;
+  }
+  if (!(await hasFile(fileUuid))) {
+    throw new Error('Kommo aceptó la petición pero el PDF no aparece adjunto al lead. Revise el scope "Access to files".');
+  }
+  return 'adjuntado';
 }

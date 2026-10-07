@@ -25,8 +25,8 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import {
   parseLeadIdParam, buscarContratosConLead,
   interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2, conflictoClienteLead,
-  sugerenciasClienteDesdeLead,
-  type OrigenCliente, type VinculoLead,
+  sugerenciasClienteDesdeLead, interpretarDeteccionLeads, debeDetectarLead,
+  type OrigenCliente, type VinculoLead, type DeteccionLead,
 } from "@/lib/kommoLead";
 
 import FirmaClienteDialog from "./FirmaClienteDialog";
@@ -168,6 +168,44 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       setVinculoLead({ estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo. Intenta de nuevo." });
     }
   };
+
+  // ---- Detección automática del Lead abierto del contacto del cliente (solo lectura) ----
+  const [deteccion, setDeteccion] = useState<DeteccionLead | null>(null);
+  const [autoVerificar, setAutoVerificar] = useState(false);
+  const elegirLeadDetectado = (leadId: number) => {
+    setOrigenCliente("kommo");
+    setKommoLeadInput(String(leadId));
+    setLeadDesdeUrl(false);
+    setAutoVerificar(true);
+  };
+  useEffect(() => {
+    if (!autoVerificar || !kommoLeadId) return;
+    setAutoVerificar(false);
+    void verificarLeadKommo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoVerificar, kommoLeadId]);
+  const clienteContactId = (cliente as any)?.kommo_contact_id ?? null;
+  useEffect(() => {
+    setDeteccion(null);
+    if (!open || isFinalize) return;
+    if (!debeDetectarLead({ contactId: clienteContactId, leadInput: kommoLeadInput, leadDesdeUrl })) return;
+    let cancel = false;
+    void supabase.functions
+      .invoke("kommo-validate-lead", { body: { contact_id: Number(clienteContactId) } })
+      .then(({ data, error }) => {
+        if (cancel) return;
+        const det = error ? ({ tipo: "error", mensaje: "No se pudieron consultar los Leads del contacto." } as DeteccionLead) : interpretarDeteccionLeads(data);
+        setDeteccion(det);
+        if (det.tipo === "unico") {
+          elegirLeadDetectado(det.lead.lead_id);
+          toast.success(`Lead Kommo #${det.lead.lead_id} detectado automáticamente para este cliente.`);
+        }
+      });
+    return () => { cancel = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isFinalize, cliente?.id, clienteContactId]);
+
+
 
 
   const [form, setForm] = useState({
@@ -976,6 +1014,22 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   </Button>
                 </div>
 
+                {deteccion?.tipo === "varios" && (
+                  <div className="rounded border border-warning/40 bg-warning/10 p-2 text-xs space-y-1">
+                    <p className="font-medium">Este cliente tiene {deteccion.candidatos.length} Leads abiertos en Kommo. Elige el correcto:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {deteccion.candidatos.map((c) => (
+                        <Button key={c.lead_id} type="button" size="sm" variant="outline"
+                          onClick={() => elegirLeadDetectado(c.lead_id)}>
+                          #{c.lead_id}{c.lead_nombre ? ` · ${c.lead_nombre}` : ""}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {deteccion?.tipo === "error" && (
+                  <p className="text-xs text-muted-foreground">{deteccion.mensaje} Puedes ingresar el Lead manualmente.</p>
+                )}
                 {origenCliente === "kommo" && (
                   <div className="space-y-2 pt-1">
                     <Label htmlFor="kommo-lead-paso2" className="text-xs">Lead ID de Kommo</Label>

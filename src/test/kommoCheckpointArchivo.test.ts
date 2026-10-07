@@ -267,9 +267,10 @@ describe("los resets de retry no borran los checkpoints", () => {
 
   it("11. el attach recibe EXACTAMENTE el file_uuid (nunca el version_uuid)", () => {
     const code = src("supabase/functions/_shared/envio-cola.ts");
-    expect(code).toContain("attachFileToLead(cfg, leadId, file.uuid)");
-    expect(code).toContain("leadHasFile(cfg, leadId, file.uuid)");
-    expect(code).not.toContain("attachFileToLead(cfg, leadId, file.versionUuid");
+    expect(code).toContain("(u) => attachFileToLead(cfg, leadId, u)");
+    expect(code).toContain("(u) => leadHasFile(cfg, leadId, u)");
+    expect(code).toMatch(/adjuntarIdempotente\([\s\S]*?file\.uuid,\s*\)/);
+    expect(code).not.toContain("file.versionUuid,\n  );");
   });
 });
 

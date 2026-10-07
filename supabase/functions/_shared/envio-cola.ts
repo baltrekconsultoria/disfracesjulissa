@@ -292,12 +292,13 @@ export async function procesarEnvio(
   const file = await resolverArchivoEnvio(admin, cfg, envio, fileName);
 
 
-  // El adjunto es obligatorio: si falla, el envío queda en error.
-  await attachFileToLead(cfg, leadId, file.uuid);
-  const adjuntado = await leadHasFile(cfg, leadId, file.uuid);
-  if (!adjuntado) {
-    throw new Error('Kommo aceptó la petición pero el PDF no aparece adjunto al lead. Revise el scope "Access to files".');
-  }
+  // El adjunto es obligatorio e idempotente: si ya está adjunto (o Kommo responde 409
+  // porque ya existe), se confirma con el GET oficial y no se reintenta indefinidamente.
+  await adjuntarIdempotente(
+    (u) => attachFileToLead(cfg, leadId, u),
+    (u) => leadHasFile(cfg, leadId, u),
+    file.uuid,
+  );
 
   try {
     await addLeadAttachmentNote(cfg, leadId, file, fileName);

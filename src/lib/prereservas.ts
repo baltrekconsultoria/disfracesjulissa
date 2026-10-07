@@ -294,8 +294,8 @@ export function etiquetaOrigenMatch(origen: string | null | undefined): string |
 }
 
 /** Motivo por el que el emparejamiento automático no eligió cliente (ambigüedad o conflicto). */
-export function motivoMatchPendiente(payload: any): string | null {
-  const m = payload?.match;
+export function motivoMatchPendiente(row: { match?: any } | null | undefined): string | null {
+  const m = row?.match;
   if (!m || (m.motivo !== "ambiguo" && m.motivo !== "conflicto")) return null;
   return typeof m.detalle === "string" ? m.detalle : "Requiere revisión de identidad.";
 }

@@ -189,8 +189,8 @@ export default function PrereservaDetailDialog({ prereserva, open, onClose }: Pr
                 <Badge variant="outline" className="text-muted-foreground">Cliente sin resolver</Badge>
               )}
             </div>
-            {!prereserva.cliente_id && motivoMatchPendiente((prereserva as any).payload) && (
-              <p className="text-xs text-warning">{motivoMatchPendiente((prereserva as any).payload)}</p>
+            {!prereserva.cliente_id && motivoMatchPendiente(prereserva as any) && (
+              <p className="text-xs text-warning">{motivoMatchPendiente(prereserva as any)}</p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">

@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Prereserva, PrereservaEditable } from "@/lib/prereservas";
 
-/** Sin payload crudo: la bandeja nunca expone el JSON de Kommo al operador. */
+/** Sin payload crudo: solo se expone el resultado del emparejamiento (payload->match). */
 const COLUMNAS =
-  "id, kommo_lead_id, kommo_contact_id, pipeline_id, status_id, kommo_last_modified, nombre, dni, telefono, direccion, fecha_recoge, fecha_devuelve, sku_texto, texto_disfraz_solicitado, total, a_cuenta, medio_pago, canal_origen, cliente_id, cliente_match_origen, estado, faltantes, ultimo_error, alquiler_numero_contrato, revisado_por, revisado_at, created_at, updated_at";
+  "id, kommo_lead_id, kommo_contact_id, pipeline_id, status_id, kommo_last_modified, nombre, dni, telefono, direccion, fecha_recoge, fecha_devuelve, sku_texto, texto_disfraz_solicitado, total, a_cuenta, medio_pago, canal_origen, cliente_id, cliente_match_origen, estado, faltantes, ultimo_error, alquiler_numero_contrato, revisado_por, revisado_at, created_at, updated_at, match:payload->match";
 
 /** Listado completo reciente. Sin polling agresivo: refresco manual/invalidación. */
 export function useKommoPrereservas() {

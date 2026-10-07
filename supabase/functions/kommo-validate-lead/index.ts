@@ -7,13 +7,18 @@ import {
   envNumber,
   getContact,
   getLeadWithContacts,
+  getLeadsDeContacto,
   getKommoConfig,
 } from '../_shared/kommo.ts';
-import { evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
+import { clasificarLeadsAbiertos, evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
 import { authorize } from '../_shared/authorize.ts';
 
 const BodySchema = z.object({
   lead_id: z.number().int().positive(),
+});
+/** Modo detección: leads ABIERTOS del contacto ya vinculado al cliente (solo lectura). */
+const DetectSchema = z.object({
+  contact_id: z.number().int().positive(),
 });
 
 function json(status: number, payload: Record<string, unknown>) {
@@ -32,6 +37,18 @@ Deno.serve(async (req) => {
 
   let raw: unknown;
   try { raw = await req.json(); } catch { return json(400, { success: false, message: 'Body inválido.' }); }
+  const detect = DetectSchema.safeParse(raw);
+  if (detect.success && (raw as any)?.lead_id == null) {
+    try {
+      const cfg = getKommoConfig();
+      const leads = await getLeadsDeContacto(cfg, detect.data.contact_id);
+      const det = clasificarLeadsAbiertos(leads, envNumber('KOMMO_PIPELINE_ID'));
+      return json(200, { success: true, modo: 'detectar', ...det });
+    } catch (e) {
+      console.error('kommo-validate-lead detectar:', e instanceof Error ? e.message : e);
+      return json(200, { success: false, modo: 'detectar', message: 'No se pudieron consultar los Leads del contacto.' });
+    }
+  }
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) {
     return json(400, { success: false, message: 'El Lead de Kommo debe ser un número entero positivo.' });

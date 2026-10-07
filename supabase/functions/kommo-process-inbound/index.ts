@@ -1,12 +1,9 @@
-// Procesador de eventos inbound de Kommo — F2.1.
-// Acceso: operador/admin con permiso, o llamada interna del cron (cabecera x-cron-token,
-// mismo token interno que kommo-retry-queue).
+// Procesador manual (operador/admin) de eventos inbound de Kommo — F2.1.
 // No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
 // La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2';
 import { phoneVariants } from '../_shared/prereserva.ts';
 import {
   getKommoConfig,
@@ -28,18 +25,6 @@ import {
   sanitizarError,
   emparejarCliente,
 } from '../_shared/inbound.ts';
-
-function adminClient() {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-}
-
-/** Valida el token interno del cron contra app_internal_config (nunca se registra). */
-async function cronTokenValido(admin: any, token: string): Promise<boolean> {
-  if (!token) return false;
-  const { data } = await admin.from('app_internal_config').select('value').eq('key', 'kommo_cron_token').maybeSingle();
-  const esperado = (data as any)?.value;
-  return Boolean(esperado) && esperado === token;
-}
 
 /** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
 async function buscarCandidatos(admin: any, contactId: number | null, dni: string | null, telefono: string | null) {
@@ -86,17 +71,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
-  const cronToken = req.headers.get('x-cron-token') ?? '';
-  let admin: any;
-  if (cronToken) {
-    const svc = adminClient();
-    if (!(await cronTokenValido(svc, cronToken))) return json(401, { success: false, message: 'Token de tarea inválido.' });
-    admin = svc;
-  } else {
-    const auth = await authorize(req, 'alquileres', 'write');
-    if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
-    admin = auth.admin;
-  }
+  const auth = await authorize(req, 'alquileres', 'write');
+  if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
+  const admin = auth.admin;
 
   let raw: unknown = {};
   try { raw = await req.json(); } catch { raw = {}; }

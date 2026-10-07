@@ -198,7 +198,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         setDeteccion(det);
         if (det.tipo === "unico") {
           elegirLeadDetectado(det.lead.lead_id);
-          toast.success(`Lead Kommo #${det.lead.lead_id} detectado automáticamente para este cliente.`);
+          toast.success(`Lead Kommo #${det.lead.lead_id} detectado para este cliente. Revísalo antes de confirmar el contrato.`);
         }
       });
     return () => { cancel = true; };

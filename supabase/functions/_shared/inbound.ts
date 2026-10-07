@@ -213,3 +213,51 @@ export function sanitizarError(e: unknown, max = 500): string {
     .split('\n')[0]
     .slice(0, max);
 }
+
+// ---------------------------------------------------------------------------
+// Emparejamiento automático prereserva → cliente local (Fase B)
+// ---------------------------------------------------------------------------
+
+export type OrigenMatch = 'CONTACTO' | 'DNI' | 'TELEFONO';
+
+export interface CandidatosMatch {
+  /** Clientes activos con kommo_contact_id = contacto principal del lead. */
+  porContacto: string[];
+  /** Clientes activos con documento exacto. */
+  porDocumento: string[];
+  /** Clientes activos con teléfono normalizado exacto. */
+  porTelefono: string[];
+}
+
+export type ResultadoMatch =
+  | { ok: true; clienteId: string; origen: OrigenMatch }
+  | { ok: false; motivo: 'sin_candidatos' | 'ambiguo' | 'conflicto'; detalle: string };
+
+/**
+ * Elige cliente SOLO si es inequívoco. Prioridad: contacto Kommo → documento → teléfono.
+ * - El primer criterio con resultados decide; si tiene >1 candidato → ambiguo.
+ * - Si otro criterio con resultados apunta a clientes distintos → conflicto.
+ * Nunca crea ni fusiona clientes.
+ */
+export function emparejarCliente(c: CandidatosMatch): ResultadoMatch {
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+  const criterios: [OrigenMatch, string[]][] = [
+    ['CONTACTO', uniq(c.porContacto)],
+    ['DNI', uniq(c.porDocumento)],
+    ['TELEFONO', uniq(c.porTelefono)],
+  ];
+  const primero = criterios.find(([, ids]) => ids.length > 0);
+  if (!primero) return { ok: false, motivo: 'sin_candidatos', detalle: 'Ningún cliente coincide por contacto, documento o teléfono.' };
+  const [origen, ids] = primero;
+  if (ids.length > 1) {
+    return { ok: false, motivo: 'ambiguo', detalle: `Varios clientes coinciden por ${origen} (${ids.length}). Elija el correcto.` };
+  }
+  const elegido = ids[0];
+  for (const [otro, otrosIds] of criterios) {
+    if (otro === origen || otrosIds.length === 0) continue;
+    if (!otrosIds.includes(elegido) || otrosIds.length > 1) {
+      return { ok: false, motivo: 'conflicto', detalle: `El cliente por ${origen} no coincide con el encontrado por ${otro}. Revise la identidad.` };
+    }
+  }
+  return { ok: true, clienteId: elegido, origen };
+}

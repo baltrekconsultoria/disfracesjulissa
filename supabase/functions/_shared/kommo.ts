@@ -890,3 +890,16 @@ export function customFieldByCode(entity: any, code: string): string | null {
   const v = f?.values?.[0]?.value;
   return v == null || v === '' ? null : String(v);
 }
+
+/** Leads (completos) vinculados a un contacto. Solo lectura. */
+export async function getLeadsDeContacto(cfg: KommoConfig, contactId: number): Promise<any[]> {
+  const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}?with=leads`);
+  const refs = data?._embedded?.leads;
+  if (!Array.isArray(refs) || refs.length === 0) return [];
+  const ids = refs.map((r: any) => Number(r?.id)).filter((n: number) => Number.isFinite(n) && n > 0).slice(0, 50);
+  if (!ids.length) return [];
+  const qs = ids.map((id: number) => `filter[id][]=${id}`).join('&');
+  const { data: leads } = await kommoFetch(cfg, `/api/v4/leads?${qs}&limit=50`);
+  const list = leads?._embedded?.leads;
+  return Array.isArray(list) ? list : [];
+}

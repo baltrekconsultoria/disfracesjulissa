@@ -1014,6 +1014,22 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   </Button>
                 </div>
 
+                {deteccion?.tipo === "varios" && (
+                  <div className="rounded border border-warning/40 bg-warning/10 p-2 text-xs space-y-1">
+                    <p className="font-medium">Este cliente tiene {deteccion.candidatos.length} Leads abiertos en Kommo. Elige el correcto:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {deteccion.candidatos.map((c) => (
+                        <Button key={c.lead_id} type="button" size="sm" variant="outline"
+                          onClick={() => elegirLeadDetectado(c.lead_id)}>
+                          #{c.lead_id}{c.lead_nombre ? ` · ${c.lead_nombre}` : ""}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {deteccion?.tipo === "error" && (
+                  <p className="text-xs text-muted-foreground">{deteccion.mensaje} Puedes ingresar el Lead manualmente.</p>
+                )}
                 {origenCliente === "kommo" && (
                   <div className="space-y-2 pt-1">
                     <Label htmlFor="kommo-lead-paso2" className="text-xs">Lead ID de Kommo</Label>

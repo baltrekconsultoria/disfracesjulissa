@@ -11,8 +11,7 @@ export function useKommoPrereservas() {
   return useQuery({
     queryKey: ["kommo-prereservas"],
     queryFn: async (): Promise<Prereserva[]> => {
-      const { data, error } = await supabase
-        .from("kommo_prereservas")
+      const { data, error } = await (supabase.from("kommo_prereservas") as any)
         .select(COLUMNAS)
         .order("created_at", { ascending: false })
         .limit(200);

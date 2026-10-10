@@ -429,7 +429,21 @@ function drawAlquilerDeBox(doc: jsPDF, y: number, sku: string, nombre: string, q
 }
 
 
-function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string) {
+export function detallePdfLimpio(detalles?: string | null): string {
+  return String(detalles ?? "").replace(/\r\n?/g, "\n").trim();
+}
+
+function wrapDetalleLines(doc: jsPDF, detalles: string, width: number, fontSize = 8.5): string[] {
+  if (!detalles) return [];
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(fontSize);
+  return detalles.split("\n").flatMap((line) => {
+    const value = line.trim();
+    return value ? (doc.splitTextToSize(value, width) as string[]) : [""];
+  });
+}
+
+function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string, detalles?: string | null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 4.5;
@@ -441,9 +455,12 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
     ? [["Sin piezas registradas para este disfraz."]]
     : piezas.map((p) => wrapLines(doc, p, textW, 9));
   const totalTextLines = wrapped.reduce((acc, l) => acc + l.length, 0);
+  const detalle = detallePdfLimpio(detalles);
+  const detalleLines = wrapDetalleLines(doc, detalle, W - 2 * M - 8);
+  const detalleH = detalleLines.length ? 6 + detalleLines.length * 4 : 0;
 
   // Header takes ~10mm, then lines
-  const contentH = 14 + Math.max(totalTextLines, 5) * lineH + 4;
+  const contentH = 14 + Math.max(totalTextLines, 5) * lineH + 4 + detalleH;
   // ensure room for jacket icon (~26mm)
   const H = Math.max(40, contentH, 36);
 
@@ -483,7 +500,43 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
     });
   }
 
+  if (detalleLines.length) {
+    const detalleY = y + H - detalleH;
+    setStroke(doc, LIGHT_BORDER);
+    doc.setLineWidth(0.25);
+    doc.line(M + 3, detalleY, W - M - 3, detalleY);
+    setText(doc, NAVY);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.text("DETALLE ADICIONAL:", M + 4, detalleY + 4);
+    setText(doc, TEXT);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    detalleLines.forEach((line, index) => doc.text(line || " ", M + 34, detalleY + 4 + index * 4));
+  }
+
   return y + H;
+}
+
+function measureOrDrawDetalleAdicional(doc: jsPDF, y: number, detalles: string | null | undefined, draw: boolean): number {
+  const W = doc.internal.pageSize.getWidth();
+  const M = 12;
+  const detalle = detallePdfLimpio(detalles);
+  if (!detalle) return 0;
+  const lines = wrapDetalleLines(doc, detalle, W - 2 * M - 40);
+  const H = Math.max(11, 7 + lines.length * 4);
+  if (!draw) return H;
+
+  roundedBox(doc, M, y, W - 2 * M, H);
+  setText(doc, RED);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.text("DETALLES:", M + 3, y + 5);
+  setText(doc, TEXT);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  lines.forEach((line, index) => doc.text(line || " ", M + 27, y + 5 + index * 4));
+  return H;
 }
 
 function drawMontosRow(
@@ -983,6 +1036,7 @@ export interface ContractData {
   /** Estado del alquiler: si es "anulado" el sello del PDF lo refleja. */
   estado_alquiler?: string|null;
   actividad?: string|null;
+  detalles?: string|null;
   fecha_recoge?: string|null;
   fecha_devuelve?: string|null;
   notas_traslado?: string|null;
@@ -1016,7 +1070,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   y += 3;
   y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrDataUrl);
   y += 3;
-  y = drawDetallesBox(doc, y, c.piezas, jacket);
+  y = drawDetallesBox(doc, y, c.piezas, jacket, c.detalles);
   y += 3;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
   y = drawPagosLinea(doc, y, c.pagos ?? []);
@@ -1139,6 +1193,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     a_cuenta: a.a_cuenta ?? null,
     estado_alquiler: a.estado ?? null,
     actividad: a.actividad ?? null,
+    detalles: a.detalles ?? null,
     fecha_recoge: a.fecha_recoge ?? null,
     fecha_devuelve: a.fecha_devuelve ?? null,
     disfraz_id: a.disfraz_id ?? null,
@@ -1362,7 +1417,8 @@ async function buildContratoDoc(
 
     // Presupuesto vertical: necesitamos dejar espacio para montos+fechas+condiciones+firmas
     // (≈ 28 montos + 3 + 16 fechas + 5 + ~50 condiciones; firmas a y=268).
-    const reservaInferior = 28 + 3 + 16 + 5 + 52 + 6; // ~110mm
+    const detalleAdicionalH = measureOrDrawDetalleAdicional(doc, 0, c0.detalles, false);
+    const reservaInferior = 28 + 3 + 16 + 5 + 52 + 6 + (detalleAdicionalH ? detalleAdicionalH + 3 : 0);
     const tablaBudget = 297 - reservaInferior - y - 4;
 
     const configs: TablaConfig[] = [
@@ -1379,6 +1435,11 @@ async function buildContratoDoc(
     }
     y = measureOrDrawTabla(doc, y, items, chosen, true);
     y += 3;
+
+    if (detalleAdicionalH) {
+      y += measureOrDrawDetalleAdicional(doc, y, c0.detalles, true);
+      y += 3;
+    }
 
     y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
     y = drawPagosLinea(doc, y, c0.pagos ?? []);

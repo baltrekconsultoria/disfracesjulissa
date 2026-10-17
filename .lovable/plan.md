@@ -1,38 +1,54 @@
-# Cambiar precios de más de 1000 disfraces a la vez
+# Subir o bajar precios por porcentaje a todo el inventario
 
-## La propuesta para el cliente
+## La idea en una frase
+Un botón **"Ajustar precios"** en Inventario: el cliente elige un porcentaje, ve cómo quedarán los precios, confirma, y todo queda registrado y se puede deshacer.
 
-Un botón nuevo en Inventario: **"Cambiar precios"**, con dos formas de hacerlo. Ambas actualizan miles de disfraces en un solo paso.
+## Cómo se ve (estilo iPhone)
+Una sola ventana, tres pasos, un botón principal por paso.
 
-### Forma 1 — Con una regla (la más rápida)
-1. **Elige el grupo:** todos, o por tipo, categoría, talla (adulto/niño) o nombre.
-2. **Elige el cambio:** precio fijo (S/ 80), porcentaje (+10%) o monto (+S/ 5).
-3. **Revisa y aplica:** "Se cambiarán 1,240 disfraces" con ejemplos de antes → después. Un botón: **"Aplicar"**.
+1. **¿Cuánto?**
+   Botones rápidos: **+5%  +10%  +15%  +20%**, o escribir otro valor. Interruptor **Subir / Bajar**.
+   Opcional: "Aplicar a" **Todo** (por defecto), o solo Vestuario, Muñeco, Adulto o Niño.
+2. **Revisa**
+   "Cambiarán **1,053** disfraces. 45 sin precio no se tocan."
+   Tres ejemplos: *Spiderman L — S/ 80 → S/ 88*.
+   Precios redondeados (por ejemplo, terminados en 0 o 5).
+3. **Confirma**
+   Botón **"Aplicar +10%"**. Para evitar errores, pide escribir el porcentaje o mantener presionado el botón (como en el iPhone).
 
-### Forma 2 — Con Excel (cuando cada modelo tiene su propio precio)
-1. **Descarga** la lista de disfraces en Excel (con su precio actual).
-2. **Escribe** el precio nuevo en una columna. Lo que quede vacío no cambia.
-3. **Sube** el archivo, revisa el resumen ("1,180 cambian, 3 con error") y **aplica**.
+Al terminar: aviso "Se actualizaron 1,053 precios" con **Deshacer**.
 
-Al terminar: "Se actualizaron 1,240 disfraces" con opción **"Deshacer"**.
+## Historial de cambios (la trazabilidad)
+Una pestaña **"Historial de precios"** muestra cada ajuste como una tarjeta:
+- Fecha, hora y **quién** lo hizo.
+- Porcentaje aplicado, a qué grupo y cuántos disfraces.
+- Motivo (campo corto, opcional: "Aumento temporada Halloween").
+- Botón **"Ver detalle"**: lista de cada disfraz con precio antes → después, descargable en Excel.
+- Botón **"Deshacer"**: devuelve los precios exactos de ese ajuste.
 
-## Por qué el cliente puede aprobarlo tranquilo
-- **Simple:** tres pasos, sin términos técnicos.
-- **Masivo de verdad:** miles de disfraces en segundos, no uno por uno.
-- **Sin sorpresas:** ve el resultado antes de aplicar.
-- **Reversible:** puede deshacer todo el cambio.
-- **Contratos protegidos:** los alquileres ya hechos mantienen su precio.
-- **Controlado:** solo personas autorizadas, con registro de quién lo hizo.
+En la ficha de cada disfraz aparece también su historial de precios.
 
-## Lo que necesitamos que el cliente nos envíe
-1. **Aprobación** de la propuesta.
-2. **Cómo fija sus precios:** ¿un aumento general, por categoría, por talla o un precio distinto por modelo?
-3. **Su lista de precios en Excel**, si la tiene (con código DJ o nombre + talla).
-4. **Redondeo:** ¿precios enteros o terminados en 0 o 5?
-5. **Quién puede cambiar precios:** solo administrador o también otros (nombres).
+## Iterativo (aplicar varias veces sin perder el control)
+- Cada ajuste se calcula sobre el **precio actual**: +10% y luego +5% se acumulan, y el historial lo muestra paso a paso.
+- Se puede deshacer el último ajuste. Si después hubo otro ajuste o un cambio manual, el sistema avisa y deshace solo los disfraces que no se tocaron después, para no pisar nada.
+
+## Seguridad
+- Solo administradores (y quien el cliente autorice) ven el botón; el servidor lo vuelve a verificar.
+- Límite por ajuste (por ejemplo, máximo ±50%) para evitar errores de dedo.
+- Todo se aplica en un solo paso: se actualiza todo o nada.
+- **Los contratos y alquileres ya hechos conservan su precio.**
+
+## Qué necesitamos que confirme el cliente
+1. **Redondeo:** ¿precios enteros, terminados en 0 o en 5?
+2. **Quién puede usarlo:** solo administrador u otras personas (nombres).
+3. **Límite máximo** por ajuste (sugerimos 50%).
+4. ¿Quiere filtrar por grupo (tipo, adulto/niño) o solo "todo el inventario"?
 
 ## Detalles técnicos (interno)
-- Actualización en base de datos en un solo paso (procesa miles de filas sin traer todo a pantalla), con validación de permiso.
-- Lote guardado con precio anterior para "Deshacer" y registro en historial.
-- Excel emparejado por código DJ exacto; filas inválidas se listan y no se aplican.
-- Pruebas: porcentaje, monto, redondeo, filas inválidas y que contratos no cambien.
+- Tablas nuevas: `ajustes_precio` (lote: usuario, %, filtro, motivo, conteo, fecha, estado revertido) y `ajustes_precio_detalle` (disfraz, precio_anterior, precio_nuevo). RLS + GRANTs; lectura para usuarios con permiso de inventario.
+- RPC `aplicar_ajuste_precio(pct, filtro, redondeo, motivo)` SECURITY DEFINER: valida `has_role admin` o `has_permission('inventario','precios')`, límite de %, actualiza en una sola transacción solo activos con precio no nulo, inserta lote y detalle.
+- RPC `previsualizar_ajuste_precio(...)` de solo lectura: conteo y muestras.
+- RPC `revertir_ajuste_precio(lote_id)`: restaura solo filas cuyo precio actual sigue igual a `precio_nuevo`; reporta las omitidas; marca lote revertido.
+- Alquileres guardan su propio monto, por lo que no se ven afectados (se verifica en pruebas).
+- Registro adicional en `audit_log` mediante triggers existentes.
+- Pruebas: cálculo de %, redondeo, acumulado de dos ajustes, límite, permiso denegado, deshacer parcial y contratos intactos.

@@ -1,54 +1,62 @@
-# Subir o bajar precios por porcentaje a todo el inventario
+# Subir o bajar el precio de TODO el inventario por porcentaje
 
 ## La idea en una frase
-Un botón **"Ajustar precios"** en Inventario: el cliente elige un porcentaje, ve cómo quedarán los precios, confirma, y todo queda registrado y se puede deshacer.
+Un botón **"Ajustar precios"** en Inventario. El cliente elige un porcentaje, ve el resultado, confirma, y el cambio se aplica a **todo el inventario activo**. Siempre queda registrado y se puede deshacer.
 
-## Cómo se ve (estilo iPhone)
-Una sola ventana, tres pasos, un botón principal por paso.
+**No hay filtros ni grupos.** El ajuste siempre aplica a todo el inventario, y la pantalla lo dice claramente para que nadie se confunda.
 
+## Pautas de Apple aplicadas (Human Interface Guidelines)
+Revisamos las guías oficiales de Apple (Alertas, Botones, Hojas de acción, Deshacer):
+- **Que el resultado se pueda prever:** antes de aplicar, se muestra qué va a pasar.
+- **Confirmar solo lo importante:** una sola confirmación, porque el cambio afecta a todo el inventario.
+- **Botones con nombre claro:** el botón dice la acción y el valor ("Subir 10%"), no "Aceptar" ni "Sí".
+- **Cancelar siempre visible** y separado del botón principal.
+- **Deshacer fácil**, diciendo exactamente qué se va a revertir ("Deshacer +10% del 16/10").
+- **Mostrar el resultado** al terminar, para que nadie repita el cambio sin querer.
+- Lenguaje simple, sin términos técnicos.
+
+## Cómo se ve (3 pasos, una ventana)
 1. **¿Cuánto?**
-   Botones rápidos: **+5%  +10%  +15%  +20%**, o escribir otro valor. Interruptor **Subir / Bajar**.
-   Opcional: "Aplicar a" **Todo** (por defecto), o solo Vestuario, Muñeco, Adulto o Niño.
+   Título fijo: **"Ajuste para todo el inventario"**.
+   Botones rápidos **5% · 10% · 15% · 20%** u "Otro". Selector **Subir / Bajar**.
 2. **Revisa**
-   "Cambiarán **1,053** disfraces. 45 sin precio no se tocan."
+   "Se actualizarán **1,053 disfraces** (todo el inventario activo)."
+   "45 disfraces sin precio no cambian."
    Tres ejemplos: *Spiderman L — S/ 80 → S/ 88*.
-   Precios redondeados (por ejemplo, terminados en 0 o 5).
+   Motivo opcional ("Aumento de temporada").
 3. **Confirma**
-   Botón **"Aplicar +10%"**. Para evitar errores, pide escribir el porcentaje o mantener presionado el botón (como en el iPhone).
+   Alerta de Apple: "¿Subir 10% el precio de todo el inventario?"
+   Botones: **Cancelar** | **Subir 10%**.
 
-Al terminar: aviso "Se actualizaron 1,053 precios" con **Deshacer**.
+Al terminar: "Se actualizaron 1,053 precios" con **Deshacer**.
 
-## Historial de cambios (la trazabilidad)
-Una pestaña **"Historial de precios"** muestra cada ajuste como una tarjeta:
+## Trazabilidad: "Historial de precios"
+Cada ajuste aparece como una tarjeta:
 - Fecha, hora y **quién** lo hizo.
-- Porcentaje aplicado, a qué grupo y cuántos disfraces.
-- Motivo (campo corto, opcional: "Aumento temporada Halloween").
-- Botón **"Ver detalle"**: lista de cada disfraz con precio antes → después, descargable en Excel.
-- Botón **"Deshacer"**: devuelve los precios exactos de ese ajuste.
+- Porcentaje, cantidad de disfraces y motivo.
+- **Ver detalle:** cada disfraz con precio antes → después, descargable en Excel.
+- **Deshacer:** devuelve los precios exactos de ese ajuste.
 
-En la ficha de cada disfraz aparece también su historial de precios.
+La ficha de cada disfraz también muestra su historial de precios.
 
-## Iterativo (aplicar varias veces sin perder el control)
-- Cada ajuste se calcula sobre el **precio actual**: +10% y luego +5% se acumulan, y el historial lo muestra paso a paso.
-- Se puede deshacer el último ajuste. Si después hubo otro ajuste o un cambio manual, el sistema avisa y deshace solo los disfraces que no se tocaron después, para no pisar nada.
+## Iterativo
+- Cada ajuste se calcula sobre el **precio actual**. Por ejemplo, +10% y luego +5% se acumulan, y el historial muestra cada paso.
+- Al deshacer un ajuste antiguo, el sistema avisa si hubo cambios después. Solo revierte los disfraces que nadie tocó luego, para no pisar nada.
 
 ## Seguridad
-- Solo administradores (y quien el cliente autorice) ven el botón; el servidor lo vuelve a verificar.
-- Límite por ajuste (por ejemplo, máximo ±50%) para evitar errores de dedo.
-- Todo se aplica en un solo paso: se actualiza todo o nada.
-- **Los contratos y alquileres ya hechos conservan su precio.**
+- Solo personas autorizadas ven el botón, y el servidor lo vuelve a verificar.
+- Límite por ajuste (sugerido ±50%) para evitar errores de dedo.
+- Se aplica todo o nada; nunca queda a medias.
+- **Los contratos y alquileres ya hechos mantienen su precio.**
 
 ## Qué necesitamos que confirme el cliente
 1. **Redondeo:** ¿precios enteros, terminados en 0 o en 5?
 2. **Quién puede usarlo:** solo administrador u otras personas (nombres).
 3. **Límite máximo** por ajuste (sugerimos 50%).
-4. ¿Quiere filtrar por grupo (tipo, adulto/niño) o solo "todo el inventario"?
 
 ## Detalles técnicos (interno)
-- Tablas nuevas: `ajustes_precio` (lote: usuario, %, filtro, motivo, conteo, fecha, estado revertido) y `ajustes_precio_detalle` (disfraz, precio_anterior, precio_nuevo). RLS + GRANTs; lectura para usuarios con permiso de inventario.
-- RPC `aplicar_ajuste_precio(pct, filtro, redondeo, motivo)` SECURITY DEFINER: valida `has_role admin` o `has_permission('inventario','precios')`, límite de %, actualiza en una sola transacción solo activos con precio no nulo, inserta lote y detalle.
-- RPC `previsualizar_ajuste_precio(...)` de solo lectura: conteo y muestras.
-- RPC `revertir_ajuste_precio(lote_id)`: restaura solo filas cuyo precio actual sigue igual a `precio_nuevo`; reporta las omitidas; marca lote revertido.
-- Alquileres guardan su propio monto, por lo que no se ven afectados (se verifica en pruebas).
-- Registro adicional en `audit_log` mediante triggers existentes.
-- Pruebas: cálculo de %, redondeo, acumulado de dos ajustes, límite, permiso denegado, deshacer parcial y contratos intactos.
+- Tablas `ajustes_precio` (lote: usuario, %, motivo, conteo, fecha, revertido) y `ajustes_precio_detalle` (disfraz, precio_anterior, precio_nuevo), con RLS y GRANTs.
+- RPC `previsualizar_ajuste_precio(pct, redondeo)` de solo lectura, y RPC `aplicar_ajuste_precio(pct, redondeo, motivo)` SECURITY DEFINER. Ambas sin parámetros de filtro: siempre aplican a todos los activos con precio no nulo. Validan admin o `has_permission('inventario','precios')` y el límite, y se ejecutan en una sola transacción.
+- RPC `revertir_ajuste_precio(lote_id)`: restaura solo las filas cuyo precio actual sigue igual a `precio_nuevo` e informa las omitidas.
+- Los alquileres guardan su propio monto; una prueba confirma que no cambian.
+- Pruebas: cálculo de %, redondeo, acumulado, límite, permiso denegado, deshacer parcial y contratos intactos.

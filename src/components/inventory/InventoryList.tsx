@@ -21,6 +21,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import EstadoBadge, { EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazPedidoRapidoDialog from "./DisfrazPedidoRapidoDialog";
+import AjustePreciosDialog from "./AjustePreciosDialog";
+import { useAuth } from "@/hooks/useAuth";
+import { Percent } from "lucide-react";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -109,6 +112,8 @@ function InlineStatusSelect({
 
 export default function InventoryList() {
   const { hasPermission } = usePermissions();
+  const { isAdmin } = useAuth();
+  const [preciosOpen, setPreciosOpen] = useState(false);
   const canWrite = hasPermission("inventario", "write");
   const queryClient = useQueryClient();
   // Filters
@@ -365,6 +370,11 @@ export default function InventoryList() {
         </div>
         {canWrite && (
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button variant="outline" onClick={() => setPreciosOpen(true)}>
+                <Percent className="mr-2 h-4 w-4" /> Ajustar precios
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setSyncDriveOpen(true)}>
               <Cloud className="mr-2 h-4 w-4" /> Sincronizar Drive
             </Button>
@@ -762,6 +772,7 @@ export default function InventoryList() {
       )}
 
       <DisfrazPedidoRapidoDialog open={pedidoOpen} onClose={() => setPedidoOpen(false)} />
+      {isAdmin && <AjustePreciosDialog open={preciosOpen} onClose={() => setPreciosOpen(false)} />}
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
         open={!!detailDisfraz || detailLoading} onClose={handleDetailClose} disfraz={detailDisfraz}

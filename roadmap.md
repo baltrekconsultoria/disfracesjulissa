@@ -13,3 +13,4 @@
 - [x] Kommo: desplegar las 7 funciones afectadas y publicar la app (2026-10-10)
 - [x] Congelar el único envío elegible (000517) antes de publicar; reactivable con reintentable=true
 - [ ] Kommo: webhook, etapa "Datos del cliente" y campos personalizados (espera configuración en Kommo)
+- [x] Ajuste masivo de precios por % a todo el inventario (solo admin, sin redondeo ni límite, historial y deshacer)

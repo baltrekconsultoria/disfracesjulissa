@@ -14,6 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
+      ajustes_precio: {
+        Row: {
+          aplicado_por: string
+          cantidad: number
+          created_at: string
+          direccion: string
+          id: string
+          motivo: string | null
+          omitidos_revertir: number | null
+          porcentaje: number
+          revertido_at: string | null
+          revertido_por: string | null
+          revertidos: number | null
+        }
+        Insert: {
+          aplicado_por: string
+          cantidad?: number
+          created_at?: string
+          direccion: string
+          id?: string
+          motivo?: string | null
+          omitidos_revertir?: number | null
+          porcentaje: number
+          revertido_at?: string | null
+          revertido_por?: string | null
+          revertidos?: number | null
+        }
+        Update: {
+          aplicado_por?: string
+          cantidad?: number
+          created_at?: string
+          direccion?: string
+          id?: string
+          motivo?: string | null
+          omitidos_revertir?: number | null
+          porcentaje?: number
+          revertido_at?: string | null
+          revertido_por?: string | null
+          revertidos?: number | null
+        }
+        Relationships: []
+      }
+      ajustes_precio_detalle: {
+        Row: {
+          ajuste_id: string
+          disfraz_id: string
+          id: string
+          precio_anterior: number
+          precio_nuevo: number
+        }
+        Insert: {
+          ajuste_id: string
+          disfraz_id: string
+          id?: string
+          precio_anterior: number
+          precio_nuevo: number
+        }
+        Update: {
+          ajuste_id?: string
+          disfraz_id?: string
+          id?: string
+          precio_anterior?: number
+          precio_nuevo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ajustes_precio_detalle_ajuste_id_fkey"
+            columns: ["ajuste_id"]
+            isOneToOne: false
+            referencedRelation: "ajustes_precio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ajustes_precio_detalle_disfraz_id_fkey"
+            columns: ["disfraz_id"]
+            isOneToOne: false
+            referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alquiler_pagos: {
         Row: {
           anulado_at: string | null
@@ -1960,6 +2041,11 @@ export type Database = {
       }
     }
     Functions: {
+      _factor_ajuste: { Args: { _dir: string; _pct: number }; Returns: number }
+      aplicar_ajuste_precio: {
+        Args: { _direccion: string; _motivo: string; _porcentaje: number }
+        Returns: Json
+      }
       cancelar_alquiler_contrato: {
         Args: { _motivo: string; _numero_contrato: string }
         Returns: Json
@@ -2011,10 +2097,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      previsualizar_ajuste_precio: {
+        Args: { _direccion: string; _porcentaje: number }
+        Returns: Json
+      }
       rescatar_eventos_inbound_colgados: {
         Args: { p_minutos?: number }
         Returns: number
       }
+      revertir_ajuste_precio: { Args: { _ajuste_id: string }; Returns: Json }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       taxonomia_usage_count: {

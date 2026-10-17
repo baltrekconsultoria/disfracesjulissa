@@ -8,3 +8,6 @@
 - El emparejamiento prereserva → cliente usa contacto → documento → teléfono exactos y solo acepta un candidato inequívoco; nunca crea ni fusiona clientes. Por qué: evitar contratos a nombre equivocado.
 - Las tareas programadas de Kommo se autentican con el token interno `kommo_cron_token` (cabecera `x-cron-token`). Por qué: un solo secreto interno rotable.
 - `kommo-process-inbound` solo se ejecuta manualmente con sesión y permiso; no se programa hasta que el webhook y los campos de Kommo estén configurados. Por qué: no ejecutar trabajo sin origen de datos.
+
+## Precios
+- Los ajustes masivos de precio solo pasan por las RPC `aplicar_ajuste_precio` / `revertir_ajuste_precio`, que guardan lote y detalle antes→después. Por qué: trazabilidad y deshacer exacto sin pisar cambios posteriores.

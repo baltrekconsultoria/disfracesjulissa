@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Fase 1I: validar campos sintéticos del Lead 64442011 con Contacto 78790115 sin canales, alta OFF y procesar solo el evento nuevo; revisión manual de etapas autorizada, detenerse ante comunicaciones.
+- [ ] Fase 1I: validar campos sintéticos del Lead 64442011 con Contacto 78790115, alta OFF y procesar solo el evento nuevo; bloqueada en precondición: API de chats exige canal vinculado a la integración (400), ausencia de chats/WhatsApp no verificable con acceso actual.
 
 - [x] Crear cabecera contractual inmutable y garantías de base de datos
 - [x] Ejecutar y verificar backfill histórico trazable

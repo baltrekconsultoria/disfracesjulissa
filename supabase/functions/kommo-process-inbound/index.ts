@@ -229,6 +229,8 @@ Deno.serve(async (req) => {
             if ((res.resultado === 'creado' || res.resultado === 'existente') && res.cliente_id) {
               matchPatch = { cliente_id: res.cliente_id, cliente_match_origen: res.origen ?? 'NUEVO' };
               matchInfo = { origen: res.origen ?? 'NUEVO', alta: res.resultado, descartados: alta.descartados };
+              // Documento o teléfono inválidos no se guardaron: la prereserva queda en revisión.
+              if (alta.descartados.length) matchBloquea = true;
             } else {
               matchInfo = { motivo: res.motivo ?? 'conflicto', detalle: res.detalle ?? 'Alta no realizada.' };
               matchBloquea = true;

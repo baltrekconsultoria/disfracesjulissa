@@ -6,6 +6,8 @@
 - El adjunto del PDF al Lead es idempotente (`adjuntarIdempotente`): se verifica con GET antes y después; un 409 con el archivo ya adjunto es éxito. Por qué: evitar reintentos infinitos y duplicados.
 - Un Lead se autodetecta desde el `kommo_contact_id` del cliente solo si hay exactamente 1 Lead abierto en el embudo configurado; con varios decide el operador. Por qué: nunca elegir identidad CRM de forma arbitraria.
 - El emparejamiento prereserva → cliente usa contacto → documento → teléfono exactos y solo acepta un candidato inequívoco; nunca crea ni fusiona clientes. Por qué: evitar contratos a nombre equivocado.
+- El alta automática de clientes desde inbound pasa solo por la RPC `kommo_alta_cliente_inbound` (lock por `kommo_contact_id` + relectura), exige contacto y nombre del contacto, no escribe `clientes.kommo_lead_id` y se activa con la variable servidor `KOMMO_INBOUND_ALTA_AUTOMATICA` (apagada por defecto). Por qué: máximo un cliente por contacto sin índice UNIQUE mientras existan duplicados históricos.
+- `convert_kommo_prereserva` usa exactamente `kommo_prereservas.cliente_id` si existe y, si no, solo una coincidencia inequívoca; nunca `LIMIT 1`. Por qué: no sustituir en silencio la identidad ya determinada.
 - Las tareas programadas de Kommo se autentican con el token interno `kommo_cron_token` (cabecera `x-cron-token`). Por qué: un solo secreto interno rotable.
 - `kommo-process-inbound` solo se ejecuta manualmente con sesión y permiso; no se programa hasta que el webhook y los campos de Kommo estén configurados. Por qué: no ejecutar trabajo sin origen de datos.
 

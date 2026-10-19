@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Fase 1I-B: escribir siete campos sintéticos en Contacto 78790115 y Lead 64442011; crear un único evento QA identificable y procesarlo con sesión staff y alta OFF, sin mover etapa, convertir ni crear contratos.
+- [x] Fase 1I-B: siete mappings validados con evento QA f88a763b-2fae-4fbd-a754-e903719efd0f (procesado, 1 intento); identidad conservada, solo teléfono faltante; alta OFF, sin movimiento de etapa ni conversión/contratos.
 
 - [x] Crear cabecera contractual inmutable y garantías de base de datos
 - [x] Ejecutar y verificar backfill histórico trazable

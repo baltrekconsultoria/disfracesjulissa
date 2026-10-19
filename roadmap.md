@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Fase 1J-C: convertir únicamente la prerreserva QA autorizada, capturar número institucional, anular por flujo oficial, limpiar teléfono temporal y verificar histórico sin comunicaciones.
+- [x] Fase 1J-C: contrato QA 000626 creado (un alquiler), anulado mediante flujo oficial; DJ-001067 disponible, teléfono temporal retirado del contacto y cliente QA, original conservado; auditorías verificadas, cero envíos QA y alta OFF.
 
 - [x] Fase 1I-B: siete mappings validados con evento QA f88a763b-2fae-4fbd-a754-e903719efd0f (procesado, 1 intento); identidad conservada, solo teléfono faltante; alta OFF, sin movimiento de etapa ni conversión/contratos.
 

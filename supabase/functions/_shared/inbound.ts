@@ -261,3 +261,71 @@ export function emparejarCliente(c: CandidatosMatch): ResultadoMatch {
   }
   return { ok: true, clienteId: elegido, origen };
 }
+
+// ---------------------------------------------------------------------------
+// Alta automática de cliente (Fase 1 inbound, 2026-10-19)
+// ---------------------------------------------------------------------------
+
+/** Interruptor server-side `KOMMO_INBOUND_ALTA_AUTOMATICA`: solo "true"/"1"/"on" lo activa. Por defecto OFF. */
+export function altaAutomaticaActiva(raw: string | null | undefined): boolean {
+  return ['true', '1', 'on', 'si', 'sí'].includes(String(raw ?? '').trim().toLowerCase());
+}
+
+/** Espejo de `docValido` (src/lib/cliente.ts): DNI/CE/RUC 7–12 dígitos o alfanumérico 8–12. */
+export function documentoValido(doc: string | null | undefined): boolean {
+  const v = String(doc ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!v || /^0+$/.test(v)) return false;
+  if (/^\d+$/.test(v)) return v.length >= 7 && v.length <= 12;
+  return /^[A-Z0-9]{8,12}$/.test(v);
+}
+
+/** Espejo de `telefonoValido` (src/lib/cliente.ts): al menos 7 dígitos. */
+export function telefonoValidoInbound(tel: string | null | undefined): boolean {
+  return String(tel ?? '').replace(/\D/g, '').length >= 7;
+}
+
+export interface CamposAlta {
+  kommo_contact_id: number;
+  nombre: string;
+  dni: string | null;
+  telefono: string | null;
+  direccion: string | null;
+}
+
+export type DecisionAlta =
+  | { crear: true; campos: CamposAlta; descartados: string[] }
+  | { crear: false; motivo: 'sin_contacto' | 'sin_nombre'; detalle: string };
+
+/**
+ * Decide si se puede crear un cliente nuevo con los datos del contacto Kommo.
+ * Requiere contacto y nombre del CONTACTO (no del Lead). Documento y teléfono
+ * solo se guardan si son válidos; nunca se inventan.
+ */
+export function decidirAltaCliente(e: {
+  kommo_contact_id?: number | null;
+  nombreContacto?: string | null;
+  dni?: string | null;
+  telefono?: string | null;
+  direccion?: string | null;
+}): DecisionAlta {
+  if (!e.kommo_contact_id || e.kommo_contact_id <= 0) {
+    return { crear: false, motivo: 'sin_contacto', detalle: 'El Lead no tiene contacto principal en Kommo.' };
+  }
+  const nombre = String(e.nombreContacto ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (!nombre) {
+    return { crear: false, motivo: 'sin_nombre', detalle: 'El contacto de Kommo no tiene nombre.' };
+  }
+  const descartados: string[] = [];
+  const docRaw = String(e.dni ?? '').trim();
+  const dni = docRaw && documentoValido(docRaw) ? docRaw.replace(/\s+/g, '').toUpperCase() : null;
+  if (docRaw && !dni) descartados.push('dni');
+  const telRaw = String(e.telefono ?? '').trim();
+  const telefono = telRaw && telefonoValidoInbound(telRaw) ? telRaw : null;
+  if (telRaw && !telefono) descartados.push('telefono');
+  const dir = String(e.direccion ?? '').trim();
+  return {
+    crear: true,
+    campos: { kommo_contact_id: e.kommo_contact_id, nombre, dni, telefono, direccion: dir ? dir.toUpperCase() : null },
+    descartados,
+  };
+}

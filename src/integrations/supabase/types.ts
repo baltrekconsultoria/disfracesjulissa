@@ -2097,6 +2097,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      kommo_alta_cliente_inbound: {
+        Args: {
+          p_contact_id: number
+          p_direccion: string
+          p_dni: string
+          p_nombre: string
+          p_telefono: string
+        }
+        Returns: Json
+      }
       previsualizar_ajuste_precio: {
         Args: { _direccion: string; _porcentaje: number }
         Returns: Json

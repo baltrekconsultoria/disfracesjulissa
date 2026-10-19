@@ -24,6 +24,8 @@ import {
   proximoIntentoInbound,
   sanitizarError,
   emparejarCliente,
+  altaAutomaticaActiva,
+  decidirAltaCliente,
 } from '../_shared/inbound.ts';
 
 /** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
@@ -198,6 +200,40 @@ Deno.serve(async (req) => {
         if (m.ok) {
           matchPatch = { cliente_id: m.clienteId, cliente_match_origen: m.origen };
           matchInfo = { origen: m.origen };
+          // Solo se completa el contacto Kommo si está vacío; ningún otro dato se toca.
+          if (contactId) {
+            const { error: errC } = await admin.from('clientes')
+              .update({ kommo_contact_id: contactId })
+              .eq('id', m.clienteId)
+              .is('kommo_contact_id', null);
+            if (errC) throw new Error(errC.message);
+          }
+        } else if (m.motivo === 'sin_candidatos' && altaAutomaticaActiva(Deno.env.get('KOMMO_INBOUND_ALTA_AUTOMATICA'))) {
+          // Alta segura (Fase 1): lock por contacto + relectura en la RPC.
+          const alta = decidirAltaCliente({
+            kommo_contact_id: contactId, nombreContacto: contacto?.name ?? null, dni, telefono, direccion,
+          });
+          if (!alta.crear) {
+            matchInfo = { motivo: alta.motivo, detalle: alta.detalle };
+            matchBloquea = true;
+          } else {
+            const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
+              p_contact_id: alta.campos.kommo_contact_id,
+              p_nombre: alta.campos.nombre,
+              p_dni: alta.campos.dni,
+              p_telefono: alta.campos.telefono,
+              p_direccion: alta.campos.direccion,
+            });
+            if (errA) throw new Error(errA.message);
+            const res = (r ?? {}) as { resultado?: string; cliente_id?: string; origen?: string; motivo?: string; detalle?: string };
+            if ((res.resultado === 'creado' || res.resultado === 'existente') && res.cliente_id) {
+              matchPatch = { cliente_id: res.cliente_id, cliente_match_origen: res.origen ?? 'NUEVO' };
+              matchInfo = { origen: res.origen ?? 'NUEVO', alta: res.resultado, descartados: alta.descartados };
+            } else {
+              matchInfo = { motivo: res.motivo ?? 'conflicto', detalle: res.detalle ?? 'Alta no realizada.' };
+              matchBloquea = true;
+            }
+          }
         } else {
           matchInfo = { motivo: m.motivo, detalle: m.detalle };
           matchBloquea = m.motivo !== 'sin_candidatos';

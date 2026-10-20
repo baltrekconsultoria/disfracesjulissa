@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { bloqueoCrmPresencial, interpretarContactoPresencial, type ContactoPresencial } from "@/lib/kommoPresencial";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +27,7 @@ import { dispararEnvioKommo } from "@/lib/kommoContrato";
 import {
   parseLeadIdParam, buscarContratosConLead,
   interpretarValidacionLead, origenInicialCliente, puedeContinuarPaso2, conflictoClienteLead,
-  sugerenciasClienteDesdeLead, interpretarDeteccionLeads, debeDetectarLead,
+  sugerenciasClienteDesdeLead, interpretarDeteccionLeads,
   type OrigenCliente, type VinculoLead, type DeteccionLead,
 } from "@/lib/kommoLead";
 
@@ -90,6 +92,7 @@ interface DisfrazSel {
 const toInputDate = (d?: string | null) => fechaCalendarioISO(d);
 
 export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmediata, initialKommoLeadId, onContratoCreado, initialDisfrazId }: Props) {
+  const queryClient = useQueryClient();
   const { profile } = useAuth();
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
@@ -142,6 +145,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   }, [open, isFinalize, initialKommoLeadId]);
 
   // Cualquier cambio del lead invalida la confirmación previa y la verificación.
+  const verificationKey = `${open}:${cliente?.id}:${cliente?.dni}:${cliente?.telefono}:${cliente?.kommo_contact_id}:${kommoLeadInput}`;
+  const verificationKeyRef = useRef(verificationKey);
+  verificationKeyRef.current = verificationKey;
+  const verificationAttemptRef = useRef(0);
   useEffect(() => {
     setLeadDuplicado(null);
     setLeadDuplicadoAceptado(false);
@@ -154,23 +161,30 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       toast.error("Indica un Lead de Kommo válido (número entero positivo).");
       return;
     }
+    const key = verificationKey;
+    const attempt = ++verificationAttemptRef.current;
     setVinculoLead({ estado: "verificando" });
     try {
       const { data, error } = await supabase.functions.invoke("kommo-validate-lead", {
-        body: { lead_id: kommoLeadId },
+        body: { lead_id: kommoLeadId, contact_id: cliente?.kommo_contact_id, dni: cliente?.dni, telefono: cliente?.telefono },
       });
+      if (verificationKeyRef.current !== key || verificationAttemptRef.current !== attempt) return;
       if (error) {
         setVinculoLead({ estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo. Intenta de nuevo." });
         return;
       }
       setVinculoLead(interpretarValidacionLead(data));
     } catch {
+      if (verificationKeyRef.current !== key || verificationAttemptRef.current !== attempt) return;
       setVinculoLead({ estado: "invalido", mensaje: "No se pudo verificar el Lead de Kommo. Intenta de nuevo." });
     }
   };
 
   // ---- Detección automática del Lead abierto del contacto del cliente (solo lectura) ----
   const [deteccion, setDeteccion] = useState<DeteccionLead | null>(null);
+  const [contactoCrm, setContactoCrm] = useState<ContactoPresencial | null>(null);
+  const [crmCargando, setCrmCargando] = useState(false);
+  const [crmReintento, setCrmReintento] = useState(0);
   const [autoVerificar, setAutoVerificar] = useState(false);
   const elegirLeadDetectado = (leadId: number) => {
     setOrigenCliente("kommo");
@@ -183,27 +197,66 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     setAutoVerificar(false);
     void verificarLeadKommo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoVerificar, kommoLeadId]);
+  }, [autoVerificar, kommoLeadId, cliente?.kommo_contact_id]);
   const clienteContactId = (cliente as any)?.kommo_contact_id ?? null;
   useEffect(() => {
     setDeteccion(null);
-    if (!open || isFinalize) return;
-    if (!debeDetectarLead({ contactId: clienteContactId, leadInput: kommoLeadInput, leadDesdeUrl })) return;
+    setContactoCrm(null);
+    setCrmCargando(false);
+    if (!open || isFinalize || !cliente) return;
+    const selected = cliente;
     let cancel = false;
-    void supabase.functions
-      .invoke("kommo-validate-lead", { body: { contact_id: Number(clienteContactId) } })
-      .then(({ data, error }) => {
+    setCrmCargando(true);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("kommo-validate-lead", {
+          body: clienteContactId ? { contact_id: Number(clienteContactId) } : { dni: selected.dni, telefono: selected.telefono },
+        });
         if (cancel) return;
-        const det = error ? ({ tipo: "error", mensaje: "No se pudieron consultar los Leads del contacto." } as DeteccionLead) : interpretarDeteccionLeads(data);
-        setDeteccion(det);
-        if (det.tipo === "unico") {
-          elegirLeadDetectado(det.lead.lead_id);
-          toast.success(`Lead Kommo #${det.lead.lead_id} detectado para este cliente. Revísalo antes de confirmar el contrato.`);
+        if (error || data?.success !== true) throw new Error('No se pudo consultar Kommo');
+        const contacto = interpretarContactoPresencial(data);
+        setContactoCrm(contacto);
+        if (contacto?.tipo === "unico" && !clienteContactId) {
+          const { data: saved, error: saveError } = await supabase.from("clientes")
+            .update({ kommo_contact_id: contacto.contact_id }).eq("id", selected.id)
+            .eq("activo", true).is("kommo_contact_id", null).select("kommo_contact_id").maybeSingle();
+          if (cancel) return;
+          if (saveError || saved?.kommo_contact_id !== contacto.contact_id) throw new Error('No se pudo guardar el Contacto identificado');
+          setCliente((current) => current?.id === selected.id ? { ...current, kommo_contact_id: contacto.contact_id } : current);
+          if (kommoLeadInput.trim()) setAutoVerificar(true);
+          void queryClient.invalidateQueries({ queryKey: ["clientes"] });
         }
-      });
+        const det = interpretarDeteccionLeads(data);
+        setDeteccion(det);
+        if (det.tipo === "unico" && !kommoLeadInput.trim() && !leadDesdeUrl) {
+          elegirLeadDetectado(det.lead.lead_id);
+        }
+      } catch {
+        if (!cancel) setDeteccion({ tipo: "error", mensaje: "No se pudo verificar Kommo. Tus datos locales se conservan. Intenta de nuevo." });
+      } finally {
+        if (!cancel) setCrmCargando(false);
+      }
+    })();
     return () => { cancel = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isFinalize, cliente?.id, clienteContactId]);
+  }, [open, isFinalize, cliente?.id, cliente?.dni, cliente?.telefono, crmReintento]);
+
+  // A lead validated for a different customer must never survive a customer change.
+  const anteriorClienteRef = useRef(cliente?.id);
+  useEffect(() => {
+    if (anteriorClienteRef.current !== cliente?.id) {
+      setVinculoLead({ estado: "idle" });
+      if (anteriorClienteRef.current && !leadDesdeUrl) {
+        setKommoLeadInput(""); setOrigenCliente("local");
+      } else if (kommoLeadId) setAutoVerificar(true);
+    }
+    anteriorClienteRef.current = cliente?.id;
+  }, [cliente?.id]);
+
+  useEffect(() => {
+    setVinculoLead({ estado: "idle" });
+    if (kommoLeadId) setAutoVerificar(true);
+  }, [cliente?.dni, cliente?.telefono, cliente?.kommo_contact_id]);
 
 
 
@@ -531,9 +584,11 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const vinculoKommoOk = puedeContinuarPaso2(origenEfectivo, vinculoLead, true);
   // Se recalcula en cada render: cambiar de cliente o de lead actualiza el bloqueo solo.
   const conflictoLead = conflictoClienteLead(origenEfectivo, vinculoLead, cliente?.kommo_contact_id);
+  const bloqueoCrm = isFinalize ? null : bloqueoCrmPresencial({ cargando: crmCargando, contacto: contactoCrm,
+    deteccion, vinculo: vinculoLead, origen: origenCliente });
   const canStep3 = !!disfraz && clienteOk && vinculoKommoOk && !conflictoLead;
   const canConfirm =
-    canStep3 &&
+    canStep3 && !bloqueoCrm &&
     !!form.fecha_recoge &&
     !!form.fecha_devuelve &&
     !!form.medio_pago &&
@@ -582,6 +637,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   const handleConfirmCreate = async (firmaDataUrl?: string | null, datosRecibi?: DatosRecibi) => {
     if (!disfraces.length || !cliente) return;
+    if (bloqueoCrm || conflictoLead || (origenCliente === "kommo" && vinculoLead.estado !== "valido")) {
+      toast.error(bloqueoCrm ?? conflictoLead ?? "Verifica el Lead de Kommo antes de crear el contrato."); return;
+    }
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
@@ -618,7 +676,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         medio_pago: form.medio_pago || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
-        kommo_lead_id: kommoLeadId,
+        kommo_lead_id: origenCliente === "kommo" && vinculoLead.estado === "valido" ? vinculoLead.lead.lead_id : null,
 
       });
 
@@ -650,7 +708,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
       // Un único Contrato (con firma ACEPTADO) para todas las filas, sean directas o con traslado.
       const pdfRows = res.rows.map((r) => {
-        const d = disfraces.find((x) => x.id === r.disfraz_id)!;
+        const d = disfraces.find((x) => x.id === r.disfraz_id);
+        if (!d) throw new Error('No se encontró un disfraz del contrato para generar el PDF.');
         return {
           numero_contrato: res.numero_contrato,
           disfraz_id: d.id,
@@ -789,6 +848,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   const handleConfirm = async () => {
+    if (bloqueoCrm) { toast.error(bloqueoCrm); return; }
     if (!isFinalize && !identidadConfirmada) {
       toast.error("Confirme nombre y DNI con el documento del cliente antes de firmar.");
       return;
@@ -1016,7 +1076,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
                 {deteccion?.tipo === "varios" && (
                   <div className="rounded border border-warning/40 bg-warning/10 p-2 text-xs space-y-1">
-                    <p className="font-medium">Este cliente tiene {deteccion.candidatos.length} Leads abiertos en Kommo. Elige el correcto:</p>
+                    <p className="font-medium">Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.</p>
                     <div className="flex flex-wrap gap-1">
                       {deteccion.candidatos.map((c) => (
                         <Button key={c.lead_id} type="button" size="sm" variant="outline"
@@ -1028,8 +1088,15 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   </div>
                 )}
                 {deteccion?.tipo === "error" && (
-                  <p className="text-xs text-muted-foreground">{deteccion.mensaje} Puedes ingresar el Lead manualmente.</p>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <p>{deteccion.mensaje}</p>
+                    <Button size="sm" variant="outline" onClick={() => setCrmReintento((n) => n + 1)}>Reintentar</Button>
+                  </div>
                 )}
+                {crmCargando && <p className="text-xs text-muted-foreground">Verificando cliente en Kommo…</p>}
+                {contactoCrm?.tipo === "sin_candidatos" && <p className="text-xs text-muted-foreground">Cliente sin contacto CRM. Se creará automáticamente al emitir el contrato.</p>}
+                {contactoCrm?.tipo === "unico" && deteccion?.tipo === "ninguno" && <p className="text-xs text-muted-foreground">Contacto Kommo identificado. Se creará un nuevo Lead al emitir el contrato.</p>}
+                {(contactoCrm?.tipo === "ambiguo" || contactoCrm?.tipo === "conflicto") && <Alert variant="destructive"><AlertDescription>Encontramos más de una identidad posible en Kommo. Revisa el cliente antes de continuar con la vinculación CRM.</AlertDescription></Alert>}
                 {origenCliente === "kommo" && (
                   <div className="space-y-2 pt-1">
                     <Label htmlFor="kommo-lead-paso2" className="text-xs">Lead ID de Kommo</Label>
@@ -1162,7 +1229,6 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 <ClientePicker
                   onSelect={(c) => {
                     setCliente(c);
-                    if (c.acepta_datos_personales_at && motivosFichaIncompleta(c).length === 0) setStep(3);
                   }}
                 />
               )
@@ -1186,6 +1252,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           </div>
         )}
 
+        {!isFinalize && step > 2 && bloqueoCrm && (
+          <Alert variant="destructive"><AlertDescription>{bloqueoCrm} <Button size="sm" variant="outline" onClick={() => setStep(2)}>Revisar cliente</Button></AlertDescription></Alert>
+        )}
         {step === 3 && (
           <div className="space-y-3">
             {!isFinalize && disfraz?.requiere_traslado && (
@@ -1452,29 +1521,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <Label htmlFor="kommo-lead" className="text-xs">Lead de Kommo (opcional)</Label>
-                    <Input
-                      id="kommo-lead"
-                      inputMode="numeric"
-                      placeholder="Ej. 62620625"
-                      value={kommoLeadInput}
-                      onChange={(e) => { setKommoLeadInput(e.target.value); setLeadDesdeUrl(false); }}
-                      className="max-w-[220px]"
-                    />
-                    {leadDesdeUrl && kommoLeadId && (
-                      <Badge variant="outline" className="border-primary text-primary text-[11px]">
-                        Vinculado a Lead Kommo #{kommoLeadId}
-                      </Badge>
-                    )}
-                    {leadInputInvalido && (
-                      <p className="text-xs text-destructive">
-                        El Lead de Kommo debe ser un número entero positivo.
-                      </p>
-                    )}
                     <p className="text-[11px] text-muted-foreground">
-                      Si el contrato nace de un lead ya existente en Kommo, indícalo aquí y los PDFs
-                      volverán a ese mismo lead. Vacío = se creará el lead automáticamente.
+                      {bloqueoCrm ?? "Se creará un Lead automáticamente al emitir el contrato si no existe uno abierto."}
                     </p>
+                    <Button size="sm" variant="outline" onClick={() => setStep(2)}>Revisar vínculo Kommo</Button>
                   </div>
                 )}
                 {leadDuplicado && (
@@ -1581,7 +1631,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           {step === 2 && isFinalize && <Button onClick={() => goStep(3)} disabled={!canStep3}>Siguiente</Button>}
           {step === 3 && <Button onClick={() => goStep(4)} disabled={!canConfirm}>Siguiente</Button>}
           {step === 4 && (
-            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido || (!isFinalize && !identidadConfirmada)}>
+            <Button onClick={() => void handleConfirm()} disabled={isPending || leadChequeando || leadInputInvalido || !!bloqueoCrm || (!isFinalize && !identidadConfirmada)}>
               {isPending
                 ? "Guardando…"
                 : isEdit

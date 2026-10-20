@@ -6,6 +6,7 @@ import {
   partLimitFromMessage,
   safePartSize,
 } from './chunk.ts';
+import { resolveContactIdentity, type ContactIdentity, type ContactResolution } from './contact-resolver.ts';
 
 export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, binaryPartSize, safePartSize };
 
@@ -100,11 +101,34 @@ export interface ContactInput {
   cachedContactId?: number | null;
 }
 
-/**
- * Busca el contacto por id cacheado y luego por teléfono (búsqueda determinista).
- * Requiere un celular peruano válido: sin él no se crea ni se busca contacto.
- */
+/** Complete paginated search; never infer identity from a fuzzy first result. */
+async function searchContacts(cfg: KommoConfig, query: string): Promise<unknown[]> {
+  const contacts: unknown[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const { data } = await kommoFetch(cfg, `/api/v4/contacts?query=${encodeURIComponent(query)}&limit=250&page=${page}`);
+    const batch = data?._embedded?.contacts ?? [];
+    contacts.push(...batch);
+    if (!data?._links?.next && batch.length < 250) return contacts;
+  }
+  throw new KommoError('La búsqueda de identidad no pudo completarse. Requiere revisión.', 0, false);
+}
+
+export function resolveKommoContact(cfg: KommoConfig, input: ContactIdentity): Promise<ContactResolution> {
+  return resolveContactIdentity(input, {
+    get: (id) => getContact(cfg, id), search: (query) => searchContacts(cfg, query),
+    normalizePhone, dniFieldId: envNumber('KOMMO_FIELD_DNI') ?? 3904833,
+  });
+}
+
+/** Reuses only an unequivocal identity; creation remains deferred to contract sending. */
 export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput): Promise<number> {
+  const resolution = await resolveKommoContact(cfg, {
+    kommo_contact_id: input.cachedContactId, dni: input.dni, telefono: input.telefono,
+  });
+  if (resolution.tipo === 'unico') return resolution.contact_id;
+  if (resolution.tipo !== 'sin_candidatos') {
+    throw new KommoError('Encontramos más de una identidad posible en Kommo. Revisa el cliente antes de continuar con la vinculación CRM.', 0, false);
+  }
   const phone = normalizePhone(input.telefono);
   if (!phone) {
     throw new KommoError(
@@ -119,38 +143,6 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
   const dniField = dniFieldId && input.dni
     ? { field_id: dniFieldId, values: [{ value: String(input.dni) }] }
     : null;
-
-  /** Actualiza SOLO el DNI (y el teléfono normalizado) de un contacto ya existente. */
-  const syncExisting = async (contactId: number) => {
-    if (!dniField) return;
-    try {
-      await kommoFetch(cfg, `/api/v4/contacts/${contactId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ custom_fields_values: [dniField, phoneField] }),
-      });
-    } catch { /* el DNI es informativo: no bloquea el envío del contrato */ }
-  };
-
-  if (input.cachedContactId) {
-    try {
-      const { data } = await kommoFetch(cfg, `/api/v4/contacts/${input.cachedContactId}`);
-      if (data?.id) {
-        await syncExisting(Number(data.id));
-        return Number(data.id);
-      }
-    } catch { /* el contacto pudo eliminarse: seguimos con la búsqueda por teléfono */ }
-  }
-
-  // Búsqueda determinista únicamente por teléfono normalizado.
-  const { data: search } = await kommoFetch(
-    cfg,
-    `/api/v4/contacts?query=${encodeURIComponent(phone)}&limit=1`,
-  );
-  const found = search?._embedded?.contacts?.[0];
-  if (found?.id) {
-    await syncExisting(Number(found.id));
-    return Number(found.id);
-  }
 
   const custom = dniField ? [phoneField, dniField] : [phoneField];
   const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
@@ -903,10 +895,18 @@ export async function getLeadsDeContacto(cfg: KommoConfig, contactId: number): P
   const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}?with=leads`);
   const refs = data?._embedded?.leads;
   if (!Array.isArray(refs) || refs.length === 0) return [];
-  const ids = refs.map((r: any) => Number(r?.id)).filter((n: number) => Number.isFinite(n) && n > 0).slice(0, 50);
+  const ids: number[] = [...new Set<number>(refs.map((r: any) => Number(r?.id)).filter((n: number) => Number.isSafeInteger(n) && n > 0))];
   if (!ids.length) return [];
-  const qs = ids.map((id: number) => `filter[id][]=${id}`).join('&');
-  const { data: leads } = await kommoFetch(cfg, `/api/v4/leads?${qs}&limit=50`);
-  const list = leads?._embedded?.leads;
-  return Array.isArray(list) ? list : [];
+  const result: any[] = [];
+  for (let offset = 0; offset < ids.length; offset += 50) {
+    const batchIds = ids.slice(offset, offset + 50);
+    const qs = batchIds.map((id) => `filter[id][]=${id}`).join('&');
+    const { data: leads } = await kommoFetch(cfg, `/api/v4/leads?${qs}&limit=50`);
+    const batch = Array.isArray(leads?._embedded?.leads) ? leads._embedded.leads : [];
+    if (batchIds.some((id) => !batch.some((lead: any) => Number(lead.id) === id))) {
+      throw new KommoError('No se pudieron verificar todos los Leads del Contacto. Requiere revisión antes de crear otro Lead.', 0, true);
+    }
+    result.push(...batch);
+  }
+  return result;
 }

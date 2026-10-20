@@ -9,17 +9,23 @@ import {
   getLeadWithContacts,
   getLeadsDeContacto,
   getKommoConfig,
+  resolveKommoContact,
 } from '../_shared/kommo.ts';
 import { clasificarLeadsAbiertos, evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
 import { authorize } from '../_shared/authorize.ts';
 
 const BodySchema = z.object({
   lead_id: z.number().int().positive(),
+  contact_id: z.number().int().positive().nullish(),
+  dni: z.string().max(32).nullish(),
+  telefono: z.string().max(32).nullish(),
 });
 /** Modo detección: leads ABIERTOS del contacto ya vinculado al cliente (solo lectura). */
 const DetectSchema = z.object({
-  contact_id: z.number().int().positive(),
-});
+  contact_id: z.number().int().positive().nullish(),
+  dni: z.string().max(32).nullish(),
+  telefono: z.string().max(32).nullish(),
+}).refine((v) => !!(v.contact_id || v.dni?.trim() || v.telefono?.trim()), 'Identidad requerida');
 
 function json(status: number, payload: Record<string, unknown>) {
   return new Response(JSON.stringify(payload), {
@@ -41,9 +47,17 @@ Deno.serve(async (req) => {
   if (detect.success && (raw as any)?.lead_id == null) {
     try {
       const cfg = getKommoConfig();
-      const leads = await getLeadsDeContacto(cfg, detect.data.contact_id);
-      const det = clasificarLeadsAbiertos(leads, envNumber('KOMMO_PIPELINE_ID'));
-      return json(200, { success: true, modo: 'detectar', ...det });
+      const contacto = await resolveKommoContact(cfg, {
+        kommo_contact_id: detect.data.contact_id, dni: detect.data.dni, telefono: detect.data.telefono,
+      });
+      if (contacto.tipo !== 'unico') {
+        return json(200, { success: true, modo: 'detectar', contacto, tipo: 'ninguno', candidatos: [] });
+      }
+      const pipeline = envNumber('KOMMO_PIPELINE_ID');
+      if (!pipeline) throw new Error('Embudo no configurado');
+      const leads = await getLeadsDeContacto(cfg, contacto.contact_id);
+      const det = clasificarLeadsAbiertos(leads, pipeline);
+      return json(200, { success: true, modo: 'detectar', contacto, ...det });
     } catch (e) {
       console.error('kommo-validate-lead detectar:', e instanceof Error ? e.message : e);
       return json(200, { success: false, modo: 'detectar', message: 'No se pudieron consultar los Leads del contacto.' });
@@ -73,6 +87,17 @@ Deno.serve(async (req) => {
         reason: evaluacion.reason,
         message: mensajeLeadInvalido(evaluacion.reason, leadId),
       });
+    }
+
+    if (parsed.data.contact_id || parsed.data.dni || parsed.data.telefono) {
+      const identity = await resolveKommoContact(cfg, {
+        kommo_contact_id: parsed.data.contact_id, dni: parsed.data.dni, telefono: parsed.data.telefono,
+      });
+      if (identity.tipo === 'ambiguo' || identity.tipo === 'conflicto' ||
+          (identity.tipo === 'unico' && identity.contact_id !== evaluacion.info.contact_id)) {
+        return json(200, { success: true, valid: false, reason: 'identity_conflict',
+          message: 'La identidad del cliente no es compatible con el Contacto del Lead. Revisa el cliente antes de continuar.' });
+      }
     }
 
     // Datos informativos del contacto (solo lectura, nunca se escriben).

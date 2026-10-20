@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createLead = vi.fn(async () => 999);
 const findOrCreateContact = vi.fn(async () => 777);
+const getLeadsDeContacto = vi.fn(async () => [] as unknown[]);
 const getLeadWithContacts = vi.fn(async (_cfg: unknown, leadId: number) => ({
   id: leadId,
   name: "LEAD DEMO",
@@ -16,6 +17,7 @@ vi.mock("../../supabase/functions/_shared/kommo.ts", () => ({
   findOrCreateContact: (...a: unknown[]) => findOrCreateContact(...(a as [])),
   getLeadWithContacts: (...a: unknown[]) => getLeadWithContacts(...(a as [never, never])),
   envNumber: () => pipelineConfigurado,
+  getLeadsDeContacto: (...a: unknown[]) => getLeadsDeContacto(...(a as [])),
 }));
 
 import { resolveLeadForContrato } from "../../supabase/functions/_shared/contrato-lead.ts";
@@ -72,7 +74,9 @@ beforeEach(() => {
   createLead.mockClear();
   findOrCreateContact.mockClear();
   getLeadWithContacts.mockClear();
-  pipelineConfigurado = null;
+  pipelineConfigurado = 100;
+  getLeadsDeContacto.mockReset();
+  getLeadsDeContacto.mockResolvedValue([]);
   getLeadWithContacts.mockImplementation(async (_cfg: unknown, leadId: number) => ({
     id: leadId,
     name: "LEAD DEMO",
@@ -83,6 +87,11 @@ beforeEach(() => {
 });
 
 describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad", () => {
+  it('conflicting cached contact and permanent contact fail closed', async () => {
+    await expect(resolveLeadForContrato(makeAdmin({ envios: { data: [{ kommo_contact_id: 1, kommo_lead_id: 10 }] },
+      cliente: { data: { kommo_contact_id: 2 } } }).admin, {} as any, ctx)).rejects.toThrow(/son distintos/);
+    expect(createLead).not.toHaveBeenCalled(); expect(findOrCreateContact).not.toHaveBeenCalled();
+  });
   it("CASO 1: lead válido + contacto principal → usa exactamente ambos IDs", async () => {
     const { admin, updates } = makeAdmin({ envios: { data: [{ kommo_contact_id: null, kommo_lead_id: 62104171 }], error: null } });
     const res = await resolveLeadForContrato(admin, {} as any, ctx);
@@ -201,6 +210,25 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
 });
 
 describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
+  it('R6 zero open leads creates exactly one; next attempt reuses persisted lead', async () => {
+    const opts: { alquileres?: FakeResult } = {};
+    const { admin } = makeAdmin(opts);
+    expect(await resolveLeadForContrato(admin, {} as any, ctx)).toMatchObject({ leadId: 999, created: true });
+    opts.alquileres = { data: [{ kommo_lead_id: 999 }] };
+    expect(await resolveLeadForContrato(admin, {} as any, ctx)).toMatchObject({ leadId: 999, created: false });
+    expect(createLead).toHaveBeenCalledTimes(1);
+  });
+  it('multiple open leads block creation even if wizard was bypassed', async () => {
+    getLeadsDeContacto.mockResolvedValue([{ id: 1, pipeline_id: 100, status_id: 5 }, { id: 2, pipeline_id: 100, status_id: 5 }]);
+    await expect(resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).rejects.toThrow(/varios Leads/);
+    expect(createLead).not.toHaveBeenCalled();
+  });
+  it('one open compatible lead is reused rather than creating another', async () => {
+    getLeadsDeContacto.mockResolvedValue([{ id: 1, pipeline_id: 100, status_id: 5 }]);
+    getLeadWithContacts.mockResolvedValue({ id: 1, pipeline_id: 100, _embedded: { contacts: [{ id: 777, is_main: true }] } } as never);
+    expect(await resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).toEqual({ contactId: 777, leadId: 1, created: false });
+    expect(createLead).not.toHaveBeenCalled();
+  });
   it("CASO 13: sin lead previo → comportamiento histórico (contacto por teléfono + lead nuevo)", async () => {
     const { admin, updates } = makeAdmin({
       envios: { data: [], error: null },

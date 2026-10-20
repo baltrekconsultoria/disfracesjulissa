@@ -6,8 +6,9 @@ import {
   envNumber,
   findOrCreateContact,
   getLeadWithContacts,
+  getLeadsDeContacto,
 } from './kommo.ts';
-import { conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
+import { clasificarLeadsAbiertos, conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
 
 export interface ContratoContext {
   numeroContrato: string;
@@ -62,12 +63,13 @@ export async function resolveLeadForContrato(
   ctx: ContratoContext,
 ): Promise<ResolvedLead> {
   // 1. ¿Ya existe un envío previo del mismo contrato con lead?
-  const { data: previos } = await admin
+  const { data: previos, error: previosError } = await admin
     .from('kommo_envios')
     .select('kommo_contact_id, kommo_lead_id')
     .eq('numero_contrato', ctx.numeroContrato)
     .not('kommo_lead_id', 'is', null)
     .limit(1);
+  if (previosError) throw new Error('No se pudo verificar el envío previo. No se creará otro Lead.');
 
   let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
   let cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
@@ -101,12 +103,16 @@ export async function resolveLeadForContrato(
 
   let clienteContactId: number | null = null;
   if (ctx.clienteId) {
-    const { data: cli } = await admin
+    const { data: cli, error: clienteError } = await admin
       .from('clientes')
       .select('kommo_contact_id')
       .eq('id', ctx.clienteId)
       .maybeSingle();
+    if (clienteError) throw new Error('No se pudo verificar la identidad del cliente. No se creará otro contacto.');
     clienteContactId = (cli as any)?.kommo_contact_id ?? null;
+  }
+  if (cachedContactId && clienteContactId && cachedContactId !== clienteContactId) {
+    throw new Error('El Contacto del envío y el del cliente son distintos. Requiere revisión de identidad.');
   }
   if (!cachedContactId) cachedContactId = clienteContactId;
 
@@ -133,13 +139,34 @@ export async function resolveLeadForContrato(
     return { contactId: contactoLead, leadId: cachedLeadId, created: false };
   }
 
-  // 4. RUTA B — cliente local/presencial: comportamiento histórico intacto.
+  // 4. RUTA B — resolve identity and recheck open leads before any lead creation.
+  const pipeline = envNumber('KOMMO_PIPELINE_ID');
+  if (!pipeline) throw new Error('Embudo Kommo no configurado. No se creará un Lead ni Contacto.');
   const contactId = await findOrCreateContact(cfg, {
     nombre: ctx.clienteNombre,
     telefono: ctx.clienteTelefono,
     dni: ctx.clienteDni,
     cachedContactId,
   });
+
+  // Persist contact first, so a later failed lead creation reuses this identity.
+  if (ctx.clienteId) {
+    const { error } = await admin.from('clientes').update({ kommo_contact_id: contactId }).eq('id', ctx.clienteId);
+    if (error) throw new Error('No se pudo guardar el Contacto identificado; no se creará el Lead.');
+  }
+  const abiertos = clasificarLeadsAbiertos(await getLeadsDeContacto(cfg, contactId), pipeline);
+  if (abiertos.tipo === 'varios') {
+    throw new Error('Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.');
+  }
+  if (abiertos.tipo === 'unico') {
+    const selected = abiertos.candidatos[0].lead_id;
+    const evaluation = evaluarLead(await getLeadWithContacts(cfg, selected), pipeline);
+    if (!evaluation.valid || evaluation.info.contact_id !== contactId) {
+      throw new Error('El Lead abierto no tiene un Contacto principal compatible. Requiere revisión.');
+    }
+    await persistIds(admin, ctx, contactId, selected);
+    return { contactId, leadId: selected, created: false };
+  }
 
   const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
   // Sin status inicial: Kommo usa el estado por defecto del pipeline y las etapas por
@@ -163,13 +190,15 @@ async function persistIds(
   leadId: number,
 ): Promise<void> {
   if (ctx.clienteId) {
-    await admin
+    const { error } = await admin
       .from('clientes')
       .update({ kommo_contact_id: contactId, kommo_lead_id: leadId })
       .eq('id', ctx.clienteId);
+    if (error) throw new Error('No se pudo guardar la identidad CRM del contrato.');
   }
   if (ctx.alquilerIds.length) {
-    await admin.from('alquileres').update({ kommo_lead_id: leadId }).in('id', ctx.alquilerIds);
+    const { error } = await admin.from('alquileres').update({ kommo_lead_id: leadId }).in('id', ctx.alquilerIds);
+    if (error) throw new Error('No se pudo guardar el Lead del contrato.');
   }
 }
 

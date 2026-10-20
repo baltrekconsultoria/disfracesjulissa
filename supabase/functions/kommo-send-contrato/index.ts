@@ -1,4 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { logBoot } from '../_shared/build-info.ts';
+
+const BUILD = logBoot('kommo-send-contrato');
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote } from '../_shared/envio-cola.ts';
@@ -8,6 +11,8 @@ const BodySchema = z.object({
   /** Modo reintento: procesa hasta N envíos pendientes/erróneos. */
   retry_pending: z.boolean().optional(),
   max: z.number().int().min(1).max(20).optional(),
+  /** Reintento manual seguro de UNA fila: no reactiva retry, no resetea intentos, falla congelado. */
+  modo: z.enum(['manual_controlado']).optional(),
 });
 
 function json(status: number, payload: Record<string, unknown>) {
@@ -31,7 +36,13 @@ Deno.serve(async (req) => {
   if (!parsed.success) {
     return json(400, { success: false, message: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
   }
-  const { envio_id, retry_pending, max } = parsed.data;
+  const { envio_id, retry_pending, max, modo } = parsed.data;
+
+  if (modo === 'manual_controlado') {
+    if (!envio_id || retry_pending) return json(400, { success: false, message: 'El modo manual controlado exige exactamente un envio_id.' });
+    const resultados = await procesarLote(admin, [envio_id], { modo, userId: auth.userId ?? null });
+    return json(200, { success: resultados.every((r) => r.ok), modo, build: BUILD, procesados: resultados.length, resultados });
+  }
 
   const candidatos: string[] = [];
   if (envio_id) {
@@ -58,5 +69,5 @@ Deno.serve(async (req) => {
 
   const resultados = await procesarLote(admin, candidatos);
   const ok = resultados.every((r) => r.ok);
-  return json(200, { success: ok, procesados: resultados.length, resultados });
+  return json(200, { success: ok, build: BUILD, procesados: resultados.length, resultados });
 });

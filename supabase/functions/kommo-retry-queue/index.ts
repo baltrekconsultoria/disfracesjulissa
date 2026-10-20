@@ -2,6 +2,9 @@
 // Autenticación: token interno guardado en public.app_internal_config (cabecera x-cron-token),
 // o un usuario autenticado con permiso de escritura en alquileres (reintento manual masivo).
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { logBoot } from '../_shared/build-info.ts';
+
+const BUILD = logBoot('kommo-retry-queue');
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { authorize } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote, rescatarColgados } from '../_shared/envio-cola.ts';

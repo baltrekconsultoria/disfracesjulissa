@@ -2,6 +2,9 @@
 // No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
 // La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { logBoot } from '../_shared/build-info.ts';
+
+const BUILD = logBoot('kommo-process-inbound');
 import { z } from 'npm:zod@3.23.8';
 import { authorize } from '../_shared/authorize.ts';
 import { phoneVariants } from '../_shared/prereserva.ts';

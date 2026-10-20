@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveKommoContact = vi.fn(async () => ({ tipo: 'unico', contact_id: 76347599 }));
-class MockKommoError extends Error { constructor(message: string, public status = 0, public retryable = true) { super(message); } }
+const MockKommoError = vi.hoisted(() => class extends Error { constructor(message: string, public status = 0, public retryable = true) { super(message); } });
 const createLead = vi.fn(async () => 999);
 const findOrCreateContact = vi.fn(async () => 777);
 const getLeadsDeContacto = vi.fn(async () => [] as unknown[]);

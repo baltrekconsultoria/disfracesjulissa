@@ -6,7 +6,7 @@ import {
   partLimitFromMessage,
   safePartSize,
 } from './chunk.ts';
-import { resolveContactIdentity, type ContactIdentity, type ContactResolution } from './contact-resolver.ts';
+import { normalizeDocument, resolveContactIdentity, type ContactIdentity, type ContactResolution } from './contact-resolver.ts';
 
 export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, binaryPartSize, safePartSize };
 
@@ -20,6 +20,8 @@ export interface KommoConfig {
 export class KommoError extends Error {
   status: number;
   retryable: boolean;
+  uncertain = false;
+  kind: 'http' | 'timeout' | 'network' | 'invalid_response' = 'http';
   constructor(message: string, status = 0, retryable = true) {
     super(message);
     this.name = 'KommoError';
@@ -59,26 +61,58 @@ function httpError(context: string, status: number, body: string): KommoError {
   }
 }
 
-async function kommoFetch(
-  cfg: KommoConfig,
-  path: string,
-  init: RequestInit = {},
+export const KOMMO_TIMEOUT_MS = 15_000;
+export const CREATION_RECHECK_MS = 1_000;
+export function invalidKommoResponse(): KommoError {
+  const error = new KommoError('Kommo devolvió una respuesta inválida. Intenta de nuevo.', 0, true);
+  error.kind = 'invalid_response'; return error;
+}
+export function entityList(data: any, key: 'contacts' | 'leads', empty204 = false): any[] {
+  if (empty204 && data === null) return [];
+  const list = data?._embedded?.[key];
+  if (!Array.isArray(list) || list.some((row: any) => !Number.isSafeInteger(Number(row?.id)) || Number(row.id) <= 0)) {
+    throw invalidKommoResponse();
+  }
+  return list;
+}
+function entity(data: any, expectedId: number): any {
+  if (!data || Number(data.id) !== expectedId || !Number.isSafeInteger(Number(data.id))) throw invalidKommoResponse();
+  return data;
+}
+export async function kommoFetch(
+  cfg: KommoConfig, path: string, init: RequestInit = {},
 ): Promise<{ status: number; data: any }> {
-  const url = `https://${cfg.subdomain}.kommo.com${path}`;
-  const resp = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${cfg.token}`,
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
-  });
-  if (resp.status === 204) return { status: 204, data: null };
-  const text = await resp.text();
-  let data: any = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
-  if (!resp.ok) throw httpError(path, resp.status, text);
-  return { status: resp.status, data };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), KOMMO_TIMEOUT_MS);
+  try {
+    const resp = await fetch(`https://${cfg.subdomain}.kommo.com${path}`, {
+      ...init, signal: controller.signal,
+      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    });
+    if (resp.status === 204) return { status: 204, data: null };
+    const text = await resp.text();
+    if (!resp.ok) throw httpError(path, resp.status, '');
+    let data: any;
+    try { data = JSON.parse(text); } catch { throw invalidKommoResponse(); }
+    return { status: resp.status, data };
+  } catch (cause) {
+    if (cause instanceof KommoError) throw cause;
+    const error = new KommoError(controller.signal.aborted ? 'Kommo no pudo verificarse: tiempo de espera agotado.' : 'Kommo no pudo verificarse: error de red.', 0, true);
+    error.kind = controller.signal.aborted ? 'timeout' : 'network';
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+export function uncertainCreation(error: unknown): boolean {
+  return error instanceof KommoError && (error.status === 0 || error.status >= 500);
+}
+export function creationUncertain(): KommoError {
+  const error = new KommoError('Creación CRM incierta. Requiere reconciliación antes de repetir; no se creará un duplicado automáticamente.', 0, true);
+  error.uncertain = true; return error;
+}
+export function configuredDniField(): number {
+  const field = envNumber('KOMMO_FIELD_DNI');
+  if (!field || !Number.isSafeInteger(field)) throw new KommoError('Campo DNI de Kommo no configurado. No se resolverá ni creará identidad.', 0, false);
+  return field;
 }
 
 /**
@@ -99,14 +133,16 @@ export interface ContactInput {
   telefono?: string | null;
   dni?: string | null;
   cachedContactId?: number | null;
+  /** Called before POST so a later persistence failure cannot release creation protection. */
+  onCreationAttempt?: () => void;
 }
 
 /** Complete paginated search; never infer identity from a fuzzy first result. */
 async function searchContacts(cfg: KommoConfig, query: string): Promise<unknown[]> {
   const contacts: unknown[] = [];
   for (let page = 1; page <= 100; page++) {
-    const { data } = await kommoFetch(cfg, `/api/v4/contacts?query=${encodeURIComponent(query)}&limit=250&page=${page}`);
-    const batch = data?._embedded?.contacts ?? [];
+    const { data, status } = await kommoFetch(cfg, `/api/v4/contacts?query=${encodeURIComponent(query)}&limit=250&page=${page}`);
+    const batch = entityList(data, 'contacts', status === 204);
     contacts.push(...batch);
     if (!data?._links?.next && batch.length < 250) return contacts;
   }
@@ -116,7 +152,7 @@ async function searchContacts(cfg: KommoConfig, query: string): Promise<unknown[
 export function resolveKommoContact(cfg: KommoConfig, input: ContactIdentity): Promise<ContactResolution> {
   return resolveContactIdentity(input, {
     get: (id) => getContact(cfg, id), search: (query) => searchContacts(cfg, query),
-    normalizePhone, dniFieldId: envNumber('KOMMO_FIELD_DNI') ?? 3904833,
+    normalizePhone, dniFieldId: configuredDniField(),
   });
 }
 
@@ -138,20 +174,30 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
     );
   }
 
-  const dniFieldId = envNumber('KOMMO_FIELD_DNI');
+  const dniFieldId = configuredDniField();
   const phoneField = { field_code: 'PHONE', values: [{ value: phone, enum_code: 'MOB' }] };
   const dniField = dniFieldId && input.dni
-    ? { field_id: dniFieldId, values: [{ value: String(input.dni) }] }
+    ? { field_id: dniFieldId, values: [{ value: normalizeDocument(input.dni) }] }
     : null;
 
   const custom = dniField ? [phoneField, dniField] : [phoneField];
-  const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
-    method: 'POST',
-    body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: custom }]),
-  });
-  const id = data?._embedded?.contacts?.[0]?.id;
-  if (!id) throw new KommoError('Kommo no devolvió el contacto creado.');
-  return Number(id);
+  try {
+    input.onCreationAttempt?.();
+    const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
+      method: 'POST', body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: custom }]),
+    });
+    const rows = entityList(data, 'contacts');
+    if (rows.length !== 1) throw invalidKommoResponse();
+    return Number(rows[0].id);
+  } catch (error) {
+    if (!uncertainCreation(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, CREATION_RECHECK_MS));
+    try {
+      const recovered = await resolveKommoContact(cfg, { dni: input.dni, telefono: input.telefono });
+      if (recovered.tipo === 'unico') return recovered.contact_id;
+    } catch { /* Original POST may have succeeded: never repeat without reconciliation. */ }
+    throw creationUncertain();
+  }
 }
 
 
@@ -188,11 +234,9 @@ export async function createLead(cfg: KommoConfig, input: LeadInput): Promise<nu
 }
 
 export async function leadExists(cfg: KommoConfig, leadId: number): Promise<boolean> {
-  try {
-    const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}`);
-    return Boolean(data?.id);
-  } catch {
-    return false;
+  try { return Boolean(await getLeadWithContacts(cfg, leadId)); } catch (error) {
+    if (error instanceof KommoError && error.status === 404) return false;
+    throw error;
   }
 }
 
@@ -853,13 +897,13 @@ export function envNumber(name: string): number | null {
 /** Lead completo (incluye contactos embebidos) leído de Kommo. */
 export async function getLeadWithContacts(cfg: KommoConfig, leadId: number): Promise<any> {
   const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}?with=contacts`);
-  return data;
+  return entity(data, leadId);
 }
 
 /** Contacto completo de Kommo. */
 export async function getContact(cfg: KommoConfig, contactId: number): Promise<any> {
   const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}`);
-  return data;
+  return entity(data, contactId);
 }
 
 /** Id del contacto principal del lead (o el primero disponible). */
@@ -893,16 +937,17 @@ export function customFieldByCode(entity: any, code: string): string | null {
 /** Leads (completos) vinculados a un contacto. Solo lectura. */
 export async function getLeadsDeContacto(cfg: KommoConfig, contactId: number): Promise<any[]> {
   const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}?with=leads`);
-  const refs = data?._embedded?.leads;
-  if (!Array.isArray(refs) || refs.length === 0) return [];
+  entity(data, contactId);
+  const refs = entityList(data, 'leads');
+  if (refs.length === 0) return [];
   const ids: number[] = [...new Set<number>(refs.map((r: any) => Number(r?.id)).filter((n: number) => Number.isSafeInteger(n) && n > 0))];
   if (!ids.length) return [];
   const result: any[] = [];
   for (let offset = 0; offset < ids.length; offset += 50) {
     const batchIds = ids.slice(offset, offset + 50);
     const qs = batchIds.map((id) => `filter[id][]=${id}`).join('&');
-    const { data: leads } = await kommoFetch(cfg, `/api/v4/leads?${qs}&limit=50`);
-    const batch = Array.isArray(leads?._embedded?.leads) ? leads._embedded.leads : [];
+    const { data: leads, status } = await kommoFetch(cfg, `/api/v4/leads?${qs}&limit=50`);
+    const batch = entityList(leads, 'leads', status === 204);
     if (batchIds.some((id) => !batch.some((lead: any) => Number(lead.id) === id))) {
       throw new KommoError('No se pudieron verificar todos los Leads del Contacto. Requiere revisión antes de crear otro Lead.', 0, true);
     }

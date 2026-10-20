@@ -21,6 +21,10 @@ export function bloqueoCrmPresencial(opts: {
   if (opts.contacto?.tipo === 'ambiguo' || opts.contacto?.tipo === 'conflicto') {
     return 'Encontramos más de una identidad posible en Kommo. Revisa el cliente antes de continuar con la vinculación CRM.';
   }
+  if (opts.deteccion?.tipo === 'unico' && (opts.origen !== 'kommo' || opts.vinculo.estado !== 'valido' ||
+      opts.vinculo.lead.lead_id !== opts.deteccion.lead.lead_id)) {
+    return 'El Lead único identificado debe mantenerse y verificarse para este alquiler.';
+  }
   if (opts.deteccion?.tipo === 'varios' && (opts.origen !== 'kommo' || opts.vinculo.estado !== 'valido' ||
       !opts.deteccion.candidatos.some((c) => opts.vinculo.estado === 'valido' && c.lead_id === opts.vinculo.lead.lead_id))) {
     return 'Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.';

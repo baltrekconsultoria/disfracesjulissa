@@ -1,3 +1,4 @@
+import { persistContactIdCas } from '../../../supabase/functions/_shared/contact-cas';
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { bloqueoCrmPresencial, interpretarContactoPresencial, type ContactoPresencial } from "@/lib/kommoPresencial";
@@ -217,11 +218,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         const contacto = interpretarContactoPresencial(data);
         setContactoCrm(contacto);
         if (contacto?.tipo === "unico" && !clienteContactId) {
-          const { data: saved, error: saveError } = await supabase.from("clientes")
-            .update({ kommo_contact_id: contacto.contact_id }).eq("id", selected.id)
-            .eq("activo", true).is("kommo_contact_id", null).select("kommo_contact_id").maybeSingle();
+          await persistContactIdCas(supabase, selected.id, contacto.contact_id);
           if (cancel) return;
-          if (saveError || saved?.kommo_contact_id !== contacto.contact_id) throw new Error('No se pudo guardar el Contacto identificado');
           setCliente((current) => current?.id === selected.id ? { ...current, kommo_contact_id: contacto.contact_id } : current);
           if (kommoLeadInput.trim()) setAutoVerificar(true);
           void queryClient.invalidateQueries({ queryKey: ["clientes"] });
@@ -1522,7 +1520,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 ) : (
                   <div className="space-y-1.5">
                     <p className="text-[11px] text-muted-foreground">
-                      {bloqueoCrm ?? "Se creará un Lead automáticamente al emitir el contrato si no existe uno abierto."}
+                      {bloqueoCrm ?? "Si no hay un Lead abierto, el envío queda pendiente de revisión; no se creará uno automáticamente."}
                     </p>
                     <Button size="sm" variant="outline" onClick={() => setStep(2)}>Revisar vínculo Kommo</Button>
                   </div>

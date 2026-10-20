@@ -1,12 +1,15 @@
+import { persistContactIdCas } from './contact-cas.ts';
+import { withCrmClaim } from './crm-claim.ts';
 // Lógica compartida: resolver (o crear) el contacto + lead de Kommo de un contrato.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import {
   type KommoConfig,
-  createLead,
   envNumber,
   findOrCreateContact,
   getLeadWithContacts,
   getLeadsDeContacto,
+  resolveKommoContact,
+  KommoError,
 } from './kommo.ts';
 import { clasificarLeadsAbiertos, conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
 
@@ -62,6 +65,10 @@ export async function resolveLeadForContrato(
   cfg: KommoConfig,
   ctx: ContratoContext,
 ): Promise<ResolvedLead> {
+  return withCrmClaim(admin, ctx.clienteId, ctx.numeroContrato, (markRemoteEffect) => resolveClaimedLead(admin, cfg, ctx, markRemoteEffect));
+}
+
+async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext, markRemoteEffect: () => void): Promise<ResolvedLead> {
   // 1. ¿Ya existe un envío previo del mismo contrato con lead?
   const { data: previos, error: previosError } = await admin
     .from('kommo_envios')
@@ -122,8 +129,8 @@ export async function resolveLeadForContrato(
     let lead: unknown = null;
     try {
       lead = await getLeadWithContacts(cfg, cachedLeadId);
-    } catch {
-      lead = null;
+    } catch (error) {
+      if (!(error instanceof KommoError) || error.status !== 404) throw error;
     }
     const evaluacion = evaluarLead(lead, envNumber('KOMMO_PIPELINE_ID'));
     if (!evaluacion.valid) {
@@ -132,9 +139,19 @@ export async function resolveLeadForContrato(
       );
     }
     const contactoLead = evaluacion.info.contact_id;
+    if (cachedContactId && Number(cachedContactId) !== contactoLead) {
+      throw new Error('El Contacto del envío y el del Lead son distintos. No se sobrescribirá la identidad.');
+    }
+    if (!clienteContactId) {
+      const identity = await resolveKommoContact(cfg, { dni: ctx.clienteDni, telefono: ctx.clienteTelefono });
+      if (identity.tipo !== 'unico' || identity.contact_id !== contactoLead) {
+        throw new Error('La identidad del cliente no es inequívocamente compatible con el Contacto del Lead.');
+      }
+    }
     const conflicto = conflictoContacto(clienteContactId, contactoLead, cachedLeadId);
     if (conflicto) throw new Error(`${conflicto} (contrato ${ctx.numeroContrato}).`);
 
+    await assertLeadNotAssigned(admin, ctx, cachedLeadId);
     await persistIds(admin, ctx, contactoLead, cachedLeadId);
     return { contactId: contactoLead, leadId: cachedLeadId, created: false };
   }
@@ -147,12 +164,12 @@ export async function resolveLeadForContrato(
     telefono: ctx.clienteTelefono,
     dni: ctx.clienteDni,
     cachedContactId,
+    onCreationAttempt: markRemoteEffect,
   });
 
   // Persist contact first, so a later failed lead creation reuses this identity.
   if (ctx.clienteId) {
-    const { error } = await admin.from('clientes').update({ kommo_contact_id: contactId }).eq('id', ctx.clienteId);
-    if (error) throw new Error('No se pudo guardar el Contacto identificado; no se creará el Lead.');
+    await persistContactIdCas(admin, ctx.clienteId, contactId);
   }
   const abiertos = clasificarLeadsAbiertos(await getLeadsDeContacto(cfg, contactId), pipeline);
   if (abiertos.tipo === 'varios') {
@@ -164,23 +181,22 @@ export async function resolveLeadForContrato(
     if (!evaluation.valid || evaluation.info.contact_id !== contactId) {
       throw new Error('El Lead abierto no tiene un Contacto principal compatible. Requiere revisión.');
     }
+    await assertLeadNotAssigned(admin, ctx, selected);
     await persistIds(admin, ctx, contactId, selected);
     return { contactId, leadId: selected, created: false };
   }
 
-  const nombreLead = `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`;
-  // Sin status inicial: Kommo usa el estado por defecto del pipeline y las etapas por
-  // evento (KOMMO_STAGE_ACEPTADO_ID / KOMMO_STAGE_ENTREGADO_ID) mueven el lead después.
-  const leadId = await createLead(cfg, {
-    contactId,
-    name: nombreLead,
-    price: ctx.total,
-    pipelineId: envNumber('KOMMO_PIPELINE_ID'),
-  });
+  // Existing KOMMO_FIELD_CONTRATO mapping is written after creation; its remote
+  // semantics are not verified. Never create until deterministic correlation is approved.
+  throw new KommoError('Creación de Lead detenida: falta validar la referencia contractual existente en Kommo. No se creará un Lead automáticamente.', 0, false);
+}
 
-
-  await persistIds(admin, ctx, contactId, leadId);
-  return { contactId, leadId, created: true };
+async function assertLeadNotAssigned(admin: SupabaseClient, ctx: ContratoContext, leadId: number): Promise<void> {
+  const { data, error } = await admin.from('alquileres').select('numero_contrato')
+    .eq('kommo_lead_id', leadId).neq('numero_contrato', ctx.numeroContrato)
+    .not('estado', 'in', '(anulado,devuelto,perdido)');
+  if (error) throw new Error('No se pudo verificar la asociación contractual del Lead.');
+  if (data?.length) throw new Error('Este Lead ya pertenece a otra operación contractual vigente. Se requiere decisión del operador.');
 }
 
 async function persistIds(
@@ -190,9 +206,10 @@ async function persistIds(
   leadId: number,
 ): Promise<void> {
   if (ctx.clienteId) {
+    await persistContactIdCas(admin, ctx.clienteId, contactId);
     const { error } = await admin
       .from('clientes')
-      .update({ kommo_contact_id: contactId, kommo_lead_id: leadId })
+      .update({ kommo_lead_id: leadId })
       .eq('id', ctx.clienteId);
     if (error) throw new Error('No se pudo guardar la identidad CRM del contrato.');
   }

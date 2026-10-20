@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const resolveKommoContact = vi.fn(async () => ({ tipo: 'unico', contact_id: 76347599 }));
+const MockKommoError = vi.hoisted(() => class extends Error { constructor(message: string, public status = 0, public retryable = true) { super(message); } });
 const createLead = vi.fn(async () => 999);
 const findOrCreateContact = vi.fn(async () => 777);
 const getLeadsDeContacto = vi.fn(async () => [] as unknown[]);
@@ -13,6 +15,8 @@ const getLeadWithContacts = vi.fn(async (_cfg: unknown, leadId: number) => ({
 let pipelineConfigurado: number | null = null;
 
 vi.mock("../../supabase/functions/_shared/kommo.ts", () => ({
+  KommoError: MockKommoError,
+  resolveKommoContact: (...a: unknown[]) => resolveKommoContact(...(a as [])),
   createLead: (...a: unknown[]) => createLead(...(a as [])),
   findOrCreateContact: (...a: unknown[]) => findOrCreateContact(...(a as [])),
   getLeadWithContacts: (...a: unknown[]) => getLeadWithContacts(...(a as [never, never])),
@@ -42,25 +46,31 @@ function makeAdmin(opts: {
   envios?: FakeResult;
   alquileres?: FakeResult;
   cliente?: FakeResult;
+  assigned?: FakeResult;
 }) {
   const updates: { tabla: string; payload: any }[] = [];
 
   const from = vi.fn((tabla: string) => {
+    let patch: any = null; let other = false;
     const chain: any = {
       select: () => chain,
       eq: () => chain,
       in: () => chain,
       not: () => chain,
+      is: () => chain,
+      neq: () => { other = true; return chain; },
+      insert: () => Promise.resolve({ error: null }),
+      delete: () => chain,
       limit: () => Promise.resolve(opts.envios ?? { data: [], error: null }),
-      maybeSingle: () => Promise.resolve(opts.cliente ?? { data: null, error: null }),
+      maybeSingle: () => Promise.resolve(patch?.kommo_contact_id ? { data: { kommo_contact_id: patch.kommo_contact_id }, error: null } : opts.cliente ?? { data: { kommo_contact_id: null }, error: null }),
       update: (payload: any) => {
-        updates.push({ tabla, payload });
+        patch = payload; updates.push({ tabla, payload });
         return chain;
       },
       then: (resolve: any) =>
         resolve(
           tabla === "alquileres"
-            ? (opts.alquileres ?? { data: [], error: null })
+            ? (other ? (opts.assigned ?? { data: [], error: null }) : patch ? { data: null, error: null } : opts.alquileres ?? { data: [], error: null })
             : { data: null, error: null },
         ),
     };
@@ -71,6 +81,7 @@ function makeAdmin(opts: {
 }
 
 beforeEach(() => {
+  resolveKommoContact.mockReset(); resolveKommoContact.mockResolvedValue({ tipo: 'unico', contact_id: 76347599 });
   createLead.mockClear();
   findOrCreateContact.mockClear();
   getLeadWithContacts.mockClear();
@@ -102,10 +113,10 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
 
   it("CASO 2 y 3: resuelve el CRM aunque el cliente local no tenga teléfono ni DNI", async () => {
     const { admin } = makeAdmin({ envios: { data: [{ kommo_lead_id: 62104171 }], error: null } });
-    const res = await resolveLeadForContrato(admin, {} as any, {
+    resolveKommoContact.mockResolvedValue({ tipo: 'sin_candidatos' } as never);
+    await expect(resolveLeadForContrato(admin, {} as any, {
       ...ctx, clienteTelefono: null, clienteDni: null,
-    });
-    expect(res.contactId).toBe(76347599);
+    })).rejects.toThrow(/inequívocamente compatible/);
     expect(findOrCreateContact).not.toHaveBeenCalled();
   });
 
@@ -120,10 +131,10 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
   });
 
   it("CASO 6: el teléfono local apunta a otro contacto → no cambia el contacto del lead", async () => {
+    resolveKommoContact.mockResolvedValue({ tipo: 'unico', contact_id: 555000 });
     findOrCreateContact.mockResolvedValue(555000 as never);
     const { admin } = makeAdmin({ envios: { data: [{ kommo_lead_id: 62104171 }], error: null } });
-    const res = await resolveLeadForContrato(admin, {} as any, ctx);
-    expect(res.contactId).toBe(76347599);
+    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/inequívocamente compatible/);
     expect(findOrCreateContact).not.toHaveBeenCalled();
     findOrCreateContact.mockResolvedValue(777 as never);
   });
@@ -133,7 +144,7 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
       envios: { data: [{ kommo_lead_id: 62104171 }], error: null },
       cliente: { data: { kommo_contact_id: 111 }, error: null },
     });
-    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/ya está vinculado al contacto Kommo #111/);
+    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/son distintos/);
     expect(updates).toHaveLength(0);
     expect(createLead).not.toHaveBeenCalled();
   });
@@ -149,7 +160,7 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
   });
 
   it("CASO 9: lead inexistente en Kommo → fail-closed, no crea nada", async () => {
-    getLeadWithContacts.mockRejectedValue(new Error("404") as never);
+    getLeadWithContacts.mockRejectedValue(new MockKommoError("404", 404, false) as never);
     const { admin } = makeAdmin({
       envios: { data: [], error: null },
       alquileres: { data: [{ kommo_lead_id: 333 }], error: null },
@@ -157,6 +168,15 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
     await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/#333 no existe/);
     expect(createLead).not.toHaveBeenCalled();
     expect(findOrCreateContact).not.toHaveBeenCalled();
+  });
+  it('temporary persisted Lead failure is not converted into missing Lead',async()=>{
+    getLeadWithContacts.mockRejectedValue(new MockKommoError('timeout',0,true));
+    await expect(resolveLeadForContrato(makeAdmin({alquileres:{data:[{kommo_lead_id:333}]}}).admin,{} as any,ctx)).rejects.toMatchObject({message:'timeout',retryable:true});
+    expect(createLead).not.toHaveBeenCalled();expect(findOrCreateContact).not.toHaveBeenCalled();
+  });
+  it('permanent Contact A with Lead Contact B blocks without persistence',async()=>{
+    const {admin,updates}=makeAdmin({alquileres:{data:[{kommo_lead_id:333}]},cliente:{data:{kommo_contact_id:111}}});
+    await expect(resolveLeadForContrato(admin,{} as any,ctx)).rejects.toThrow(/son distintos/);expect(updates).toHaveLength(0);
   });
 
   it("CASO 10: lead sin contacto → fail-closed", async () => {
@@ -210,13 +230,9 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
 });
 
 describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
-  it('R6 zero open leads creates exactly one; next attempt reuses persisted lead', async () => {
-    const opts: { alquileres?: FakeResult } = {};
-    const { admin } = makeAdmin(opts);
-    expect(await resolveLeadForContrato(admin, {} as any, ctx)).toMatchObject({ leadId: 999, created: true });
-    opts.alquileres = { data: [{ kommo_lead_id: 999 }] };
-    expect(await resolveLeadForContrato(admin, {} as any, ctx)).toMatchObject({ leadId: 999, created: false });
-    expect(createLead).toHaveBeenCalledTimes(1);
+  it('zero open Leads blocks automatic creation pending deterministic reference', async () => {
+    await expect(resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).rejects.toThrow(/referencia contractual/);
+    expect(createLead).not.toHaveBeenCalled();
   });
   it('multiple open leads block creation even if wizard was bypassed', async () => {
     getLeadsDeContacto.mockResolvedValue([{ id: 1, pipeline_id: 100, status_id: 5 }, { id: 2, pipeline_id: 100, status_id: 5 }]);
@@ -229,17 +245,11 @@ describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
     expect(await resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).toEqual({ contactId: 777, leadId: 1, created: false });
     expect(createLead).not.toHaveBeenCalled();
   });
-  it("CASO 13: sin lead previo → comportamiento histórico (contacto por teléfono + lead nuevo)", async () => {
-    const { admin, updates } = makeAdmin({
-      envios: { data: [], error: null },
-      alquileres: { data: [], error: null },
-    });
-    const res = await resolveLeadForContrato(admin, {} as any, ctx);
-    expect(res).toEqual({ contactId: 777, leadId: 999, created: true });
-    expect(findOrCreateContact).toHaveBeenCalledTimes(1);
-    expect(createLead).toHaveBeenCalledTimes(1);
-    expect(getLeadWithContacts).not.toHaveBeenCalled();
-    expect(updates.filter((u) => u.payload.kommo_lead_id === 999).length).toBeGreaterThan(0);
+  it('unique Lead owned by another active contract requires a decision', async () => {
+    getLeadsDeContacto.mockResolvedValue([{ id: 1, pipeline_id: 100, status_id: 5 }]);
+    getLeadWithContacts.mockResolvedValue({ id: 1, pipeline_id: 100, _embedded: { contacts: [{ id: 777, is_main: true }] } } as never);
+    await expect(resolveLeadForContrato(makeAdmin({ assigned: { data: [{numero_contrato:'OTHER'}] } }).admin, {} as any, ctx)).rejects.toThrow(/otra operación/);
+    expect(createLead).not.toHaveBeenCalled();
   });
 
   it("clientes.kommo_lead_id no participa como fallback (solo se lee el contact_id)", async () => {
@@ -248,8 +258,7 @@ describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
       alquileres: { data: [], error: null },
       cliente: { data: { kommo_contact_id: 777, kommo_lead_id: 12345 }, error: null },
     });
-    const res = await resolveLeadForContrato(admin, {} as any, ctx);
-    expect(res.leadId).not.toBe(12345);
-    expect(createLead).toHaveBeenCalledTimes(1);
+    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/referencia contractual/);
+    expect(createLead).not.toHaveBeenCalled();
   });
 });

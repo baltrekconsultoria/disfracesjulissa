@@ -35,7 +35,7 @@ async function request(){
 describe('Phase2C validation handler with synthetic requests',()=>{
  it('real 404 returns nonexistent, not retryable verification failure',async()=>{
   mocks.getLead.mockRejectedValue(new mocks.error('404',404,false));
-  expect(await request()).toMatchObject({success:true,valid:false,reason:'not_found'});
+  expect(await request()).toMatchObject({success:true,valid:false,reason:'lead_not_found'});
  });
  for(const [status,kind] of [[0,'timeout'],[429,'http'],[500,'http'],[0,'invalid_response']] as const){
   it(`${status}/${kind} stays retryable and is never not_found`,async()=>{

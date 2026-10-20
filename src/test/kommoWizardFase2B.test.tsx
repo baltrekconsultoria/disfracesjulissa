@@ -28,6 +28,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth:{getUser:asy
   mocks.update.mockImplementation(() => chain); return chain;
 } } }));
 import AlquilerWizard from '@/components/alquileres/AlquilerWizard';
+import {parseLeadIdParam} from '@/lib/kommoLead';
 
 async function openCustomer(initialKommoLeadId?:number) {
   render(<QueryClientProvider client={new QueryClient()}><AlquilerWizard open onClose={vi.fn()} initialKommoLeadId={initialKommoLeadId} /></QueryClientProvider>);
@@ -99,7 +100,9 @@ describe('Fase 2B wizard integration with local mocks', () => {
   });
   it('URL Lead choice survives detection through final payload',async()=>{
     mocks.invoke.mockImplementation(async(_name,{body})=>({data:body.lead_id?verification(body.lead_id):{success:true,contacto:{tipo:'unico',contact_id:7},candidatos:[candidate(1),candidate(2)]}}));
-    await openCustomer(2); await screen.findByText('✓ Lead Kommo vinculado');
+    const url=new URL('http://localhost/alquileres?lead_id=2');const parsed=parseLeadIdParam(url.searchParams.get('lead_id'));
+    if(!parsed.ok)throw new Error('URL QA Lead must parse');
+    await openCustomer(parsed.leadId); await screen.findByText('✓ Lead Kommo vinculado');
     await completeFinalAction(); await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({kommo_lead_id:2})));
     expect(mocks.invoke.mock.calls.filter(c=>c[1].body.lead_id).every(c=>c[1].body.lead_id===2)).toBe(true);
   });

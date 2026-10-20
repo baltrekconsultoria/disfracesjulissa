@@ -6,3 +6,6 @@
 
 ## Precios
 - Los ajustes masivos de precio solo pasan por las RPC `aplicar_ajuste_precio` / `revertir_ajuste_precio`, que guardan lote y detalle antes→después. Por qué: trazabilidad y deshacer exacto sin pisar cambios posteriores.
+
+## Fechas hacia Kommo
+- Toda fecha de negocio enviada a campos Kommo type=date pasa por `fechaNegocioAKommoEpoch` (00:00 America/Lima, validación estricta). Por qué: enviar 00:00 UTC hacía que Kommo guardara el día anterior.

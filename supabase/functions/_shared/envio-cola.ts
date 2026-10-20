@@ -36,7 +36,7 @@ import {
   type CasoEnvio,
 } from './contrato-whatsapp.ts';
 import { getLeadWithContacts } from './kommo.ts';
-import { codigoError, crmError, type ErrorCode } from './error-codes.ts';
+import { bloqueaReintento, codigoError, crmError, type ErrorCode } from './error-codes.ts';
 
 
 export const MAX_INTENTOS = 5;

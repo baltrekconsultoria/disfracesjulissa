@@ -45,3 +45,6 @@
 - [x] Claims con expiración/fencing; worker fencing; checkpoints; retry manual controlado; códigos de error; observabilidad; sello de build
 - [ ] Plan de despliegue (requiere autorización): sellar build → desplegar send/retry → sync/validate → process-inbound sin activar
 - [ ] Deuda: revisar Salesbot que reescribe URL a «http://...» y campo 3898049
+
+- [x] 2F-3H corrección futura de fechas (release rc-2e-d0c4e584ecf4-20261020T223121Z)
+- [ ] Reparar 51 Leads históricos (espera autorización y QA aislado)

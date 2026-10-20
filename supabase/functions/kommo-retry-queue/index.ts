@@ -2,11 +2,11 @@
 // Autenticación: token interno guardado en public.app_internal_config (cabecera x-cron-token),
 // o un usuario autenticado con permiso de escritura en alquileres (reintento manual masivo).
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { logBoot } from '../_shared/build-info.ts';
+import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-retry-queue');
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { authorize } from '../_shared/authorize.ts';
+import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote, rescatarColgados } from '../_shared/envio-cola.ts';
 
 const MAX_POR_PASADA = 10;
@@ -36,6 +36,7 @@ async function tokenValido(token: string): Promise<boolean> {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (isDiagnostic(req)) return await diagnosticResponse(req, BUILD, corsHeaders, isAdminRequest);
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
   const cronToken = req.headers.get('x-cron-token') ?? '';

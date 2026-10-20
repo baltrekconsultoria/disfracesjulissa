@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Fase 2B: resolvedor seguro de Contactos, detección anticipada y selección obligatoria de Leads; pruebas locales completas, sin mutaciones reales en Kommo.
+- [x] Fase 2B: resolvedor seguro de Contactos, detección anticipada y selección obligatoria de Leads; 483 pruebas locales aprobadas, compilación OK, sin llamadas reales a Kommo, sin despliegue/publicación.
 
 - [x] Fase 1J-C: contrato QA 000626 creado (un alquiler), anulado mediante flujo oficial; DJ-001067 disponible, teléfono temporal retirado del contacto y cliente QA, original conservado; auditorías verificadas, cero envíos QA y alta OFF.
 

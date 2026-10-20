@@ -33,3 +33,12 @@ Se mantienen checkpoints persistidos por contrato y claim atómico por envío de
 
 ## Rollback
 Restaurar las versiones anteriores de los cuatro archivos de ejecución modificados y del wizard; retirar el nuevo resolvedor y helper solo después de retirar sus imports. Restaurar pruebas y reglas correspondientes. No hay migración o limpieza de datos que revertir. Si se autoriza despliegue posterior, desplegar las funciones que importan los compartidos de forma coordinada (validate-lead, sync-lead, send-contrato y retry-queue); mantener errores históricos congelados y no ejecutar la cola para probar.
+
+## Resultado de validación — 2026-10-20
+- Suite completa: 36 archivos, 483 pruebas aprobadas; 37 pruebas adicionales respecto de la base de 446.
+- Casos C1–C8, L1–L4, W1–W6 y R1–R6 cubiertos, junto con paginación, lectura de 51 Leads, respuesta incompleta, conflicto de IDs persistidos y verificación fuera de orden.
+- Integración local del wizard: selección del cliente → guardar solo Contact ID → elegir/verificar Lead → completar fechas/pago → habilitar confirmación; cambiar a local vuelve a bloquear si hay varios Leads.
+- Compilación automática del proyecto: `build OK`. No compilación manual.
+- Avisos no bloqueantes de pruebas: descripción accesible ausente en diálogos existentes y actualizaciones React fuera de `act` en algunas pruebas; sin errores no controlados.
+- No llamadas ni mutaciones reales en Kommo, sin Contactos/Leads reales creados, PDF/envíos/WhatsApp de prueba, variables modificadas, cron, migraciones, despliegue ni publicación.
+- QA presencial contra servicios desplegados no ejecutado: espera autorización específica para despliegue y prueba controlada.

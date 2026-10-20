@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { execSync } from "child_process";
+import { readFileSync } from "fs";
 import { componentTagger } from "lovable-tagger";
 
 // Sello de versión del frontend (solo observabilidad, sin secretos).
@@ -10,6 +11,17 @@ function gitCommit(): string {
     return execSync("git rev-parse --short=12 HEAD").toString().trim();
   } catch {
     return "unknown";
+  }
+}
+
+// Mismo release estático que las Edge Functions.
+function releaseInfo(): { release: string; commit: string; built_at: string } {
+  try {
+    const src = readFileSync(path.resolve(__dirname, "supabase/functions/_shared/build-info.ts"), "utf8");
+    const get = (k: string) => src.match(new RegExp(`${k}: '([^']*)'`))?.[1] ?? "unknown";
+    return { release: get("release"), commit: get("commit"), built_at: get("built_at") };
+  } catch {
+    return { release: "unknown", commit: "unknown", built_at: "unknown" };
   }
 }
 
@@ -23,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   define: {
-    __APP_BUILD__: JSON.stringify({ commit: gitCommit(), built_at: new Date().toISOString() }),
+    __APP_BUILD__: JSON.stringify({ ...releaseInfo(), git_head: gitCommit(), bundled_at: new Date().toISOString() }),
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {

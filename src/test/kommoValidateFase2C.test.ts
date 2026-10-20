@@ -12,8 +12,8 @@ beforeEach(async()=>{
  const compiled=transpileModule(source,{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
  const dependencies:Record<string,unknown>={
   'npm:@supabase/supabase-js@2/cors':{corsHeaders:{'Access-Control-Allow-Origin':'*'}},
-  'npm:zod@3.23.8':{z},'../_shared/authorize.ts':{authorize:async()=>({ok:true})},
-  '../_shared/lead-vinculo.ts':leadRules,'../_shared/build-info.ts':{logBoot:(fn:string)=>({commit:'test',built_at:'test',fn})},
+  'npm:zod@3.23.8':{z},'../_shared/authorize.ts':{authorize:async()=>({ok:true}),isAdminRequest:async()=>false},
+  '../_shared/lead-vinculo.ts':leadRules,'../_shared/build-info.ts':{logBoot:(fn:string)=>({commit:'test',built_at:'test',fn}),isDiagnostic:()=>false,diagnosticResponse:async()=>new Response('')},
   '../_shared/kommo.ts':{KommoError:mocks.error,getKommoConfig:()=>({}),envNumber:()=>100,getLeadWithContacts:mocks.getLead,resolveKommoContact:mocks.resolve,getContact:mocks.getContact,getLeadsDeContacto:async()=>[],normalizePhone:()=>null,customFieldByCode:()=>null},
  };
  new Function('require','Deno','exports',compiled)((name:string)=>{if(!(name in dependencies))throw new Error(`Unexpected dependency ${name}`);return dependencies[name];},{serve:(handler:any)=>{mocks.handler=handler;}},{});

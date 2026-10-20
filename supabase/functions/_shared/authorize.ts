@@ -45,3 +45,17 @@ export async function authorize(
 
   return { ok: true, status: 200, userId: user.id, admin };
 }
+
+/** Solo administradores (rol admin). Usado por el modo diagnóstico de build. */
+export async function isAdminRequest(req: Request): Promise<boolean> {
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (!authHeader) return false;
+  const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data } = await userClient.auth.getUser();
+  if (!data?.user) return false;
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: esAdmin } = await admin.rpc('has_role', { _user_id: data.user.id, _role: 'admin' });
+  return esAdmin === true;
+}

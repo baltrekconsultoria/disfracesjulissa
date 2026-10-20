@@ -1,7 +1,7 @@
 // Verificación SOLO LECTURA de un Lead existente de Kommo antes de vincularlo a un contrato.
 // No crea, no modifica y no persiste absolutamente nada (ni en Kommo ni en la base).
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { logBoot } from '../_shared/build-info.ts';
+import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-validate-lead');
 import { z } from 'npm:zod@3.23.8';
@@ -17,7 +17,7 @@ import {
   normalizePhone,
 } from '../_shared/kommo.ts';
 import { clasificarLeadsAbiertos, evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
-import { authorize } from '../_shared/authorize.ts';
+import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 
 const BodySchema = z.object({
   lead_id: z.number().int().positive(),
@@ -41,6 +41,7 @@ function json(status: number, payload: Record<string, unknown>) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (isDiagnostic(req)) return await diagnosticResponse(req, BUILD, corsHeaders, isAdminRequest);
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
   const auth = await authorize(req, 'alquileres', 'write');

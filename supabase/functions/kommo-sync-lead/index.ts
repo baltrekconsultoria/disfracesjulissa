@@ -1,11 +1,11 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { logBoot } from '../_shared/build-info.ts';
+import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-sync-lead');
 import { z } from 'npm:zod@3.23.8';
 import { getKommoConfig } from '../_shared/kommo.ts';
 import { loadContratoContext, resolveLeadForContrato } from '../_shared/contrato-lead.ts';
-import { authorize } from '../_shared/authorize.ts';
+import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 
 const BodySchema = z.object({
   numero_contrato: z.string().trim().min(1).max(64),
@@ -20,6 +20,7 @@ function json(status: number, payload: Record<string, unknown>) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (isDiagnostic(req)) return await diagnosticResponse(req, BUILD, corsHeaders, isAdminRequest);
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
   const auth = await authorize(req, 'alquileres', 'write');

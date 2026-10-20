@@ -228,9 +228,9 @@ export async function createLead(cfg: KommoConfig, input: LeadInput): Promise<nu
     method: 'POST',
     body: JSON.stringify([payload]),
   });
-  const id = data?._embedded?.leads?.[0]?.id;
-  if (!id) throw new KommoError('Kommo no devolvió el lead creado.');
-  return Number(id);
+  const rows = entityList(data, 'leads');
+  if (rows.length !== 1) throw invalidKommoResponse();
+  return Number(rows[0].id);
 }
 
 export async function leadExists(cfg: KommoConfig, leadId: number): Promise<boolean> {
@@ -935,6 +935,17 @@ export function customFieldByCode(entity: any, code: string): string | null {
 }
 
 /** Leads (completos) vinculados a un contacto. Solo lectura. */
+export async function getContactLeadsPaginated(cfg: KommoConfig, contactId: number): Promise<any[]> {
+  const result: any[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const { data, status } = await kommoFetch(cfg, `/api/v4/leads?filter[contacts_ids][]=${contactId}&with=contacts&limit=250&page=${page}`);
+    const batch = entityList(data, 'leads', status === 204);
+    result.push(...batch);
+    if (!data?._links?.next && batch.length < 250) return result;
+  }
+  throw new KommoError('La búsqueda contractual no pudo completarse. No se creará otro Lead.', 0, true);
+}
+
 export async function getLeadsDeContacto(cfg: KommoConfig, contactId: number): Promise<any[]> {
   const { data } = await kommoFetch(cfg, `/api/v4/contacts/${contactId}?with=leads`);
   entity(data, contactId);

@@ -314,11 +314,10 @@ export async function procesarEnvio(
 
   // Campos personalizados opcionales (se omiten si no hay IDs configurados)
   const fields: CampoKommo[] = [];
-  const fContrato = envNumber('KOMMO_FIELD_CONTRATO');
   const fEstado = envNumber('KOMMO_FIELD_CONTRATO_ESTADO');
   const fRecoge = envNumber('KOMMO_FIELD_FECHA_RECOGE');
   const fDevuelve = envNumber('KOMMO_FIELD_FECHA_DEVUELVE');
-  if (fContrato) fields.push({ field_id: fContrato, value: envio.numero_contrato });
+  // Creation-only correlation: never PATCH/backfill a historical Lead's reference.
   if (fEstado) fields.push({ field_id: fEstado, value: tipo === 'ACEPTADO' ? 'CONTRATO ACEPTADO' : 'ENTREGADO' });
   if (fRecoge && ctx.fechaRecoge) fields.push({ field_id: fRecoge, value: Math.floor(new Date(ctx.fechaRecoge).getTime() / 1000) });
   if (fDevuelve && ctx.fechaDevuelve) fields.push({ field_id: fDevuelve, value: Math.floor(new Date(ctx.fechaDevuelve).getTime() / 1000) });

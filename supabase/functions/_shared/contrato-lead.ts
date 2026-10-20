@@ -1,5 +1,6 @@
 import { persistContactIdCas } from './contact-cas.ts';
 import { withCrmClaim } from './crm-claim.ts';
+import { contractReference, findContractReference } from './lead-reference.ts';
 // Lógica compartida: resolver (o crear) el contacto + lead de Kommo de un contrato.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -7,9 +8,13 @@ import {
   envNumber,
   findOrCreateContact,
   getLeadWithContacts,
-  getLeadsDeContacto,
   resolveKommoContact,
   KommoError,
+  getContactLeadsPaginated,
+  createLead,
+  uncertainCreation,
+  creationUncertain,
+  CREATION_RECHECK_MS,
 } from './kommo.ts';
 import { clasificarLeadsAbiertos, conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
 
@@ -65,7 +70,39 @@ export async function resolveLeadForContrato(
   cfg: KommoConfig,
   ctx: ContratoContext,
 ): Promise<ResolvedLead> {
-  return withCrmClaim(admin, ctx.clienteId, ctx.numeroContrato, (markRemoteEffect) => resolveClaimedLead(admin, cfg, ctx, markRemoteEffect));
+  return withCrmClaim(admin, ctx.clienteId, ctx.numeroContrato,
+    (markRemoteEffect) => resolveClaimedLead(admin, cfg, ctx, markRemoteEffect),
+    () => recoverProtectedLead(admin, cfg, ctx));
+}
+
+async function reuseReference(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext, contactId: number, leadId: number): Promise<ResolvedLead> {
+  const lead = await getLeadWithContacts(cfg, leadId);
+  const evaluation = evaluarLead(lead, envNumber('KOMMO_PIPELINE_ID'));
+  const field = envNumber('KOMMO_FIELD_CONTRATO');
+  if (!evaluation.valid || evaluation.info.contact_id !== contactId || !field || contractReference(lead, field) !== ctx.numeroContrato) {
+    throw new KommoError('El Lead recuperado no tiene identidad o referencia contractual compatible.', 0, false);
+  }
+  await assertLeadNotAssigned(admin, ctx, leadId);
+  await persistIds(admin, ctx, contactId, leadId);
+  return { contactId, leadId, created: false };
+}
+
+/** Busy/retained claim: only remote reads and idempotent local persistence, never CRM creation. */
+async function recoverProtectedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext): Promise<ResolvedLead> {
+  const pipeline = envNumber('KOMMO_PIPELINE_ID');
+  const field = envNumber('KOMMO_FIELD_CONTRATO');
+  if (!ctx.clienteId || !pipeline || !field) throw creationUncertain();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, CREATION_RECHECK_MS));
+    const { data, error } = await admin.from('clientes').select('kommo_contact_id').eq('id', ctx.clienteId).maybeSingle();
+    if (error) throw creationUncertain();
+    const contactId = Number(data?.kommo_contact_id);
+    if (!Number.isSafeInteger(contactId) || contactId <= 0) continue;
+    await resolveKommoContact(cfg, { kommo_contact_id: contactId });
+    const found = findContractReference(await getContactLeadsPaginated(cfg, contactId), pipeline, field, ctx.numeroContrato);
+    if (found) return reuseReference(admin, cfg, ctx, contactId, found);
+  }
+  throw creationUncertain();
 }
 
 async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext, markRemoteEffect: () => void): Promise<ResolvedLead> {
@@ -139,6 +176,13 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
       );
     }
     const contactoLead = evaluacion.info.contact_id;
+    const referenceField = envNumber('KOMMO_FIELD_CONTRATO');
+    if (referenceField) {
+      const reference = contractReference(lead, referenceField);
+      if (reference && reference !== ctx.numeroContrato) {
+        console.warn('Lead preexistente con referencia contractual distinta; se conserva sin sobrescribir.', { leadId: cachedLeadId });
+      }
+    }
     if (cachedContactId && Number(cachedContactId) !== contactoLead) {
       throw new Error('El Contacto del envío y el del Lead son distintos. No se sobrescribirá la identidad.');
     }
@@ -171,7 +215,13 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
   if (ctx.clienteId) {
     await persistContactIdCas(admin, ctx.clienteId, contactId);
   }
-  const abiertos = clasificarLeadsAbiertos(await getLeadsDeContacto(cfg, contactId), pipeline);
+  const referenceField = envNumber('KOMMO_FIELD_CONTRATO');
+  if (!referenceField || !Number.isSafeInteger(referenceField)) throw new KommoError('Falta configurar la referencia contractual de Kommo.', 0, false);
+  const leads = await getContactLeadsPaginated(cfg, contactId);
+  const found = findContractReference(leads, pipeline, referenceField, ctx.numeroContrato);
+  if (found) return reuseReference(admin, cfg, ctx, contactId, found);
+  // A Lead tagged for another contract is not an automatic candidate for this one.
+  const abiertos = clasificarLeadsAbiertos(leads.filter((lead) => !contractReference(lead, referenceField)), pipeline);
   if (abiertos.tipo === 'varios') {
     throw new Error('Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.');
   }
@@ -186,9 +236,29 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
     return { contactId, leadId: selected, created: false };
   }
 
-  // Existing KOMMO_FIELD_CONTRATO mapping is written after creation; its remote
-  // semantics are not verified. Never create until deterministic correlation is approved.
-  throw new KommoError('Creación de Lead detenida: falta validar la referencia contractual existente en Kommo. No se creará un Lead automáticamente.', 0, false);
+  let leadId: number;
+  try {
+    markRemoteEffect();
+    leadId = await createLead(cfg, {
+      contactId, pipelineId: pipeline, price: ctx.total,
+      name: `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`,
+      customFields: [{ field_id: referenceField, value: ctx.numeroContrato }],
+    });
+  } catch (error) {
+    if (!uncertainCreation(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, CREATION_RECHECK_MS));
+    let recovered: number | null;
+    try {
+      recovered = findContractReference(await getContactLeadsPaginated(cfg, contactId), pipeline, referenceField, ctx.numeroContrato);
+    } catch (readError) {
+      if (readError instanceof KommoError && !readError.retryable) throw Object.assign(readError, { uncertain: true });
+      throw creationUncertain();
+    }
+    if (!recovered) throw creationUncertain();
+    return reuseReference(admin, cfg, ctx, contactId, recovered);
+  }
+  await reuseReference(admin, cfg, ctx, contactId, leadId);
+  return { contactId, leadId, created: true };
 }
 
 async function assertLeadNotAssigned(admin: SupabaseClient, ctx: ContratoContext, leadId: number): Promise<void> {

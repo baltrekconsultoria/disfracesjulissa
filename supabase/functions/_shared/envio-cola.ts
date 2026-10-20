@@ -453,7 +453,7 @@ export async function procesarEnvio(
       enviado_kommo_at: new Date().toISOString(),
       ultimo_error: warnings.length ? warnings.join(' | ').slice(0, 1000) : null,
       mensaje_usuario: null,
-      reintentable: true,
+      reintentable: envio?._worker?.modo !== 'manual_controlado',
       proximo_intento_at: null,
       respuesta: {
         // El indicador de salida inmediata es persistente: nunca se pierde al cerrar el envío.
@@ -469,61 +469,106 @@ export async function procesarEnvio(
         status_id: etapaVerificada?.statusId ?? null,
         etapa_verificada: Boolean(etapaVerificada),
         warnings,
+        error_code: null,
+        checkpoints: { ...(respuestaDe(envio).checkpoints ?? {}), complete: new Date().toISOString() },
       },
 
     })
+    .eq('estado', 'procesando')
     .eq('id', envio.id);
 
   return { ok: true, message: 'Contrato adjuntado al lead de Kommo.', warnings };
 }
 
-/** Guarda el fallo clasificado y programa (o no) el próximo intento. */
-export async function marcarError(admin: any, envioId: string, intentos: number, e: unknown): Promise<string> {
-  const { reintentable, mensajeUsuario, tecnico } = clasificarError(e);
-  await admin
-    .from('kommo_envios')
-    .update({
-      estado: 'error',
-      ultimo_error: tecnico,
-      mensaje_usuario: mensajeUsuario,
-      reintentable,
-      proximo_intento_at: reintentable ? proximoIntento(intentos) : null,
-    })
-    .eq('id', envioId);
-  return mensajeUsuario;
+/**
+ * Guarda el fallo clasificado con código estructurado.
+ * frozen (modo manual_controlado) → reintentable=false siempre, sin próxima fecha.
+ * Con worker: solo escribe si sigue siendo el dueño (fencing).
+ */
+export async function marcarError(
+  admin: any, envioId: string, intentos: number, e: unknown,
+  opts: { frozen?: boolean; envio?: any } = {},
+): Promise<string> {
+  const clasif = clasificarError(e);
+  const code: ErrorCode = codigoError(e);
+  const reintentable = opts.frozen ? false : clasif.reintentable && !['IDENTITY_CONFLICT', 'MULTIPLE_LEADS', 'REMOTE_CREATION_UNCERTAIN', 'CONTRACT_REFERENCE_CONFLICT', 'STALE_WORKER', 'MANUAL_REVIEW'].includes(code) || (!opts.frozen && clasif.reintentable && code === 'MANUAL_REVIEW' && !(e as any)?.code);
+  const patch: Record<string, unknown> = {
+    estado: 'error',
+    ultimo_error: clasif.tecnico,
+    mensaje_usuario: clasif.mensajeUsuario,
+    reintentable,
+    proximo_intento_at: reintentable ? proximoIntento(intentos) : null,
+  };
+  if (opts.envio) {
+    const prev = respuestaDe(opts.envio);
+    patch.respuesta = {
+      ...prev,
+      error_code: code,
+      crm_creacion: code === 'REMOTE_CREATION_UNCERTAIN' ? 'incierta' : (prev.crm_creacion ?? 'no_confirmada'),
+    };
+  }
+  let q = admin.from('kommo_envios').update(patch);
+  const token = opts.envio?._worker?.token;
+  if (token) q = q.eq('estado', 'procesando').eq('respuesta->worker->>token', token);
+  await q.eq('id', envioId);
+  return clasif.mensajeUsuario;
 }
 
-/** Procesa una lista de envíos respetando el claim atómico. */
-export async function procesarLote(admin: any, ids: string[]): Promise<any[]> {
+/** Procesa una lista de envíos respetando el claim atómico y el fencing. */
+export async function procesarLote(admin: any, ids: string[], opts: { modo?: ModoEnvio; userId?: string | null } = {}): Promise<any[]> {
   const resultados: any[] = [];
   for (const id of ids) {
-    const envio = await claimEnvio(admin, id);
+    const envio = await claimEnvio(admin, id, opts);
     if (!envio) {
       resultados.push({ envio_id: id, ok: true, skipped: true, message: 'Envío ya procesado, en curso o sin intentos disponibles.' });
       continue;
     }
     try {
       const r = await procesarEnvio(admin, envio);
-      resultados.push({ envio_id: id, ...r });
+      resultados.push({ envio_id: id, modo: envio._worker?.modo, ...r });
     } catch (e) {
-      console.error('kommo envío', id, e instanceof Error ? e.message : e);
-      const message = await marcarError(admin, id, envio.intentos ?? 1, e);
-      resultados.push({ envio_id: id, ok: false, message });
+      const code = codigoError(e);
+      console.error(JSON.stringify({ evt: 'kommo_envio_error', envio_id: id, code }));
+      if (code === 'STALE_WORKER') {
+        // Un worker antiguo nunca escribe el resultado: el dueño vigente decide.
+        resultados.push({ envio_id: id, ok: false, code, message: 'Otro proceso tomó este envío.' });
+        continue;
+      }
+      const message = await marcarError(admin, id, envio.intentos ?? 1, e, {
+        frozen: envio._worker?.modo === 'manual_controlado', envio,
+      });
+      resultados.push({ envio_id: id, ok: false, code, message });
     }
   }
   return resultados;
 }
 
-/** Devuelve a la cola los envíos que quedaron colgados en "procesando". */
+/**
+ * Devuelve a la cola los envíos colgados en "procesando" e INVALIDA al worker anterior
+ * (nuevo token/generación). Los envíos manuales rescatados quedan congelados.
+ */
 export async function rescatarColgados(admin: any): Promise<number> {
   const limite = new Date(Date.now() - STUCK_MINUTES * 60_000).toISOString();
-  const { data } = await admin
+  const { data: colgados } = await admin
     .from('kommo_envios')
-    .update({ estado: 'error', mensaje_usuario: 'El envío se interrumpió; se reintentará automáticamente.', reintentable: true, proximo_intento_at: null })
+    .select('id, respuesta, ultimo_intento_at')
     .eq('estado', 'procesando')
-    .lt('ultimo_intento_at', limite)
-    .select('id');
-  return (data ?? []).length;
+    .lt('ultimo_intento_at', limite);
+  let n = 0;
+  for (const row of colgados ?? []) {
+    const prev = respuestaDe(row);
+    const manual = prev.worker?.modo === 'manual_controlado';
+    const respuesta = { ...prev, worker: { token: null, generation: Number(prev.worker?.generation ?? 0) + 1, rescued_at: new Date().toISOString() }, error_code: 'STALE_WORKER' };
+    const { data } = await admin
+      .from('kommo_envios')
+      .update({ estado: 'error', mensaje_usuario: manual ? 'El envío manual se interrumpió; queda congelado para revisión.' : 'El envío se interrumpió; se reintentará automáticamente.', reintentable: !manual, proximo_intento_at: null, respuesta })
+      .eq('id', row.id)
+      .eq('estado', 'procesando')
+      .eq('ultimo_intento_at', row.ultimo_intento_at)
+      .select('id');
+    n += (data ?? []).length;
+  }
+  return n;
 }
 
 /** Ids de envíos listos para reintentar (respetando la espera creciente). */

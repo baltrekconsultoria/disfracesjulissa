@@ -22,6 +22,8 @@ vi.mock("../../supabase/functions/_shared/kommo.ts", () => ({
   getLeadWithContacts: (...a: unknown[]) => getLeadWithContacts(...(a as [never, never])),
   envNumber: () => pipelineConfigurado,
   getLeadsDeContacto: (...a: unknown[]) => getLeadsDeContacto(...(a as [])),
+  getContactLeadsPaginated: (...a: unknown[]) => getLeadsDeContacto(...(a as [])),
+  uncertainCreation: () => false,
 }));
 
 import { resolveLeadForContrato } from "../../supabase/functions/_shared/contrato-lead.ts";
@@ -230,8 +232,9 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
 });
 
 describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
-  it('zero open Leads blocks automatic creation pending deterministic reference', async () => {
-    await expect(resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).rejects.toThrow(/referencia contractual/);
+  it('missing reference configuration blocks automatic creation', async () => {
+    pipelineConfigurado = null;
+    await expect(resolveLeadForContrato(makeAdmin({}).admin, {} as any, ctx)).rejects.toThrow(/configurado/);
     expect(createLead).not.toHaveBeenCalled();
   });
   it('multiple open leads block creation even if wizard was bypassed', async () => {
@@ -253,12 +256,13 @@ describe("resolveLeadForContrato — RUTA B: cliente local sin lead", () => {
   });
 
   it("clientes.kommo_lead_id no participa como fallback (solo se lee el contact_id)", async () => {
+    pipelineConfigurado = null;
     const { admin } = makeAdmin({
       envios: { data: [], error: null },
       alquileres: { data: [], error: null },
       cliente: { data: { kommo_contact_id: 777, kommo_lead_id: 12345 }, error: null },
     });
-    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/referencia contractual/);
+    await expect(resolveLeadForContrato(admin, {} as any, ctx)).rejects.toThrow(/configurado/);
     expect(createLead).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,7 @@
 # FASE 2C — Corrección funcional y hardening mínimo
 
+> Informe histórico previo a 2C-W. El cierre actualizado, campo autorizado y suite 542/40 se documentan en `fase-2cw-referencia-contractual.md`; las restricciones y bloqueos descritos abajo corresponden a la ejecución original.
+
 ## Resultado
 
 **FASE 2C TIENE BLOQUEOS.** Las correcciones locales pasan las pruebas; no se declara completa la creación segura de Leads nuevos.

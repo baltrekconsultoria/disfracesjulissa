@@ -8,7 +8,6 @@ import {
   envNumber,
   findOrCreateContact,
   getLeadWithContacts,
-  getLeadsDeContacto,
   resolveKommoContact,
   KommoError,
   getContactLeadsPaginated,

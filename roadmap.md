@@ -1,10 +1,10 @@
 # Roadmap
 
-- [ ] Fase 2C-W: revalidar/crear campo contractual autorizado, configurar ID seguro, implementar recuperación exacta y claims, pruebas y revisión; sin despliegue ni Leads reales.
+- [x] Fase 2C-W: campo Lead text 3904935 creado/verificado, KOMMO_FIELD_CONTRATO configurada; recuperación exacta, claims read-only ocupados, sin PATCH histórico; 542 pruebas/40 archivos, compilación automática OK; sin despliegue ni Leads reales. Informe docs/fase-2cw-referencia-contractual.md.
 
 - [x] Fase 2C: corregir respuestas/timeout, identidad persistida, CAS, vínculo obligatorio y protección persistente entre workers; 524 pruebas en 39 archivos, compilación automática OK, sin despliegue ni operaciones reales.
-- [ ] Fase 2C: habilitar creación/recuperación determinista de Lead nuevo. Bloqueo: referencia contractual remota existente no verificada; requiere autorización para validarla. No se crea un campo remoto ni un Lead como alternativa.
-- [ ] Fase 2C: validación final operativa de concurrencia y recuperación. Bloqueo: autorización posterior para QA real/despliegue; comprobaciones actuales solo con dobles locales, sin mutaciones productivas.
+- [x] Fase 2C: creación/recuperación determinista de Lead nuevo implementada localmente tras creación autorizada de referencia 2C-W; no habilitada en producción.
+- [ ] Fase 2C: revisión de funciones productivas/colas históricas y validación operativa de concurrencia/recuperación. Bloqueo: autorización posterior para QA real/despliegue; nueva variable ya configurada, antigua escritura PATCH debe revisarse antes de habilitar envíos; comprobaciones locales con dobles, sin mutaciones productivas de Leads.
 
 - [x] Fase 2B: resolvedor seguro de Contactos, detección anticipada y selección obligatoria de Leads; 483 pruebas locales aprobadas, compilación OK, sin llamadas reales a Kommo, sin despliegue/publicación.
 

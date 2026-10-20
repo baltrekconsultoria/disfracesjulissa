@@ -136,7 +136,9 @@ Los siguientes Secrets están configurados en el proyecto y son leídos por las 
 | `KOMMO_STAGE_ACEPTADO_ID` | Etapa destino al firmar ACEPTADO. |
 | `KOMMO_STAGE_ENTREGADO_ID` | Etapa destino al firmar RECIBI (entrega). |
 
-Secrets opcionales de campos personalizados del lead (presentes en el código, omitidos si no están configurados): `KOMMO_FIELD_CONTRATO`, `KOMMO_FIELD_CONTRATO_ESTADO`, `KOMMO_FIELD_FECHA_RECOGE`, `KOMMO_FIELD_FECHA_DEVUELVE`.
+`KOMMO_FIELD_CONTRATO` está configurada desde Fase 2C-W para el campo text «Referencia contrato Lovable» de Leads (ID público 3904935). En el código pendiente de despliegue solo se escribe en el POST inicial de Leads automáticos y se compara como texto exacto para recuperación; nunca se incluye en el PATCH de envíos ni se exige a Leads históricos.
+
+Otros campos opcionales: `KOMMO_FIELD_CONTRATO_ESTADO`, `KOMMO_FIELD_FECHA_RECOGE`, `KOMMO_FIELD_FECHA_DEVUELVE`.
 
 ---
 

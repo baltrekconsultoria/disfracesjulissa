@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Fase 2C: corregir respuestas/timeout, identidad persistida, CAS y vínculo obligatorio; pruebas permanentes y revisión sin despliegue. Creación de Lead nuevo condicionada a referencia remota contractual comprobada.
+
 - [x] Fase 2B: resolvedor seguro de Contactos, detección anticipada y selección obligatoria de Leads; 483 pruebas locales aprobadas, compilación OK, sin llamadas reales a Kommo, sin despliegue/publicación.
 
 - [x] Fase 1J-C: contrato QA 000626 creado (un alquiler), anulado mediante flujo oficial; DJ-001067 disponible, teléfono temporal retirado del contacto y cliente QA, original conservado; auditorías verificadas, cero envíos QA y alta OFF.

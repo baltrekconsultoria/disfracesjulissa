@@ -1,5 +1,6 @@
 # Roadmap
 
+- [ ] Fase 2D-2: contener exclusivamente cinco envíos 000645–000647 con mecanismo existente, verificar resto/cron/claims intactos y reconciliar Kommo solo GET; sin asociaciones nuevas, comunicaciones, despliegues ni variable contractual.
 - [x] Fase 2D-0: variable eliminada/verificada ausente; campo remoto conservado; auditoría local y lecturas reales completadas, 542/40 pruebas aprobadas. Referencia real 000644 en Lead 60255890. Dictamen requiere corrección; informe entregado sin desplegar ni modificar Leads.
 - [ ] Fase 2D-0: acreditar bundles productivos exactos y timestamps de configuración/eliminación. Bloqueo: herramientas disponibles no exponen descarga de fuente desplegada ni auditoría temporal de secretos; logs observados no permiten asumir versión productiva antigua.
 - [x] Fase 2C-W: campo Lead text 3904935 creado/verificado, KOMMO_FIELD_CONTRATO configurada; recuperación exacta, claims read-only ocupados, sin PATCH histórico; 542 pruebas/40 archivos, compilación automática OK; sin despliegue ni Leads reales. Informe docs/fase-2cw-referencia-contractual.md.

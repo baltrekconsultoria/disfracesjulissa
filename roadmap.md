@@ -1,5 +1,6 @@
 # Roadmap
 
+- [ ] Fase 2D-0: eliminar y verificar variable contractual; auditar exposición, código productivo y candidato, dependencias, claims, tests y orden seguro sin desplegar ni modificar Leads.
 - [x] Fase 2C-W: campo Lead text 3904935 creado/verificado, KOMMO_FIELD_CONTRATO configurada; recuperación exacta, claims read-only ocupados, sin PATCH histórico; 542 pruebas/40 archivos, compilación automática OK; sin despliegue ni Leads reales. Informe docs/fase-2cw-referencia-contractual.md.
 
 - [x] Fase 2C: corregir respuestas/timeout, identidad persistida, CAS, vínculo obligatorio y protección persistente entre workers; 524 pruebas en 39 archivos, compilación automática OK, sin despliegue ni operaciones reales.

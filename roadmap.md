@@ -1,11 +1,12 @@
 # Roadmap
 
-- [ ] Fase 2D-0: eliminar y verificar variable contractual; auditar exposición, código productivo y candidato, dependencias, claims, tests y orden seguro sin desplegar ni modificar Leads.
+- [x] Fase 2D-0: variable eliminada/verificada ausente; campo remoto conservado; auditoría local y lecturas reales completadas, 542/40 pruebas aprobadas. Referencia real 000644 en Lead 60255890. Dictamen requiere corrección; informe entregado sin desplegar ni modificar Leads.
+- [ ] Fase 2D-0: acreditar bundles productivos exactos y timestamps de configuración/eliminación. Bloqueo: herramientas disponibles no exponen descarga de fuente desplegada ni auditoría temporal de secretos; logs observados no permiten asumir versión productiva antigua.
 - [x] Fase 2C-W: campo Lead text 3904935 creado/verificado, KOMMO_FIELD_CONTRATO configurada; recuperación exacta, claims read-only ocupados, sin PATCH histórico; 542 pruebas/40 archivos, compilación automática OK; sin despliegue ni Leads reales. Informe docs/fase-2cw-referencia-contractual.md.
 
 - [x] Fase 2C: corregir respuestas/timeout, identidad persistida, CAS, vínculo obligatorio y protección persistente entre workers; 524 pruebas en 39 archivos, compilación automática OK, sin despliegue ni operaciones reales.
 - [x] Fase 2C: creación/recuperación determinista de Lead nuevo implementada localmente tras creación autorizada de referencia 2C-W; no habilitada en producción.
-- [ ] Fase 2C: revisión de funciones productivas/colas históricas y validación operativa de concurrencia/recuperación. Bloqueo: autorización posterior para QA real/despliegue; nueva variable ya configurada, antigua escritura PATCH debe revisarse antes de habilitar envíos; comprobaciones locales con dobles, sin mutaciones productivas de Leads.
+- [ ] Fase 2C: corregir bloqueos de identidad Lead, retención de claims y rescate/cierre de workers; validar operativamente concurrencia/recuperación. Bloqueo: autorización posterior para cambios y QA real/despliegue; variable contractual AUSENTE por contención 2D-0; no reconfigurar hasta consumidores seguros acreditados.
 
 - [x] Fase 2B: resolvedor seguro de Contactos, detección anticipada y selección obligatoria de Leads; 483 pruebas locales aprobadas, compilación OK, sin llamadas reales a Kommo, sin despliegue/publicación.
 

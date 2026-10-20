@@ -1,4 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { logBoot } from '../_shared/build-info.ts';
+
+const BUILD = logBoot('kommo-sync-lead');
 import { z } from 'npm:zod@3.23.8';
 import { getKommoConfig } from '../_shared/kommo.ts';
 import { loadContratoContext, resolveLeadForContrato } from '../_shared/contrato-lead.ts';

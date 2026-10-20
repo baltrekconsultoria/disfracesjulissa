@@ -112,21 +112,23 @@ describe('Phase2C Contact CAS',()=>{
 
 function claimDb(){
   const store=new Map<string,string>();
-  const db={from:()=>{let key='',value='';const c:any={
+  const db={from:()=>{let key='',value='',patch:any=null;const c:any={
     insert:async(row:any)=>{if(store.has(row.key))return {error:{code:'23505'}};store.set(row.key,row.value);return {error:null};},
     delete:()=>c,eq:(field:string,v:string)=>{if(field==='key')key=v;else value=v;return c;},
+    update:(p:any)=>{patch=p;return c;},select:()=>c,
+    maybeSingle:async()=>{if(patch){if(store.get(key)!==value)return {data:null,error:null};store.set(key,patch.value);return {data:{key},error:null};}return {data:store.has(key)?{value:store.get(key)}:null,error:null};},
     then:(resolve:any)=>{if(store.get(key)===value)store.delete(key);return Promise.resolve({error:null}).then(resolve);},
   };return c;}};return {db,store};
 }
 describe('Phase2C persistent worker exclusion',()=>{
   it('confirmed remote POST followed by persistence failure retains exclusion',async()=>{
     const {db,store}=claimDb();
-    await expect(withCrmClaim(db,'client','SAME',async(mark)=>{mark();throw new Error('CAS unavailable');})).rejects.toThrow('CAS unavailable');
+    await expect(withCrmClaim(db,'client','SAME',async(mark)=>{await mark();throw new Error('CAS unavailable');})).rejects.toThrow('CAS unavailable');
     expect(store.size).toBe(2);
     const second=vi.fn();await expect(withCrmClaim(db,'client','OTHER',second)).rejects.toThrow(/ocupada/);expect(second).not.toHaveBeenCalled();
   });
   it('deterministic 400 POST releases exclusion',async()=>{
-    const {db,store}=claimDb();await expect(withCrmClaim(db,'client','SAME',async(mark)=>{mark();throw Object.assign(new Error('rejected'),{status:400});})).rejects.toThrow('rejected');expect(store.size).toBe(0);
+    const {db,store}=claimDb();await expect(withCrmClaim(db,'client','SAME',async(mark)=>{await mark();throw Object.assign(new Error('rejected'),{status:400});})).rejects.toThrow('rejected');expect(store.size).toBe(0);
   });
   for(const other of ['SAME','OTHER']) it(`simultaneous client resolutions contract=${other} cannot duplicate creation`,async()=>{
     const {db,store}=claimDb();let release:()=>void=()=>{};let writes=0;

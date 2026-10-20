@@ -17,14 +17,20 @@ function database() {
     const filters: Record<string, unknown> = {}; let mode = 'read'; let patch: any;
     const execute = () => {
       if (table === 'app_internal_config') {
-        if (mode === 'delete' && claims.get(String(filters.key)) === filters.value) claims.delete(String(filters.key));
+        const key = String(filters.key);
+        if (mode === 'delete' && claims.get(key) === filters.value) claims.delete(key);
+        if (mode === 'update') {
+          if (claims.get(key) !== filters.value) return { data: null, error: null };
+          claims.set(key, patch.value); return { data: { key }, error: null };
+        }
+        if (mode === 'read') return { data: claims.has(key) ? { value: claims.get(key) } : null, error: null };
         return { data: [], error: null };
       }
       if (table === 'clientes') return { data: { kommo_contact_id: 7 }, error: null };
       if (table === 'alquileres') {
         if (mode === 'update') {
           if (failPersistence) return { error: { message: 'unavailable' } };
-          assigned.set(String(filters.ids), patch.kommo_lead_id); return { data: null, error: null };
+          assigned.set(String(filters.numero_contrato ?? filters.ids), patch.kommo_lead_id); return { data: null, error: null };
         }
         if (filters.other) return { data: [...assigned].filter(([n, id]) => n !== filters.other && id === filters.kommo_lead_id).map(([numero_contrato]) => ({ numero_contrato })), error: null };
         const id = assigned.get(String(filters.numero_contrato));
@@ -61,7 +67,7 @@ function remote(initial: any[] = [], lost: 'none' | 'network' | 'timeout' | '500
       return Response.json({ _embedded: { leads: [{ id: created.id }] } });
     }
     if (opts.method === 'PATCH') { patches.push(opts.body); return Response.json({}); }
-    if (path === '/api/v4/contacts/7') return Response.json({ id: 7 });
+    if (path === '/api/v4/contacts/7') return Response.json({ id: 7, _embedded: { leads: rows.map((r) => ({ id: r.id })) } });
     if (path === '/api/v4/leads') return Response.json({ _embedded: { leads: rows } });
     const id = Number(path.split('/').pop());
     return Response.json(rows.find((r) => r.id === id));
@@ -151,21 +157,27 @@ describe('Fase 2C-W deterministic Lead reference', () => {
     const r = remote([lead(50)]); const d = database(); d.assigned.set('000650', 50);
     expect((await settle(resolveLeadForContrato(d.db, cfg, ctx()))).leadId).toBe(50); expect(r.posts).toHaveLength(0); expect(r.patches).toHaveLength(0);
   });
-  it('preexisting selected Lead with another reference is preserved and reported without PATCH', async () => {
+  it('Fase 2E: preexisting Lead with another reference is a contractual conflict, preserved without PATCH', async () => {
     const r = remote([lead(50, '000651')]); const d = database(); d.assigned.set('000650', 50);
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect((await settle(resolveLeadForContrato(d.db, cfg, ctx()))).leadId).toBe(50);
-    expect(warning).toHaveBeenCalled(); expect(r.rows[0].custom_fields_values[0].values[0].value).toBe('000651'); expect(r.patches).toHaveLength(0); warning.mockRestore();
+    await expect(settle(resolveLeadForContrato(d.db, cfg, ctx()))).rejects.toMatchObject({ code: 'CONTRACT_REFERENCE_CONFLICT' });
+    expect(r.rows[0].custom_fields_values[0].values[0].value).toBe('000651'); expect(r.patches).toHaveLength(0); expect(r.posts).toHaveLength(0);
   });
   it('remote POST followed by failed local persistence retains claim and can recover later', async () => {
     const r = remote(); const d = database(); d.fail();
     await expect(settle(resolveLeadForContrato(d.db, cfg, ctx()))).rejects.toThrow(/guardar/); expect(d.claims.size).toBe(2);
     d.restore(); expect((await settle(resolveLeadForContrato(d.db, cfg, ctx()))).leadId).toBe(1001); expect(r.posts).toHaveLength(1);
   });
-  it('reference lookup consumes all pages before deciding', async () => {
-    const fetch = vi.fn(async (url: unknown) => Response.json(String(url).includes('page=1') ? { _embedded: { leads: [lead(1, '000651')] }, _links: { next: { href: 'next' } } } : { _embedded: { leads: [lead(650, '000650')] } }));
+  it('Fase 2E: reference lookup uses the official Contact relation, never filter[contacts_ids]', async () => {
+    const fetch = vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes('/contacts/7')) return Response.json({ id: 7, _embedded: { leads: [{ id: 650 }] } });
+      // Kommo devuelve además Leads ajenos: deben descartarse.
+      return Response.json({ _embedded: { leads: [lead(650, '000650'), lead(999, '000650', { _embedded: { contacts: [{ id: 8, is_main: true }] } })] } });
+    });
     vi.stubGlobal('fetch', fetch);
     const rows = await getContactLeadsPaginated(cfg, 7);
-    expect(findContractReference(rows, 100, field, '000650')).toBe(650); expect(fetch).toHaveBeenCalledTimes(2);
+    expect(rows.map((r) => r.id)).toEqual([650]);
+    expect(findContractReference(rows, 100, field, '000650')).toBe(650);
+    expect(fetch.mock.calls.some((c) => String(c[0]).includes('contacts_ids'))).toBe(false);
   });
 });

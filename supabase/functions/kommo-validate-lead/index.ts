@@ -1,6 +1,9 @@
 // Verificación SOLO LECTURA de un Lead existente de Kommo antes de vincularlo a un contrato.
 // No crea, no modifica y no persiste absolutamente nada (ni en Kommo ni en la base).
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { logBoot } from '../_shared/build-info.ts';
+
+const BUILD = logBoot('kommo-validate-lead');
 import { z } from 'npm:zod@3.23.8';
 import {
   customFieldByCode,

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Fase 2C-W: revalidar/crear campo contractual autorizado, configurar ID seguro, implementar recuperación exacta y claims, pruebas y revisión; sin despliegue ni Leads reales.
+
 - [x] Fase 2C: corregir respuestas/timeout, identidad persistida, CAS, vínculo obligatorio y protección persistente entre workers; 524 pruebas en 39 archivos, compilación automática OK, sin despliegue ni operaciones reales.
 - [ ] Fase 2C: habilitar creación/recuperación determinista de Lead nuevo. Bloqueo: referencia contractual remota existente no verificada; requiere autorización para validarla. No se crea un campo remoto ni un Lead como alternativa.
 - [ ] Fase 2C: validación final operativa de concurrencia y recuperación. Bloqueo: autorización posterior para QA real/despliegue; comprobaciones actuales solo con dobles locales, sin mutaciones productivas.

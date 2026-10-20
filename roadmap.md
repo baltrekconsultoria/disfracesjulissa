@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Fase 2F-3E: precheck, adopción CAS 000654/000655/000658/000651, recuperación manual ACEPTADO y RECIBI 000651, luego creación propia 000649; stop-loss ante desviación. Cron pausado, frontend sin publicar, inbound OFF, claims legacy intactos.
+- [x] Fase 2F-3E: precheck release/cron/filas/Contact→Lead; CAS y recuperación 000654 completados sin referencia histórica ni duplicados; 000655 adoptado, PDF y dos notas confirmados, fallo API_TEMPORARY de red antes de preparar evento/etapa. Stop-loss aplicado sin segundo intento. Intentos 2→2 / 3→3, reintentable=false; diez claims legacy idénticos, cron pausado, cero procesando, sin despliegue/publicación.
+- [ ] Fase 2F-3E: recuperar 000655 y continuar 000658, 000651 ACEPTADO/RECIBI y finalmente 000649. Bloqueo: autorización posterior al stop-loss por error inesperado de red en 000655; además 000649 está anulado (dos alquileres), requiere decisión antes de cualquier envío/creación.
 
 - [x] Fase 2D-12: cuatro envíos 000646/000647 completados al primer intento en orden, dos PDFs únicos por Lead, etapas 95238179, identidad y referencia intactas; cron pausado toda la ventana y restaurado/verificado 20:32:52 UTC. Contadores 2→1 por reinicio existente. 000645 idéntico; sin despliegue/publicación. Informe entregado.
 - [ ] Fase 2D-12: confirmar visualmente contenido/enlace y entrega de WhatsApp en chats 64443533/64478867. Bloqueo: API registra dos mensajes WABA por Lead pero no expone texto/entrega; URL_ENTREGA 000646 reemplazada por «http://...» después de los eventos salientes. No reenviar; necesita revisión humana como 000645.

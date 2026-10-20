@@ -22,6 +22,7 @@ import {
   type LeadStage,
   type UploadedFile,
 } from './kommo.ts';
+import { fechaNegocioAKommoEpoch } from './fechas-kommo.ts';
 
 import { buildResumenContrato, loadContratoContext, resolveLeadForContrato } from './contrato-lead.ts';
 import {
@@ -398,8 +399,10 @@ export async function procesarEnvio(
   const fDevuelve = envNumber('KOMMO_FIELD_FECHA_DEVUELVE');
   // Creation-only correlation: never PATCH/backfill a historical Lead's reference.
   if (fEstado) fields.push({ field_id: fEstado, value: tipo === 'ACEPTADO' ? 'CONTRATO ACEPTADO' : 'ENTREGADO' });
-  if (fRecoge && ctx.fechaRecoge) fields.push({ field_id: fRecoge, value: Math.floor(new Date(ctx.fechaRecoge).getTime() / 1000) });
-  if (fDevuelve && ctx.fechaDevuelve) fields.push({ field_id: fDevuelve, value: Math.floor(new Date(ctx.fechaDevuelve).getTime() / 1000) });
+  const epochRecoge = fechaNegocioAKommoEpoch(ctx.fechaRecoge);
+  const epochDevuelve = fechaNegocioAKommoEpoch(ctx.fechaDevuelve);
+  if (fRecoge && epochRecoge != null) fields.push({ field_id: fRecoge, value: epochRecoge });
+  if (fDevuelve && epochDevuelve != null) fields.push({ field_id: fDevuelve, value: epochDevuelve });
 
   // Caso de negocio (indicador persistente, nunca inferido por timestamps).
   const salidaInmediata = await esSalidaInmediata(admin, envio);

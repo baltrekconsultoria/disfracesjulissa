@@ -1520,7 +1520,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 ) : (
                   <div className="space-y-1.5">
                     <p className="text-[11px] text-muted-foreground">
-                      {bloqueoCrm ?? "Se creará un Lead automáticamente al emitir el contrato si no existe uno abierto."}
+                      {bloqueoCrm ?? "Si no hay un Lead abierto, el envío queda pendiente de revisión; no se creará uno automáticamente."}
                     </p>
                     <Button size="sm" variant="outline" onClick={() => setStep(2)}>Revisar vínculo Kommo</Button>
                   </div>

@@ -36,38 +36,103 @@ import {
   type CasoEnvio,
 } from './contrato-whatsapp.ts';
 import { getLeadWithContacts } from './kommo.ts';
+import { codigoError, crmError, type ErrorCode } from './error-codes.ts';
 
 
 export const MAX_INTENTOS = 5;
 /** Un envío en "procesando" más de 15 minutos se considera colgado y vuelve a la cola. */
 export const STUCK_MINUTES = 15;
 
+export type ModoEnvio = 'automatico' | 'manual_controlado';
+
+/** Pasos formales del envío. file/version se derivan de kommo_file_uuid/kommo_version_uuid. */
+export const PASOS_ENVIO = ['file_linked', 'note_attachment', 'note_summary', 'event_prepared', 'stage_updated'] as const;
+export type PasoEnvio = typeof PASOS_ENVIO[number];
+
+/** Estado de checkpoints legible: pdf_local → file_created → version_created → ... → complete. */
+export function estadoCheckpoints(envio: any): string[] {
+  const done: string[] = [];
+  if (envio?.pdf_path) done.push('pdf_local');
+  if (envio?.kommo_file_uuid) done.push('file_created');
+  if (envio?.kommo_version_uuid) done.push('version_created');
+  const cp = envio?.respuesta?.checkpoints ?? {};
+  for (const paso of PASOS_ENVIO) if (cp[paso]) done.push(paso);
+  if (envio?.estado === 'enviado_kommo') done.push('complete');
+  return done;
+}
+
+/** Primer paso pendiente (la recuperación continúa desde aquí). */
+export function primerPasoPendiente(envio: any): PasoEnvio | 'complete' {
+  const cp = envio?.respuesta?.checkpoints ?? {};
+  return PASOS_ENVIO.find((p) => !cp[p]) ?? 'complete';
+}
+
+function respuestaDe(envio: any): Record<string, any> {
+  const r = envio?.respuesta;
+  return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+}
+
 /**
- * Claim atómico: solo un proceso puede pasar el envío de pendiente/error a procesando.
- * Devuelve la fila reclamada o null si otro proceso ya la tomó / ya está enviada.
+ * Claim atómico con fencing: solo un proceso puede pasar el envío de pendiente/error a
+ * procesando. Genera un token y una generación de worker persistidos en respuesta.worker.
+ * Modo manual_controlado: no exige intentos < MAX, NO incrementa ni resetea intentos,
+ * mantiene reintentable=false y registra la auditoría del intento manual.
  */
-export async function claimEnvio(admin: any, envioId: string): Promise<any | null> {
+export async function claimEnvio(admin: any, envioId: string, opts: { modo?: ModoEnvio; userId?: string | null } = {}): Promise<any | null> {
+  const modo: ModoEnvio = opts.modo ?? 'automatico';
   const { data } = await admin
     .from('kommo_envios')
-    .select('id, intentos')
+    .select('id, intentos, estado, respuesta, ultimo_intento_at')
     .eq('id', envioId)
     .maybeSingle();
   if (!data) return null;
 
-  const { data: claimed } = await admin
-    .from('kommo_envios')
-    .update({
-      estado: 'procesando',
-      intentos: (data.intentos ?? 0) + 1,
-      ultimo_intento_at: new Date().toISOString(),
-    })
-    .eq('id', envioId)
-    .in('estado', ['pendiente', 'error'])
-    .lt('intentos', MAX_INTENTOS)
-    .select('*')
-    .maybeSingle();
+  const prev = respuestaDe(data);
+  const token = crypto.randomUUID();
+  const generation = Number(prev.worker?.generation ?? 0) + 1;
+  const ahora = new Date().toISOString();
+  const respuesta: Record<string, any> = { ...prev, worker: { token, generation, modo, at: ahora } };
+  const patch: Record<string, unknown> = { estado: 'procesando', ultimo_intento_at: ahora, respuesta };
+  if (modo === 'manual_controlado') {
+    const log = Array.isArray(prev.manual_log) ? prev.manual_log : [];
+    respuesta.manual_intentos = Number(prev.manual_intentos ?? 0) + 1;
+    respuesta.manual_log = [...log, { at: ahora, user_id: opts.userId ?? null, generation }].slice(-20);
+    patch.reintentable = false;
+    patch.proximo_intento_at = null;
+  } else {
+    patch.intentos = (data.intentos ?? 0) + 1;
+  }
 
-  return claimed ?? null;
+  let q = admin.from('kommo_envios').update(patch).eq('id', envioId).in('estado', ['pendiente', 'error']);
+  if (modo === 'automatico') q = q.lt('intentos', MAX_INTENTOS);
+  // CAS sobre la marca observada: dos reclamos simultáneos no pueden ganar ambos.
+  q = data.ultimo_intento_at == null ? q.is('ultimo_intento_at', null) : q.eq('ultimo_intento_at', data.ultimo_intento_at);
+  const { data: claimed } = await q.select('*').maybeSingle();
+  if (!claimed) return null;
+  return { ...claimed, respuesta: respuestaDe(claimed).worker ? claimed.respuesta : respuesta, _worker: { token, generation, modo } };
+}
+
+/** Fencing: el worker sigue siendo dueño del envío. Si no, STALE_WORKER (nunca escribe). */
+export async function assertWorkerVigente(admin: any, envio: any): Promise<void> {
+  const token = envio?._worker?.token;
+  if (!token) return; // llamadas directas sin claim (tests/legacy)
+  const { data, error } = await admin.from('kommo_envios').select('estado, respuesta').eq('id', envio.id).maybeSingle();
+  if (error) throw crmError('API_TEMPORARY', 'No se pudo confirmar la propiedad del envío.', true);
+  if (data?.estado !== 'procesando' || respuestaDe(data).worker?.token !== token) {
+    throw crmError('STALE_WORKER', 'Otro proceso tomó este envío. Este worker se detiene sin modificar nada.', false);
+  }
+}
+
+/** Persiste un paso completado (fenced por token de worker). */
+async function marcarPaso(admin: any, envio: any, paso: PasoEnvio): Promise<void> {
+  const respuesta = respuestaDe(envio);
+  respuesta.checkpoints = { ...(respuesta.checkpoints ?? {}), [paso]: new Date().toISOString() };
+  envio.respuesta = respuesta;
+  let q = admin.from('kommo_envios').update({ respuesta });
+  const token = envio?._worker?.token;
+  if (token) q = q.eq('estado', 'procesando').eq('respuesta->worker->>token', token);
+  const { error } = await q.eq('id', envio.id);
+  if (error) throw new KommoError(`No se pudo persistir el checkpoint ${paso}: ${error.message}`, 0, true);
 }
 
 /**
@@ -282,7 +347,11 @@ export async function procesarEnvio(
   const warnings: string[] = [];
 
   const ctx = await loadContratoContext(admin, envio.numero_contrato);
-  const { contactId, leadId } = await resolveLeadForContrato(admin, cfg, ctx);
+  // Fencing antes de la resolución/creación CRM.
+  await assertWorkerVigente(admin, envio);
+  const { contactId, leadId, created } = await resolveLeadForContrato(admin, cfg, ctx);
+  envio.respuesta = { ...respuestaDe(envio), crm_creacion: created ? 'confirmada' : 'no_requerida' };
+  const cp = () => (respuestaDe(envio).checkpoints ?? {}) as Record<string, string>;
 
   if (!envio.pdf_path) throw new Error('El envío no tiene un PDF asociado.');
 
@@ -294,22 +363,32 @@ export async function procesarEnvio(
 
   // El adjunto es obligatorio e idempotente: si ya está adjunto (o Kommo responde 409
   // porque ya existe), se confirma con el GET oficial y no se reintenta indefinidamente.
-  await adjuntarIdempotente(
-    (u) => attachFileToLead(cfg, leadId, u),
-    (u) => leadHasFile(cfg, leadId, u),
-    file.uuid,
-  );
-
-  try {
-    await addLeadAttachmentNote(cfg, leadId, file, fileName);
-  } catch (e) {
-    warnings.push(`Nota de adjunto no creada: ${e instanceof Error ? e.message : e}`);
+  if (!cp().file_linked) {
+    await adjuntarIdempotente(
+      (u) => attachFileToLead(cfg, leadId, u),
+      (u) => leadHasFile(cfg, leadId, u),
+      file.uuid,
+    );
+    await marcarPaso(admin, envio, 'file_linked');
   }
 
-  try {
-    await addLeadNote(cfg, leadId, buildResumenContrato(ctx, tipo));
-  } catch (e) {
-    warnings.push(`Nota de resumen no creada: ${e instanceof Error ? e.message : e}`);
+  // Las notas se crean una sola vez: el checkpoint impide duplicarlas al reanudar.
+  if (!cp().note_attachment) {
+    try {
+      await addLeadAttachmentNote(cfg, leadId, file, fileName);
+      await marcarPaso(admin, envio, 'note_attachment');
+    } catch (e) {
+      warnings.push(`Nota de adjunto no creada: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  if (!cp().note_summary) {
+    try {
+      await addLeadNote(cfg, leadId, buildResumenContrato(ctx, tipo));
+      await marcarPaso(admin, envio, 'note_summary');
+    } catch (e) {
+      warnings.push(`Nota de resumen no creada: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   // Campos personalizados opcionales (se omiten si no hay IDs configurados)
@@ -347,10 +426,17 @@ export async function procesarEnvio(
     }
     // Secuencia obligatoria: PDF → URL → casilla → verificación → ETAPA.
     urlPublica = contratoPublicoUrl(envio.id);
-    await prepararEventoWhatsapp(cfg, leadId, caso, urlPublica);
+    if (!cp().event_prepared) {
+      await assertWorkerVigente(admin, envio); // antes de URL/evento
+      await prepararEventoWhatsapp(cfg, leadId, caso, urlPublica);
+      await marcarPaso(admin, envio, 'event_prepared');
+    }
   }
 
+  await assertWorkerVigente(admin, envio); // antes del movimiento de etapa
   const etapaVerificada = await aplicarEtapaLead(cfg, leadId, fields, stageId, pipelineId, warnings);
+  await marcarPaso(admin, envio, 'stage_updated');
+  await assertWorkerVigente(admin, envio); // antes del cierre enviado_kommo
 
 
 

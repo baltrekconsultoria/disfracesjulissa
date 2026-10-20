@@ -51,7 +51,7 @@ describe('Fase 2B contract contact API (all fetches mocked)', () => {
     let rows = initial;
     let creates = 0;
     const requests: { url: string; method: string }[] = [];
-    vi.stubGlobal('Deno', { env: { get: () => undefined } });
+    vi.stubGlobal('Deno', { env: { get: (key: string) => key === 'KOMMO_FIELD_DNI' ? '3904833' : undefined } });
     vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit = {}) => {
       const method = options.method ?? 'GET'; requests.push({ url, method });
       if (method === 'POST') { creates++; rows = [contact(20, input.dni, [input.telefono])]; }
@@ -82,7 +82,7 @@ describe('Fase 2B contract contact API (all fetches mocked)', () => {
     expect(api.creates()).toBe(0);
   });
   it('search reads subsequent pages rather than accepting the first unique result', async () => {
-    vi.stubGlobal('Deno', { env: { get: () => undefined } });
+    vi.stubGlobal('Deno', { env: { get: (key: string) => key === 'KOMMO_FIELD_DNI' ? '3904833' : undefined } });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify({
       _embedded: { contacts: [contact(new URL(url).searchParams.get('page') === '1' ? 1 : 2, input.dni)] },
       _links: new URL(url).searchParams.get('page') === '1' ? { next: { href: 'next' } } : {},
@@ -91,13 +91,13 @@ describe('Fase 2B contract contact API (all fetches mocked)', () => {
   });
   it('lead lookup reads contacts with more than 50 lead references', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/contacts/') ?
-      { _embedded: { leads: Array.from({ length: 51 }, (_, i) => ({ id: i + 1 })) } } :
+      { id: 1, _embedded: { leads: Array.from({ length: 51 }, (_, i) => ({ id: i + 1 })) } } :
       { _embedded: { leads: new URL(url).searchParams.getAll('filter[id][]').map((id) => ({ id: Number(id) })) } }))));
     expect(await getLeadsDeContacto({ token: 'mock', subdomain: 'mock' }, 1)).toHaveLength(51);
   });
   it('incomplete lead lookup fails closed instead of treating missing leads as zero', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/contacts/') ?
-      { _embedded: { leads: [{ id: 1 }, { id: 2 }] } } : { _embedded: { leads: [{ id: 1 }] } }))));
+      { id: 1, _embedded: { leads: [{ id: 1 }, { id: 2 }] } } : { _embedded: { leads: [{ id: 1 }] } }))));
     await expect(getLeadsDeContacto({ token: 'mock', subdomain: 'mock' }, 1)).rejects.toThrow(/todos los Leads/);
   });
 });

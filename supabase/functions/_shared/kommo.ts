@@ -79,8 +79,17 @@ function entity(data: any, expectedId: number): any {
   if (!data || Number(data.id) !== expectedId || !Number.isSafeInteger(Number(data.id))) throw invalidKommoResponse();
   return data;
 }
+/**
+ * Semántica explícita de respuesta 2xx:
+ *  - 'json_required' (por defecto): lecturas y creaciones; 2xx con cuerpo vacío o no JSON → invalid_response.
+ *  - 'empty_allowed': mutaciones cuyo resultado no se usa (vincular archivo, PATCH de Lead, notas);
+ *    2xx con cuerpo vacío → éxito (data null); cuerpo no vacío debe seguir siendo JSON válido.
+ * Los errores HTTP (4xx/5xx), timeout y red se clasifican igual en ambos modos.
+ */
+export type KommoResponseMode = 'json_required' | 'empty_allowed';
+
 export async function kommoFetch(
-  cfg: KommoConfig, path: string, init: RequestInit = {},
+  cfg: KommoConfig, path: string, init: RequestInit = {}, mode: KommoResponseMode = 'json_required',
 ): Promise<{ status: number; data: any }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), KOMMO_TIMEOUT_MS);
@@ -92,6 +101,7 @@ export async function kommoFetch(
     if (resp.status === 204) return { status: 204, data: null };
     const text = await resp.text();
     if (!resp.ok) throw httpError(path, resp.status, '');
+    if (mode === 'empty_allowed' && text.trim() === '') return { status: resp.status, data: null };
     let data: any;
     try { data = JSON.parse(text); } catch { throw invalidKommoResponse(); }
     return { status: resp.status, data };
@@ -253,7 +263,7 @@ export async function updateLeadFields(
   if (extra?.statusId) body.status_id = extra.statusId;
   if (extra?.pipelineId) body.pipeline_id = extra.pipelineId;
   if (!Object.keys(body).length) return;
-  await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) });
+  await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) }, 'empty_allowed');
 }
 
 /** Nota de texto (resumen). Nunca sustituye al adjunto real. */
@@ -261,7 +271,7 @@ export async function addLeadNote(cfg: KommoConfig, leadId: number, text: string
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/notes`, {
     method: 'POST',
     body: JSON.stringify([{ note_type: 'common', params: { text } }]),
-  });
+  }, 'empty_allowed');
 }
 
 /** Nota de tipo adjunto. `version_uuid` es opcional: solo se envía si es un UUID de versión real. */
@@ -276,7 +286,7 @@ export async function addLeadAttachmentNote(
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/notes`, {
     method: 'POST',
     body: JSON.stringify([{ note_type: 'attachment', params }]),
-  });
+  }, 'empty_allowed');
 }
 
 /** `uuid` = UUID del archivo; `versionUuid` = UUID de la versión subida (nunca se intercambian). */
@@ -802,7 +812,7 @@ export async function attachFileToLead(cfg: KommoConfig, leadId: number, fileUui
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/files`, {
     method: 'PUT',
     body: JSON.stringify([{ file_uuid: fileUuid }]),
-  });
+  }, 'empty_allowed');
 }
 
 /**

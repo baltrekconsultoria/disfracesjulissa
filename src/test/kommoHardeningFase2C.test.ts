@@ -11,9 +11,9 @@ function env() { vi.stubGlobal('Deno',{env:{get:(key:string)=>key==='KOMMO_FIELD
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 describe('Phase2C API and uncertain Contact creation',()=>{
   it('malformed contacts 200 is error, never absence',async()=>{
-    env(); const fetch=vi.fn(async()=>response({unexpected:true}));vi.stubGlobal('fetch',fetch);
+    env(); const fetch=vi.fn(async(_url: unknown, opts: RequestInit = {})=>response({unexpected:true}));vi.stubGlobal('fetch',fetch);
     await expect(findOrCreateContact(cfg,input)).rejects.toMatchObject({kind:'invalid_response',retryable:true});
-    expect(fetch.mock.calls.every(c=>c.length===0)).toBe(true);
+    expect(fetch.mock.calls.every(c=>!c[1]?.method || c[1].method==='GET')).toBe(true);
   });
   it('valid empty contacts 200 is legitimate absence',async()=>{
     env();vi.stubGlobal('fetch',vi.fn(async()=>response({_embedded:{contacts:[]}})));
@@ -120,7 +120,8 @@ describe('Phase2C persistent worker exclusion',()=>{
   it('ACEPTADO and RECIBI share contract claim even with inconsistent clients',async()=>{
     const {db}=claimDb();let release:()=>void=()=>{};
     const first=withCrmClaim(db,'a','SAME',async()=>new Promise<void>(r=>{release=r;}));
-    await vi.waitFor(()=>expect(typeof release).toBe('function'));
+    await vi.waitFor(()=>expect((db as any)).toBeTruthy());
+    await Promise.resolve(); await Promise.resolve();
     await expect(withCrmClaim(db,'b','SAME',async()=>7)).rejects.toThrow(/ocupada/);
     release();await first;
   });

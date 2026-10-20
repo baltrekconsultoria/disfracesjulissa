@@ -52,6 +52,7 @@ function makeAdmin(opts: {
 }) {
   const updates: { tabla: string; payload: any }[] = [];
 
+  let persistedLead: number | null = null;
   const from = vi.fn((tabla: string) => {
     let patch: any = null; let other = false;
     const chain: any = {
@@ -67,13 +68,20 @@ function makeAdmin(opts: {
       maybeSingle: () => Promise.resolve(patch?.kommo_contact_id ? { data: { kommo_contact_id: patch.kommo_contact_id }, error: null } : opts.cliente ?? { data: { kommo_contact_id: null }, error: null }),
       update: (payload: any) => {
         patch = payload; updates.push({ tabla, payload });
+        if (tabla === "alquileres" && payload.kommo_lead_id) persistedLead = payload.kommo_lead_id;
         return chain;
       },
       then: (resolve: any) =>
         resolve(
           tabla === "alquileres"
-            ? (other ? (opts.assigned ?? { data: [], error: null }) : patch ? { data: null, error: null } : opts.alquileres ?? { data: [], error: null })
-            : { data: null, error: null },
+            ? (other ? (opts.assigned ?? { data: [], error: null })
+              : patch ? { data: null, error: null }
+              : (opts.alquileres?.data as unknown[] | undefined)?.length || opts.alquileres?.error ? opts.alquileres
+              : persistedLead ? { data: [{ kommo_lead_id: persistedLead }], error: null }
+              : opts.alquileres ?? { data: [], error: null })
+            : tabla === "kommo_envios"
+              ? (opts.envios ?? { data: [], error: null })
+              : { data: null, error: null },
         ),
     };
     return chain;

@@ -79,8 +79,17 @@ function entity(data: any, expectedId: number): any {
   if (!data || Number(data.id) !== expectedId || !Number.isSafeInteger(Number(data.id))) throw invalidKommoResponse();
   return data;
 }
+/**
+ * Semántica explícita de respuesta 2xx:
+ *  - 'json_required' (por defecto): lecturas y creaciones; 2xx con cuerpo vacío o no JSON → invalid_response.
+ *  - 'empty_allowed': mutaciones cuyo resultado no se usa (vincular archivo, PATCH de Lead, notas);
+ *    2xx con cuerpo vacío → éxito (data null); cuerpo no vacío debe seguir siendo JSON válido.
+ * Los errores HTTP (4xx/5xx), timeout y red se clasifican igual en ambos modos.
+ */
+export type KommoResponseMode = 'json_required' | 'empty_allowed';
+
 export async function kommoFetch(
-  cfg: KommoConfig, path: string, init: RequestInit = {},
+  cfg: KommoConfig, path: string, init: RequestInit = {}, mode: KommoResponseMode = 'json_required',
 ): Promise<{ status: number; data: any }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), KOMMO_TIMEOUT_MS);
@@ -92,6 +101,7 @@ export async function kommoFetch(
     if (resp.status === 204) return { status: 204, data: null };
     const text = await resp.text();
     if (!resp.ok) throw httpError(path, resp.status, '');
+    if (mode === 'empty_allowed' && text.trim() === '') return { status: resp.status, data: null };
     let data: any;
     try { data = JSON.parse(text); } catch { throw invalidKommoResponse(); }
     return { status: resp.status, data };

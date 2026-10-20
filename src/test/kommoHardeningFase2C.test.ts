@@ -85,6 +85,15 @@ describe('Phase2C API and uncertain Contact creation',()=>{
     await expect(findOrCreateContact(cfg,input)).rejects.toMatchObject({status:400});
     expect(posts).toBe(1);expect(gets).toBe(3);
   });
+  it('malformed successful POST reconciles and never posts twice',async()=>{
+    env();vi.useFakeTimers();let posts=0;
+    vi.stubGlobal('fetch',vi.fn(async(_url,opts={})=>{
+      if(opts.method==='POST'){posts++;return response({unexpected:true});}
+      return response({_embedded:{contacts:posts?[contact]:[]}});
+    }));
+    const result=findOrCreateContact(cfg,input);await vi.advanceTimersByTimeAsync(1000);
+    expect(await result).toBe(7);expect(posts).toBe(1);
+  });
 });
 
 function casDb(initial:number|null,raced?:number|null){
@@ -110,6 +119,15 @@ function claimDb(){
   };return c;}};return {db,store};
 }
 describe('Phase2C persistent worker exclusion',()=>{
+  it('confirmed remote POST followed by persistence failure retains exclusion',async()=>{
+    const {db,store}=claimDb();
+    await expect(withCrmClaim(db,'client','SAME',async(mark)=>{mark();throw new Error('CAS unavailable');})).rejects.toThrow('CAS unavailable');
+    expect(store.size).toBe(2);
+    const second=vi.fn();await expect(withCrmClaim(db,'client','OTHER',second)).rejects.toThrow(/ocupada/);expect(second).not.toHaveBeenCalled();
+  });
+  it('deterministic 400 POST releases exclusion',async()=>{
+    const {db,store}=claimDb();await expect(withCrmClaim(db,'client','SAME',async(mark)=>{mark();throw Object.assign(new Error('rejected'),{status:400});})).rejects.toThrow('rejected');expect(store.size).toBe(0);
+  });
   for(const other of ['SAME','OTHER']) it(`simultaneous client resolutions contract=${other} cannot duplicate creation`,async()=>{
     const {db,store}=claimDb();let release:()=>void=()=>{};let writes=0;
     const first=withCrmClaim(db,'client','SAME',async()=>{writes++;await new Promise<void>(r=>{release=r;});return 7;});

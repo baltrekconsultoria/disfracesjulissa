@@ -133,6 +133,8 @@ export interface ContactInput {
   telefono?: string | null;
   dni?: string | null;
   cachedContactId?: number | null;
+  /** Called before POST so a later persistence failure cannot release creation protection. */
+  onCreationAttempt?: () => void;
 }
 
 /** Complete paginated search; never infer identity from a fuzzy first result. */
@@ -180,6 +182,7 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
 
   const custom = dniField ? [phoneField, dniField] : [phoneField];
   try {
+    input.onCreationAttempt?.();
     const { data } = await kommoFetch(cfg, '/api/v4/contacts', {
       method: 'POST', body: JSON.stringify([{ name: input.nombre || 'CLIENTE', custom_fields_values: custom }]),
     });

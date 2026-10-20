@@ -65,10 +65,10 @@ export async function resolveLeadForContrato(
   cfg: KommoConfig,
   ctx: ContratoContext,
 ): Promise<ResolvedLead> {
-  return withCrmClaim(admin, ctx.clienteId, ctx.numeroContrato, () => resolveClaimedLead(admin, cfg, ctx));
+  return withCrmClaim(admin, ctx.clienteId, ctx.numeroContrato, (markRemoteEffect) => resolveClaimedLead(admin, cfg, ctx, markRemoteEffect));
 }
 
-async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext): Promise<ResolvedLead> {
+async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext, markRemoteEffect: () => void): Promise<ResolvedLead> {
   // 1. ¿Ya existe un envío previo del mismo contrato con lead?
   const { data: previos, error: previosError } = await admin
     .from('kommo_envios')
@@ -164,6 +164,7 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
     telefono: ctx.clienteTelefono,
     dni: ctx.clienteDni,
     cachedContactId,
+    onCreationAttempt: markRemoteEffect,
   });
 
   // Persist contact first, so a later failed lead creation reuses this identity.

@@ -1,4 +1,8 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {transpileModule,ModuleKind} from 'typescript';
+import {z} from 'zod';
+import * as leadRules from '../../supabase/functions/_shared/lead-vinculo';
 const mocks=vi.hoisted(()=>({getLead:vi.fn(),resolve:vi.fn(),getContact:vi.fn(),handler:null as null|((req:Request)=>Promise<Response>),error:class extends Error{constructor(message:string,public status=0,public retryable=true,public kind='http'){super(message);}}}));
 vi.mock('npm:@supabase/supabase-js@2/cors',()=>({corsHeaders:{'Access-Control-Allow-Origin':'*'}}));
 vi.mock('npm:zod@3.23.8',async()=>await import('zod'));
@@ -12,7 +16,15 @@ beforeEach(async()=>{
  vi.resetModules();vi.clearAllMocks();
  vi.stubGlobal('Deno',{serve:(handler:any)=>{mocks.handler=handler;}});
  mocks.resolve.mockResolvedValue({tipo:'unico',contact_id:7});mocks.getContact.mockResolvedValue({id:7,name:'MOCK'});
- await import('../../supabase/functions/kommo-validate-lead/index.ts');
+ const source=readFileSync('supabase/functions/kommo-validate-lead/index.ts','utf8');
+ const compiled=transpileModule(source,{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
+ const dependencies:Record<string,unknown>={
+  'npm:@supabase/supabase-js@2/cors':{corsHeaders:{'Access-Control-Allow-Origin':'*'}},
+  'npm:zod@3.23.8':{z},'../_shared/authorize.ts':{authorize:async()=>({ok:true})},
+  '../_shared/lead-vinculo.ts':leadRules,
+  '../_shared/kommo.ts':{KommoError:mocks.error,getKommoConfig:()=>({}),envNumber:()=>100,getLeadWithContacts:mocks.getLead,resolveKommoContact:mocks.resolve,getContact:mocks.getContact,getLeadsDeContacto:async()=>[],normalizePhone:()=>null,customFieldByCode:()=>null},
+ };
+ new Function('require','Deno','exports',compiled)((name:string)=>{if(!(name in dependencies))throw new Error(`Unexpected dependency ${name}`);return dependencies[name];},{serve:(handler:any)=>{mocks.handler=handler;}},{});
 });
 afterEach(()=>vi.unstubAllGlobals());
 async function request(){

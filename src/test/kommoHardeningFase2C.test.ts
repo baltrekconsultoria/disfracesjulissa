@@ -118,10 +118,9 @@ describe('Phase2C persistent worker exclusion',()=>{
     release();expect(await first).toBe(7);expect(writes).toBe(1);expect(store.size).toBe(0);
   });
   it('ACEPTADO and RECIBI share contract claim even with inconsistent clients',async()=>{
-    const {db}=claimDb();let release:()=>void=()=>{};
-    const first=withCrmClaim(db,'a','SAME',async()=>new Promise<void>(r=>{release=r;}));
-    await vi.waitFor(()=>expect((db as any)).toBeTruthy());
-    await Promise.resolve(); await Promise.resolve();
+    const {db}=claimDb();let release:()=>void=()=>{};let entered=false;
+    const first=withCrmClaim(db,'a','SAME',async()=>{entered=true;return new Promise<void>(r=>{release=r;});});
+    await vi.waitFor(()=>expect(entered).toBe(true));
     await expect(withCrmClaim(db,'b','SAME',async()=>7)).rejects.toThrow(/ocupada/);
     release();await first;
   });

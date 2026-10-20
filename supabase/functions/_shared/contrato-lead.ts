@@ -4,7 +4,6 @@ import { withCrmClaim } from './crm-claim.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import {
   type KommoConfig,
-  createLead,
   envNumber,
   findOrCreateContact,
   getLeadWithContacts,

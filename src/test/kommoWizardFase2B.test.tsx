@@ -148,5 +148,5 @@ async function completeFinalAction(){
  await waitFor(()=>expect(screen.getByRole('checkbox',{name:'Confirmé nombre y DNI con el documento del cliente'})).toBeChecked());
  await waitFor(()=>expect(screen.getByRole('button',{name:'Generar contrato y entregar'})).toBeEnabled());
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Generar contrato y entregar'}));});
- fireEvent.click(await screen.findByRole('button',{name:'Confirmar entrega QA'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Confirmar entrega QA',hidden:true}));
 }

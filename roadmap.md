@@ -1,5 +1,6 @@
 # Roadmap
 
+- [x] Fase 2D-2: cinco envíos 000645–000647 congelados con reintentable=false y verificados no elegibles; otros 412 envíos, cron y claims intactos. GET de relaciones oficiales: un Lead de contacto 000645, uno de 000646, ninguno de 000647; ninguna referencia determinista. Informe entregado; selección humana 000646 e investigación adicional 000645/000647, sin ejecutar reparación. El filtro contacts_ids no filtra realmente la cuenta observada; corregir solo con autorización posterior.
 - [x] Fase 2D-0: variable eliminada/verificada ausente; campo remoto conservado; auditoría local y lecturas reales completadas, 542/40 pruebas aprobadas. Referencia real 000644 en Lead 60255890. Dictamen requiere corrección; informe entregado sin desplegar ni modificar Leads.
 - [ ] Fase 2D-0: acreditar bundles productivos exactos y timestamps de configuración/eliminación. Bloqueo: herramientas disponibles no exponen descarga de fuente desplegada ni auditoría temporal de secretos; logs observados no permiten asumir versión productiva antigua.
 - [x] Fase 2C-W: campo Lead text 3904935 creado/verificado, KOMMO_FIELD_CONTRATO configurada; recuperación exacta, claims read-only ocupados, sin PATCH histórico; 542 pruebas/40 archivos, compilación automática OK; sin despliegue ni Leads reales. Informe docs/fase-2cw-referencia-contractual.md.

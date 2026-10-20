@@ -169,6 +169,15 @@ describe("resolveLeadForContrato — RUTA A: lead existente es fuente de verdad"
     expect(createLead).not.toHaveBeenCalled();
     expect(findOrCreateContact).not.toHaveBeenCalled();
   });
+  it('temporary persisted Lead failure is not converted into missing Lead',async()=>{
+    getLeadWithContacts.mockRejectedValue(new MockKommoError('timeout',0,true));
+    await expect(resolveLeadForContrato(makeAdmin({alquileres:{data:[{kommo_lead_id:333}]}}).admin,{} as any,ctx)).rejects.toMatchObject({message:'timeout',retryable:true});
+    expect(createLead).not.toHaveBeenCalled();expect(findOrCreateContact).not.toHaveBeenCalled();
+  });
+  it('permanent Contact A with Lead Contact B blocks without persistence',async()=>{
+    const {admin,updates}=makeAdmin({alquileres:{data:[{kommo_lead_id:333}]},cliente:{data:{kommo_contact_id:111}}});
+    await expect(resolveLeadForContrato(admin,{} as any,ctx)).rejects.toThrow(/son distintos/);expect(updates).toHaveLength(0);
+  });
 
   it("CASO 10: lead sin contacto → fail-closed", async () => {
     getLeadWithContacts.mockResolvedValue({ id: 62104171, pipeline_id: 100, _embedded: { contacts: [] } } as never);

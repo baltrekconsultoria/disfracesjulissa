@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Fase 2F-3E: precheck, adopción CAS 000654/000655/000658/000651, recuperación manual ACEPTADO y RECIBI 000651, luego creación propia 000649; stop-loss ante desviación. Cron pausado, frontend sin publicar, inbound OFF, claims legacy intactos.
+
 - [x] Fase 2D-12: cuatro envíos 000646/000647 completados al primer intento en orden, dos PDFs únicos por Lead, etapas 95238179, identidad y referencia intactas; cron pausado toda la ventana y restaurado/verificado 20:32:52 UTC. Contadores 2→1 por reinicio existente. 000645 idéntico; sin despliegue/publicación. Informe entregado.
 - [ ] Fase 2D-12: confirmar visualmente contenido/enlace y entrega de WhatsApp en chats 64443533/64478867. Bloqueo: API registra dos mensajes WABA por Lead pero no expone texto/entrega; URL_ENTREGA 000646 reemplazada por «http://...» después de los eventos salientes. No reenviar; necesita revisión humana como 000645.
 

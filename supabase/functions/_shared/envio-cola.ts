@@ -491,7 +491,9 @@ export async function marcarError(
 ): Promise<string> {
   const clasif = clasificarError(e);
   const code: ErrorCode = codigoError(e);
-  const reintentable = opts.frozen ? false : clasif.reintentable && !['IDENTITY_CONFLICT', 'MULTIPLE_LEADS', 'REMOTE_CREATION_UNCERTAIN', 'CONTRACT_REFERENCE_CONFLICT', 'STALE_WORKER', 'MANUAL_REVIEW'].includes(code) || (!opts.frozen && clasif.reintentable && code === 'MANUAL_REVIEW' && !(e as any)?.code);
+  // Decisión por código estructurado; errores sin código conservan la clasificación HTTP previa.
+  const explicito = typeof (e as any)?.code === 'string' || Boolean((e as any)?.uncertain);
+  const reintentable = opts.frozen ? false : explicito ? !bloqueaReintento(code) && clasif.reintentable : clasif.reintentable;
   const patch: Record<string, unknown> = {
     estado: 'error',
     ultimo_error: clasif.tecnico,

@@ -9,7 +9,7 @@ import {
   getKommoConfig,
   getLeadWithContacts,
   getContact,
-  mainContactId,
+  mainContactDecision,
   customFieldValue,
   customFieldByCode,
   normalizePhone,
@@ -157,7 +157,9 @@ Deno.serve(async (req) => {
       }
 
       const lead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
-      const contactId = mainContactId(lead);
+      // Nunca se elige un contacto arbitrario: varios sin principal → ambiguo (revisión).
+      const contactoDecision = mainContactDecision(lead);
+      const contactId = contactoDecision.contactId;
       const contacto = contactId ? await getContact(cfg, contactId) : null;
 
       const nombre = (contacto?.name ?? lead?.name ?? null) || null;
@@ -189,6 +191,7 @@ Deno.serve(async (req) => {
       const faltantes = Object.entries(campos)
         .filter(([, v]) => v == null || v === '')
         .map(([k]) => k);
+      if (contactoDecision.motivo === 'ambiguo') faltantes.push('contacto_principal_ambiguo');
 
       // Emparejamiento automático SOLO si es inequívoco; nunca se pisa una elección previa.
       let matchPatch: Record<string, unknown> = {};

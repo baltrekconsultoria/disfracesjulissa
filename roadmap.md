@@ -33,3 +33,9 @@
 - [x] Congelar el único envío elegible (000517) antes de publicar; reactivable con reintentable=true
 - [ ] Kommo: webhook, etapa "Datos del cliente" y campos personalizados (espera configuración en Kommo)
 - [x] Ajuste masivo de precios por % a todo el inventario (solo admin, sin redondeo ni límite, historial y deshacer)
+
+## Fase 2E — Hardening (local, sin desplegar)
+- [x] Parser por modo consolidado; Contact→Leads por relación oficial; CAS Lead; reconciliación cola↔alquileres; referencia distinta = conflicto
+- [x] Claims con expiración/fencing; worker fencing; checkpoints; retry manual controlado; códigos de error; observabilidad; sello de build
+- [ ] Plan de despliegue (requiere autorización): sellar build → desplegar send/retry → sync/validate → process-inbound sin activar
+- [ ] Deuda: revisar Salesbot que reescribe URL a «http://...» y campo 3898049

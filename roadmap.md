@@ -1,7 +1,8 @@
 # Roadmap
 
 - [x] Fase 2F-3E: precheck release/cron/filas/Contact→Lead; CAS y recuperación 000654 completados sin referencia histórica ni duplicados; 000655 adoptado, PDF y dos notas confirmados, fallo API_TEMPORARY de red antes de preparar evento/etapa. Stop-loss aplicado sin segundo intento. Intentos 2→2 / 3→3, reintentable=false; diez claims legacy idénticos, cron pausado, cero procesando, sin despliegue/publicación.
-- [ ] Fase 2F-3F: diagnóstico y reconciliación de 000655; un único reintento si es seguro; auditoría solo lectura de 000649 y casos anulados. Mantener cron pausado y demás contratos intactos.
+- [x] Fase 2F-3F: 000655 recuperado al único nuevo manual_controlado (22:11:11 UTC), checkpoints completos, mismo PDF y dos notas, Lead 64404041 sin backfill, intentos 3→3/manual 1→2, reintentable=false. 000649 realmente anulado a las 18:59:58 UTC, motivo HAREMOS OTRO CONTRATO; inventario liberado y luego usado por 000650. Único contrato anulado con envío en error: 000649. Cron pausado, cero procesando, diez claims y demás envíos idénticos, sin desplegar/publicar.
+- [ ] Deuda de anulación: el modelo de kommo_envios no admite cancelado/anulado/ignorado y retry no excluye contratos anulados. Bloqueo: autorización para diseñar/corregir, no mutar 000649 en esta fase.
 - [ ] Fase 2F-3E: continuar 000658 y 000651 ACEPTADO/RECIBI. Bloqueo: autorización posterior; 000649 requiere decisión humana sobre anulación antes de cualquier envío/creación.
 
 - [x] Fase 2D-12: cuatro envíos 000646/000647 completados al primer intento en orden, dos PDFs únicos por Lead, etapas 95238179, identidad y referencia intactas; cron pausado toda la ventana y restaurado/verificado 20:32:52 UTC. Contadores 2→1 por reinicio existente. 000645 idéntico; sin despliegue/publicación. Informe entregado.

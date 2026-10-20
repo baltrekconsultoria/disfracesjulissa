@@ -17,7 +17,13 @@ function database() {
     const filters: Record<string, unknown> = {}; let mode = 'read'; let patch: any;
     const execute = () => {
       if (table === 'app_internal_config') {
-        if (mode === 'delete' && claims.get(String(filters.key)) === filters.value) claims.delete(String(filters.key));
+        const key = String(filters.key);
+        if (mode === 'delete' && claims.get(key) === filters.value) claims.delete(key);
+        if (mode === 'update') {
+          if (claims.get(key) !== filters.value) return { data: null, error: null };
+          claims.set(key, patch.value); return { data: { key }, error: null };
+        }
+        if (mode === 'read') return { data: claims.has(key) ? { value: claims.get(key) } : null, error: null };
         return { data: [], error: null };
       }
       if (table === 'clientes') return { data: { kommo_contact_id: 7 }, error: null };

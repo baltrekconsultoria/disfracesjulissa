@@ -1,5 +1,7 @@
 import { persistContactIdCas } from './contact-cas.ts';
 import { withCrmClaim } from './crm-claim.ts';
+import { crmError, withCode } from './error-codes.ts';
+import { persistLeadIdCas, reconciliarLeadConocido } from './lead-cas.ts';
 import { contractReference, findContractReference } from './lead-reference.ts';
 // Lógica compartida: resolver (o crear) el contacto + lead de Kommo de un contrato.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
@@ -106,43 +108,10 @@ async function recoverProtectedLead(admin: SupabaseClient, cfg: KommoConfig, ctx
 }
 
 async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: ContratoContext, markRemoteEffect: () => void): Promise<ResolvedLead> {
-  // 1. ¿Ya existe un envío previo del mismo contrato con lead?
-  const { data: previos, error: previosError } = await admin
-    .from('kommo_envios')
-    .select('kommo_contact_id, kommo_lead_id')
-    .eq('numero_contrato', ctx.numeroContrato)
-    .not('kommo_lead_id', 'is', null)
-    .limit(1);
-  if (previosError) throw new Error('No se pudo verificar el envío previo. No se creará otro Lead.');
-
-  let cachedContactId: number | null = previos?.[0]?.kommo_contact_id ?? null;
-  let cachedLeadId: number | null = previos?.[0]?.kommo_lead_id ?? null;
-
-  // 2. Si la cola aún no tiene lead (el envío falló antes de completarse), se reutiliza el
-  //    lead ya persistido en las filas de alquileres del MISMO contrato.
-  if (!cachedLeadId) {
-    const { data: filas, error: filasError } = await admin
-      .from('alquileres')
-      .select('kommo_lead_id')
-      .eq('numero_contrato', ctx.numeroContrato)
-      .not('kommo_lead_id', 'is', null);
-    if (filasError) {
-      throw new Error(
-        `No se pudo verificar el lead previamente asociado al contrato ${ctx.numeroContrato} (error: ${filasError.message}). Por seguridad no se creará otro lead.`,
-      );
-    }
-    const leadsUnicos = Array.from(
-      new Set((filas ?? []).map((f: any) => Number(f.kommo_lead_id)).filter((n) => Number.isFinite(n) && n > 0)),
-    );
-    if (leadsUnicos.length > 1) {
-      throw new Error(
-        `Inconsistencia de datos: el contrato ${ctx.numeroContrato} tiene ${leadsUnicos.length} leads de Kommo distintos (${leadsUnicos.join(', ')}). Requiere revisión manual.`,
-      );
-    }
-    if (leadsUnicos.length === 1) {
-      cachedLeadId = Number(leadsUnicos[0]);
-    }
-  }
+  // 1. Reconciliación completa kommo_envios ↔ alquileres (nunca .limit(1)).
+  const conocido = await reconciliarLeadConocido(admin, ctx.numeroContrato);
+  let cachedContactId: number | null = conocido.contactId;
+  const cachedLeadId: number | null = conocido.leadId;
   // Nota: clientes.kommo_lead_id NO se usa como fallback (un cliente puede tener varios contratos).
 
   let clienteContactId: number | null = null;
@@ -156,7 +125,7 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
     clienteContactId = (cli as any)?.kommo_contact_id ?? null;
   }
   if (cachedContactId && clienteContactId && cachedContactId !== clienteContactId) {
-    throw new Error('El Contacto del envío y el del cliente son distintos. Requiere revisión de identidad.');
+    throw crmError('IDENTITY_CONFLICT', 'El Contacto del envío y el del cliente son distintos. Requiere revisión de identidad.');
   }
   if (!cachedContactId) cachedContactId = clienteContactId;
 
@@ -179,21 +148,23 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
     const referenceField = envNumber('KOMMO_FIELD_CONTRATO');
     if (referenceField) {
       const reference = contractReference(lead, referenceField);
+      // Única excepción explícita: Lead histórico SIN referencia. Una referencia distinta es conflicto.
       if (reference && reference !== ctx.numeroContrato) {
-        console.warn('Lead preexistente con referencia contractual distinta; se conserva sin sobrescribir.', { leadId: cachedLeadId });
+        throw crmError('CONTRACT_REFERENCE_CONFLICT',
+          `Conflicto contractual: el Lead #${cachedLeadId} tiene la referencia ${reference} y el contrato actual es ${ctx.numeroContrato}. No se continuó ni se sobrescribió.`);
       }
     }
     if (cachedContactId && Number(cachedContactId) !== contactoLead) {
-      throw new Error('El Contacto del envío y el del Lead son distintos. No se sobrescribirá la identidad.');
+      throw crmError('IDENTITY_CONFLICT', 'El Contacto del envío y el del Lead son distintos. No se sobrescribirá la identidad.');
     }
     if (!clienteContactId) {
       const identity = await resolveKommoContact(cfg, { dni: ctx.clienteDni, telefono: ctx.clienteTelefono });
       if (identity.tipo !== 'unico' || identity.contact_id !== contactoLead) {
-        throw new Error('La identidad del cliente no es inequívocamente compatible con el Contacto del Lead.');
+        throw crmError('IDENTITY_CONFLICT', 'La identidad del cliente no es inequívocamente compatible con el Contacto del Lead.');
       }
     }
     const conflicto = conflictoContacto(clienteContactId, contactoLead, cachedLeadId);
-    if (conflicto) throw new Error(`${conflicto} (contrato ${ctx.numeroContrato}).`);
+    if (conflicto) throw crmError('IDENTITY_CONFLICT', `${conflicto} (contrato ${ctx.numeroContrato}).`);
 
     await assertLeadNotAssigned(admin, ctx, cachedLeadId);
     await persistIds(admin, ctx, contactoLead, cachedLeadId);
@@ -223,13 +194,13 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
   // A Lead tagged for another contract is not an automatic candidate for this one.
   const abiertos = clasificarLeadsAbiertos(leads.filter((lead) => !contractReference(lead, referenceField)), pipeline);
   if (abiertos.tipo === 'varios') {
-    throw new Error('Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.');
+    throw crmError('MULTIPLE_LEADS', 'Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.');
   }
   if (abiertos.tipo === 'unico') {
     const selected = abiertos.candidatos[0].lead_id;
     const evaluation = evaluarLead(await getLeadWithContacts(cfg, selected), pipeline);
     if (!evaluation.valid || evaluation.info.contact_id !== contactId) {
-      throw new Error('El Lead abierto no tiene un Contacto principal compatible. Requiere revisión.');
+      throw crmError('IDENTITY_CONFLICT', 'El Lead abierto no tiene un Contacto principal compatible. Requiere revisión.');
     }
     await assertLeadNotAssigned(admin, ctx, selected);
     await persistIds(admin, ctx, contactId, selected);
@@ -238,7 +209,7 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
 
   let leadId: number;
   try {
-    markRemoteEffect();
+    await markRemoteEffect();
     leadId = await createLead(cfg, {
       contactId, pipelineId: pipeline, price: ctx.total,
       name: `Contrato N° ${ctx.numeroContrato} — ${ctx.clienteNombre}`,
@@ -254,7 +225,7 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
       if (readError instanceof KommoError && !readError.retryable) throw Object.assign(readError, { uncertain: true });
       throw creationUncertain();
     }
-    if (!recovered) throw creationUncertain();
+    if (!recovered) throw withCode(creationUncertain(), 'REMOTE_CREATION_UNCERTAIN');
     return reuseReference(admin, cfg, ctx, contactId, recovered);
   }
   await reuseReference(admin, cfg, ctx, contactId, leadId);
@@ -266,7 +237,7 @@ async function assertLeadNotAssigned(admin: SupabaseClient, ctx: ContratoContext
     .eq('kommo_lead_id', leadId).neq('numero_contrato', ctx.numeroContrato)
     .not('estado', 'in', '(anulado,devuelto,perdido)');
   if (error) throw new Error('No se pudo verificar la asociación contractual del Lead.');
-  if (data?.length) throw new Error('Este Lead ya pertenece a otra operación contractual vigente. Se requiere decisión del operador.');
+  if (data?.length) throw crmError('IDENTITY_CONFLICT', 'Este Lead ya pertenece a otra operación contractual vigente. Se requiere decisión del operador.');
 }
 
 async function persistIds(
@@ -283,10 +254,8 @@ async function persistIds(
       .eq('id', ctx.clienteId);
     if (error) throw new Error('No se pudo guardar la identidad CRM del contrato.');
   }
-  if (ctx.alquilerIds.length) {
-    const { error } = await admin.from('alquileres').update({ kommo_lead_id: leadId }).in('id', ctx.alquilerIds);
-    if (error) throw new Error('No se pudo guardar el Lead del contrato.');
-  }
+  // CAS sobre TODAS las filas del contrato: NULL→X, X→X idempotente, Y→conflicto.
+  await persistLeadIdCas(admin, ctx.numeroContrato, leadId);
 }
 
 export function buildResumenContrato(ctx: ContratoContext, tipo: 'ACEPTADO' | 'RECIBI'): string {

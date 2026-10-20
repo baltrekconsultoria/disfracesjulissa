@@ -263,7 +263,7 @@ export async function updateLeadFields(
   if (extra?.statusId) body.status_id = extra.statusId;
   if (extra?.pipelineId) body.pipeline_id = extra.pipelineId;
   if (!Object.keys(body).length) return;
-  await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) });
+  await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) }, 'empty_allowed');
 }
 
 /** Nota de texto (resumen). Nunca sustituye al adjunto real. */
@@ -271,7 +271,7 @@ export async function addLeadNote(cfg: KommoConfig, leadId: number, text: string
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/notes`, {
     method: 'POST',
     body: JSON.stringify([{ note_type: 'common', params: { text } }]),
-  });
+  }, 'empty_allowed');
 }
 
 /** Nota de tipo adjunto. `version_uuid` es opcional: solo se envía si es un UUID de versión real. */
@@ -286,7 +286,7 @@ export async function addLeadAttachmentNote(
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/notes`, {
     method: 'POST',
     body: JSON.stringify([{ note_type: 'attachment', params }]),
-  });
+  }, 'empty_allowed');
 }
 
 /** `uuid` = UUID del archivo; `versionUuid` = UUID de la versión subida (nunca se intercambian). */
@@ -812,7 +812,7 @@ export async function attachFileToLead(cfg: KommoConfig, leadId: number, fileUui
   await kommoFetch(cfg, `/api/v4/leads/${leadId}/files`, {
     method: 'PUT',
     body: JSON.stringify([{ file_uuid: fileUuid }]),
-  });
+  }, 'empty_allowed');
 }
 
 /**

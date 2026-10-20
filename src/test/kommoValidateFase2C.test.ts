@@ -4,14 +4,6 @@ import {transpileModule,ModuleKind} from 'typescript';
 import {z} from 'zod';
 import * as leadRules from '../../supabase/functions/_shared/lead-vinculo';
 const mocks=vi.hoisted(()=>({getLead:vi.fn(),resolve:vi.fn(),getContact:vi.fn(),handler:null as null|((req:Request)=>Promise<Response>),error:class extends Error{constructor(message:string,public status=0,public retryable=true,public kind='http'){super(message);}}}));
-vi.mock('npm:@supabase/supabase-js@2/cors',()=>({corsHeaders:{'Access-Control-Allow-Origin':'*'}}));
-vi.mock('npm:zod@3.23.8',async()=>await import('zod'));
-vi.mock('../../supabase/functions/_shared/authorize.ts',()=>({authorize:async()=>({ok:true})}));
-vi.mock('../../supabase/functions/_shared/kommo.ts',()=>({
- KommoError:mocks.error,getKommoConfig:()=>({}),envNumber:()=>100,
- getLeadWithContacts:mocks.getLead,resolveKommoContact:mocks.resolve,getContact:mocks.getContact,
- getLeadsDeContacto:vi.fn(async()=>[]),normalizePhone:()=>null,customFieldByCode:()=>null,
-}));
 beforeEach(async()=>{
  vi.resetModules();vi.clearAllMocks();
  vi.stubGlobal('Deno',{serve:(handler:any)=>{mocks.handler=handler;}});

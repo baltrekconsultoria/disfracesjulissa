@@ -17,6 +17,8 @@ import {
   normalizePhone,
 } from '../_shared/kommo.ts';
 import { clasificarLeadsAbiertos, evaluarLead, mensajeLeadInvalido } from '../_shared/lead-vinculo.ts';
+import { cargarAsociacionesLocales, filtrarLeadsOcupados } from '../_shared/lead-ocupacion.ts';
+import { contractReference } from '../_shared/lead-reference.ts';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 
 const BodySchema = z.object({
@@ -63,7 +65,14 @@ Deno.serve(async (req) => {
       const pipeline = envNumber('KOMMO_PIPELINE_ID');
       if (!pipeline) throw new Error('Embudo no configurado');
       const leads = await getLeadsDeContacto(cfg, contacto.contact_id);
-      const det = clasificarLeadsAbiertos(leads, pipeline);
+      // Leads ya contractualizados (referencia o asociación local) nunca se sugieren.
+      const field = envNumber('KOMMO_FIELD_CONTRATO');
+      const filtro = filtrarLeadsOcupados(leads, null, (l) => (field ? contractReference(l, field) : null),
+        await cargarAsociacionesLocales(auth.admin, leads.map((l: any) => Number(l?.id))));
+      if (filtro.tipo === 'conflicto') {
+        return json(200, { success: false, modo: 'detectar', retryable: false, reason: 'identity_conflict', message: filtro.mensaje });
+      }
+      const det = clasificarLeadsAbiertos(filtro.libres, pipeline);
       return json(200, { success: true, modo: 'detectar', contacto, ...det });
     } catch (e) {
       console.error('kommo-validate-lead detectar:', e instanceof Error ? e.message : e);

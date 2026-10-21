@@ -527,7 +527,7 @@ export async function procesarLote(admin: any, ids: string[], opts: { modo?: Mod
     // Defensa inmediatamente antes de reclamar: anulados, mixtos o excluidos nunca se procesan
     // (ni en automático ni en manual_controlado), sin mutar la fila ni consumir intentos.
     const eleg = await verificarElegibilidadEnvio(admin, id);
-    if (!eleg.ok) {
+    if (eleg.ok === false) {
       console.log(JSON.stringify({ evt: 'kommo_envio_no_elegible', envio_id: id, code: eleg.code }));
       resultados.push({ envio_id: id, ok: false, skipped: true, code: eleg.code, message: eleg.motivo });
       continue;

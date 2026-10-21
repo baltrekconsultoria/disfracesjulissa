@@ -249,12 +249,12 @@ describe("los resets de retry no borran los checkpoints", () => {
     expect(keys).not.toContain("kommo_file_uuid");
   });
 
-  it("el reset del reintento manual solo toca campos de control", () => {
+  it("el reintento manual (2F-4L) no reinicia nada ni toca checkpoints", () => {
     const code = src("supabase/functions/kommo-send-contrato/index.ts");
-    const reset = code.match(/\.update\(\{[^}]*intentos: 0[^}]*\}\)/s)?.[0] ?? "";
-    expect(reset).toContain("intentos: 0");
-    expect(reset).not.toContain("kommo_version_uuid");
-    expect(reset).not.toContain("kommo_file_uuid");
+    expect(code).not.toMatch(/intentos:\s*0/);
+    expect(code).not.toMatch(/\.update\(/);
+    expect(code).not.toContain("kommo_version_uuid");
+    expect(code).not.toContain("kommo_file_uuid");
   });
 
   it("el rescate de colgados no toca los checkpoints", () => {

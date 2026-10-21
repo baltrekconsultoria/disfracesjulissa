@@ -51,6 +51,6 @@
 - [x] 2F-3H corrección futura de fechas (release rc-2e-d0c4e584ecf4-20261020T223121Z)
 - [ ] Reparar 51 Leads históricos (espera autorización y QA aislado)
 - [x] 2F-4J: defensa de anulados/mixtos/no_enviar, textos de estado, fechas de notas; release rc-2e-6e69269f18cf certificado (cron sigue pausado).
-- [ ] Marcar 000673 con `no_enviar` (requiere autorización de escritura de datos).
+- [x] 000673 marcado no_enviar (2F-4K); botón Reintentar sin reinicio de intentos (2F-4L, rc-2e-3bfa5ffca869).
 - [ ] Decidir qué hacer con 46 envíos antiguos agotados (000218–000405, 000566, 000628) y 9 congelados (000399–000564).
 - [ ] Publicar frontend con los nuevos textos (pendiente de autorización).

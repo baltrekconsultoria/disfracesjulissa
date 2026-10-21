@@ -1,3 +1,4 @@
+import { fechaNegocioTexto } from './fechas-kommo.ts';
 import { persistContactIdCas } from './contact-cas.ts';
 import { withCrmClaim } from './crm-claim.ts';
 import { crmError, withCode } from './error-codes.ts';
@@ -263,8 +264,7 @@ async function persistIds(
 }
 
 export function buildResumenContrato(ctx: ContratoContext, tipo: 'ACEPTADO' | 'RECIBI'): string {
-  const fmt = (d: string | null) =>
-    d ? new Date(d).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const fmt = (d: string | null) => fechaNegocioTexto(d);
   const items = ctx.disfraces
     .map((d, i) => `${i + 1}. ${d.sku} — ${d.nombre}${d.talla ? ` (Talla ${d.talla})` : ''}`)
     .join('\n');

@@ -25,3 +25,5 @@
 - Run `node scripts/stamp-build.mjs` before deploying Edge Functions; each function logs `{evt:'boot', commit}` and send-contrato returns `build`. Why: deployed code must be traceable to a Git commit.
 
 - Before classifying open Leads, exclude every Lead owned by another contract (remote reference 3904935 OR local `alquileres`/`kommo_envios.kommo_lead_id`) via `_shared/lead-ocupacion.ts`; contradictory ownership stops; if no free Lead remains, create a new one under claim. Why: a historical Lead without reference blocked new operations of the same Contact (000635/000665).
+- Every send (cron selector AND right before claiming, automatic or manual_controlado) passes `_shared/elegibilidad-envio.ts`: all-annulled contract → never sent, mixed annulled/active → manual review, `respuesta.no_enviar` → generic persistent exclusion. Why: `reintentable=false` alone does not stop a manual retry.
+- Kommo note dates use `fechaNegocioTexto` (calendar DD/MM/YYYY, no hour). Why: projecting 00:00 UTC to Lima printed the previous day at 7 p. m.

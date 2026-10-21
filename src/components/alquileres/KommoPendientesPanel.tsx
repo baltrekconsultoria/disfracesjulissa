@@ -1,3 +1,4 @@
+import { etiquetaEnvio, mensajeEnvio, type TonoEnvio } from "@/lib/kommoEnvioEtiqueta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,14 +12,16 @@ function fechaCorta(iso?: string | null) {
   return new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" });
 }
 
-function badge(e: KommoEnvio) {
-  if (e.estado === "procesando") return <Badge variant="secondary" className="text-xs">Procesando…</Badge>;
-  if (e.estado === "pendiente") return <Badge variant="secondary" className="text-xs">En cola</Badge>;
-  return e.reintentable ? (
-    <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">Reintento programado</Badge>
-  ) : (
-    <Badge variant="destructive" className="text-xs">Requiere acción</Badge>
-  );
+const TONO_CLASE: Record<TonoEnvio, string> = {
+  ok: "text-xs bg-emerald-600 hover:bg-emerald-600",
+  info: "text-xs",
+  warning: "text-xs bg-warning/10 text-warning border-warning/30",
+  danger: "text-xs",
+};
+const TONO_VARIANT = { ok: "default", info: "secondary", warning: "outline", danger: "destructive" } as const;
+function badgeEtiqueta(e: KommoEnvio) {
+  const t = etiquetaEnvio(e);
+  return <Badge variant={TONO_VARIANT[t.tono]} className={TONO_CLASE[t.tono]}>{t.texto}</Badge>;
 }
 
 /** Tablero de contratos que aún no llegaron a Kommo. */
@@ -43,7 +46,7 @@ export default function KommoPendientesPanel() {
           <span>Contratos pendientes de enviar a Kommo</span>
           <Badge variant="secondary" className="text-xs">{envios.length}</Badge>
           {requierenAccion > 0 && (
-            <Badge variant="destructive" className="text-xs">{requierenAccion} requieren acción</Badge>
+            <Badge variant="destructive" className="text-xs">{requierenAccion} requieren revisión</Badge>
           )}
         </CollapsibleTrigger>
         {puedeGestionar && (
@@ -65,15 +68,14 @@ export default function KommoPendientesPanel() {
                 </span>
                 <p className="text-[11px] text-muted-foreground">
                   Intentos {e.intentos}/5 · Último: {fechaCorta(e.ultimo_intento_at)}
-                  {e.reintentable && e.proximo_intento_at ? ` · Próximo: ${fechaCorta(e.proximo_intento_at)}` : ""}
                 </p>
-                {(e.mensaje_usuario ?? e.ultimo_error) && (
+                {mensajeEnvio(e) && (
                   <p className="text-[11px] text-destructive break-words line-clamp-2">
-                    {e.mensaje_usuario ?? e.ultimo_error}
+                    {mensajeEnvio(e)}
                   </p>
                 )}
               </div>
-              {badge(e)}
+              {badgeEtiqueta(e)}
               {puedeGestionar && e.estado !== "procesando" && (
                 <Button
                   size="sm"

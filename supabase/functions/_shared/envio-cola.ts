@@ -1,5 +1,6 @@
 // Procesamiento de la cola de envíos de contratos a Kommo.
 // Compartido por kommo-send-contrato (disparo/reintento manual) y kommo-retry-queue (cron).
+import { estadosPorContrato, evaluarElegibilidad, verificarElegibilidadEnvio } from './elegibilidad-envio.ts';
 import {
   addLeadAttachmentNote,
   addLeadNote,
@@ -523,6 +524,14 @@ export async function marcarError(
 export async function procesarLote(admin: any, ids: string[], opts: { modo?: ModoEnvio; userId?: string | null } = {}): Promise<any[]> {
   const resultados: any[] = [];
   for (const id of ids) {
+    // Defensa inmediatamente antes de reclamar: anulados, mixtos o excluidos nunca se procesan
+    // (ni en automático ni en manual_controlado), sin mutar la fila ni consumir intentos.
+    const eleg = (await verificarElegibilidadEnvio(admin, id)) as { ok: boolean; code?: string; motivo?: string };
+    if (!eleg.ok) {
+      console.log(JSON.stringify({ evt: 'kommo_envio_no_elegible', envio_id: id, code: eleg.code }));
+      resultados.push({ envio_id: id, ok: false, skipped: true, code: eleg.code, message: eleg.motivo });
+      continue;
+    }
     const envio = await claimEnvio(admin, id, opts);
     if (!envio) {
       resultados.push({ envio_id: id, ok: true, skipped: true, message: 'Envío ya procesado, en curso o sin intentos disponibles.' });
@@ -566,7 +575,7 @@ export async function rescatarColgados(admin: any): Promise<number> {
     const respuesta = { ...prev, worker: { token: null, generation: Number(prev.worker?.generation ?? 0) + 1, rescued_at: new Date().toISOString() }, error_code: 'STALE_WORKER' };
     const { data } = await admin
       .from('kommo_envios')
-      .update({ estado: 'error', mensaje_usuario: manual ? 'El envío manual se interrumpió; queda congelado para revisión.' : 'El envío se interrumpió; se reintentará automáticamente.', reintentable: !manual, proximo_intento_at: null, respuesta })
+      .update({ estado: 'error', mensaje_usuario: manual ? 'El envío manual se interrumpió; queda congelado para revisión.' : 'El envío se interrumpió; habilitado para reintento.', reintentable: !manual, proximo_intento_at: null, respuesta })
       .eq('id', row.id)
       .eq('estado', 'procesando')
       .eq('ultimo_intento_at', row.ultimo_intento_at)
@@ -579,16 +588,26 @@ export async function rescatarColgados(admin: any): Promise<number> {
 /** Ids de envíos listos para reintentar (respetando la espera creciente). */
 export async function envíosPendientes(admin: any, max: number): Promise<string[]> {
   const ahora = new Date().toISOString();
-  const { data } = await admin
+  const { data, error } = await admin
     .from('kommo_envios')
-    .select('id')
+    .select('id, numero_contrato, respuesta')
     .in('estado', ['pendiente', 'error'])
     .eq('reintentable', true)
     .lt('intentos', MAX_INTENTOS)
     .or(`proximo_intento_at.is.null,proximo_intento_at.lte.${ahora}`)
     .order('created_at', { ascending: true })
-    .limit(max);
-  return (data ?? []).map((r: any) => r.id);
+    .limit(Math.max(max * 5, 50));
+  if (error) throw error;
+  return await filtrarElegibles(admin, data ?? [], max);
+}
+
+/** Excluye del selector contratos anulados, mixtos y envíos marcados no_enviar. */
+export async function filtrarElegibles(admin: any, filas: any[], max: number): Promise<string[]> {
+  const estados = await estadosPorContrato(admin, filas.map((f) => f.numero_contrato));
+  return filas
+    .filter((f) => evaluarElegibilidad(estados.get(f.numero_contrato) ?? [], f.respuesta).ok)
+    .slice(0, max)
+    .map((f) => f.id);
 }
 
 /**

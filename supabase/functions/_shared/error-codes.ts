@@ -13,6 +13,9 @@ export const ERROR_CODES = [
   'CLAIM_BUSY',
   'STALE_WORKER',
   'MANUAL_REVIEW',
+  'CONTRACT_ANNULLED',
+  'CONTRACT_STATE_MIXED',
+  'SEND_EXCLUDED',
 ] as const;
 export type ErrorCode = typeof ERROR_CODES[number];
 

@@ -16,3 +16,13 @@ export function fechaNegocioAKommoEpoch(raw: string | null | undefined): number 
   if (base.getUTCFullYear() !== y || base.getUTCMonth() !== mo - 1 || base.getUTCDate() !== d) return null;
   return Date.UTC(y, mo - 1, d, LIMA_OFFSET_HORAS, 0, 0) / 1000;
 }
+
+/**
+ * Fecha de negocio para textos (notas Kommo): YYYY-MM-DD → DD/MM/YYYY, sin proyectar a hora.
+ * Las fechas de recojo/devolución son fecha-only (00:00 UTC); nunca se infiere una hora.
+ */
+export function fechaNegocioTexto(raw: string | null | undefined, fallback = '—'): string {
+  if (fechaNegocioAKommoEpoch(raw) == null) return fallback;
+  const m = (raw as string).trim().match(ISO_PREFIX)!;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}

@@ -263,3 +263,70 @@ describe('Fase 2E — modelo de error y observabilidad', () => {
     expect(logicalEndpoint('/api/v4/contacts/7?with=leads')).toBe('/api/v4/contacts/:id');
   });
 });
+
+/* ------------- 2F-4L. Botón «Reintentar»: sin mutación para anulados / NO_ENVIAR ------------- */
+import { readFileSync } from 'node:fs';
+import { verificarElegibilidadEnvio } from '../../supabase/functions/_shared/elegibilidad-envio';
+import { envíosPendientes } from '../../supabase/functions/_shared/envio-cola';
+
+describe('Fase 2F-4L — reintento manual protege el historial', () => {
+  const r649 = () => envio({ id: 'e649', numero_contrato: '000649', intentos: 5, reintentable: false, respuesta: { caso: 'A' } });
+  const r673 = () => envio({ id: 'e673', numero_contrato: '000673', intentos: 1, reintentable: false, respuesta: { no_enviar: { motivo: 'PRUEBA' } } });
+
+  it('000649 anulado (5 intentos) → rechazo sin cambios', async () => {
+    const db = fakeDb({ kommo_envios: [r649()], alquileres: [{ numero_contrato: '000649', estado: 'anulado' }, { numero_contrato: '000649', estado: 'anulado' }] });
+    const antes = structuredClone(db.tables.kommo_envios[0]);
+    expect((await verificarElegibilidadEnvio(db, 'e649')).ok).toBe(false);
+    const [r] = await procesarLote(db, ['e649'], { modo: 'manual_controlado' });
+    expect(r).toMatchObject({ ok: false, code: 'CONTRACT_ANNULLED' });
+    expect(db.tables.kommo_envios[0]).toEqual(antes);
+  });
+  it('000673 NO_ENVIAR (1 intento, congelado) → rechazo sin cambios', async () => {
+    const db = fakeDb({ kommo_envios: [r673()], alquileres: [{ numero_contrato: '000673', estado: 'activo' }] });
+    const antes = structuredClone(db.tables.kommo_envios[0]);
+    const [r] = await procesarLote(db, ['e673'], { modo: 'manual_controlado' });
+    expect(r.code).toBe('SEND_EXCLUDED');
+    expect(db.tables.kommo_envios[0]).toEqual(antes);
+    expect(db.tables.kommo_envios[0]).toMatchObject({ intentos: 1, reintentable: false });
+  });
+  it('contrato mixto → rechazo sin mutación', async () => {
+    const db = fakeDb({ kommo_envios: [envio()], alquileres: [{ numero_contrato: 'X1', estado: 'activo' }, { numero_contrato: 'X1', estado: 'anulado' }] });
+    const antes = structuredClone(db.tables.kommo_envios[0]);
+    const [r] = await procesarLote(db, ['e1'], { modo: 'manual_controlado' });
+    expect(r.code).toBe('CONTRACT_STATE_MIXED');
+    expect(db.tables.kommo_envios[0]).toEqual(antes);
+  });
+  it('anulado durante la operación (tras el claim) → fila restaurada exactamente', async () => {
+    const alq = [{ numero_contrato: 'X1', estado: 'activo' }];
+    const db = fakeDb({ kommo_envios: [envio({ intentos: 3 })], alquileres: alq });
+    const antes = structuredClone(db.tables.kommo_envios[0]);
+    const origFrom = db.from.bind(db);
+    let lecturas = 0;
+    (db as any).from = (t: string) => { if (t === 'alquileres' && ++lecturas === 2) alq[0].estado = 'anulado'; return origFrom(t); };
+    const [r] = await procesarLote(db, ['e1'], { modo: 'manual_controlado' });
+    expect(r.code).toBe('CONTRACT_ANNULLED');
+    expect(db.tables.kommo_envios[0]).toEqual(antes);
+  });
+  it('contrato vigente: intento manual sin borrar el historial de intentos', async () => {
+    const db = fakeDb({ kommo_envios: [envio({ intentos: 5, reintentable: true })], alquileres: [{ id: 'a1', numero_contrato: 'X1', estado: 'activo' }] });
+    await procesarLote(db, ['e1'], { modo: 'manual_controlado', userId: 'u1' });
+    const row = db.tables.kommo_envios[0];
+    expect(row.intentos).toBe(5);
+    expect(row.respuesta.manual_log.at(-1)).toMatchObject({ user_id: 'u1' });
+  });
+  it('invocación directa: el servicio valida antes de escribir y ya no reinicia intentos', () => {
+    const src = readFileSync('supabase/functions/kommo-send-contrato/index.ts', 'utf8');
+    expect(src).not.toMatch(/intentos:\s*0/);
+    expect(src).not.toMatch(/reintentable:\s*true/);
+    const i = src.indexOf('verificarElegibilidadEnvio(admin, data.id)');
+    expect(i).toBeGreaterThan(0);
+    expect(i).toBeLessThan(src.indexOf("procesarLote(admin, [data.id]"));
+  });
+  it('envíos agotados (5/5 reintentables) siguen fuera del selector', async () => {
+    const db = fakeDb({ kommo_envios: [envio({ id: 'old', estado: 'error', reintentable: true, intentos: 5, proximo_intento_at: null })], alquileres: [{ numero_contrato: 'X1', estado: 'devuelto' }] });
+    (db as any).from('kommo_envios'); // asegura tabla
+    const orig = db.from.bind(db);
+    (db as any).from = (t: string) => { const c = orig(t); c.or = () => c; c.limit = () => c; return c; };
+    expect(await envíosPendientes(db, 10)).toEqual([]);
+  });
+});

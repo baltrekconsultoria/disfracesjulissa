@@ -1,7 +1,7 @@
 // Procesamiento de la cola de envíos de contratos a Kommo.
 // Compartido por kommo-send-contrato (disparo/reintento manual) y kommo-retry-queue (cron).
-import {
 import { estadosPorContrato, evaluarElegibilidad, verificarElegibilidadEnvio } from './elegibilidad-envio.ts';
+import {
   addLeadAttachmentNote,
   addLeadNote,
   attachFileToLead,

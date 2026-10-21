@@ -19,6 +19,7 @@ import {
   CREATION_RECHECK_MS,
 } from './kommo.ts';
 import { clasificarLeadsAbiertos, conflictoContacto, evaluarLead, mensajeLeadInvalido } from './lead-vinculo.ts';
+import { cargarAsociacionesLocales, filtrarLeadsOcupados } from './lead-ocupacion.ts';
 
 export interface ContratoContext {
   numeroContrato: string;
@@ -191,8 +192,11 @@ async function resolveClaimedLead(admin: SupabaseClient, cfg: KommoConfig, ctx: 
   const leads = await getContactLeadsPaginated(cfg, contactId);
   const found = findContractReference(leads, pipeline, referenceField, ctx.numeroContrato);
   if (found) return reuseReference(admin, cfg, ctx, contactId, found);
-  // A Lead tagged for another contract is not an automatic candidate for this one.
-  const abiertos = clasificarLeadsAbiertos(leads.filter((lead) => !contractReference(lead, referenceField)), pipeline);
+  // A Lead owned by another contract (remote reference OR local association) is never a candidate.
+  const filtro = filtrarLeadsOcupados(leads, ctx.numeroContrato, (lead) => contractReference(lead, referenceField),
+    await cargarAsociacionesLocales(admin, leads.map((lead: any) => Number(lead?.id))));
+  if (filtro.tipo === 'conflicto') throw crmError('IDENTITY_CONFLICT', filtro.mensaje);
+  const abiertos = clasificarLeadsAbiertos(filtro.libres, pipeline);
   if (abiertos.tipo === 'varios') {
     throw crmError('MULTIPLE_LEADS', 'Este cliente tiene varios Leads abiertos en Kommo. Selecciona el Lead correspondiente antes de confirmar el alquiler.');
   }

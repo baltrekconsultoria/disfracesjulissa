@@ -5,6 +5,7 @@ const BUILD = logBoot('kommo-send-contrato');
 import { z } from 'npm:zod@3.23.8';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote } from '../_shared/envio-cola.ts';
+import { verificarElegibilidadEnvio } from '../_shared/elegibilidad-envio.ts';
 
 const BodySchema = z.object({
   envio_id: z.string().uuid().optional(),
@@ -56,11 +57,14 @@ Deno.serve(async (req) => {
     if (data.estado === 'procesando') {
       return json(200, { success: true, skipped: true, message: 'El envío ya se está procesando.' });
     }
-    // Reintento manual del operador: siempre se le da otra oportunidad al envío.
-    await admin
-      .from('kommo_envios')
-      .update({ intentos: 0, reintentable: true, proximo_intento_at: null })
-      .eq('id', data.id);
+    // Botón «Reintentar»: primero se valida (sin escribir nada) y luego se procesa como intento
+    // manual controlado, que NO reinicia intentos ni reactiva el reintento automático.
+    const eleg = (await verificarElegibilidadEnvio(admin, data.id)) as { ok: boolean; code?: string; motivo?: string };
+    if (!eleg.ok) {
+      return json(200, { success: false, build: BUILD, procesados: 0, resultados: [{ envio_id: data.id, ok: false, skipped: true, code: eleg.code, message: eleg.motivo }] });
+    }
+    const resultados = await procesarLote(admin, [data.id], { modo: 'manual_controlado', userId: auth.userId ?? null });
+    return json(200, { success: resultados.every((r) => r.ok), modo: 'manual_controlado', build: BUILD, procesados: resultados.length, resultados });
     candidatos.push(data.id);
   } else if (retry_pending) {
     candidatos.push(...(await envíosPendientes(admin, max ?? 5)));

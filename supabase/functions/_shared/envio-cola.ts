@@ -84,7 +84,7 @@ export async function claimEnvio(admin: any, envioId: string, opts: { modo?: Mod
   const modo: ModoEnvio = opts.modo ?? 'automatico';
   const { data } = await admin
     .from('kommo_envios')
-    .select('id, intentos, estado, respuesta, ultimo_intento_at')
+    .select('id, intentos, estado, respuesta, ultimo_intento_at, reintentable, proximo_intento_at')
     .eq('id', envioId)
     .maybeSingle();
   if (!data) return null;
@@ -111,7 +111,17 @@ export async function claimEnvio(admin: any, envioId: string, opts: { modo?: Mod
   q = data.ultimo_intento_at == null ? q.is('ultimo_intento_at', null) : q.eq('ultimo_intento_at', data.ultimo_intento_at);
   const { data: claimed } = await q.select('*').maybeSingle();
   if (!claimed) return null;
-  return { ...claimed, respuesta: respuestaDe(claimed).worker ? claimed.respuesta : respuesta, _worker: { token, generation, modo } };
+  return { ...claimed, respuesta: respuestaDe(claimed).worker ? claimed.respuesta : respuesta, _worker: { token, generation, modo }, _prev: data };
+}
+
+/** Devuelve la fila a su estado previo al claim (solo si este worker sigue siendo dueño). */
+export async function restaurarClaim(admin: any, envio: any): Promise<void> {
+  const p = envio?._prev;
+  if (!p) return;
+  await admin.from('kommo_envios').update({
+    estado: p.estado, intentos: p.intentos, reintentable: p.reintentable, proximo_intento_at: p.proximo_intento_at,
+    ultimo_intento_at: p.ultimo_intento_at, respuesta: p.respuesta ?? {},
+  }).eq('id', envio.id).eq('estado', 'procesando').eq('respuesta->worker->>token', envio._worker?.token);
 }
 
 /** Fencing: el worker sigue siendo dueño del envío. Si no, STALE_WORKER (nunca escribe). */
@@ -535,6 +545,14 @@ export async function procesarLote(admin: any, ids: string[], opts: { modo?: Mod
     const envio = await claimEnvio(admin, id, opts);
     if (!envio) {
       resultados.push({ envio_id: id, ok: true, skipped: true, message: 'Envío ya procesado, en curso o sin intentos disponibles.' });
+      continue;
+    }
+    // Revalidación tras el claim (anulación/NO_ENVIAR concurrente): se restaura la fila
+    // exactamente como estaba, con fencing por token, y no hay efecto remoto.
+    const re = (await verificarElegibilidadEnvio(admin, id)) as { ok: boolean; code?: string; motivo?: string };
+    if (!re.ok) {
+      await restaurarClaim(admin, envio);
+      resultados.push({ envio_id: id, ok: false, skipped: true, code: re.code, message: re.motivo });
       continue;
     }
     try {

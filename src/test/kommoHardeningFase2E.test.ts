@@ -204,7 +204,8 @@ describe('Fase 2E — reintento manual controlado de una sola fila', () => {
     expect(row.respuesta.manual_intentos).toBe(1); expect(row.respuesta.manual_log[0]).toMatchObject({ user_id: 'u1' });
   });
   it('fallo manual queda congelado con intentos históricos preservados y código estructurado', async () => {
-    const db = fakeDb({ kommo_envios: [envio({ intentos: 2 })], alquileres: [] });
+    // Contrato vigente (la defensa de anulados de 2F-4J corta antes si no hay alquileres).
+    const db = fakeDb({ kommo_envios: [envio({ intentos: 2 })], alquileres: [{ id: 'a1', numero_contrato: 'X1', estado: 'activo' }] });
     const [r] = await procesarLote(db, ['e1'], { modo: 'manual_controlado' });
     const row = db.tables.kommo_envios[0];
     expect(r.ok).toBe(false);

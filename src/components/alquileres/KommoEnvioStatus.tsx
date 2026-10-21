@@ -1,3 +1,4 @@
+import { etiquetaEnvio, mensajeEnvio, type TonoEnvio } from "@/lib/kommoEnvioEtiqueta";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,18 @@ const LABEL: Record<MomentoContrato, string> = {
 const esErrorTelefono = (e?: KommoEnvio) =>
   !!e && /celular peruano/i.test(`${e.mensaje_usuario ?? ""} ${e.ultimo_error ?? ""}`);
 
+const TONO_CLASE: Record<TonoEnvio, string> = {
+  ok: "text-xs bg-emerald-600 hover:bg-emerald-600",
+  info: "text-xs",
+  warning: "text-xs bg-warning/10 text-warning border-warning/30",
+  danger: "text-xs",
+};
+const TONO_VARIANT = { ok: "default", info: "secondary", warning: "outline", danger: "destructive" } as const;
+function badgeEtiqueta(e: KommoEnvio) {
+  const t = etiquetaEnvio(e);
+  return <Badge variant={TONO_VARIANT[t.tono]} className={TONO_CLASE[t.tono]}>{t.texto}</Badge>;
+}
+
 function estadoBadge(e?: KommoEnvio) {
   if (!e) return <Badge variant="outline" className="text-xs">No enviado</Badge>;
   if (e.estado === "error" && esErrorTelefono(e)) {
@@ -35,22 +48,7 @@ function estadoBadge(e?: KommoEnvio) {
       </Badge>
     );
   }
-  switch (e.estado) {
-    case "enviado_kommo":
-      return <Badge className="text-xs bg-emerald-600 hover:bg-emerald-600">Enviado</Badge>;
-    case "error":
-      return e.reintentable ? (
-        <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
-          Reintento programado
-        </Badge>
-      ) : (
-        <Badge variant="destructive" className="text-xs">Requiere acción</Badge>
-      );
-    case "procesando":
-      return <Badge variant="secondary" className="text-xs">Procesando…</Badge>;
-    default:
-      return <Badge variant="secondary" className="text-xs">Pendiente</Badge>;
-  }
+  return badgeEtiqueta(e);
 }
 
 
@@ -142,11 +140,6 @@ export default function KommoEnvioStatus({
                     {envio?.intentos ? ` · ${envio.intentos}/5` : ""}
                   </span>
                 )}
-                {envio?.estado === "error" && envio.reintentable && envio.proximo_intento_at && (
-                  <span className="block text-[11px] text-muted-foreground">
-                    Reintento automático: {fechaCorta(envio.proximo_intento_at)}
-                  </span>
-                )}
 
               </div>
               {isLoading ? (
@@ -203,7 +196,7 @@ export default function KommoEnvioStatus({
       )}
       {otroError && (
         <p className="text-xs text-destructive mt-1 break-words line-clamp-3">
-          {otroError.mensaje_usuario ?? otroError.ultimo_error}
+          {mensajeEnvio(otroError)}
         </p>
       )}
 

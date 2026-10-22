@@ -497,13 +497,40 @@ export default function Alquileres() {
           </CardContent>
         </Card>
 
-        <div className="flex justify-between items-center text-sm">
-          <span className="text-muted-foreground">Total: {data?.count ?? 0}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
-            <Button variant="outline" size="sm" disabled={(page + 1) * 25 >= (data?.count ?? 0)} onClick={() => setPage(page + 1)}>Siguiente</Button>
-          </div>
-        </div>
+        {(() => {
+          const total = data?.count ?? 0;
+          const totalPages = Math.max(1, Math.ceil(total / 25));
+          const desde = total === 0 ? 0 : page * 25 + 1;
+          const hasta = Math.min(total, (page + 1) * 25);
+          const nums: (number | "…")[] = [];
+          for (let i = 0; i < totalPages; i++) {
+            if (i === 0 || i === totalPages - 1 || Math.abs(i - page) <= 1) nums.push(i);
+            else if (nums[nums.length - 1] !== "…") nums.push("…");
+          }
+          return (
+            <div className="flex flex-wrap justify-between items-center gap-3 text-sm">
+              <div className="text-muted-foreground">
+                Mostrando {desde}–{hasta} de {total} contratos ·{" "}
+                <span className="font-medium text-foreground">Página {page + 1} de {totalPages}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(0)}>Primera</Button>
+                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
+                {nums.map((n, idx) =>
+                  n === "…" ? (
+                    <span key={`e${idx}`} className="px-2 py-1 text-muted-foreground">…</span>
+                  ) : (
+                    <Button key={n} size="sm" variant={n === page ? "default" : "outline"} onClick={() => setPage(n)} aria-current={n === page ? "page" : undefined}>
+                      {n + 1}
+                    </Button>
+                  )
+                )}
+                <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Siguiente</Button>
+                <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>Última</Button>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <AlquilerWizard

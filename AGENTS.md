@@ -9,3 +9,6 @@
 
 ## Fechas hacia Kommo
 - Toda fecha de negocio enviada a campos Kommo type=date pasa por `fechaNegocioAKommoEpoch` (00:00 America/Lima, validación estricta). Por qué: enviar 00:00 UTC hacía que Kommo guardara el día anterior.
+
+## Teléfonos
+- Política única frontend/backend: Perú (+51) predeterminado y solo celulares (9 dígitos empezando en 9); extranjeros validados por país con libphonenumber-js en `src/lib/telefono.ts`; se guarda siempre E.164. El backend (`normalizePhone` en `_shared/kommo.ts`) acepta la forma E.164 (8–15 dígitos con «+») además de los formatos peruanos históricos, sin rechazar lo que el frontend validó. Por qué: un fijo o un celular incompleto firmaba el contrato y Kommo lo rechazaba al enviar (caso 000697).

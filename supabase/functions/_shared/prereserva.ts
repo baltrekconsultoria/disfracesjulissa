@@ -26,6 +26,7 @@ export function parseSkuText(text: string | null | undefined): string[] {
  */
 export function phoneVariants(phone: string | null | undefined): string[] {
   if (!phone) return [];
+  const hadPlus = String(phone).trim().startsWith('+');
   const digits = String(phone).replace(/\D/g, '');
   if (!digits) return [];
 
@@ -40,6 +41,10 @@ export function phoneVariants(phone: string | null | undefined): string[] {
     push(local);
     push(`51${local}`);
     push(`+51${local}`);
+  } else if (hadPlus && digits.length >= 8 && digits.length <= 15) {
+    // E.164 extranjero explícito: buscar con y sin «+».
+    push(digits);
+    push(`+${digits}`);
   } else {
     push(digits);
   }

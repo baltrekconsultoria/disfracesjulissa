@@ -1,3 +1,5 @@
+import { telefonoValidoE164 } from "./telefono";
+
 export interface ClienteLike {
   nombre?: string | null;
   dni?: string | null;
@@ -27,9 +29,14 @@ export function normalizarDoc(dni?: string | null): string {
 export const DOC_CLIENTE_LABEL = "DNI / CE / RUC";
 
 
+/**
+ * Teléfono válido para operar y firmar contratos (Fase 2F-4Z):
+ * celular peruano (9 dígitos empezando en 9) o número extranjero válido
+ * según su país, normalizable a E.164. Los fijos históricos de 7 dígitos
+ * ya no sirven para nuevos contratos porque Kommo/WhatsApp exige un celular.
+ */
 export function telefonoValido(tel?: string | null): boolean {
-  const v = (tel ?? "").replace(/\D/g, "");
-  return v.length >= 7;
+  return telefonoValidoE164(tel);
 }
 
 /** Motivos por los que la ficha del cliente está incompleta. Vacío = ficha completa. */
@@ -38,7 +45,7 @@ export function motivosFichaIncompleta(c?: ClienteLike | null): string[] {
   const out: string[] = [];
   if (!(c.nombre ?? "").trim()) out.push("nombre");
   if (!docValido(c.dni)) out.push("documento válido (DNI / CE / RUC)");
-  if (!telefonoValido(c.telefono)) out.push("teléfono");
+  if (!telefonoValido(c.telefono)) out.push("teléfono válido (celular)");
   return out;
 }
 

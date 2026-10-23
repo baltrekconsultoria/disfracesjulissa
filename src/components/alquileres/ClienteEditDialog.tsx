@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUpdateCliente, type Cliente } from "@/hooks/useClientes";
 import { docValido, motivosFichaIncompleta, telefonoValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, detectarPais, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { toast } from "sonner";
 
 interface Props {
@@ -17,6 +20,7 @@ interface Props {
 export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: Props) {
   const update = useUpdateCliente();
   const [form, setForm] = useState({ nombre: "", dni: "", telefono: "", direccion: "" });
+  const [paisTelefono, setPaisTelefono] = useState<CountryCode>(PAIS_DEFECTO);
 
   useEffect(() => {
     if (open && cliente) {
@@ -26,6 +30,7 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
         telefono: cliente.telefono ?? "",
         direccion: (cliente.direccion ?? "").toUpperCase(),
       });
+      setPaisTelefono(detectarPais(cliente.telefono));
     }
   }, [open, cliente?.id]);
 
@@ -35,13 +40,13 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
     if (!cliente) return;
     if (!form.nombre.trim()) { toast.error("El nombre es obligatorio"); return; }
     if (!docValido(form.dni)) { toast.error("Documento inválido: DNI 8 · CE 8-12 · RUC 11"); return; }
-    if (!telefonoValido(form.telefono)) { toast.error("Ingrese un teléfono válido"); return; }
+    if (!telefonoValido(form.telefono)) { toast.error(mensajeErrorTelefono(form.telefono, paisTelefono) ?? "Ingrese un teléfono válido"); return; }
     try {
       const saved = await update.mutateAsync({
         id: cliente.id,
         nombre: form.nombre.toUpperCase().trim(),
         dni: normalizarDoc(form.dni),
-        telefono: form.telefono.replace(/\s+/g, "").trim(),
+        telefono: normalizarTelefonoE164(form.telefono, paisTelefono),
         direccion: form.direccion.toUpperCase().trim() || null,
       } as any);
       onSaved?.(saved as Cliente);
@@ -77,7 +82,14 @@ export default function ClienteEditDialog({ cliente, open, onClose, onSaved }: P
             </div>
             <div>
               <Label>Teléfono *</Label>
-              <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+              <PhoneInput
+                value={form.telefono}
+                pais={paisTelefono}
+                onChange={(v, p) => {
+                  setForm({ ...form, telefono: v });
+                  setPaisTelefono(p);
+                }}
+              />
             </div>
           </div>
           <div>

@@ -7,6 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { docValido, normalizarDoc, telefonoValido, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, detectarPais, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { toast } from "sonner";
 
 export interface IdentidadContrato {
@@ -17,10 +20,13 @@ export interface IdentidadContrato {
 }
 
 /** Valida el formulario de corrección. Devuelve el primer error o null. */
-export function validarCorreccion(f: { nombre: string; dni: string; telefono: string; motivo: string }): string | null {
+export function validarCorreccion(
+  f: { nombre: string; dni: string; telefono: string; motivo: string },
+  pais: CountryCode = PAIS_DEFECTO,
+): string | null {
   if (!f.nombre.trim()) return "El nombre es obligatorio";
   if (!docValido(f.dni)) return "Documento inválido: DNI 8 · CE 8-12 · RUC 11";
-  if (!telefonoValido(f.telefono)) return "Ingrese un teléfono válido";
+  if (!telefonoValido(f.telefono)) return mensajeErrorTelefono(f.telefono, pais) ?? "Ingrese un teléfono válido";
   if (f.motivo.trim().length < 10) return "Escriba el motivo (mínimo 10 caracteres)";
   return null;
 }
@@ -60,6 +66,7 @@ interface Props {
 export default function CorregirContratoDialog({ numeroContrato, identidad, open, onClose, onSaved }: Props) {
   const qc = useQueryClient();
   const [form, setForm] = useState({ nombre: "", dni: "", telefono: "", direccion: "", motivo: "" });
+  const [paisTelefono, setPaisTelefono] = useState<CountryCode>(PAIS_DEFECTO);
 
   useEffect(() => {
     if (open) {
@@ -70,6 +77,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
         direccion: (identidad?.direccion ?? "").toUpperCase(),
         motivo: "",
       });
+      setPaisTelefono(detectarPais(identidad?.telefono));
     }
   }, [open]);
 
@@ -79,7 +87,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
         _numero_contrato: numeroContrato,
         _nombre: form.nombre.trim().toUpperCase(),
         _dni: normalizarDoc(form.dni),
-        _telefono: form.telefono.replace(/\s+/g, ""),
+        _telefono: normalizarTelefonoE164(form.telefono, paisTelefono),
         _direccion: form.direccion.trim().toUpperCase(),
         _motivo: form.motivo.trim(),
       });
@@ -96,7 +104,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
     onError: (e: any) => toast.error(e?.message ?? "No se pudo corregir el contrato"),
   });
 
-  const error = validarCorreccion(form);
+  const error = validarCorreccion(form, paisTelefono);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -120,7 +128,14 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
             </div>
             <div>
               <Label>Teléfono *</Label>
-              <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+              <PhoneInput
+                value={form.telefono}
+                pais={paisTelefono}
+                onChange={(v, p) => {
+                  setForm({ ...form, telefono: v });
+                  setPaisTelefono(p);
+                }}
+              />
             </div>
           </div>
           <div>

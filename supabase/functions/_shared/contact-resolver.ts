@@ -12,6 +12,21 @@ export interface ContactResolverPorts {
 }
 export const normalizeDocument = (value?: string | null) => (value ?? '').replace(/\s+/g, '').toUpperCase();
 
+/**
+ * Variantes de búsqueda de un teléfono ya normalizado (E.164) en Kommo.
+ * La búsqueda de Kommo es por coincidencia parcial: el local de 9 dígitos ya
+ * cubre los formatos 51XXXXXXXXX y +51XXXXXXXXX del histórico. El extranjero
+ * incluye los dígitos sin «+». Nunca recorta prefijos ajenos.
+ */
+export function phoneSearchVariants(phone: string | null): string[] {
+  if (!phone) return [];
+  const digits = phone.replace(/\D/g, '');
+  const out = [phone];
+  if (phone.startsWith('+51') && digits.length === 11) out.push(digits.slice(2));
+  else if (phone.startsWith('+')) out.push(digits);
+  return [...new Set(out)];
+}
+
 export function classifyContactCandidates(documentIds: number[], phoneIds: number[]): ContactResolution {
   const docs = [...new Set(documentIds)];
   const phones = [...new Set(phoneIds)];
@@ -38,7 +53,7 @@ export async function resolveContactIdentity(input: ContactIdentity, ports: Cont
   }
   const dni = normalizeDocument(input.dni);
   const phone = ports.normalizePhone(input.telefono);
-  const queries = [...new Set([dni, phone, phone?.slice(3)].filter((q): q is string => !!q))];
+  const queries = [...new Set([dni, ...phoneSearchVariants(phone)].filter((q): q is string => !!q))];
   const contacts = (await Promise.all(queries.map(ports.search))).flat() as any[];
   const valid = contacts.filter((c) => Number.isSafeInteger(Number(c?.id)) && Number(c.id) > 0 && !c.is_deleted);
   const docs = dni ? valid.filter((c) => values(c, (f) => Number(f.field_id) === ports.dniFieldId)

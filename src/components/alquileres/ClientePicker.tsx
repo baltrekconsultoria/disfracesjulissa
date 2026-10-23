@@ -16,6 +16,9 @@ import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck, MoreVe
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { useAuth } from "@/hooks/useAuth";
 import ClienteDeleteDialog from "./ClienteDeleteDialog";
 import {
@@ -47,6 +50,7 @@ export default function ClientePicker({ onSelect }: Props) {
   });
   const [forzarDuplicado, setForzarDuplicado] = useState(false);
   const [aceptaDatos, setAceptaDatos] = useState<"si" | "no" | null>(null);
+  const [paisTelefono, setPaisTelefono] = useState<CountryCode>(PAIS_DEFECTO);
 
   // Debounced lookups
   const dniDebounced = useDebounce(nuevo.dni.trim(), 350);
@@ -56,7 +60,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const dniValido = docValido(dniDebounced);
   const { data: dniMatch } = useClienteByDni(dniValido ? dniDebounced : "");
   const { data: telMatches = [] } = useClientesByTelefono(
-    /^\d{7,}$/.test(telefonoDebounced) ? telefonoDebounced : ""
+    telefonoDebounced.replace(/\D/g, "").length >= 7 ? telefonoDebounced : ""
   );
   const { data: nombreMatches = [] } = useClientesByNombre(nombreDebounced);
 
@@ -94,12 +98,17 @@ export default function ClientePicker({ onSelect }: Props) {
       toast.error("Debe registrar la respuesta del cliente a la cláusula 6 (Sí o No autoriza).");
       return;
     }
+    const telefonoNorm = nuevo.telefono.trim() ? normalizarTelefonoE164(nuevo.telefono, paisTelefono) : null;
+    if (nuevo.telefono.trim() && !telefonoNorm) {
+      toast.error(mensajeErrorTelefono(nuevo.telefono, paisTelefono) ?? "Teléfono inválido");
+      return;
+    }
     try {
       const nowIso = new Date().toISOString();
       const created = await createCliente.mutateAsync({
         nombre: nuevo.nombre.toUpperCase().trim(),
         dni: dni || null,
-        telefono: nuevo.telefono.trim() || null,
+        telefono: telefonoNorm,
         direccion: nuevo.direccion.toUpperCase().trim() || null,
         acepta_datos_personales: aceptaDatos === "si",
         acepta_datos_personales_at: nowIso,
@@ -208,12 +217,17 @@ export default function ClientePicker({ onSelect }: Props) {
           </div>
           <div>
             <Label>Teléfono</Label>
-            <Input
+            <PhoneInput
               value={nuevo.telefono}
-              inputMode="numeric"
-              maxLength={12}
-              onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value.replace(/\D/g, "") })}
+              pais={paisTelefono}
+              onChange={(v, p) => {
+                setNuevo({ ...nuevo, telefono: v });
+                setPaisTelefono(p);
+              }}
             />
+            {nuevo.telefono.trim() && mensajeErrorTelefono(nuevo.telefono, paisTelefono) && (
+              <p className="text-xs text-amber-600 mt-1">{mensajeErrorTelefono(nuevo.telefono, paisTelefono)}</p>
+            )}
             {telMatches.length > 0 && (
               <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 p-2 space-y-1">
                 <p className="text-xs font-medium flex items-center gap-1 text-amber-800 dark:text-amber-300">

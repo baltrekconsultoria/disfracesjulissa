@@ -14,14 +14,15 @@ export const normalizeDocument = (value?: string | null) => (value ?? '').replac
 
 /**
  * Variantes de búsqueda de un teléfono ya normalizado (E.164) en Kommo.
- * Perú: incluye el local de 9 dígitos y el formato 51XXXXXXXXX del histórico.
- * Extranjero: incluye los dígitos sin «+». Nunca recorta prefijos ajenos.
+ * La búsqueda de Kommo es por coincidencia parcial: el local de 9 dígitos ya
+ * cubre los formatos 51XXXXXXXXX y +51XXXXXXXXX del histórico. El extranjero
+ * incluye los dígitos sin «+». Nunca recorta prefijos ajenos.
  */
 export function phoneSearchVariants(phone: string | null): string[] {
   if (!phone) return [];
   const digits = phone.replace(/\D/g, '');
   const out = [phone];
-  if (phone.startsWith('+51') && digits.length === 11) out.push(digits, digits.slice(2));
+  if (phone.startsWith('+51') && digits.length === 11) out.push(digits.slice(2));
   else if (phone.startsWith('+')) out.push(digits);
   return [...new Set(out)];
 }

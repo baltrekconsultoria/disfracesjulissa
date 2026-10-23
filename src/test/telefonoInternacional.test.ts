@@ -90,7 +90,7 @@ describe("Fase 2F-4Z — backend normalizePhone: compatibilidad histórica exact
 
 describe("Fase 2F-4Z — búsqueda y deduplicación en Kommo", () => {
   it("phoneSearchVariants: Perú incluye local y 51; extranjero no recorta prefijos ajenos", () => {
-    expect(phoneSearchVariants("+51987654321")).toEqual(["+51987654321", "51987654321", "987654321"]);
+    expect(phoneSearchVariants("+51987654321")).toEqual(["+51987654321", "987654321"]);
     expect(phoneSearchVariants("+14155552671")).toEqual(["+14155552671", "14155552671"]);
     expect(phoneSearchVariants(null)).toEqual([]);
   });

@@ -13,7 +13,7 @@
 - [x] Confirmar evento pendiente con cero intentos, sesión admin autorizada y release esperado.
 - [x] Confirmar ausencia de cliente por Contact ID, prerreserva y contratos para el Lead; cron solo de salida.
 - [x] Apagar ambos interruptores mediante recreación explícita en false, sin ejecutar procesador.
-- [ ] Procesamiento único y auditoría del cliente: espera nueva autorización expresa; observabilidad y prechecks resueltos en 2F-5F.6A, interruptores permanecen apagados.
+- [ ] Procesamiento único y auditoría del cliente: bloqueados por discrepancia de propagación de configuración en 2F-5F.6B; piloto restaurado y certificado apagado, requiere revisión autorizada.
 
 ## FASE 2F-5F.6A
 - [x] Añadir diagnóstico administrativo aislado, sin modificar procesamiento ni interruptores.
@@ -21,3 +21,10 @@
 - [x] Certificar diagnóstico desplegado: OFF/OFF, Lead coincide, procesamiento piloto no permitido; visitante rechazado.
 - [x] Prechecks GET Kommo: embudo/etapa/principal correctos, CE válido con ceros, teléfono válido; cero coincidencias exactas activas y cero contratos/prereservas.
 - [x] GO para solicitar nueva autorización de procesamiento; evento intacto, no procesado.
+
+## FASE 2F-5F.6B — detenida
+- [x] Prechecks finales de identidad, evento, sesión, contratos y cron.
+- [x] Intentar encender solo aislamiento; diagnóstico real siguió apagado: detener antes de activar alta o POST.
+- [x] Restaurar piloto en false y certificar diagnóstico final OFF/OFF.
+- [x] Auditar: evento pendiente con cero intentos; cero clientes, prerreservas, alquileres y envíos asociados; cron intacto.
+- [ ] Resolver propagación de configuración: necesita autorización posterior para diagnóstico puntual; no desplegar ni reintentar esta fase.

@@ -13,7 +13,7 @@
 - [x] Confirmar evento pendiente con cero intentos, sesión admin autorizada y release esperado.
 - [x] Confirmar ausencia de cliente por Contact ID, prerreserva y contratos para el Lead; cron solo de salida.
 - [x] Apagar ambos interruptores mediante recreación explícita en false, sin ejecutar procesador.
-- [ ] Procesamiento único y auditoría del cliente: bloqueados por discrepancia de propagación de configuración en 2F-5F.6B; piloto restaurado y certificado apagado, requiere revisión autorizada.
+- [x] Procesamiento único y auditoría del cliente: completados bajo autorización 2F-5F.6G con control privado verificable.
 
 ## FASE 2F-5F.6A
 - [x] Añadir diagnóstico administrativo aislado, sin modificar procesamiento ni interruptores.
@@ -27,7 +27,7 @@
 - [x] Intentar encender solo aislamiento; diagnóstico real siguió apagado: detener antes de activar alta o POST.
 - [x] Restaurar piloto en false y certificar diagnóstico final OFF/OFF.
 - [x] Auditar: evento pendiente con cero intentos; cero clientes, prerreservas, alquileres y envíos asociados; cron intacto.
-- [ ] Resolver propagación de configuración: necesita autorización posterior para diagnóstico puntual; no desplegar ni reintentar esta fase.
+- [x] Propagación sustituida por control privado en PostgreSQL en 2F-5F.6F; no se reintentó esta fase.
 
 ## FASE 2F-5F.6D — completada
 - [x] Actualización de secretos certificada vía formulario seguro (ON/OFF reconocidos al instante).
@@ -38,10 +38,12 @@
 ## FASE 2F-5F.6F — completada
 - [x] Control del piloto migrado a app_internal_config (`kommo_piloto_inbound`, service-only), fail-closed, con Lead+evento exactos, caducidad, consumo CAS y revalidación antes del claim y del alta.
 - [x] Diagnóstico administrativo lee el control de PostgreSQL; desplegado rc-2e-8040656c3fee-20261023T185516Z con piloto OFF verificado.
-- [ ] Ejecutar el evento autorizado: requiere activación (UPDATE del registro) y autorización expresa.
+- [x] Evento ejecutado una sola vez con autorización expresa 2F-5F.6G.
 
-## FASE 2F-5F.6G — autorizada, en curso
-- [ ] Prechecks finales, diagnóstico y capacidad de apagado del registro privado.
-- [ ] Activar aislamiento y luego alta exclusivamente para el Lead y UUID autorizados.
-- [ ] Una sola solicitud HTTP con sesión autorizada; apagar inmediatamente ambos controles.
-- [ ] Auditoría de cliente, prerreserva, consumo, duplicados y efectos secundarios; detener antes de 2F-5G.
+## FASE 2F-5F.6G — completada
+- [x] Prechecks finales: evento pendiente/0, identidad remota válida sin coincidencias, autorización no consumida/vigente, diagnóstico admin y capacidad de apagado comprobados.
+- [x] Diagnósticos reales: aislamiento ON/alta OFF y luego ON/ON, Lead y UUID exactos, release rc-2e-8040656c3fee-20261023T185516Z.
+- [x] Una sola solicitud HTTP con sesión autorizada: 200, evento procesado/1; apagado inmediato OFF/OFF certificado, consumo conservado (2026-10-23T19:22:34.761Z).
+- [x] Cliente a7d450ed-85cd-4182-935f-062f936c2a55, CE texto exacto con ceros y teléfono E.164; identidad única.
+- [x] Prerreserva 3165c1b0-6929-4926-b09b-2fb38462429a asociada, requiere_revision por dirección/recoge/devuelve/SKU; visible en UI autenticada.
+- [x] Sin contratos/envíos del Lead ni otros eventos tocados; Lead remoto y cron intactos. No se inició 2F-5G: automatización continua no autorizada ni certificada.

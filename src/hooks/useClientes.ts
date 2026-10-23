@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { variantesTelefonoBusqueda } from "@/lib/telefono";
 
 export const CONSENT_DATOS_VERSION = "v1-2026-07";
 
@@ -79,15 +80,16 @@ export function useClienteByDni(dni: string | null | undefined) {
 
 export function useClientesByTelefono(telefono: string | null | undefined) {
   const clean = (telefono ?? "").trim();
+  const variantes = variantesTelefonoBusqueda(clean);
   return useQuery({
     queryKey: ["clientes-by-telefono", clean],
-    enabled: clean.length >= 7,
+    enabled: variantes.length > 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("clientes")
         .select("id, nombre, dni, telefono, direccion")
         .eq("activo", true)
-        .eq("telefono", clean)
+        .in("telefono", variantes)
         .limit(5);
       if (error) throw error;
       return (data ?? []) as Pick<Cliente, "id" | "nombre" | "dni" | "telefono" | "direccion">[];

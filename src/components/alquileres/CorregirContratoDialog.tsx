@@ -66,6 +66,7 @@ interface Props {
 export default function CorregirContratoDialog({ numeroContrato, identidad, open, onClose, onSaved }: Props) {
   const qc = useQueryClient();
   const [form, setForm] = useState({ nombre: "", dni: "", telefono: "", direccion: "", motivo: "" });
+  const [paisTelefono, setPaisTelefono] = useState<CountryCode>(PAIS_DEFECTO);
 
   useEffect(() => {
     if (open) {
@@ -76,6 +77,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
         direccion: (identidad?.direccion ?? "").toUpperCase(),
         motivo: "",
       });
+      setPaisTelefono(detectarPais(identidad?.telefono));
     }
   }, [open]);
 
@@ -85,7 +87,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
         _numero_contrato: numeroContrato,
         _nombre: form.nombre.trim().toUpperCase(),
         _dni: normalizarDoc(form.dni),
-        _telefono: form.telefono.replace(/\s+/g, ""),
+        _telefono: normalizarTelefonoE164(form.telefono, paisTelefono),
         _direccion: form.direccion.trim().toUpperCase(),
         _motivo: form.motivo.trim(),
       });

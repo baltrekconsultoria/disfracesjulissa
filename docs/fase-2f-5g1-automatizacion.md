@@ -37,6 +37,8 @@ Singleton `kommo_automatico_inbound_worker` con UUID de propietario y liberació
 
 Pruebas ejecutan **el handler HTTP real** compilado en memoria con Data API/Kommo aislados, no solo una política duplicada. Cubren nuevo/existente, varios Leads, duplicados, corte, etapa cancelada, CE, extranjero, revisión, errores, fallo parcial, workers, intento máximo, OFF y cambio durante lectura. No se invocó procesador productivo.
 
+Resultado final: **747/747 pruebas, 51 archivos aprobados**; compilación y typecheck automáticos `build OK` (2026-10-23T19:33:48Z). No se ejecutaron build/typecheck manuales por restricción del entorno. Las advertencias previas de pruebas React (`act`/descripción de diálogo) no impidieron la suite.
+
 ## G–H. Release y producción
 
 **No se solicitó despliegue ni publicación.** Último release productivo certificado previo: `rc-2e-8040656c3fee-20261023T185516Z`; no se presenta como release de esta implementación. El diagnóstico nuevo y la corrección visual del consumo están preparados en código, no certificados desplegados.

@@ -30,7 +30,7 @@ export async function automaticDiagnosticResponse(req: Request, db: any, build: 
     let row: any = null;
     try { row = JSON.parse(value(CLAVE_AUTOMATICO) ?? 'null'); } catch { /* closed */ }
     return new Response(JSON.stringify({ diagnostic: true, build, automatizacion: {
-      habilitada: c.activo, estado: c.activo ? 'ON' : 'OFF', motivo: c.activo ? 'vigente' : c.motivo,
+      habilitada: c.activo, estado: c.activo ? 'ON' : 'OFF', motivo: 'motivo' in c ? c.motivo : 'vigente',
       inicio_at: typeof row?.inicio_at === 'string' && Number.isFinite(Date.parse(row.inicio_at)) ? row.inicio_at : null,
       worker_ocupado: Boolean(value(CLAVE_WORKER)), ultima_ejecucion: last ? { inicio: last.inicio, fin: last.fin, http: last.http, procesados: last.procesados } : null,
       conteos: counts, alcance_revision_duplicados: 'ultima_ejecucion',

@@ -39,3 +39,9 @@
 - [x] Control del piloto migrado a app_internal_config (`kommo_piloto_inbound`, service-only), fail-closed, con Lead+evento exactos, caducidad, consumo CAS y revalidación antes del claim y del alta.
 - [x] Diagnóstico administrativo lee el control de PostgreSQL; desplegado rc-2e-8040656c3fee-20261023T185516Z con piloto OFF verificado.
 - [ ] Ejecutar el evento autorizado: requiere activación (UPDATE del registro) y autorización expresa.
+
+## FASE 2F-5F.6G — autorizada, en curso
+- [ ] Prechecks finales, diagnóstico y capacidad de apagado del registro privado.
+- [ ] Activar aislamiento y luego alta exclusivamente para el Lead y UUID autorizados.
+- [ ] Una sola solicitud HTTP con sesión autorizada; apagar inmediatamente ambos controles.
+- [ ] Auditoría de cliente, prerreserva, consumo, duplicados y efectos secundarios; detener antes de 2F-5G.

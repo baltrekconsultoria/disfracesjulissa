@@ -17,7 +17,7 @@ describe("Fase 1 · alta automática inbound", () => {
     const d = decidirAltaCliente({ kommo_contact_id: 77, nombreContacto: "ana pérez", dni: "12345678", telefono: "987654321" });
     expect(d.crear).toBe(true);
     if (d.crear) {
-      expect(d.campos).toEqual({ kommo_contact_id: 77, nombre: "ANA PÉREZ", dni: "12345678", telefono: "987654321", direccion: null });
+      expect(d.campos).toEqual({ kommo_contact_id: 77, nombre: "ANA PÉREZ", dni: "12345678", telefono: "+51987654321", direccion: null });
       expect(d.descartados).toEqual([]);
     }
   });

@@ -104,7 +104,7 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
     onError: (e: any) => toast.error(e?.message ?? "No se pudo corregir el contrato"),
   });
 
-  const error = validarCorreccion(form);
+  const error = validarCorreccion(form, paisTelefono);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -128,7 +128,14 @@ export default function CorregirContratoDialog({ numeroContrato, identidad, open
             </div>
             <div>
               <Label>Teléfono *</Label>
-              <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+              <PhoneInput
+                value={form.telefono}
+                pais={paisTelefono}
+                onChange={(v, p) => {
+                  setForm({ ...form, telefono: v });
+                  setPaisTelefono(p);
+                }}
+              />
             </div>
           </div>
           <div>

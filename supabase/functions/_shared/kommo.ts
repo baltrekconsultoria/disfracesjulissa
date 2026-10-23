@@ -153,16 +153,25 @@ export function configuredDniField(): number {
 }
 
 /**
- * Normaliza un celular peruano. Acepta 9XXXXXXXX (9 dígitos) o +51/51 + esos 9 dígitos.
- * Devuelve `+51XXXXXXXXX` o null si no es un móvil peruano válido.
+ * Normaliza un teléfono a E.164 (Fase 2F-4Z).
+ * - Móvil peruano histórico: 9XXXXXXXX, 519XXXXXXXX, 0519XXXXXXXX o +519XXXXXXXX → `+51XXXXXXXXX`.
+ * - Internacional explícito con «+»: forma E.164 de 8 a 15 dígitos → `+<dígitos>`.
+ * - Cualquier otro valor sin «+» que no sea móvil peruano: null (se rechaza).
+ * La validación fina por plan de numeración se hace en el frontend (libphonenumber-js);
+ * aquí se exige la forma E.164 para no rechazar lo que el frontend ya validó.
  */
 export function normalizePhone(raw?: string | null): string | null {
   if (!raw) return null;
-  let digits = String(raw).replace(/\D/g, '');
-  if (!digits) return null;
-  if (digits.length === 11 && digits.startsWith('51')) digits = digits.slice(2);
-  if (digits.length !== 9 || !digits.startsWith('9')) return null;
-  return `+51${digits}`;
+  const s = String(raw).trim();
+  const hasPlus = s.startsWith('+');
+  const original = s.replace(/\D/g, '');
+  if (!original) return null;
+  let digits = original;
+  if (digits.length === 12 && digits.startsWith('051')) digits = digits.slice(3);
+  else if (digits.length === 11 && digits.startsWith('51')) digits = digits.slice(2);
+  if (digits.length === 9 && digits.startsWith('9')) return `+51${digits}`;
+  if (hasPlus && original.length >= 8 && original.length <= 15) return `+${original}`;
+  return null;
 }
 
 export interface ContactInput {
@@ -205,7 +214,7 @@ export async function findOrCreateContact(cfg: KommoConfig, input: ContactInput)
   const phone = normalizePhone(input.telefono);
   if (!phone) {
     throw new KommoError(
-      'El cliente no tiene un celular peruano válido (9 dígitos que empiezan en 9). Actualice el teléfono del cliente antes de enviar el contrato a Kommo.',
+      'El cliente no tiene un número de celular válido. En Perú: 9 dígitos que empiezan en 9. Extranjero: con código de país (ej. +1…). Actualice el teléfono del cliente antes de enviar el contrato a Kommo.',
       0,
       false,
     );
@@ -788,10 +797,10 @@ export function clasificarError(e: unknown): { reintentable: boolean; mensajeUsu
   const tecnico = (e instanceof Error ? e.message : String(e)).slice(0, 1000);
   const status = e instanceof KommoError ? e.status : 0;
 
-  if (/celular peruano/i.test(tecnico)) {
+  if (/celular peruano|número de celular|numero de celular/i.test(tecnico)) {
     return {
       reintentable: false,
-      mensajeUsuario: 'El cliente no tiene un celular peruano válido (9 dígitos que empiezan en 9). Actualice el teléfono y reintente.',
+      mensajeUsuario: 'El cliente no tiene un número de celular válido (Perú: 9 dígitos que empiezan en 9; extranjero: con código de país). Actualice el teléfono y reintente.',
       tecnico,
     };
   }

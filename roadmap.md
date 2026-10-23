@@ -17,6 +17,7 @@
 
 ## FASE 2F-5F.6A
 - [x] Añadir diagnóstico administrativo aislado, sin modificar procesamiento ni interruptores.
-- [ ] Ejecutar suite y comprobar validaciones automáticas.
-- [ ] Certificar diagnóstico desplegado y prechecks remotos de solo lectura.
-- [ ] Informar GO/NO-GO; no procesar el evento.
+- [x] Ejecutar suite: 692 pruebas; compilación automática sin errores (typecheck independiente no ejecutado por restricción del entorno).
+- [x] Certificar diagnóstico desplegado: OFF/OFF, Lead coincide, procesamiento piloto no permitido; visitante rechazado.
+- [x] Prechecks GET Kommo: embudo/etapa/principal correctos, CE válido con ceros, teléfono válido; cero coincidencias exactas activas y cero contratos/prereservas.
+- [x] GO para solicitar nueva autorización de procesamiento; evento intacto, no procesado.

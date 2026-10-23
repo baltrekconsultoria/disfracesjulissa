@@ -198,7 +198,36 @@ describe('2F-5G.1B · deterministic overlapping operations (mock Data API, not P
     const auto = await s.call(); await auto.text();
     resumeManual.release(); const manualResponse = await manual; await manualResponse.text();
     expect(manualResponse.status).toBe(200);
-    expect(s.db.tables.kommo_prereservas.map((r: any) => r.kommo_lead_id).sort()).toEqual([999, 1000]);
+    expect(s.db.tables.kommo_prereservas.map((r: any) => r.kommo_lead_id).sort((a: number, b: number) => a - b)).toEqual([999, 1000]);
     expect(s.db.tables.clientes).toHaveLength(1);
+  });
+  it('two manual requests claim same event after synchronized candidate reads: only one succeeds', async () => {
+    const s = setup({ control: config({ habilitado: false }), clients: [{ id: 'existing', activo: true, kommo_contact_id: 777 }] });
+    s.names.authorize.mockResolvedValue({ ok: true, status: 200, admin: s.db });
+    const ready = gate(); let arrivals = 0;
+    s.db.before = async (op: any) => {
+      if (op.table === 'kommo_eventos_inbound' && op.mode === 'select') {
+        arrivals++; if (arrivals === 2) ready.release(); await ready.wait;
+      }
+    };
+    const request = () => s.handler(new Request('https://example.test', { method: 'POST', body: '{}' }));
+    const responses = await Promise.all([request(), request()]); await Promise.all(responses.map(r => r.text()));
+    expect(arrivals).toBe(2); expect(s.db.tables.kommo_eventos_inbound[0]).toMatchObject({ estado: 'procesado', intentos: 1 });
+    expect(s.db.tables.kommo_prereservas).toHaveLength(1); expect(s.db.tables.clientes).toHaveLength(1);
+  });
+  it('different Leads same Contact overlap during identity RPC: single worker then second run reuses identity', async () => {
+    const s = setup({ control: config({ limite: 1 }), events: [event(), event({ id: 'second-lead', kommo_lead_id: 1000 })] });
+    const entered = gate(); const resume = gate();
+    s.db.rpc.mockImplementationOnce(async (_: string, fields: any) => {
+      entered.release(); await resume.wait;
+      s.db.tables.clientes.push({ id: 'one-contact', activo: true, kommo_contact_id: fields.p_contact_id, dni: fields.p_dni, telefono: fields.p_telefono });
+      return { data: { resultado: 'creado', cliente_id: 'one-contact' } };
+    });
+    const first = s.call(); await entered.wait;
+    const overlap = await s.call(); await overlap.text(); expect(overlap.status).toBe(409);
+    resume.release(); await (await first).text(); await (await s.call()).text();
+    expect(s.db.tables.clientes).toHaveLength(1);
+    expect(s.db.tables.kommo_prereservas.map((r: any) => r.kommo_lead_id)).toEqual([999, 1000]);
+    expect(s.db.tables.kommo_prereservas.every((r: any) => r.cliente_id === 'one-contact')).toBe(true);
   });
 });

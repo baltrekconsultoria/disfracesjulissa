@@ -30,6 +30,23 @@ import {
   altaAutomaticaActiva,
   decidirAltaCliente,
 } from '../_shared/inbound.ts';
+import {
+  leerModoPiloto,
+  eventoReclamable,
+  altaPermitida,
+  verificarLeadRemoto,
+  prereservaCongelada,
+  leadOcupadoPorOtroContrato,
+} from '../_shared/piloto-inbound.ts';
+
+/** Contratos (alquileres + envíos) que ya usan este Lead. Error de lectura → excepción (reintentable). */
+async function contratosConLead(admin: any, leadId: number): Promise<string[]> {
+  const a = await admin.from('alquileres').select('numero_contrato').eq('kommo_lead_id', leadId);
+  if (a.error) throw new Error(a.error.message);
+  const e = await admin.from('kommo_envios').select('numero_contrato').eq('kommo_lead_id', leadId);
+  if (e.error) throw new Error(e.error.message);
+  return [...(a.data ?? []), ...(e.data ?? [])].map((r: any) => r?.numero_contrato).filter(Boolean);
+}
 
 /** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
 async function buscarCandidatos(admin: any, contactId: number | null, dni: string | null, telefono: string | null) {
@@ -91,9 +108,21 @@ Deno.serve(async (req) => {
   try { cfg = getKommoConfig(); }
   catch (e) { return json(503, { success: false, message: sanitizarError(e) }); }
 
+  // Aislamiento del piloto (2F-5E): solo variables de servidor; nunca el cuerpo de la petición.
+  const modo = leerModoPiloto(
+    Deno.env.get('KOMMO_INBOUND_PILOTO_ACTIVO'),
+    Deno.env.get('KOMMO_INBOUND_PILOTO_LEAD_ID'),
+  );
+  if (modo.modo === 'bloqueado') {
+    return json(200, { success: true, procesados: 0, rescatados: 0, resultados: [], piloto: modo });
+  }
+  const pipelineCfg = envNumber('KOMMO_PIPELINE_ID');
+  const stageCfg = envNumber('KOMMO_STAGE_DATOS_CLIENTE_ID');
+
   // Rescate previo: devuelve a la cola lo que quedó colgado en "procesando".
+  // En piloto NO se ejecuta: el RPC es global y tocaría eventos de otros Leads.
   let rescatados = 0;
-  try {
+  if (modo.modo === 'apagado') try {
     const { data } = await admin.rpc('rescatar_eventos_inbound_colgados', { p_minutos: STUCK_MINUTES_INBOUND });
     rescatados = Number(data ?? 0) || 0;
   } catch { rescatados = 0; }
@@ -110,6 +139,7 @@ Deno.serve(async (req) => {
     .order('created_at', { ascending: true })
     .limit(limite);
   if (parsed.data.evento_id) query = query.eq('id', parsed.data.evento_id);
+  if (modo.modo === 'piloto') query = query.eq('kommo_lead_id', modo.leadId);
 
   const { data: candidatos, error: errSel } = await query;
   if (errSel) return json(500, { success: false, message: sanitizarError(errSel.message) });
@@ -119,6 +149,8 @@ Deno.serve(async (req) => {
 
   for (const ev of candidatos) {
     const intentos = (ev.intentos ?? 0) + 1;
+    // Doble verificación antes del claim: un evento ajeno al piloto nunca se toca.
+    if (!eventoReclamable(modo, ev.kommo_lead_id)) { resultados.push({ id: ev.id, estado: 'omitido_piloto' }); continue; }
 
     // Claim atómico: solo avanza quien logra pasar de pendiente/error a procesando.
     const { data: claimed } = await admin
@@ -140,9 +172,19 @@ Deno.serve(async (req) => {
       // Guard de orden: nunca dejar que un webhook antiguo pise datos más nuevos.
       const { data: previa } = await admin
         .from('kommo_prereservas')
-        .select('id, kommo_last_modified, estado, cliente_id')
+        .select('id, kommo_last_modified, estado, cliente_id, alquiler_numero_contrato')
         .eq('kommo_lead_id', Number(ev.kommo_lead_id))
         .maybeSingle();
+
+      const marcarIgnorado = async (motivo: string) => {
+        await admin.from('kommo_eventos_inbound').update({
+          estado: 'ignorado', motivo_ignorado: motivo, reintentable: false,
+          proximo_intento_at: null, procesado_at: new Date().toISOString(),
+        }).eq('id', ev.id).eq('estado', 'procesando');
+        resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo });
+      };
+      // Una prereserva ya convertida conserva su Lead contractual: jamás se reescribe.
+      if (prereservaCongelada(previa?.estado)) { await marcarIgnorado('prereserva_convertida'); continue; }
 
       const decision = decidirOrden(ev.last_modified ?? null, previa?.kommo_last_modified ?? null);
       if (!decision.procesar) {
@@ -161,13 +203,21 @@ Deno.serve(async (req) => {
       }
 
       const lead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
+      if (modo.modo === 'piloto') {
+        const v = verificarLeadRemoto(ev.kommo_lead_id, lead, pipelineCfg, stageCfg);
+        if (!v.ok) {
+          if (v.motivo === 'config_missing') throw new Error('Configuración de embudo/etapa incompleta.');
+          await marcarIgnorado(v.motivo); continue;
+        }
+      }
       // Nunca se elige un contacto arbitrario: varios sin principal → ambiguo (revisión).
       const contactoDecision = mainContactDecision(lead);
       const contactId = contactoDecision.contactId;
       const contacto = contactId ? await getContact(cfg, contactId) : null;
 
       const nombre = (contacto?.name ?? lead?.name ?? null) || null;
-      const telefono = normalizePhone(customFieldByCode(contacto, 'PHONE'));
+      const telefonoCrudo = customFieldByCode(contacto, 'PHONE');
+      const telefono = normalizePhone(telefonoCrudo);
       const dni =
         customFieldValue(contacto, envNumber('KOMMO_FIELD_DNI')) ??
         customFieldValue(lead, envNumber('KOMMO_FIELD_DNI'));
@@ -196,12 +246,22 @@ Deno.serve(async (req) => {
         .filter(([, v]) => v == null || v === '')
         .map(([k]) => k);
       if (contactoDecision.motivo === 'ambiguo') faltantes.push('contacto_principal_ambiguo');
+      // Teléfono presente pero incompleto/no identificable: revisión, nunca se guarda corrupto.
+      if (telefonoCrudo && String(telefonoCrudo).trim() && !telefono) faltantes.push('telefono_invalido');
+      // Lead ya usado por otro contrato: no se reasigna ni habilita alta.
+      const ocupadoPor = leadOcupadoPorOtroContrato(
+        await contratosConLead(admin, Number(ev.kommo_lead_id)), previa?.alquiler_numero_contrato ?? null,
+      );
+      if (ocupadoPor.length) faltantes.push('lead_ocupado');
 
       // Emparejamiento automático SOLO si es inequívoco; nunca se pisa una elección previa.
       let matchPatch: Record<string, unknown> = {};
       let matchInfo: Record<string, unknown> = { motivo: 'preexistente' };
       let matchBloquea = false;
-      if (!previa?.cliente_id) {
+      if (ocupadoPor.length) {
+        matchInfo = { motivo: 'lead_ocupado', contratos: ocupadoPor };
+        matchBloquea = true;
+      } else if (!previa?.cliente_id) {
         const cand = await buscarCandidatos(admin, contactId, dni, telefono);
         const m = emparejarCliente(cand);
         if (m.ok) {
@@ -215,7 +275,7 @@ Deno.serve(async (req) => {
               .is('kommo_contact_id', null);
             if (errC) throw new Error(errC.message);
           }
-        } else if (m.motivo === 'sin_candidatos' && altaAutomaticaActiva(Deno.env.get('KOMMO_INBOUND_ALTA_AUTOMATICA'))) {
+        } else if (m.motivo === 'sin_candidatos' && altaPermitida(modo, Deno.env.get('KOMMO_INBOUND_ALTA_AUTOMATICA'), ev.kommo_lead_id, lead?.id)) {
           // Alta segura (Fase 1): lock por contacto + relectura en la RPC.
           const alta = decidirAltaCliente({
             kommo_contact_id: contactId, nombreContacto: contacto?.name ?? null, dni, telefono, direccion,
@@ -249,9 +309,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      const { error: errUp } = await admin
-        .from('kommo_prereservas')
-        .upsert({
+      const fila = {
           kommo_lead_id: Number(ev.kommo_lead_id),
           kommo_contact_id: contactId,
           pipeline_id: lead?.pipeline_id ?? ev.pipeline_id ?? null,
@@ -271,8 +329,25 @@ Deno.serve(async (req) => {
             match: matchInfo,
           },
           ultimo_error: null,
-        }, { onConflict: 'kommo_lead_id' });
-      if (errUp) throw new Error(errUp.message);
+        };
+      // Escritura con compare-and-set (2F-5E): nunca una carrera pisa datos más nuevos,
+      // una prereserva convertida ni un cliente asignado por otro proceso.
+      if (!previa) {
+        const { error: errIns } = await admin.from('kommo_prereservas').insert(fila);
+        // 23505: otro procesador creó la prereserva del mismo Lead → reintento con relectura.
+        if (errIns) throw new Error(errIns.code === '23505' ? 'Prereserva creada en paralelo; se reevaluará.' : errIns.message);
+      } else {
+        let upd = admin.from('kommo_prereservas').update(fila)
+          .eq('id', previa.id)
+          .neq('estado', 'convertida');
+        upd = previa.kommo_last_modified == null
+          ? upd.is('kommo_last_modified', null)
+          : upd.eq('kommo_last_modified', previa.kommo_last_modified);
+        upd = previa.cliente_id ? upd.eq('cliente_id', previa.cliente_id) : upd.is('cliente_id', null);
+        const { data: updRows, error: errUp } = await upd.select('id');
+        if (errUp) throw new Error(errUp.message);
+        if (!updRows?.length) throw new Error('La prereserva cambió durante el proceso; se reevaluará.');
+      }
 
       await admin
         .from('kommo_eventos_inbound')
@@ -282,7 +357,8 @@ Deno.serve(async (req) => {
           proximo_intento_at: null,
           ultimo_error: null,
         })
-        .eq('id', ev.id);
+        .eq('id', ev.id)
+        .eq('estado', 'procesando');
 
       resultados.push({
         id: ev.id,

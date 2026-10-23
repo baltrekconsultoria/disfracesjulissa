@@ -1,10 +1,10 @@
 # Roadmap — FASE 2F-5A (completada)
 
 ## FASE 2F-5G.1B
-- [ ] Auditar carreras concretas y cobertura real de las 747 pruebas.
-- [ ] Añadir pruebas concurrentes deterministas sin editar funciones que se despliegan automáticamente.
-- [ ] Ejecutar suite y revisar compilación/typecheck automáticos.
-- [ ] Entregar brechas reproducidas, propuesta mínima y GO/NO-GO; verificar inbound OFF solo lectura.
+- [x] Auditar carreras concretas y cobertura real de las 747 pruebas; confirmar índices/RPC reales solo lectura.
+- [x] Añadir diez pruebas concurrentes/de fallos deterministas sin editar funciones que se despliegan automáticamente.
+- [x] Suite 757/757; compilación/typecheck automáticos build OK.
+- [x] Entregar cinco brechas reproducidas, propuesta mínima y NO-GO en docs/fase-2f-5g1b-concurrencia.md; inbound OFF y piloto consumido verificados solo lectura.
 - [ ] Corregir funciones: bloqueado por despliegue automático expresamente prohibido; migraciones solo propuestas.
 
 ## FASE 2F-5G.1

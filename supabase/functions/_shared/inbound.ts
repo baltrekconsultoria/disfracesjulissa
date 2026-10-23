@@ -279,9 +279,31 @@ export function documentoValido(doc: string | null | undefined): boolean {
   return /^[A-Z0-9]{8,12}$/.test(v);
 }
 
-/** Espejo de `telefonoValido` (src/lib/cliente.ts): al menos 7 dígitos. */
+/**
+ * Normalización inbound alineada con 2F-4Z (`normalizePhone` en _shared/kommo.ts):
+ * - celular peruano histórico (9XXXXXXXX, 51…, 051…, +51…) → +51XXXXXXXXX;
+ * - E.164 internacional explícito («+» y 8–15 dígitos) → +<dígitos>;
+ * - Perú con «+51» que no sea celular de 9 dígitos empezando en 9 → inválido;
+ * - cualquier otro valor sin «+» (país no identificable) → null: nunca se infiere país.
+ */
+export function normalizarTelefonoInbound(tel: string | null | undefined): string | null {
+  const s = String(tel ?? '').trim();
+  if (!s) return null;
+  const hasPlus = s.startsWith('+');
+  const original = s.replace(/\D/g, '');
+  if (!original) return null;
+  let d = original;
+  if (d.length === 12 && d.startsWith('051')) d = d.slice(3);
+  else if (d.length === 11 && d.startsWith('51')) d = d.slice(2);
+  if (d.length === 9 && d.startsWith('9')) return `+51${d}`;
+  if (hasPlus && original.startsWith('51')) return null; // +51 no celular: corrupto
+  if (hasPlus && original.length >= 8 && original.length <= 15 && !original.startsWith('0')) return `+${original}`;
+  return null;
+}
+
+/** true solo si el teléfono es utilizable bajo la política única (E.164 inequívoco). */
 export function telefonoValidoInbound(tel: string | null | undefined): boolean {
-  return String(tel ?? '').replace(/\D/g, '').length >= 7;
+  return normalizarTelefonoInbound(tel) !== null;
 }
 
 export interface CamposAlta {
@@ -320,7 +342,7 @@ export function decidirAltaCliente(e: {
   const dni = docRaw && documentoValido(docRaw) ? docRaw.replace(/\s+/g, '').toUpperCase() : null;
   if (docRaw && !dni) descartados.push('dni');
   const telRaw = String(e.telefono ?? '').trim();
-  const telefono = telRaw && telefonoValidoInbound(telRaw) ? telRaw : null;
+  const telefono = telRaw ? normalizarTelefonoInbound(telRaw) : null;
   if (telRaw && !telefono) descartados.push('telefono');
   const dir = String(e.direccion ?? '').trim();
   return {

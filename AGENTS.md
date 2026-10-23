@@ -3,6 +3,7 @@
 ## Integración Kommo / WhatsApp
 - Kommo (Salesbot o plantilla aprobada) es el ÚNICO emisor de WhatsApp; Lovable nunca envía mensajes. Por qué: un solo canal auditable y sin duplicados.
 - Subdirectories have their own AGENTS.md; read `supabase/functions/AGENTS.md` before changing Kommo/Edge code.
+- Keep inbound configuration diagnostics in the processor-local read-only module, reuse the production pilot interpreters, and authorize administrators before reading configuration; expose only operational states, never credential values. Why: preflight observability must not claim events or change processing safeguards.
 
 ## Precios
 - Los ajustes masivos de precio solo pasan por las RPC `aplicar_ajuste_precio` / `revertir_ajuste_precio`, que guardan lote y detalle antes→después. Por qué: trazabilidad y deshacer exacto sin pisar cambios posteriores.

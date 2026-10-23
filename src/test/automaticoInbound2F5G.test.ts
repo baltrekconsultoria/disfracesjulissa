@@ -10,10 +10,10 @@ const NOW = new Date('2026-10-23T20:00:00Z');
 const config = (extra = {}) => JSON.stringify({ habilitado: true, inicio_at: '2026-10-23T19:30:00Z', pipeline_id: 12309759, status_id: 110350100, limite: 2, autorizacion_id: '11111111-2222-3333-4444-555555555555', ...extra });
 const event = (extra = {}) => ({ id: '11111111-2222-3333-4444-555555555556', kommo_lead_id: 999, created_at: '2026-10-23T19:31:00Z', pipeline_id: 12309759, status_id: 110350100, estado: 'pendiente', intentos: 0, reintentable: true, last_modified: 100, ultimo_intento_at: null, proximo_intento_at: null, ...extra });
 
-// In-memory Data API simulator: executes the actual deployed handler, never production.
+// In-memory Data API simulator: executes working source, not a certified deployed release.
 function database(seed: Record<string, any[]>) {
   const tables = structuredClone(seed); const failures = new Set<string>();
-  const api: any = { tables, failures, rpc: vi.fn(async (name: string, fields: any) => {
+  const api: any = { tables, failures, before: null, rpc: vi.fn(async (name: string, fields: any) => {
     if (failures.has('rpc')) return { error: { message: 'private database error' } };
     if (name === 'rescatar_eventos_inbound_colgados') return { data: 0 };
     const existing = tables.clientes.find(c => c.kommo_contact_id === fields.p_contact_id);
@@ -37,7 +37,8 @@ function database(seed: Record<string, any[]>) {
       upsert: (v: any) => { mode = 'upsert'; patch = v; return q; },
       delete: () => { mode = 'delete'; return q; },
       maybeSingle: () => { one = true; return q; }, single: () => { one = true; return q; },
-      then(resolve: any, reject: any) { return Promise.resolve().then(() => {
+      then(resolve: any, reject: any) { return Promise.resolve().then(async () => {
+        if (api.before) await api.before({ table: name, mode, patch });
         if (failures.has(name)) return { data: null, error: { message: 'sensitive failure' } };
         let rows = tables[name].filter(r => filters.every(f => f(r))).slice(0, max);
         if (mode === 'insert' || mode === 'upsert') {
@@ -113,4 +114,120 @@ describe('2F-5G · actual HTTP processor with isolated data', () => {
   it('batch limited to 2 and outbound token untouched', async () => { const s = setup({ events: [event(), event({ id: 'b', kommo_lead_id: 1000 }), event({ id: 'c', kommo_lead_id: 1001 })] }); await s.call(); expect(s.db.tables.kommo_prereservas).toHaveLength(2); expect(s.db.tables.app_internal_config.find((r: any) => r.key === 'kommo_cron_token').value).toBe('local-test-only'); expect(s.db.rpc.mock.calls.some((r: any) => r[0] === 'rescatar_eventos_inbound_colgados')).toBe(false); });
   it('unauthorized automatic request rejected; manual still requires session', async () => { const s = setup(); expect((await s.handler(new Request('https://example.test/?automatico=1', { method: 'POST', body: '{}' }))).status).toBe(401); expect((await s.handler(new Request('https://example.test', { method: 'POST', body: '{}' }))).status).toBe(401); expect(s.remote).not.toHaveBeenCalled(); });
   it('admin diagnostics read only; visitor cannot read', async () => { const s = setup(); const req = new Request('https://example.test/?automatico=1&diagnostic=1'); const denied = await automaticDiagnosticResponse(req, s.db, {}, {}, async () => false); expect(denied.status).toBe(403); const res = await automaticDiagnosticResponse(req, s.db, {}, {}, async () => true); expect((await res.json()).automatizacion.conteos.pendientes_elegibles).toBe(1); expect(s.db.tables.kommo_eventos_inbound[0].intentos).toBe(0); });
+});
+
+function gate() {
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  return { wait, release };
+}
+
+describe('2F-5G.1B · deterministic overlapping operations (mock Data API, not PostgreSQL certification)', () => {
+  it('cron overlaps while first worker is paused at remote read: second cannot enter', async () => {
+    const s = setup(); const entered = gate(); const resume = gate();
+    s.remote.mockImplementationOnce(async (_: any, id: number) => { entered.release(); await resume.wait; return { id, pipeline_id: 12309759, status_id: 110350100, name: 'TEST', price: 50 }; });
+    const first = s.call(); await entered.wait;
+    const second = await s.call(); await second.text(); expect(second.status).toBe(409);
+    resume.release(); const response = await first; await response.text();
+    expect(s.db.tables.clientes).toHaveLength(1); expect(s.db.tables.kommo_prereservas).toHaveLength(1);
+    expect(s.db.tables.kommo_eventos_inbound[0].intentos).toBe(1);
+  });
+  it('two events for one Lead in overlapping cron calls yield one prereserva and one identity', async () => {
+    const s = setup({ events: [event(), event({ id: 'second', last_modified: 101 })] });
+    const entered = gate(); const resume = gate();
+    s.remote.mockImplementationOnce(async (_: any, id: number) => { entered.release(); await resume.wait; return { id, pipeline_id: 12309759, status_id: 110350100, name: 'TEST', price: 50 }; });
+    const first = s.call(); await entered.wait; const rejected = await s.call(); await rejected.text(); expect(rejected.status).toBe(409);
+    resume.release(); await (await first).text();
+    expect(s.db.tables.clientes).toHaveLength(1); expect(s.db.tables.kommo_prereservas).toHaveLength(1);
+    expect(s.db.tables.kommo_prereservas[0].kommo_last_modified).toBe(101);
+    expect(s.db.tables.kommo_eventos_inbound.every((r: any) => r.estado === 'procesado' && r.intentos === 1)).toBe(true);
+  });
+  it('conversion overlaps prereserva CAS: converted row is preserved', async () => {
+    const previous = { id: 'p', kommo_lead_id: 999, kommo_last_modified: 99, estado: 'requiere_revision', cliente_id: 'existing', alquiler_numero_contrato: null };
+    const s = setup({ prereservas: [previous], clients: [{ id: 'existing', activo: true, kommo_contact_id: 777 }] });
+    const entered = gate(); const resume = gate();
+    s.db.before = async (op: any) => { if (op.table === 'kommo_prereservas' && op.mode === 'update') { entered.release(); await resume.wait; } };
+    const run = s.call(); await entered.wait;
+    Object.assign(s.db.tables.kommo_prereservas[0], { estado: 'convertida', alquiler_numero_contrato: 'QA-ONLY' });
+    resume.release(); await (await run).text();
+    expect(s.db.tables.kommo_prereservas[0]).toMatchObject({ estado: 'convertida', kommo_last_modified: 99, alquiler_numero_contrato: 'QA-ONLY' });
+    expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('error');
+  });
+  it('CONFIRMED GAP: OFF while client RPC already in flight leaves client effect and restores attempt to zero', async () => {
+    const s = setup(); const entered = gate(); const resume = gate();
+    s.db.rpc.mockImplementationOnce(async (_: string, fields: any) => { entered.release(); await resume.wait; s.db.tables.clientes.push({ id: 'partial-off', activo: true, kommo_contact_id: fields.p_contact_id }); return { data: { resultado: 'creado', cliente_id: 'partial-off' } }; });
+    const run = s.call(); await entered.wait;
+    s.db.tables.app_internal_config.find((r: any) => r.key === policy.CLAVE_AUTOMATICO).value = config({ habilitado: false });
+    resume.release(); await (await run).text();
+    expect(s.db.tables.clientes).toHaveLength(1); expect(s.db.tables.kommo_prereservas).toHaveLength(0);
+    expect(s.db.tables.kommo_eventos_inbound[0]).toMatchObject({ estado: 'pendiente', intentos: 0 });
+  });
+  it('CONFIRMED GAP: Contact assigned by another writer during CAS is silently accepted for wrong association', async () => {
+    const s = setup({ clients: [{ id: 'existing', activo: true, kommo_contact_id: null, dni: '001234558' }] });
+    const entered = gate(); const resume = gate();
+    s.db.before = async (op: any) => { if (op.table === 'clientes' && op.mode === 'update') { entered.release(); await resume.wait; } };
+    const run = s.call(); await entered.wait;
+    s.db.tables.clientes[0].kommo_contact_id = 888;
+    resume.release(); await (await run).text();
+    expect(s.db.tables.clientes[0].kommo_contact_id).toBe(888);
+    expect(s.db.tables.kommo_prereservas[0]).toMatchObject({ cliente_id: 'existing', kommo_contact_id: 777 });
+    expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('procesado');
+  });
+  it('CONFIRMED GAP: failure while marking ignored is reported ignored although event remains processing', async () => {
+    const s = setup({ stage: 143 });
+    s.db.before = async (op: any) => { if (op.table === 'kommo_eventos_inbound' && op.patch?.estado === 'ignorado') s.db.failures.add('kommo_eventos_inbound'); };
+    const response = await s.call(); const body = await response.json();
+    expect(body.resultados[0].estado).toBe('ignorado'); expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('procesando');
+    expect(s.db.tables.app_internal_config.some((r: any) => r.key === policy.CLAVE_WORKER)).toBe(false);
+  });
+  it('CONFIRMED GAP: error checkpoint failure releases singleton leaving stuck event without automatic rescue', async () => {
+    const s = setup(); s.remote.mockRejectedValue(new Error('test failure'));
+    s.db.before = async (op: any) => { if (op.table === 'kommo_eventos_inbound' && op.patch?.estado === 'error') s.db.failures.add('kommo_eventos_inbound'); };
+    await (await s.call()).text(); expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('procesando');
+    s.db.failures.clear(); s.db.before = null; await (await s.call()).text();
+    expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('procesando'); expect(s.db.tables.clientes).toHaveLength(0);
+  });
+  it('CONFIRMED GAP: manual passes OFF check before ON, then continues overlapping automatic worker', async () => {
+    const s = setup({ control: config({ habilitado: false }), events: [event(), event({ id: 'auto-event', kommo_lead_id: 1000 })], clients: [{ id: 'existing', activo: true, kommo_contact_id: 777 }] });
+    s.names.authorize.mockResolvedValue({ ok: true, status: 200, admin: s.db });
+    const manualEntered = gate(); const resumeManual = gate();
+    s.remote.mockImplementationOnce(async (_: any, id: number) => { manualEntered.release(); await resumeManual.wait; return { id, pipeline_id: 12309759, status_id: 110350100, name: 'TEST', price: 50 }; });
+    const manual = s.handler(new Request('https://example.test', { method: 'POST', body: JSON.stringify({ evento_id: event().id }) }));
+    await manualEntered.wait;
+    s.db.tables.app_internal_config.find((r: any) => r.key === policy.CLAVE_AUTOMATICO).value = config();
+    const auto = await s.call(); await auto.text();
+    resumeManual.release(); const manualResponse = await manual; await manualResponse.text();
+    expect(manualResponse.status).toBe(200);
+    expect(s.db.tables.kommo_prereservas.map((r: any) => r.kommo_lead_id).sort((a: number, b: number) => a - b)).toEqual([999, 1000]);
+    expect(s.db.tables.clientes).toHaveLength(1);
+  });
+  it('two manual requests claim same event after synchronized candidate reads: only one succeeds', async () => {
+    const s = setup({ control: config({ habilitado: false }), clients: [{ id: 'existing', activo: true, kommo_contact_id: 777 }] });
+    s.names.authorize.mockResolvedValue({ ok: true, status: 200, admin: s.db });
+    const ready = gate(); let arrivals = 0;
+    s.db.before = async (op: any) => {
+      if (op.table === 'kommo_eventos_inbound' && op.mode === 'select') {
+        arrivals++; if (arrivals === 2) ready.release(); await ready.wait;
+      }
+    };
+    const request = () => s.handler(new Request('https://example.test', { method: 'POST', body: '{}' }));
+    const responses = await Promise.all([request(), request()]); await Promise.all(responses.map(r => r.text()));
+    expect(arrivals).toBe(2); expect(s.db.tables.kommo_eventos_inbound[0]).toMatchObject({ estado: 'procesado', intentos: 1 });
+    expect(s.db.tables.kommo_prereservas).toHaveLength(1); expect(s.db.tables.clientes).toHaveLength(1);
+  });
+  it('different Leads same Contact overlap during identity RPC: single worker then second run reuses identity', async () => {
+    const s = setup({ control: config({ limite: 1 }), events: [event(), event({ id: 'second-lead', kommo_lead_id: 1000 })] });
+    const entered = gate(); const resume = gate();
+    s.db.rpc.mockImplementationOnce(async (_: string, fields: any) => {
+      entered.release(); await resume.wait;
+      s.db.tables.clientes.push({ id: 'one-contact', activo: true, kommo_contact_id: fields.p_contact_id, dni: fields.p_dni, telefono: fields.p_telefono });
+      return { data: { resultado: 'creado', cliente_id: 'one-contact' } };
+    });
+    const first = s.call(); await entered.wait;
+    const overlap = await s.call(); await overlap.text(); expect(overlap.status).toBe(409);
+    resume.release(); await (await first).text(); await (await s.call()).text();
+    expect(s.db.tables.clientes).toHaveLength(1);
+    expect(s.db.tables.kommo_prereservas.map((r: any) => r.kommo_lead_id)).toEqual([999, 1000]);
+    expect(s.db.tables.kommo_prereservas.every((r: any) => r.cliente_id === 'one-contact')).toBe(true);
+  });
 });

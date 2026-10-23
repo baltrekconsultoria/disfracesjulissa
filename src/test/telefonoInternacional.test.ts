@@ -29,7 +29,7 @@ describe("Fase 2F-4Z — celular peruano (frontend)", () => {
   it("rechaza celular peruano de 8 dígitos (caso 000697)", () => {
     expect(normalizarTelefonoE164("99742749")).toBeNull();
     expect(telefonoValidoE164("99742749")).toBe(false);
-    expect(mensajeErrorTelefono("99742749")).toContain("9 dígitos");
+    expect(mensajeErrorTelefono("99742749")).toContain("deben ser 9");
   });
   it("rechaza peruano que no empieza en 9 y fijos de Lima", () => {
     expect(normalizarTelefonoE164("187654321")).toBeNull();

@@ -1,5 +1,12 @@
 # Roadmap — FASE 2F-5A (completada)
 
+## FASE 2F-5G.1B
+- [ ] Auditar carreras concretas y cobertura real de las 747 pruebas.
+- [ ] Añadir pruebas concurrentes deterministas sin editar funciones que se despliegan automáticamente.
+- [ ] Ejecutar suite y revisar compilación/typecheck automáticos.
+- [ ] Entregar brechas reproducidas, propuesta mínima y GO/NO-GO; verificar inbound OFF solo lectura.
+- [ ] Corregir funciones: bloqueado por despliegue automático expresamente prohibido; migraciones solo propuestas.
+
 ## FASE 2F-5G.1
 - [x] Preparar configuración continua fail-closed, corte explícito y autenticación interna sin activar cron.
 - [x] Reutilizar procesamiento con exclusión histórica, singleton persistente, validación remota y kill-switch; documentar límites de atomicidad.

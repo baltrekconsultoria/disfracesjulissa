@@ -10,6 +10,11 @@ const EVENTO_SUPERVISADO = '5258b262-badc-46e5-adeb-556d942de840';
 /** Operational states only; never returns configuration values or CRM identities. */
 export function pilotDiagnostic(rawControl: unknown, ahora: Date) {
   const control = parseControlPiloto(rawControl, ahora);
+  let consumed = false;
+  try {
+    const row = typeof rawControl === 'string' ? JSON.parse(rawControl) : rawControl;
+    consumed = Boolean(row && typeof row === 'object' && 'consumida_at' in row && row.consumida_at != null);
+  } catch { /* unknown state is never authorization */ }
   const autorizacion = control.modo === 'piloto'
     ? 'vigente'
     : control.motivo === 'sin_registro' ? 'ausente'
@@ -24,7 +29,7 @@ export function pilotDiagnostic(rawControl: unknown, ahora: Date) {
     evento_supervisado_coincide: control.modo === 'piloto' && control.eventoId === EVENTO_SUPERVISADO,
     procesamiento_piloto_permitido: controlPermiteEvento(control, LEAD_SUPERVISADO, EVENTO_SUPERVISADO),
     alta_para_lead_supervisado_permitida: controlPermiteAlta(control, LEAD_SUPERVISADO, EVENTO_SUPERVISADO, LEAD_SUPERVISADO),
-    consumida: control.modo === 'apagado' && control.motivo === 'consumida',
+    consumida: consumed,
   };
 }
 

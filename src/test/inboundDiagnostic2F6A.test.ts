@@ -13,6 +13,9 @@ const reg = (over: Record<string, unknown> = {}) => JSON.stringify({
 });
 
 describe('2F-5F.6F · diagnóstico administrativo lee el control de PostgreSQL', () => {
+  it('apagado conserva el consumo persistido del piloto', () => {
+    expect(pilotDiagnostic(reg({ habilitado: false, consumida_at: '2026-10-23T19:22:34.761Z' }), AHORA)).toMatchObject({ modo: 'apagado', consumida: true, procesamiento_piloto_permitido: false });
+  });
   it('apagado impide procesamiento piloto y alta incluso con alta encendida', () => {
     expect(pilotDiagnostic(reg({ habilitado: false, alta_automatica: true }), AHORA)).toMatchObject({
       modo: 'apagado', autorizacion: 'apagada', procesamiento_piloto_permitido: false,

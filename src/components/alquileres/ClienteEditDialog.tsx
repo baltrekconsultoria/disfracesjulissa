@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUpdateCliente, type Cliente } from "@/hooks/useClientes";
 import { docValido, motivosFichaIncompleta, telefonoValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, detectarPais, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { toast } from "sonner";
 
 interface Props {

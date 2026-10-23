@@ -60,7 +60,7 @@ export default function ClientePicker({ onSelect }: Props) {
   const dniValido = docValido(dniDebounced);
   const { data: dniMatch } = useClienteByDni(dniValido ? dniDebounced : "");
   const { data: telMatches = [] } = useClientesByTelefono(
-    /^\d{7,}$/.test(telefonoDebounced) ? telefonoDebounced : ""
+    telefonoDebounced.replace(/\D/g, "").length >= 7 ? telefonoDebounced : ""
   );
   const { data: nombreMatches = [] } = useClientesByNombre(nombreDebounced);
 

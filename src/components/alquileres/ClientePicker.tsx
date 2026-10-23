@@ -98,12 +98,17 @@ export default function ClientePicker({ onSelect }: Props) {
       toast.error("Debe registrar la respuesta del cliente a la cláusula 6 (Sí o No autoriza).");
       return;
     }
+    const telefonoNorm = nuevo.telefono.trim() ? normalizarTelefonoE164(nuevo.telefono, paisTelefono) : null;
+    if (nuevo.telefono.trim() && !telefonoNorm) {
+      toast.error(mensajeErrorTelefono(nuevo.telefono, paisTelefono) ?? "Teléfono inválido");
+      return;
+    }
     try {
       const nowIso = new Date().toISOString();
       const created = await createCliente.mutateAsync({
         nombre: nuevo.nombre.toUpperCase().trim(),
         dni: dni || null,
-        telefono: nuevo.telefono.trim() || null,
+        telefono: telefonoNorm,
         direccion: nuevo.direccion.toUpperCase().trim() || null,
         acepta_datos_personales: aceptaDatos === "si",
         acepta_datos_personales_at: nowIso,
@@ -212,12 +217,17 @@ export default function ClientePicker({ onSelect }: Props) {
           </div>
           <div>
             <Label>Teléfono</Label>
-            <Input
+            <PhoneInput
               value={nuevo.telefono}
-              inputMode="numeric"
-              maxLength={12}
-              onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value.replace(/\D/g, "") })}
+              pais={paisTelefono}
+              onChange={(v, p) => {
+                setNuevo({ ...nuevo, telefono: v });
+                setPaisTelefono(p);
+              }}
             />
+            {nuevo.telefono.trim() && mensajeErrorTelefono(nuevo.telefono, paisTelefono) && (
+              <p className="text-xs text-amber-600 mt-1">{mensajeErrorTelefono(nuevo.telefono, paisTelefono)}</p>
+            )}
             {telMatches.length > 0 && (
               <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 p-2 space-y-1">
                 <p className="text-xs font-medium flex items-center gap-1 text-amber-800 dark:text-amber-300">

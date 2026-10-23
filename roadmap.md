@@ -1,11 +1,12 @@
 # Roadmap — FASE 2F-5A (completada)
 
 ## FASE 2F-5G.1
-- [ ] Preparar configuración continua fail-closed, corte explícito y autenticación interna sin activar cron.
-- [ ] Reutilizar procesamiento con exclusión histórica, concurrencia, validación remota y kill-switch.
-- [ ] Corregir consumo del piloto y añadir monitoreo administrativo sin datos sensibles.
-- [ ] Ejecutar pruebas completas y comprobar estado de compilación.
-- [ ] Entregar arquitectura, riesgos, release y procedimiento gradual sin activar producción.
+- [x] Preparar configuración continua fail-closed, corte explícito y autenticación interna sin activar cron.
+- [x] Reutilizar procesamiento con exclusión histórica, singleton persistente, validación remota y kill-switch; documentar límites de atomicidad.
+- [x] Corregir consumo del piloto y añadir monitoreo administrativo sin datos sensibles en código, no desplegado.
+- [x] Ejecutar suite completa y corregir errores de typecheck automático.
+- [x] Entregar arquitectura, riesgos, release previo y procedimiento gradual sin activar producción en docs/fase-2f-5g1-automatizacion.md.
+- [ ] Certificación automática productiva: bloqueada hasta autorización de despliegue/QA y cierre de concurrencia transaccional documentada; no activar.
 
 - [x] Verificación técnica: 662 pruebas, typecheck, build
 - [x] Release en funciones Kommo + cron activo + inbound apagado

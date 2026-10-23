@@ -54,3 +54,6 @@
 - [x] 000673 marcado no_enviar (2F-4K); botón Reintentar sin reinicio de intentos (2F-4L, rc-2e-3bfa5ffca869).
 - [ ] Decidir qué hacer con 46 envíos antiguos agotados (000218–000405, 000566, 000628) y 9 congelados (000399–000564).
 - [ ] Publicar frontend con los nuevos textos (pendiente de autorización).
+- [x] 2F-4Z: validación internacional de teléfonos (Perú +51 predeterminado, selector de país, E.164, misma política frontend/backend); 662 pruebas, release rc-2e-1ce92a4b0a5a-20261023T143107Z desplegado en las seis funciones Kommo; cron intacto.
+- [ ] Publicar frontend con el selector internacional de teléfono (pendiente de autorización).
+- [ ] Revisar en Kommo el paso del Salesbot que sobrescribe la URL contractual con «http://...» (2F-4X, pendiente de verificación visual).

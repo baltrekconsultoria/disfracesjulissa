@@ -15,6 +15,13 @@
       "when": 1792424362556,
       "tag": "0001_f1_inbound_alta_segura",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792768465431,
+      "tag": "0002_restringir_lectura_alquiler_pagos",
+      "breakpoints": true
     }
   ]
 }

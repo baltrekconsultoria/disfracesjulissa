@@ -16,6 +16,9 @@ import { Search, UserPlus, User, AlertTriangle, Info, Check, ShieldCheck, MoreVe
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { motivosFichaIncompleta, docValido, normalizarDoc, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { useAuth } from "@/hooks/useAuth";
 import ClienteDeleteDialog from "./ClienteDeleteDialog";
 import {
@@ -47,6 +50,7 @@ export default function ClientePicker({ onSelect }: Props) {
   });
   const [forzarDuplicado, setForzarDuplicado] = useState(false);
   const [aceptaDatos, setAceptaDatos] = useState<"si" | "no" | null>(null);
+  const [paisTelefono, setPaisTelefono] = useState<CountryCode>(PAIS_DEFECTO);
 
   // Debounced lookups
   const dniDebounced = useDebounce(nuevo.dni.trim(), 350);

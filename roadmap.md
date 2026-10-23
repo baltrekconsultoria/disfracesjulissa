@@ -28,3 +28,14 @@
 - [x] Restaurar piloto en false y certificar diagnóstico final OFF/OFF.
 - [x] Auditar: evento pendiente con cero intentos; cero clientes, prerreservas, alquileres y envíos asociados; cron intacto.
 - [ ] Resolver propagación de configuración: necesita autorización posterior para diagnóstico puntual; no desplegar ni reintentar esta fase.
+
+## FASE 2F-5F.6D — completada
+- [x] Actualización de secretos certificada vía formulario seguro (ON/OFF reconocidos al instante).
+
+## FASE 2F-5F.6E — NO-GO
+- [x] Diagnóstico tras update manual del usuario: piloto seguía apagado; NO-GO sin corrección automática.
+
+## FASE 2F-5F.6F — completada
+- [x] Control del piloto migrado a app_internal_config (`kommo_piloto_inbound`, service-only), fail-closed, con Lead+evento exactos, caducidad, consumo CAS y revalidación antes del claim y del alta.
+- [x] Diagnóstico administrativo lee el control de PostgreSQL; desplegado rc-2e-8040656c3fee-20261023T185516Z con piloto OFF verificado.
+- [ ] Ejecutar el evento autorizado: requiere activación (UPDATE del registro) y autorización expresa.

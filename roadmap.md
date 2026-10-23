@@ -1,9 +1,9 @@
 # Roadmap — FASE 2F-5A (completada)
 
 ## FASE 2F-5G.1D
-- [ ] Verificar alcance accesible de Git Sync sin confundir referencias locales con conexión externa.
-- [ ] Preparar procedimiento de copia externa y pruebas solo mocks, sin implementar ni repetir caracterizaciones.
-- [ ] Precisar archivos/tests B1–B5, dependencia SQL y prioridad B2/B3/B5; entregar dictamen y paso manual mínimo.
+- [x] Verificar alcance accesible de Git Sync: conexión/rama/estado externos no consultables por el agente; referencias internas no prueban conexión.
+- [x] Preparar procedimiento de copia externa y pruebas solo mocks sin red, sin implementar ni repetir caracterizaciones.
+- [x] Precisar archivos/tests B1–B5, dependencia SQL y prioridad B2/B3/B5; entregar dictamen y paso manual mínimo en docs/fase-2f-5g1d-aislamiento.md.
 - [ ] Habilitar aislamiento: requiere evidencia manual de Git Sync o exportación oficial y autorización separada; no crear ramas/copia todavía.
 
 ## FASE 2F-5G.1B

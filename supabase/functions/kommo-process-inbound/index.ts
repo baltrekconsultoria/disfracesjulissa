@@ -5,6 +5,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { logBoot, isDiagnostic } from '../_shared/build-info.ts';
 import { inboundDiagnosticResponse } from './diagnostic.ts';
+import { CLAVE_AUTOMATICO, CLAVE_ULTIMA, parseAutomatico, elegibleAutomatico, withAutomaticWorker, cronAutorizado, PIPELINE_AUTOMATICO, ETAPA_AUTOMATICA } from '../_shared/automatico-inbound.ts';
+import { automaticDiagnosticResponse } from './automatic-diagnostic.ts';
 
 const BUILD = logBoot('kommo-process-inbound');
 import { z } from 'npm:zod@3.23.8';
@@ -85,7 +87,7 @@ async function contratosConLead(admin: SupabaseClient, leadId: number): Promise<
 
 /** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
 async function buscarCandidatos(admin: SupabaseClient, contactId: number | null, dni: string | null, telefono: string | null) {
-  const ids = async (q: any) => { const { data } = await q.limit(5); return (data ?? []).map((r: any) => String(r.id)); };
+  const ids = async (q: any) => { const { data, error } = await q.limit(5); if (error) throw new Error('INBOUND_IDENTITY_READ_FAILED'); return (data ?? []).map((r: any) => String(r.id)); };
   const base = () => admin.from('clientes').select('id').eq('activo', true);
   const tels = phoneVariants(telefono);
   return {
@@ -124,7 +126,7 @@ function toNumberOrNull(raw: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-Deno.serve(async (req) => {
+async function processRequest(req: Request, automatic?: { admin: SupabaseClient; guard: () => Promise<void>; raw: string }) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (isDiagnostic(req)) return await inboundDiagnosticResponse(req, BUILD, corsHeaders, isAdminRequest, async () => {
     // Diagnóstico solo admin: lee el MISMO control de PostgreSQL que el procesador.
@@ -139,15 +141,26 @@ Deno.serve(async (req) => {
   });
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
-  const auth = await authorize(req, 'alquileres', 'write');
+  const auth = automatic ? { ok: true, status: 200, admin: automatic.admin, message: '' } : await authorize(req, 'alquileres', 'write');
   if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
   const admin = auth.admin;
+  const autoRow = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
+  if (autoRow.error) return json(503, { success: false, message: 'INBOUND_CONTROL_READ_FAILED' });
+  const autoControl = parseAutomatico(autoRow.data?.value);
+  if (!automatic && autoControl.activo) return json(409, { success: false, message: 'Procesamiento continuo activo: revisión manual únicamente.' });
+  if (automatic && (!autoControl.activo || automatic.raw !== autoRow.data?.value)) return json(200, { success: true, automatizacion: 'OFF', procesados: 0 });
+  const ensureAutomatic = async () => {
+    if (!automatic) return;
+    await automatic.guard();
+    const fresh = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
+    if (fresh.error || fresh.data?.value !== automatic.raw || !parseAutomatico(fresh.data?.value).activo) throw new Error('INBOUND_STOPPED');
+  };
 
   let raw: unknown = {};
   try { raw = await req.json(); } catch { raw = {}; }
   const parsed = BodySchema.safeParse(raw ?? {});
   if (!parsed.success) return json(400, { success: false, message: 'Datos inválidos.' });
-  const limite = parsed.data.limite ?? 5;
+  const limite = automatic && autoControl.activo ? autoControl.limite : parsed.data.limite ?? 5;
 
   let cfg;
   try { cfg = getKommoConfig(); }
@@ -166,7 +179,7 @@ Deno.serve(async (req) => {
   // Rescate previo: devuelve a la cola lo que quedó colgado en "procesando".
   // En piloto NO se ejecuta: el RPC es global y tocaría eventos de otros Leads.
   let rescatados = 0;
-  if (control.modo === 'apagado') try {
+  if (!automatic && control.modo === 'apagado') try {
     const { data } = await admin.rpc('rescatar_eventos_inbound_colgados', { p_minutos: STUCK_MINUTES_INBOUND });
     rescatados = Number(data ?? 0) || 0;
   } catch { rescatados = 0; }
@@ -175,15 +188,19 @@ Deno.serve(async (req) => {
   const ahoraIso = new Date().toISOString();
   let query = admin
     .from('kommo_eventos_inbound')
-    .select('id, kommo_lead_id, pipeline_id, status_id, last_modified, intentos, estado')
+    .select('id, kommo_lead_id, pipeline_id, status_id, last_modified, intentos, estado, created_at, reintentable, proximo_intento_at, ultimo_intento_at')
     .in('estado', ['pendiente', 'error'])
     .eq('reintentable', true)
     .lt('intentos', MAX_INTENTOS_INBOUND)
     .or(`proximo_intento_at.is.null,proximo_intento_at.lte.${ahoraIso}`)
     .order('created_at', { ascending: true })
     .limit(limite);
+  if (automatic && autoControl.activo) {
+    query = query.gt('created_at', autoControl.inicioAt).eq('pipeline_id', PIPELINE_AUTOMATICO).eq('status_id', ETAPA_AUTOMATICA);
+    if (autoControl.leadsQA) query = query.in('kommo_lead_id', autoControl.leadsQA);
+  }
   if (parsed.data.evento_id) query = query.eq('id', parsed.data.evento_id);
-  if (control.modo === 'piloto') query = query.eq('kommo_lead_id', control.leadId).eq('id', control.eventoId);
+  if (!automatic && control.modo === 'piloto') query = query.eq('kommo_lead_id', control.leadId).eq('id', control.eventoId);
 
   const { data: candidatos, error: errSel } = await query;
   if (errSel) return json(500, { success: false, message: sanitizarError(errSel.message) });
@@ -192,10 +209,13 @@ Deno.serve(async (req) => {
   const resultados: Record<string, unknown>[] = [];
 
   for (const ev of candidatos) {
+    if (automatic && !elegibleAutomatico(autoControl, ev)) continue;
+    try { await ensureAutomatic(); } catch { break; }
+    const claimAt = new Date().toISOString();
     const intentos = (ev.intentos ?? 0) + 1;
     // En piloto, revalidación FRESCA antes del claim: un evento ajeno a la
     // autorización vigente nunca se toca; error de lectura → cerrado.
-    if (control.modo === 'piloto') {
+    if (!automatic && control.modo === 'piloto') {
       const fresco = await leerControlPiloto(admin);
       if (!fresco.ok || !controlPermiteEvento(fresco.control, ev.kommo_lead_id, ev.id)) {
         resultados.push({ id: ev.id, estado: 'omitido_piloto' });
@@ -209,9 +229,10 @@ Deno.serve(async (req) => {
       .update({
         estado: 'procesando',
         intentos,
-        ultimo_intento_at: new Date().toISOString(),
+        ultimo_intento_at: claimAt,
       })
       .eq('id', ev.id)
+      .eq('intentos', ev.intentos)
       .in('estado', ['pendiente', 'error'])
       .eq('reintentable', true)
       .lt('intentos', MAX_INTENTOS_INBOUND)
@@ -221,12 +242,13 @@ Deno.serve(async (req) => {
 
     try {
       // Guard de orden: nunca dejar que un webhook antiguo pise datos más nuevos.
-      const { data: previa } = await admin
+      const { data: previa, error: errPrevia } = await admin
         .from('kommo_prereservas')
         .select('id, kommo_last_modified, estado, cliente_id, alquiler_numero_contrato')
         .eq('kommo_lead_id', Number(ev.kommo_lead_id))
         .maybeSingle();
 
+      if (errPrevia) throw new Error('INBOUND_PRERESERVA_READ_FAILED');
       const marcarIgnorado = async (motivo: string) => {
         await admin.from('kommo_eventos_inbound').update({
           estado: 'ignorado', motivo_ignorado: motivo, reintentable: false,
@@ -248,14 +270,14 @@ Deno.serve(async (req) => {
             proximo_intento_at: null,
             procesado_at: new Date().toISOString(),
           })
-          .eq('id', ev.id);
+          .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
         resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo: decision.motivo });
         continue;
       }
 
       const lead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
-      if (control.modo === 'piloto') {
-        const v = verificarLeadRemoto(ev.kommo_lead_id, lead, pipelineCfg, stageCfg);
+      if (automatic || control.modo === 'piloto') {
+        const v = verificarLeadRemoto(ev.kommo_lead_id, lead, automatic ? PIPELINE_AUTOMATICO : pipelineCfg, automatic ? ETAPA_AUTOMATICA : stageCfg);
         if (!v.ok) {
           if (v.motivo === 'config_missing') throw new Error('Configuración de embudo/etapa incompleta.');
           await marcarIgnorado(v.motivo); continue;
@@ -266,12 +288,14 @@ Deno.serve(async (req) => {
       const contactId = contactoDecision.contactId;
       const contacto = contactId ? await getContact(cfg, contactId) : null;
 
-      const nombre = (contacto?.name ?? lead?.name ?? null) || null;
+      if (contactId && Number(contacto?.id) !== contactId) throw new Error('INBOUND_CONTACT_MISMATCH');
+      const nombre = String((contacto?.name ?? lead?.name ?? '')).trim().toUpperCase() || null;
       const telefonoCrudo = customFieldByCode(contacto, 'PHONE');
       const telefono = normalizePhone(telefonoCrudo);
-      const dni =
+      const dniRaw =
         customFieldValue(contacto, envNumber('KOMMO_FIELD_DNI')) ??
         customFieldValue(lead, envNumber('KOMMO_FIELD_DNI'));
+      const dni = dniRaw ? String(dniRaw).replace(/\s+/g, '').toUpperCase() : null;
       const direccion =
         customFieldValue(lead, envNumber('KOMMO_FIELD_DIRECCION')) ??
         customFieldValue(contacto, envNumber('KOMMO_FIELD_DIRECCION'));
@@ -298,18 +322,19 @@ Deno.serve(async (req) => {
         .map(([k]) => k);
       if (contactoDecision.motivo === 'ambiguo') faltantes.push('contacto_principal_ambiguo');
       // Teléfono presente pero incompleto/no identificable: revisión, nunca se guarda corrupto.
+      if (dni && !decidirAltaCliente({ kommo_contact_id: contactId, nombreContacto: contacto?.name, dni }).crear) faltantes.push('identidad_invalida');
       if (telefonoCrudo && String(telefonoCrudo).trim() && !telefono) faltantes.push('telefono_invalido');
       // Lead ya usado por otro contrato: no se reasigna ni habilita alta.
       const ocupadoPor = leadOcupadoPorOtroContrato(
         await contratosConLead(admin, Number(ev.kommo_lead_id)), previa?.alquiler_numero_contrato ?? null,
       );
-      if (ocupadoPor.length) faltantes.push('lead_ocupado');
+      if (ocupadoPor.length || (automatic && customFieldValue(lead, envNumber('KOMMO_FIELD_CONTRATO')))) faltantes.push('lead_ocupado');
 
       // Emparejamiento automático SOLO si es inequívoco; nunca se pisa una elección previa.
       let matchPatch: Record<string, unknown> = {};
       let matchInfo: Record<string, unknown> = { motivo: 'preexistente' };
       let matchBloquea = false;
-      if (ocupadoPor.length) {
+      if (faltantes.includes('lead_ocupado')) {
         matchInfo = { motivo: 'lead_ocupado', contratos: ocupadoPor };
         matchBloquea = true;
       } else if (!previa?.cliente_id) {
@@ -320,18 +345,22 @@ Deno.serve(async (req) => {
           matchInfo = { origen: m.origen };
           // Solo se completa el contacto Kommo si está vacío; ningún otro dato se toca.
           if (contactId) {
+            await ensureAutomatic();
+            const clientRead = await admin.from('clientes').select('kommo_contact_id').eq('id', m.clienteId).single();
+            if (clientRead.error || (clientRead.data.kommo_contact_id != null && Number(clientRead.data.kommo_contact_id) !== contactId)) throw new Error('INBOUND_CONTACT_CONFLICT');
             const { error: errC } = await admin.from('clientes')
               .update({ kommo_contact_id: contactId })
               .eq('id', m.clienteId)
               .is('kommo_contact_id', null);
             if (errC) throw new Error(errC.message);
           }
-        } else if (m.motivo === 'sin_candidatos' && control.modo === 'piloto') {
+        } else if (m.motivo === 'sin_candidatos' && (automatic || control.modo === 'piloto')) {
           // Revalidación FRESCA inmediatamente antes de crear el cliente: la alta
           // solo procede si la autorización sigue vigente para ESTE evento exacto.
           const fresco = await leerControlPiloto(admin);
           if (!fresco.ok) throw new Error('Control del piloto no legible.');
-          if (controlPermiteAlta(fresco.control, ev.kommo_lead_id, ev.id, lead?.id)) {
+          await ensureAutomatic();
+          if (automatic || controlPermiteAlta(fresco.control, ev.kommo_lead_id, ev.id, lead?.id)) {
             // Alta segura (Fase 1): lock por contacto + relectura en la RPC.
             const alta = decidirAltaCliente({
               kommo_contact_id: contactId, nombreContacto: contacto?.name ?? null, dni, telefono, direccion,
@@ -340,6 +369,7 @@ Deno.serve(async (req) => {
               matchInfo = { motivo: alta.motivo, detalle: alta.detalle };
               matchBloquea = true;
             } else {
+              await ensureAutomatic();
               const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
                 p_contact_id: alta.campos.kommo_contact_id,
                 p_nombre: alta.campos.nombre,
@@ -368,6 +398,12 @@ Deno.serve(async (req) => {
         }
       }
 
+      await ensureAutomatic();
+      if (automatic) {
+        const remote = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
+        if (!verificarLeadRemoto(ev.kommo_lead_id, remote, PIPELINE_AUTOMATICO, ETAPA_AUTOMATICA).ok || mainContactDecision(remote).contactId !== contactId) { await marcarIgnorado('lead_dejo_de_ser_elegible'); continue; }
+        await ensureAutomatic();
+      }
       const fila = {
           kommo_lead_id: Number(ev.kommo_lead_id),
           kommo_contact_id: contactId,
@@ -417,12 +453,13 @@ Deno.serve(async (req) => {
           ultimo_error: null,
         })
         .eq('id', ev.id)
+          .eq('ultimo_intento_at', claimAt)
         .eq('estado', 'procesando');
 
       // La autorización del piloto es de un solo uso: se consume tras procesar
       // con éxito (CAS sobre el valor leído; una réplica concurrente no encuentra
       // el mismo valor y no puede reutilizarla).
-      if (control.modo === 'piloto') {
+      if (!automatic && control.modo === 'piloto') {
         const fresco = await leerControlPiloto(admin);
         if (fresco.ok && fresco.raw) await consumirAutorizacion(admin, fresco.raw, new Date());
       }
@@ -436,7 +473,11 @@ Deno.serve(async (req) => {
         requiere_revision_disfraz: !clasif.esSkuExacto,
       });
     } catch (e) {
-      const message = sanitizarError(e);
+      const message = automatic ? (e instanceof Error && e.message === 'INBOUND_STOPPED' ? 'INBOUND_STOPPED' : 'INBOUND_PROCESSING_FAILED') : sanitizarError(e);
+      if (automatic && message === 'INBOUND_STOPPED') {
+        await admin.from('kommo_eventos_inbound').update({ estado: ev.estado, intentos: ev.intentos, ultimo_intento_at: ev.ultimo_intento_at, proximo_intento_at: ev.proximo_intento_at }).eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
+        break;
+      }
       const seAgoto = agotado(intentos);
       console.error(JSON.stringify({ evt: 'kommo_process_inbound_error', evento: ev.id, intentos, detalle: message }));
       await admin
@@ -447,10 +488,31 @@ Deno.serve(async (req) => {
           reintentable: !seAgoto,
           proximo_intento_at: seAgoto ? null : proximoIntentoInbound(intentos),
         })
-        .eq('id', ev.id);
+        .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
       resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'error', agotado: seAgoto, mensaje: message });
     }
   }
 
   return json(200, { success: true, procesados: resultados.length, rescatados, resultados });
+}
+
+Deno.serve(async (req) => {
+  const url = new URL(req.url);
+  if (url.searchParams.get('automatico') !== '1') return processRequest(req);
+  const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  if (isDiagnostic(req)) return automaticDiagnosticResponse(req, admin, BUILD, corsHeaders, isAdminRequest);
+  if (req.method !== 'POST') return json(405, { success: false });
+  if (!await cronAutorizado(admin, req.headers.get('x-cron-token') ?? '')) return json(401, { success: false });
+  const ctl = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
+  if (ctl.error) return json(503, { success: false, code: 'INBOUND_CONTROL_READ_FAILED' });
+  if (!parseAutomatico(ctl.data?.value).activo) return json(200, { success: true, automatizacion: 'OFF', procesados: 0 });
+  try {
+    return await withAutomaticWorker(admin, async (guard) => {
+      const started = new Date().toISOString();
+      const response = await processRequest(req, { admin, guard, raw: ctl.data.value });
+      const result = await response.clone().json();
+      await admin.from('app_internal_config').upsert({ key: CLAVE_ULTIMA, value: JSON.stringify({ inicio: started, fin: new Date().toISOString(), http: response.status, procesados: result.procesados ?? 0, resultados: (result.resultados ?? []).map((r: any) => ({ id: r.id, estado: r.estado, revision: !!r.faltantes?.length, duplicado: ['ambiguo', 'conflicto'].includes(r.match?.motivo) })) }) });
+      return response;
+    });
+  } catch { return json(409, { success: false, code: 'INBOUND_WORKER_BUSY_OR_FAILED' }); }
 });

@@ -38,11 +38,10 @@ export function normalizarTelefonoE164(valor?: string | null, pais: CountryCode 
 
   // Validación por plan de numeración del país (o del propio número si trae «+»).
   const parsed = parsePhoneNumberFromString(v, v.startsWith("+") ? undefined : pais);
-  if (parsed) return parsed.isValid() ? parsed.number : null;
-
-  // E.164 explícito con «+» que la biblioteca no alcanzó a interpretar: forma 8–15 dígitos.
-  if (v.startsWith("+") && digits.length >= 8 && digits.length <= 15) return `+${digits}`;
-  return null;
+  if (!parsed || !parsed.isValid()) return null;
+  // Perú: solo celulares (9 dígitos empezando en 9); los fijos no sirven para WhatsApp.
+  if (parsed.country === "PE" && !/^9\d{8}$/.test(parsed.nationalNumber)) return null;
+  return parsed.number;
 }
 
 /** true si el teléfono es válido bajo la política única (Perú por defecto). */

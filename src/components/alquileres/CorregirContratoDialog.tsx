@@ -7,6 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { docValido, normalizarDoc, telefonoValido, DOC_CLIENTE_LABEL } from "@/lib/cliente";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizarTelefonoE164, mensajeErrorTelefono, detectarPais, PAIS_DEFECTO } from "@/lib/telefono";
+import type { CountryCode } from "libphonenumber-js/min";
 import { toast } from "sonner";
 
 export interface IdentidadContrato {
@@ -17,10 +20,13 @@ export interface IdentidadContrato {
 }
 
 /** Valida el formulario de corrección. Devuelve el primer error o null. */
-export function validarCorreccion(f: { nombre: string; dni: string; telefono: string; motivo: string }): string | null {
+export function validarCorreccion(
+  f: { nombre: string; dni: string; telefono: string; motivo: string },
+  pais: CountryCode = PAIS_DEFECTO,
+): string | null {
   if (!f.nombre.trim()) return "El nombre es obligatorio";
   if (!docValido(f.dni)) return "Documento inválido: DNI 8 · CE 8-12 · RUC 11";
-  if (!telefonoValido(f.telefono)) return "Ingrese un teléfono válido";
+  if (!telefonoValido(f.telefono)) return mensajeErrorTelefono(f.telefono, pais) ?? "Ingrese un teléfono válido";
   if (f.motivo.trim().length < 10) return "Escriba el motivo (mínimo 10 caracteres)";
   return null;
 }

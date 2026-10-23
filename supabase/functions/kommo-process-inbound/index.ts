@@ -5,7 +5,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { logBoot, isDiagnostic } from '../_shared/build-info.ts';
 import { inboundDiagnosticResponse } from './diagnostic.ts';
-import { CLAVE_AUTOMATICO, CLAVE_ULTIMA, parseAutomatico, elegibleAutomatico, withAutomaticWorker, cronAutorizado, PIPELINE_AUTOMATICO, ETAPA_AUTOMATICA } from '../_shared/automatico-inbound.ts';
+import { CLAVE_AUTOMATICO, CLAVE_WORKER, CLAVE_ULTIMA, parseAutomatico, elegibleAutomatico, withAutomaticWorker, cronAutorizado, PIPELINE_AUTOMATICO, ETAPA_AUTOMATICA } from '../_shared/automatico-inbound.ts';
 import { automaticDiagnosticResponse } from './automatic-diagnostic.ts';
 
 const BUILD = logBoot('kommo-process-inbound');
@@ -32,6 +32,7 @@ import {
   sanitizarError,
   emparejarCliente,
   decidirAltaCliente,
+  documentoValido,
 } from '../_shared/inbound.ts';
 import {
   CLAVE_CONTROL_PILOTO,
@@ -147,6 +148,10 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
   const autoRow = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
   if (autoRow.error) return json(503, { success: false, message: 'INBOUND_CONTROL_READ_FAILED' });
   const autoControl = parseAutomatico(autoRow.data?.value);
+  if (!automatic) {
+    const worker = await admin.from('app_internal_config').select('key').eq('key', CLAVE_WORKER).maybeSingle();
+    if (worker.error || worker.data) return json(409, { success: false, message: 'Worker continuo ocupado: revisión requerida.' });
+  }
   if (!automatic && autoControl.activo) return json(409, { success: false, message: 'Procesamiento continuo activo: revisión manual únicamente.' });
   if (automatic && (!autoControl.activo || automatic.raw !== autoRow.data?.value)) return json(200, { success: true, automatizacion: 'OFF', procesados: 0 });
   const ensureAutomatic = async () => {
@@ -224,7 +229,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
     }
 
     // Claim atómico: solo avanza quien logra pasar de pendiente/error a procesando.
-    const { data: claimed } = await admin
+    const { data: claimed, error: claimError } = await admin
       .from('kommo_eventos_inbound')
       .update({
         estado: 'procesando',
@@ -238,6 +243,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
       .lt('intentos', MAX_INTENTOS_INBOUND)
       .select('id')
       .maybeSingle();
+    if (claimError) return json(503, { success: false, code: 'INBOUND_CLAIM_FAILED' });
     if (!claimed) { resultados.push({ id: ev.id, estado: 'omitido' }); continue; }
 
     try {
@@ -253,7 +259,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
         await admin.from('kommo_eventos_inbound').update({
           estado: 'ignorado', motivo_ignorado: motivo, reintentable: false,
           proximo_intento_at: null, procesado_at: new Date().toISOString(),
-        }).eq('id', ev.id).eq('estado', 'procesando');
+        }).eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando').select('id').single();
         resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo });
       };
       // Una prereserva ya convertida conserva su Lead contractual: jamás se reescribe.
@@ -322,7 +328,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
         .map(([k]) => k);
       if (contactoDecision.motivo === 'ambiguo') faltantes.push('contacto_principal_ambiguo');
       // Teléfono presente pero incompleto/no identificable: revisión, nunca se guarda corrupto.
-      if (dni && !decidirAltaCliente({ kommo_contact_id: contactId, nombreContacto: contacto?.name, dni }).crear) faltantes.push('identidad_invalida');
+      if (dni && !documentoValido(dni)) faltantes.push('documento_invalido');
       if (telefonoCrudo && String(telefonoCrudo).trim() && !telefono) faltantes.push('telefono_invalido');
       // Lead ya usado por otro contrato: no se reasigna ni habilita alta.
       const ocupadoPor = leadOcupadoPorOtroContrato(
@@ -334,6 +340,14 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
       let matchPatch: Record<string, unknown> = {};
       let matchInfo: Record<string, unknown> = { motivo: 'preexistente' };
       let matchBloquea = false;
+      if (automatic && previa?.cliente_id) {
+        const candidates = await buscarCandidatos(admin, contactId, dni, telefono);
+        const match = emparejarCliente(candidates);
+        if (!match.ok || match.clienteId !== previa.cliente_id) {
+          matchBloquea = true;
+          faltantes.push('identidad_conflictiva');
+        }
+      }
       if (faltantes.includes('lead_ocupado')) {
         matchInfo = { motivo: 'lead_ocupado', contratos: ocupadoPor };
         matchBloquea = true;
@@ -370,6 +384,16 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
               matchBloquea = true;
             } else {
               await ensureAutomatic();
+              if (automatic) {
+                const freshLead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
+                if (!verificarLeadRemoto(ev.kommo_lead_id, freshLead, PIPELINE_AUTOMATICO, ETAPA_AUTOMATICA).ok
+                  || mainContactDecision(freshLead).contactId !== contactId
+                  || customFieldValue(freshLead, envNumber('KOMMO_FIELD_CONTRATO'))
+                  || (await contratosConLead(admin, Number(ev.kommo_lead_id))).length) {
+                  await marcarIgnorado('lead_dejo_de_ser_elegible'); continue;
+                }
+                await ensureAutomatic();
+              }
               const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
                 p_contact_id: alta.campos.kommo_contact_id,
                 p_nombre: alta.campos.nombre,
@@ -444,7 +468,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
         if (!updRows?.length) throw new Error('La prereserva cambió durante el proceso; se reevaluará.');
       }
 
-      await admin
+      const completion = await admin
         .from('kommo_eventos_inbound')
         .update({
           estado: 'procesado',
@@ -454,7 +478,8 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
         })
         .eq('id', ev.id)
           .eq('ultimo_intento_at', claimAt)
-        .eq('estado', 'procesando');
+        .eq('estado', 'procesando').select('id').single();
+      if (completion.error || !completion.data) throw new Error('INBOUND_COMPLETION_FAILED');
 
       // La autorización del piloto es de un solo uso: se consume tras procesar
       // con éxito (CAS sobre el valor leído; una réplica concurrente no encuentra

@@ -55,7 +55,7 @@ describe("2F-5E · aislamiento del piloto", () => {
     expect(FN).not.toMatch(/parsed\.data\.lead/);
   });
   it("en piloto no se ejecuta el rescate global de eventos", () => {
-    expect(FN).toContain("if (control.modo === 'apagado') try {");
+    expect(FN).toContain("if (!automatic && control.modo === 'apagado') try {");
   });
 });
 

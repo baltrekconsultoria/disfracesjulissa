@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  leerModoPiloto, eventoReclamable, altaPermitida, verificarLeadRemoto,
+  parseControlPiloto, controlPermiteEvento, controlPermiteAlta, verificarLeadRemoto,
   prereservaCongelada, leadOcupadoPorOtroContrato,
 } from "../../supabase/functions/_shared/piloto-inbound";
 import {
@@ -12,42 +12,50 @@ import { parseKommoWebhook } from "../../supabase/functions/_shared/kommo-webhoo
 const FN = readFileSync("supabase/functions/kommo-process-inbound/index.ts", "utf8");
 const MIG = readFileSync("drizzle/migrations/0001_f1_inbound_alta_segura.sql", "utf8");
 const PILOTO = 64999001;
-const on = leerModoPiloto("true", String(PILOTO));
+const EV = "11111111-2222-3333-4444-555555555555";
+const AHORA = new Date("2026-01-01T00:00:00Z");
+const reg = (over: Record<string, unknown> = {}) => JSON.stringify({
+  habilitado: true, lead_id: String(PILOTO), evento_id: EV,
+  alta_automatica: false, expira_at: "2099-01-01T00:00:00Z", consumida_at: null, ...over,
+});
+const on = parseControlPiloto(reg(), AHORA);
+const onAlta = parseControlPiloto(reg({ alta_automatica: true }), AHORA);
 
 describe("2F-5E · aislamiento del piloto", () => {
   it("1. Lead piloto autorizado: reclamable y alta posible solo con flag", () => {
-    expect(on).toEqual({ modo: "piloto", leadId: PILOTO });
-    expect(eventoReclamable(on, PILOTO)).toBe(true);
-    expect(altaPermitida(on, "true", PILOTO, PILOTO)).toBe(true);
+    expect(on).toMatchObject({ modo: "piloto", leadId: PILOTO, eventoId: EV, alta: false });
+    expect(controlPermiteEvento(on, PILOTO, EV)).toBe(true);
+    expect(controlPermiteAlta(onAlta, PILOTO, EV, PILOTO)).toBe(true);
   });
   it("2. Lead no autorizado: ni se reclama ni se da de alta", () => {
-    expect(eventoReclamable(on, 123)).toBe(false);
-    expect(altaPermitida(on, "true", 123, 123)).toBe(false);
-    expect(altaPermitida(on, "true", PILOTO, 123)).toBe(false); // remoto distinto
-    expect(FN).toContain("query = query.eq('kommo_lead_id', modo.leadId)");
+    expect(controlPermiteEvento(on, 123, EV)).toBe(false);
+    expect(controlPermiteAlta(onAlta, 123, EV, 123)).toBe(false);
+    expect(controlPermiteAlta(onAlta, PILOTO, EV, 123)).toBe(false); // remoto distinto
+    expect(FN).toContain("query.eq('kommo_lead_id', control.leadId)");
     expect(FN).toContain("omitido_piloto");
   });
-  it("15. Predeterminado cerrado: flag de alta global sola nunca crea clientes", () => {
-    const off = leerModoPiloto(undefined, String(PILOTO));
-    expect(off.modo).toBe("apagado");
-    expect(altaPermitida(off, "true", PILOTO, PILOTO)).toBe(false);
-    expect(altaPermitida(on, undefined, PILOTO, PILOTO)).toBe(false);
-    expect(leerModoPiloto("false", String(PILOTO)).modo).toBe("apagado"); // kill switch
+  it("15. Predeterminado cerrado: sin registro válido nunca hay piloto ni altas", () => {
+    const off = parseControlPiloto(null, AHORA);
+    expect(off).toEqual({ modo: "apagado", motivo: "sin_registro" });
+    expect(controlPermiteAlta(off, PILOTO, EV, PILOTO)).toBe(false);
+    expect(controlPermiteAlta(on, PILOTO, EV, PILOTO)).toBe(false); // alta apagada en el registro
+    expect(parseControlPiloto(reg({ habilitado: false }), AHORA)).toEqual({ modo: "apagado", motivo: "deshabilitado" }); // kill switch
     expect(FN).not.toContain("altaAutomaticaActiva(Deno.env");
+    expect(FN).not.toContain("KOMMO_INBOUND_ALTA_AUTOMATICA"); // sin rutas desde secretos antiguos
   });
-  it("piloto encendido con Lead inválido → bloqueado, no reclama nada", () => {
+  it("registro con Lead inválido → cerrado, no reclama nada", () => {
     for (const v of ["", "abc", "-5", "0", "1.5", "99999999999999999999"]) {
-      const m = leerModoPiloto("on", v);
-      expect(m.modo).toBe("bloqueado");
-      expect(eventoReclamable(m, v)).toBe(false);
+      const c = parseControlPiloto(reg({ lead_id: v }), AHORA);
+      expect(c).toEqual({ modo: "apagado", motivo: "registro_invalido" });
+      expect(controlPermiteEvento(c, v, EV)).toBe(false);
     }
   });
   it("el Lead del cuerpo de la petición nunca autoriza", () => {
-    expect(FN).toMatch(/KOMMO_INBOUND_PILOTO_LEAD_ID/);
+    expect(FN).toContain("CLAVE_CONTROL_PILOTO");
     expect(FN).not.toMatch(/parsed\.data\.lead/);
   });
   it("en piloto no se ejecuta el rescate global de eventos", () => {
-    expect(FN).toContain("if (modo.modo === 'apagado') try {");
+    expect(FN).toContain("if (control.modo === 'apagado') try {");
   });
 });
 

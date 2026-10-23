@@ -1,39 +1,59 @@
-import { leerModoPiloto, eventoReclamable, altaPermitida } from '../_shared/piloto-inbound.ts';
-import { altaAutomaticaActiva } from '../_shared/inbound.ts';
+import {
+  parseControlPiloto,
+  controlPermiteEvento,
+  controlPermiteAlta,
+} from '../_shared/piloto-inbound.ts';
 
 const LEAD_SUPERVISADO = 64623249;
+const EVENTO_SUPERVISADO = '5258b262-badc-46e5-adeb-556d942de840';
 
-/** Operational states only; never returns environment values or CRM identities. */
-export function pilotDiagnostic(activo: string | undefined, lead: string | undefined, alta: string | undefined) {
-  const modo = leerModoPiloto(activo, lead);
-  const configurado = leerModoPiloto('true', lead);
-  const coincide = configurado.modo === 'piloto' && configurado.leadId === LEAD_SUPERVISADO;
+/** Operational states only; never returns configuration values or CRM identities. */
+export function pilotDiagnostic(rawControl: unknown, ahora: Date) {
+  const control = parseControlPiloto(rawControl, ahora);
+  const autorizacion = control.modo === 'piloto'
+    ? 'vigente'
+    : control.motivo === 'sin_registro' ? 'ausente'
+    : control.motivo === 'expirada' ? 'vencida'
+    : control.motivo === 'consumida' ? 'consumida'
+    : control.motivo === 'deshabilitado' ? 'apagada'
+    : 'invalida';
   return {
-    modo: modo.modo,
-    aislamiento_activo: modo.modo === 'piloto',
-    lead_supervisado_coincide: coincide,
-    alta_automatica_habilitada: altaAutomaticaActiva(alta),
-    procesamiento_piloto_permitido: modo.modo === 'piloto' && eventoReclamable(modo, LEAD_SUPERVISADO),
-    alta_para_lead_supervisado_permitida: altaPermitida(modo, alta, LEAD_SUPERVISADO, LEAD_SUPERVISADO),
+    modo: control.modo,
+    autorizacion,
+    lead_supervisado_coincide: control.modo === 'piloto' && control.leadId === LEAD_SUPERVISADO,
+    evento_supervisado_coincide: control.modo === 'piloto' && control.eventoId === EVENTO_SUPERVISADO,
+    procesamiento_piloto_permitido: controlPermiteEvento(control, LEAD_SUPERVISADO, EVENTO_SUPERVISADO),
+    alta_para_lead_supervisado_permitida: controlPermiteAlta(control, LEAD_SUPERVISADO, EVENTO_SUPERVISADO, LEAD_SUPERVISADO),
+    consumida: control.modo === 'apagado' && control.motivo === 'consumida',
   };
 }
 
-/** Authorization precedes configuration reads; no business-table or remote capabilities. */
+/**
+ * Authorization precedes the control read; the control comes from PostgreSQL
+ * (service-only table). Read-only: no writes, no remote calls.
+ */
 export async function inboundDiagnosticResponse(
   req: Request,
   build: Record<string, string>,
   headers: Record<string, string>,
   authorizeAdmin: (req: Request) => Promise<boolean>,
-  readEnv: (name: string) => string | undefined,
+  loadControl: () => Promise<{ raw: unknown } | { error: string }>,
 ): Promise<Response> {
   const h = { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
   if (!(await authorizeAdmin(req))) {
     return new Response(JSON.stringify({ error: 'No autorizado.' }), { status: 403, headers: h });
   }
-  const piloto = pilotDiagnostic(
-    readEnv('KOMMO_INBOUND_PILOTO_ACTIVO'),
-    readEnv('KOMMO_INBOUND_PILOTO_LEAD_ID'),
-    readEnv('KOMMO_INBOUND_ALTA_AUTOMATICA'),
-  );
+  const loaded = await loadControl();
+  const piloto = 'error' in loaded
+    ? {
+        modo: 'apagado',
+        autorizacion: 'error_lectura',
+        lead_supervisado_coincide: false,
+        evento_supervisado_coincide: false,
+        procesamiento_piloto_permitido: false,
+        alta_para_lead_supervisado_permitida: false,
+        consumida: false,
+      }
+    : pilotDiagnostic(loaded.raw, new Date());
   return new Response(JSON.stringify({ diagnostic: true, build, piloto }), { status: 200, headers: h });
 }

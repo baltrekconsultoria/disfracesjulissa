@@ -2,6 +2,7 @@
 // No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
 // La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { logBoot, isDiagnostic } from '../_shared/build-info.ts';
 import { inboundDiagnosticResponse } from './diagnostic.ts';
 
@@ -31,16 +32,50 @@ import {
   decidirAltaCliente,
 } from '../_shared/inbound.ts';
 import {
-  leerModoPiloto,
-  eventoReclamable,
-  altaPermitida,
+  CLAVE_CONTROL_PILOTO,
+  parseControlPiloto,
+  controlPermiteEvento,
+  controlPermiteAlta,
+  marcarConsumida,
   verificarLeadRemoto,
   prereservaCongelada,
   leadOcupadoPorOtroContrato,
+  type ControlPiloto,
 } from '../_shared/piloto-inbound.ts';
 
+/**
+ * Lee el control del piloto desde app_internal_config (tabla service-only).
+ * Fail-closed: ante error de lectura devuelve ok:false y nadie procesa nada.
+ */
+async function leerControlPiloto(
+  admin: SupabaseClient,
+): Promise<{ ok: true; raw: string | null; control: ControlPiloto } | { ok: false }> {
+  const { data, error } = await admin
+    .from('app_internal_config')
+    .select('value')
+    .eq('key', CLAVE_CONTROL_PILOTO)
+    .maybeSingle();
+  if (error) return { ok: false };
+  const raw = (data?.value ?? null) as string | null;
+  return { ok: true, raw, control: parseControlPiloto(raw, new Date()) };
+}
+
+/**
+ * Consume la autorización con compare-and-set sobre el valor exacto leído:
+ * una segunda ejecución concurrente nunca encuentra el mismo valor.
+ */
+async function consumirAutorizacion(admin: SupabaseClient, rawPrevio: string, ahora: Date): Promise<void> {
+  const consumida = marcarConsumida(rawPrevio, ahora);
+  if (!consumida) return;
+  await admin
+    .from('app_internal_config')
+    .update({ value: consumida, updated_at: ahora.toISOString() })
+    .eq('key', CLAVE_CONTROL_PILOTO)
+    .eq('value', rawPrevio);
+}
+
 /** Contratos (alquileres + envíos) que ya usan este Lead. Error de lectura → excepción (reintentable). */
-async function contratosConLead(admin: any, leadId: number): Promise<string[]> {
+async function contratosConLead(admin: SupabaseClient, leadId: number): Promise<string[]> {
   const a = await admin.from('alquileres').select('numero_contrato').eq('kommo_lead_id', leadId);
   if (a.error) throw new Error(a.error.message);
   const e = await admin.from('kommo_envios').select('numero_contrato').eq('kommo_lead_id', leadId);
@@ -49,7 +84,7 @@ async function contratosConLead(admin: any, leadId: number): Promise<string[]> {
 }
 
 /** Ids de clientes activos que coinciden por contacto, documento y teléfono (consultas exactas). */
-async function buscarCandidatos(admin: any, contactId: number | null, dni: string | null, telefono: string | null) {
+async function buscarCandidatos(admin: SupabaseClient, contactId: number | null, dni: string | null, telefono: string | null) {
   const ids = async (q: any) => { const { data } = await q.limit(5); return (data ?? []).map((r: any) => String(r.id)); };
   const base = () => admin.from('clientes').select('id').eq('activo', true);
   const tels = phoneVariants(telefono);
@@ -91,7 +126,17 @@ function toNumberOrNull(raw: string | null): number | null {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (isDiagnostic(req)) return await inboundDiagnosticResponse(req, BUILD, corsHeaders, isAdminRequest, (name) => Deno.env.get(name));
+  if (isDiagnostic(req)) return await inboundDiagnosticResponse(req, BUILD, corsHeaders, isAdminRequest, async () => {
+    // Diagnóstico solo admin: lee el MISMO control de PostgreSQL que el procesador.
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data, error } = await admin
+      .from('app_internal_config')
+      .select('value')
+      .eq('key', CLAVE_CONTROL_PILOTO)
+      .maybeSingle();
+    if (error) return { error: error.message };
+    return { raw: data?.value ?? null };
+  });
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
   const auth = await authorize(req, 'alquileres', 'write');
@@ -108,21 +153,20 @@ Deno.serve(async (req) => {
   try { cfg = getKommoConfig(); }
   catch (e) { return json(503, { success: false, message: sanitizarError(e) }); }
 
-  // Aislamiento del piloto (2F-5E): solo variables de servidor; nunca el cuerpo de la petición.
-  const modo = leerModoPiloto(
-    Deno.env.get('KOMMO_INBOUND_PILOTO_ACTIVO'),
-    Deno.env.get('KOMMO_INBOUND_PILOTO_LEAD_ID'),
-  );
-  if (modo.modo === 'bloqueado') {
-    return json(200, { success: true, procesados: 0, rescatados: 0, resultados: [], piloto: modo });
-  }
+  // Aislamiento del piloto (2F-5F.6F): la autorización vive SOLO en PostgreSQL
+  // (app_internal_config, service-only). Nunca el cuerpo ni secretos antiguos.
+  // Ante error de lectura el comportamiento es siempre cerrado.
+  const ctl = await leerControlPiloto(admin);
+  if (!ctl.ok) return json(503, { success: false, message: 'Control del piloto no legible; operación cerrada.' });
+  const control = ctl.control;
+
   const pipelineCfg = envNumber('KOMMO_PIPELINE_ID');
   const stageCfg = envNumber('KOMMO_STAGE_DATOS_CLIENTE_ID');
 
   // Rescate previo: devuelve a la cola lo que quedó colgado en "procesando".
   // En piloto NO se ejecuta: el RPC es global y tocaría eventos de otros Leads.
   let rescatados = 0;
-  if (modo.modo === 'apagado') try {
+  if (control.modo === 'apagado') try {
     const { data } = await admin.rpc('rescatar_eventos_inbound_colgados', { p_minutos: STUCK_MINUTES_INBOUND });
     rescatados = Number(data ?? 0) || 0;
   } catch { rescatados = 0; }
@@ -139,7 +183,7 @@ Deno.serve(async (req) => {
     .order('created_at', { ascending: true })
     .limit(limite);
   if (parsed.data.evento_id) query = query.eq('id', parsed.data.evento_id);
-  if (modo.modo === 'piloto') query = query.eq('kommo_lead_id', modo.leadId);
+  if (control.modo === 'piloto') query = query.eq('kommo_lead_id', control.leadId).eq('id', control.eventoId);
 
   const { data: candidatos, error: errSel } = await query;
   if (errSel) return json(500, { success: false, message: sanitizarError(errSel.message) });
@@ -149,8 +193,15 @@ Deno.serve(async (req) => {
 
   for (const ev of candidatos) {
     const intentos = (ev.intentos ?? 0) + 1;
-    // Doble verificación antes del claim: un evento ajeno al piloto nunca se toca.
-    if (!eventoReclamable(modo, ev.kommo_lead_id)) { resultados.push({ id: ev.id, estado: 'omitido_piloto' }); continue; }
+    // En piloto, revalidación FRESCA antes del claim: un evento ajeno a la
+    // autorización vigente nunca se toca; error de lectura → cerrado.
+    if (control.modo === 'piloto') {
+      const fresco = await leerControlPiloto(admin);
+      if (!fresco.ok || !controlPermiteEvento(fresco.control, ev.kommo_lead_id, ev.id)) {
+        resultados.push({ id: ev.id, estado: 'omitido_piloto' });
+        continue;
+      }
+    }
 
     // Claim atómico: solo avanza quien logra pasar de pendiente/error a procesando.
     const { data: claimed } = await admin
@@ -203,7 +254,7 @@ Deno.serve(async (req) => {
       }
 
       const lead = await getLeadWithContacts(cfg, Number(ev.kommo_lead_id));
-      if (modo.modo === 'piloto') {
+      if (control.modo === 'piloto') {
         const v = verificarLeadRemoto(ev.kommo_lead_id, lead, pipelineCfg, stageCfg);
         if (!v.ok) {
           if (v.motivo === 'config_missing') throw new Error('Configuración de embudo/etapa incompleta.');
@@ -275,33 +326,41 @@ Deno.serve(async (req) => {
               .is('kommo_contact_id', null);
             if (errC) throw new Error(errC.message);
           }
-        } else if (m.motivo === 'sin_candidatos' && altaPermitida(modo, Deno.env.get('KOMMO_INBOUND_ALTA_AUTOMATICA'), ev.kommo_lead_id, lead?.id)) {
-          // Alta segura (Fase 1): lock por contacto + relectura en la RPC.
-          const alta = decidirAltaCliente({
-            kommo_contact_id: contactId, nombreContacto: contacto?.name ?? null, dni, telefono, direccion,
-          });
-          if (!alta.crear) {
-            matchInfo = { motivo: alta.motivo, detalle: alta.detalle };
-            matchBloquea = true;
-          } else {
-            const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
-              p_contact_id: alta.campos.kommo_contact_id,
-              p_nombre: alta.campos.nombre,
-              p_dni: alta.campos.dni,
-              p_telefono: alta.campos.telefono,
-              p_direccion: alta.campos.direccion,
+        } else if (m.motivo === 'sin_candidatos' && control.modo === 'piloto') {
+          // Revalidación FRESCA inmediatamente antes de crear el cliente: la alta
+          // solo procede si la autorización sigue vigente para ESTE evento exacto.
+          const fresco = await leerControlPiloto(admin);
+          if (!fresco.ok) throw new Error('Control del piloto no legible.');
+          if (controlPermiteAlta(fresco.control, ev.kommo_lead_id, ev.id, lead?.id)) {
+            // Alta segura (Fase 1): lock por contacto + relectura en la RPC.
+            const alta = decidirAltaCliente({
+              kommo_contact_id: contactId, nombreContacto: contacto?.name ?? null, dni, telefono, direccion,
             });
-            if (errA) throw new Error(errA.message);
-            const res = (r ?? {}) as { resultado?: string; cliente_id?: string; origen?: string; motivo?: string; detalle?: string };
-            if ((res.resultado === 'creado' || res.resultado === 'existente') && res.cliente_id) {
-              matchPatch = { cliente_id: res.cliente_id, cliente_match_origen: res.origen ?? 'NUEVO' };
-              matchInfo = { origen: res.origen ?? 'NUEVO', alta: res.resultado, descartados: alta.descartados };
-              // Documento o teléfono inválidos no se guardaron: la prereserva queda en revisión.
-              if (alta.descartados.length) matchBloquea = true;
-            } else {
-              matchInfo = { motivo: res.motivo ?? 'conflicto', detalle: res.detalle ?? 'Alta no realizada.' };
+            if (!alta.crear) {
+              matchInfo = { motivo: alta.motivo, detalle: alta.detalle };
               matchBloquea = true;
+            } else {
+              const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
+                p_contact_id: alta.campos.kommo_contact_id,
+                p_nombre: alta.campos.nombre,
+                p_dni: alta.campos.dni,
+                p_telefono: alta.campos.telefono,
+                p_direccion: alta.campos.direccion,
+              });
+              if (errA) throw new Error(errA.message);
+              const res = (r ?? {}) as { resultado?: string; cliente_id?: string; origen?: string; motivo?: string; detalle?: string };
+              if ((res.resultado === 'creado' || res.resultado === 'existente') && res.cliente_id) {
+                matchPatch = { cliente_id: res.cliente_id, cliente_match_origen: res.origen ?? 'NUEVO' };
+                matchInfo = { origen: res.origen ?? 'NUEVO', alta: res.resultado, descartados: alta.descartados };
+                // Documento o teléfono inválidos no se guardaron: la prereserva queda en revisión.
+                if (alta.descartados.length) matchBloquea = true;
+              } else {
+                matchInfo = { motivo: res.motivo ?? 'conflicto', detalle: res.detalle ?? 'Alta no realizada.' };
+                matchBloquea = true;
+              }
             }
+          } else {
+            matchInfo = { motivo: m.motivo, detalle: m.detalle };
           }
         } else {
           matchInfo = { motivo: m.motivo, detalle: m.detalle };
@@ -359,6 +418,14 @@ Deno.serve(async (req) => {
         })
         .eq('id', ev.id)
         .eq('estado', 'procesando');
+
+      // La autorización del piloto es de un solo uso: se consume tras procesar
+      // con éxito (CAS sobre el valor leído; una réplica concurrente no encuentra
+      // el mismo valor y no puede reutilizarla).
+      if (control.modo === 'piloto') {
+        const fresco = await leerControlPiloto(admin);
+        if (fresco.ok && fresco.raw) await consumirAutorizacion(admin, fresco.raw, new Date());
+      }
 
       resultados.push({
         id: ev.id,

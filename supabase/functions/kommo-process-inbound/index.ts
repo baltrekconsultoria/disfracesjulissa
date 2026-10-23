@@ -2,7 +2,8 @@
 // No crea alquileres ni toca inventario: solo llena `kommo_prereservas`.
 // La conversión a alquiler es un paso posterior y explícito.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
+import { logBoot, isDiagnostic } from '../_shared/build-info.ts';
+import { inboundDiagnosticResponse } from './diagnostic.ts';
 
 const BUILD = logBoot('kommo-process-inbound');
 import { z } from 'npm:zod@3.23.8';
@@ -90,7 +91,7 @@ function toNumberOrNull(raw: string | null): number | null {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (isDiagnostic(req)) return await diagnosticResponse(req, BUILD, corsHeaders, isAdminRequest);
+  if (isDiagnostic(req)) return await inboundDiagnosticResponse(req, BUILD, corsHeaders, isAdminRequest, (name) => Deno.env.get(name));
   if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
 
   const auth = await authorize(req, 'alquileres', 'write');

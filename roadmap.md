@@ -14,3 +14,9 @@
 - [x] Confirmar ausencia de cliente por Contact ID, prerreserva y contratos para el Lead; cron solo de salida.
 - [x] Apagar ambos interruptores mediante recreación explícita en false, sin ejecutar procesador.
 - [ ] Procesamiento único y auditoría del cliente: bloqueados hasta poder verificar la configuración efectiva del piloto en la función desplegada y repetir los prechecks remotos de identidad.
+
+## FASE 2F-5F.6A
+- [x] Añadir diagnóstico administrativo aislado, sin modificar procesamiento ni interruptores.
+- [ ] Ejecutar suite y comprobar validaciones automáticas.
+- [ ] Certificar diagnóstico desplegado y prechecks remotos de solo lectura.
+- [ ] Informar GO/NO-GO; no procesar el evento.

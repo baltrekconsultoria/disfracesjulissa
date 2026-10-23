@@ -1,54 +1,102 @@
-// Piloto digital Kommo → Lovable (Fase 2F-5E). Lógica PURA, sin Deno ni red.
+// Piloto digital Kommo → Lovable. Lógica PURA, sin Deno ni red.
 //
-// Aislamiento del piloto:
-// - La autorización vive SOLO en variables de servidor:
-//     KOMMO_INBOUND_PILOTO_ACTIVO   → interruptor de apagado inmediato ("true"/"1"/"on").
-//     KOMMO_INBOUND_PILOTO_LEAD_ID  → único Lead autorizado (entero positivo).
-// - Predeterminado CERRADO: sin ambas variables válidas no existe piloto y el alta
-//   automática es imposible aunque KOMMO_INBOUND_ALTA_AUTOMATICA esté encendida.
-// - El cuerpo de la petición nunca autoriza un Lead.
+// Aislamiento del piloto (2F-5F.6F):
+// - La autorización vive SOLO en PostgreSQL: app_internal_config, clave
+//   'kommo_piloto_inbound' (tabla con RLS exclusiva de service_role: ningún
+//   usuario del frontend puede leerla ni modificarla).
+// - Predeterminado CERRADO: sin registro, con registro inválido, deshabilitado,
+//   vencido o consumido no existe piloto y el alta automática es imposible.
+// - El cuerpo de la petición y las variables de entorno antiguas nunca autorizan
+//   un Lead, un evento ni un alta.
 
-const ON = ['true', '1', 'on', 'si', 'sí'];
-const flag = (raw: string | null | undefined) => ON.includes(String(raw ?? '').trim().toLowerCase());
+export const CLAVE_CONTROL_PILOTO = 'kommo_piloto_inbound';
 
-export type ModoPiloto =
-  /** Piloto apagado: comportamiento previo (procesamiento manual, SIN alta automática). */
-  | { modo: 'apagado' }
-  /** Piloto encendido con un Lead válido: solo ese Lead se reclama y procesa. */
-  | { modo: 'piloto'; leadId: number }
-  /** Encendido pero mal configurado: fail-closed, no se reclama ningún evento. */
-  | { modo: 'bloqueado'; motivo: 'lead_piloto_invalido' };
-
-export function leerModoPiloto(activoRaw: string | null | undefined, leadRaw: string | null | undefined): ModoPiloto {
-  if (!flag(activoRaw)) return { modo: 'apagado' };
-  const v = String(leadRaw ?? '').trim();
-  if (!/^\d+$/.test(v)) return { modo: 'bloqueado', motivo: 'lead_piloto_invalido' };
-  const n = Number(v);
-  if (!Number.isSafeInteger(n) || n <= 0) return { modo: 'bloqueado', motivo: 'lead_piloto_invalido' };
-  return { modo: 'piloto', leadId: n };
+/** Registro crudo almacenado en app_internal_config.value (JSON). */
+export interface ControlPilotoRow {
+  habilitado?: unknown;
+  lead_id?: unknown;
+  evento_id?: unknown;
+  alta_automatica?: unknown;
+  expira_at?: unknown;
+  consumida_at?: unknown;
 }
 
-/** ¿Se puede reclamar este evento? En piloto, solo eventos del Lead autorizado. */
-export function eventoReclamable(modo: ModoPiloto, eventoLeadId: unknown): boolean {
-  if (modo.modo === 'bloqueado') return false;
-  if (modo.modo === 'apagado') return true;
-  return Number(eventoLeadId) === modo.leadId;
+export type ControlPiloto =
+  /** Cerrado: procesamiento manual normal, SIN alta automática ni piloto. */
+  | { modo: 'apagado'; motivo: 'sin_registro' | 'registro_invalido' | 'deshabilitado' | 'expirada' | 'consumida' }
+  /** Autorización vigente: solo ese Lead y ese evento pueden procesarse. */
+  | { modo: 'piloto'; leadId: number; eventoId: string; alta: boolean; expiraAt: string };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Interpreta el registro crudo de PostgreSQL. Nunca lanza: cualquier problema
+ * devuelve un estado cerrado con su motivo.
+ */
+export function parseControlPiloto(raw: unknown, ahora: Date): ControlPiloto {
+  if (raw == null) return { modo: 'apagado', motivo: 'sin_registro' };
+  let row: ControlPilotoRow | null = null;
+  if (typeof raw === 'string') {
+    try { row = JSON.parse(raw); } catch { return { modo: 'apagado', motivo: 'registro_invalido' }; }
+  } else if (typeof raw === 'object') {
+    row = raw as ControlPilotoRow;
+  }
+  if (!row || typeof row !== 'object') return { modo: 'apagado', motivo: 'registro_invalido' };
+  if (row.habilitado !== true) return { modo: 'apagado', motivo: 'deshabilitado' };
+
+  const leadTxt = String(row.lead_id ?? '').trim();
+  if (!/^\d+$/.test(leadTxt)) return { modo: 'apagado', motivo: 'registro_invalido' };
+  const leadId = Number(leadTxt);
+  if (!Number.isSafeInteger(leadId) || leadId <= 0) return { modo: 'apagado', motivo: 'registro_invalido' };
+
+  const eventoId = String(row.evento_id ?? '').trim();
+  if (!UUID_RE.test(eventoId)) return { modo: 'apagado', motivo: 'registro_invalido' };
+
+  const expira = new Date(String(row.expira_at ?? ''));
+  if (Number.isNaN(expira.getTime())) return { modo: 'apagado', motivo: 'registro_invalido' };
+
+  if (row.consumida_at != null) return { modo: 'apagado', motivo: 'consumida' };
+  if (expira.getTime() <= ahora.getTime()) return { modo: 'apagado', motivo: 'expirada' };
+
+  return { modo: 'piloto', leadId, eventoId, alta: row.alta_automatica === true, expiraAt: expira.toISOString() };
+}
+
+/** ¿La autorización vigente cubre exactamente este Lead y este evento? */
+export function controlPermiteEvento(control: ControlPiloto, leadId: unknown, eventoId: unknown): boolean {
+  return control.modo === 'piloto'
+    && Number(leadId) === control.leadId
+    && String(eventoId) === control.eventoId;
 }
 
 /**
- * El alta automática SOLO es posible dentro del piloto y para su Lead:
- * piloto encendido + Lead autorizado + flag de alta + Lead remoto confirmado igual.
- * Cambiar únicamente KOMMO_INBOUND_ALTA_AUTOMATICA nunca activa altas globales.
+ * El alta automática SOLO es posible con autorización vigente para el evento
+ * exacto, flag de alta en el registro y Lead remoto confirmado igual.
  */
-export function altaPermitida(
-  modo: ModoPiloto,
-  altaFlagRaw: string | null | undefined,
-  eventoLeadId: unknown,
+export function controlPermiteAlta(
+  control: ControlPiloto,
+  leadId: unknown,
+  eventoId: unknown,
   leadRemotoId: unknown,
 ): boolean {
-  if (modo.modo !== 'piloto') return false;
-  if (!flag(altaFlagRaw)) return false;
-  return Number(eventoLeadId) === modo.leadId && Number(leadRemotoId) === modo.leadId;
+  return controlPermiteEvento(control, leadId, eventoId)
+    && control.modo === 'piloto'
+    && control.alta
+    && Number(leadRemotoId) === control.leadId;
+}
+
+/**
+ * Marca la autorización como consumida preservando el resto del registro.
+ * Devuelve null si ya estaba consumida o el registro es ilegible (CAS falla).
+ */
+export function marcarConsumida(raw: string, ahora: Date): string | null {
+  try {
+    const row = JSON.parse(raw);
+    if (!row || typeof row !== 'object' || row.consumida_at != null) return null;
+    row.consumida_at = ahora.toISOString();
+    return JSON.stringify(row);
+  } catch {
+    return null;
+  }
 }
 
 export type VerificacionRemota =

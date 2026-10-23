@@ -50,7 +50,8 @@ describe("Fase 1 · alta automática inbound", () => {
     expect(altaAutomaticaActiva("")).toBe(false);
     expect(altaAutomaticaActiva("false")).toBe(false);
     expect(altaAutomaticaActiva("true")).toBe(true);
-    expect(FN).toContain("altaPermitida(modo, Deno.env.get('KOMMO_INBOUND_ALTA_AUTOMATICA')");
+    expect(FN).toContain("controlPermiteAlta(fresco.control, ev.kommo_lead_id, ev.id, lead?.id)");
+    expect(FN).not.toContain("KOMMO_INBOUND_ALTA_AUTOMATICA"); // el alta ya no depende de secretos
   });
 
   it("el alta no escribe kommo_lead_id ni asume consentimiento", () => {

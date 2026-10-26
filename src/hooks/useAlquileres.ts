@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 import { esElegibleRecibi, trasladoPendiente } from "@/lib/recibi";
 import { mensajeErrorPago } from "@/hooks/useAlquilerPagos";
+import { rangoFechasLima } from "@/lib/fechas";
 
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido" | "anulado";
@@ -117,6 +118,10 @@ export interface AlquilerFetchParams {
    * Cada criterio se aplica en orden; nullsFirst=false deja los nulos al final.
    */
   orderBy?: { column: string; ascending: boolean; nullsFirst?: boolean }[];
+  /** Filtro de fechas: creados (created_at) o cerrados (fecha_devolucion_real). YYYY-MM-DD en Lima. */
+  fechaTipo?: "creados" | "cerrados";
+  fechaDesde?: string;
+  fechaHasta?: string;
 }
 
 export interface PiezaInspeccion {
@@ -194,6 +199,14 @@ export function useAlquileres(params: AlquilerFetchParams) {
 
       if (disfrazIds) {
         query = query.in("disfraz_id", disfrazIds);
+      }
+
+      if (params.fechaDesde) {
+        const r = rangoFechasLima(params.fechaDesde, params.fechaHasta || params.fechaDesde);
+        if (r) {
+          const col = params.fechaTipo === "cerrados" ? "fecha_devolucion_real" : "created_at";
+          query = query.gte(col, r.desde).lt(col, r.hastaExclusivo);
+        }
       }
 
 

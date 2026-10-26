@@ -16,6 +16,7 @@ import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
 import KommoPendientesPanel from "@/components/alquileres/KommoPendientesPanel";
+import FiltroFechasAlquiler, { FILTRO_FECHA_VACIO, type FiltroFecha } from "@/components/alquileres/FiltroFechasAlquiler";
 
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
@@ -117,7 +118,11 @@ export default function Alquileres() {
 
   const debouncedSearch = useDebounce(search, 300);
   useEffect(() => { setPage(0); }, [debouncedSearch]);
-  const { data, isLoading } = useAlquileres({ page, pageSize: 25, estado, search: debouncedSearch });
+  const [filtroFecha, setFiltroFecha] = useState<FiltroFecha>(FILTRO_FECHA_VACIO);
+  const { data, isLoading } = useAlquileres({
+    page, pageSize: 25, estado, search: debouncedSearch,
+    fechaTipo: filtroFecha.tipo, fechaDesde: filtroFecha.desde, fechaHasta: filtroFecha.hasta,
+  });
   const rows = data?.data ?? [];
 
 
@@ -390,6 +395,7 @@ export default function Alquileres() {
                 ))}
               </SelectContent>
             </Select>
+            <FiltroFechasAlquiler value={filtroFecha} onChange={(v) => { setFiltroFecha(v); setPage(0); }} />
           </CardContent>
         </Card>
 
@@ -416,7 +422,7 @@ export default function Alquileres() {
                   <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Cargando…</TableCell></TableRow>
                 )}
                 {!isLoading && rows.length === 0 && (
-                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">{debouncedSearch ? `No se encontraron alquileres para «${debouncedSearch}».` : "Sin alquileres."}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">{debouncedSearch ? `No se encontraron alquileres para «${debouncedSearch}».` : filtroFecha.desde ? "No hay alquileres en este rango." : "Sin alquileres."}</TableCell></TableRow>
                 )}
 
 

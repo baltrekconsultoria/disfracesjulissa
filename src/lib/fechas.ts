@@ -63,3 +63,16 @@ export function sumarDiasCalendario(fecha: string, dias: number): string {
   const dd = String(utc.getUTCDate()).padStart(2, "0");
   return `${utc.getUTCFullYear()}-${mm}-${dd}`;
 }
+
+/**
+ * Rango de días calendario en Lima → límites ISO UTC [desde, hastaExclusivo).
+ * Lima es UTC-5 sin horario de verano: 00:00 Lima = 05:00 UTC.
+ */
+export function rangoFechasLima(desde: string, hasta: string): { desde: string; hastaExclusivo: string } | null {
+  let a = fechaCalendarioISO(desde);
+  let b = fechaCalendarioISO(hasta);
+  if (!a || !b) return null;
+  if (b < a) [a, b] = [b, a];
+  const fin = sumarDiasCalendario(b, 1);
+  return { desde: `${a}T05:00:00.000Z`, hastaExclusivo: `${fin}T05:00:00.000Z` };
+}

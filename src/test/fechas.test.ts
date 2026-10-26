@@ -77,3 +77,16 @@ describe("sumarDiasCalendario", () => {
     expect(sumarDiasCalendario("", 1)).toBe("");
   });
 });
+
+import { rangoFechasLima } from "@/lib/fechas";
+describe("rangoFechasLima", () => {
+  it("un día en Lima va de 05:00Z a 05:00Z del día siguiente", () => {
+    expect(rangoFechasLima("2026-10-24", "2026-10-24")).toEqual({ desde: "2026-10-24T05:00:00.000Z", hastaExclusivo: "2026-10-25T05:00:00.000Z" });
+  });
+  it("cruza fin de mes e invierte rangos al revés", () => {
+    expect(rangoFechasLima("2026-10-31", "2026-10-01")).toEqual({ desde: "2026-10-01T05:00:00.000Z", hastaExclusivo: "2026-11-01T05:00:00.000Z" });
+  });
+  it("devuelve null con fechas vacías", () => {
+    expect(rangoFechasLima("", "2026-10-01")).toBeNull();
+  });
+});

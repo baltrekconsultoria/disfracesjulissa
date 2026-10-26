@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { enviarContratoAKommo, type MomentoContrato } from "@/lib/kommoContrato";
+import type { EnvioIncidencia } from "@/lib/kommoClasificacion";
 
 export interface KommoEnvio {
   id: string;
@@ -43,21 +44,69 @@ export function useKommoEnvios(numeroContrato?: string | null) {
   });
 }
 
-/** Envíos que aún no llegaron a Kommo (tablero de control del módulo Alquileres). */
-export function useKommoPendientes() {
+export interface KommoTotales {
+  registros: number;
+  contratos: number;
+  enviados: number;
+  noEnviados: number;
+}
+
+const PAGINA = 500;
+
+/** Lee TODOS los envíos no enviados (paginado, sin límite fijo) con el estado de su alquiler. */
+export async function cargarIncidencias(client = supabase): Promise<EnvioIncidencia[]> {
+  const filas: any[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    const { data, error } = await client
+      .from("kommo_envios")
+      .select("id, numero_contrato, tipo, estado, intentos, reintentable, ultimo_intento_at, mensaje_usuario, ultimo_error, alquiler_id")
+      .neq("estado", "enviado_kommo")
+      .order("ultimo_intento_at", { ascending: false, nullsFirst: false })
+      .range(desde, desde + PAGINA - 1);
+    if (error) throw error;
+    filas.push(...(data ?? []));
+    if (!data || data.length < PAGINA) break;
+  }
+  const ids = [...new Set(filas.map((f) => f.alquiler_id).filter(Boolean))] as string[];
+  const estados = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await client.from("alquileres").select("id, estado").in("id", ids.slice(i, i + 200));
+    if (error) throw error;
+    (data ?? []).forEach((a: any) => estados.set(a.id, a.estado));
+  }
+  return filas.map((f) => ({ ...f, alquiler_estado: f.alquiler_id ? estados.get(f.alquiler_id) ?? null : null }));
+}
+
+/** Conteos reales por consulta agregada (independientes de cualquier paginación). */
+export async function cargarTotales(client = supabase): Promise<KommoTotales> {
+  const [todos, enviados] = await Promise.all([
+    client.from("kommo_envios").select("id", { count: "exact", head: true }),
+    client.from("kommo_envios").select("id", { count: "exact", head: true }).eq("estado", "enviado_kommo"),
+  ]);
+  if (todos.error) throw todos.error;
+  if (enviados.error) throw enviados.error;
+  // Contratos únicos: paginado de una sola columna.
+  const contratos = new Set<string>();
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await client.from("kommo_envios").select("numero_contrato").order("id").range(desde, desde + 999);
+    if (error) throw error;
+    (data ?? []).forEach((r: any) => contratos.add(r.numero_contrato));
+    if (!data || data.length < 1000) break;
+  }
+  const registros = todos.count ?? 0;
+  const env = enviados.count ?? 0;
+  return { registros, contratos: contratos.size, enviados: env, noEnviados: registros - env };
+}
+
+/** Tablero de incidencias Kommo del módulo Alquileres. */
+export function useKommoIncidencias() {
   return useQuery({
     queryKey: ["kommo-pendientes"],
     staleTime: 30_000,
     refetchInterval: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("kommo_envios")
-        .select(COLUMNAS)
-        .in("estado", ["pendiente", "procesando", "error"])
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data ?? []) as unknown as KommoEnvio[];
+      const [envios, totales] = await Promise.all([cargarIncidencias(), cargarTotales()]);
+      return { envios, totales };
     },
   });
 }

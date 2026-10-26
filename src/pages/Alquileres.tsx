@@ -16,6 +16,8 @@ import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
 import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
 import KommoPendientesPanel from "@/components/alquileres/KommoPendientesPanel";
+import { useKommoIncidencias } from "@/hooks/useKommoEnvios";
+import { resumir } from "@/lib/kommoClasificacion";
 import FiltroFechasAlquiler, { FILTRO_FECHA_VACIO, type FiltroFecha } from "@/components/alquileres/FiltroFechasAlquiler";
 
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
@@ -53,6 +55,8 @@ export default function Alquileres() {
   const [page, setPage] = useState(0);
   const [estado, setEstado] = useState<AlquilerEstado | "">("");
   const [search, setSearch] = useState("");
+  const { data: kommoData } = useKommoIncidencias();
+  const kommoRevision = useMemo(() => resumir(kommoData?.envios ?? []).contratosRevision, [kommoData]);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finalizarAlquiler, setFinalizarAlquiler] = useState<Alquiler | null>(null);
@@ -352,7 +356,7 @@ export default function Alquileres() {
           </div>
         )}
 
-        <KommoPendientesPanel />
+        <KommoPendientesPanel onAbrirContrato={(n) => { setSearch(n); setPage(0); }} />
 
         <Card>
 
@@ -435,6 +439,9 @@ export default function Alquileres() {
                     <TableRow key={a.id}>
                       <TableCell className="font-mono font-medium">
                         {a.numero_contrato}
+                        {a.numero_contrato && kommoRevision.has(a.numero_contrato) && (
+                          <span title="Kommo: requiere revisión" aria-label="Kommo: requiere revisión" className="ml-1.5 inline-block h-2 w-2 rounded-full bg-destructive align-middle" />
+                        )}
                         {hermanos.length > 1 && (
                           <Badge variant="outline" className="ml-2 text-[10px] font-sans">
                             {idx} de {hermanos.length}

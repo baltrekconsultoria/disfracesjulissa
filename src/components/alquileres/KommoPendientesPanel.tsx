@@ -1,100 +1,193 @@
-import { etiquetaEnvio, mensajeEnvio, type TonoEnvio } from "@/lib/kommoEnvioEtiqueta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
-import { useState } from "react";
-import { useKommoPendientes, useProcesarColaKommo, useReenviarKommo, type KommoEnvio } from "@/hooks/useKommoEnvios";
+import { AlertTriangle, ChevronDown, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useKommoIncidencias, useProcesarColaKommo, useReenviarKommo } from "@/hooks/useKommoEnvios";
 import { usePermissions } from "@/hooks/usePermissions";
+import {
+  clasificarEnvio,
+  estadoReal,
+  motivoResumido,
+  resumir,
+  type EnvioIncidencia,
+  type GrupoIncidencia,
+} from "@/lib/kommoClasificacion";
 
 function fechaCorta(iso?: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" });
 }
 
-const TONO_CLASE: Record<TonoEnvio, string> = {
-  ok: "text-xs bg-emerald-600 hover:bg-emerald-600",
-  info: "text-xs",
-  warning: "text-xs bg-warning/10 text-warning border-warning/30",
-  danger: "text-xs",
-};
-const TONO_VARIANT = { ok: "default", info: "secondary", warning: "outline", danger: "destructive" } as const;
-function badgeEtiqueta(e: KommoEnvio) {
-  const t = etiquetaEnvio(e);
-  return <Badge variant={TONO_VARIANT[t.tono]} className={TONO_CLASE[t.tono]}>{t.texto}</Badge>;
+const GRUPOS: { key: GrupoIncidencia; titulo: string; vacio: string }[] = [
+  { key: "revision", titulo: "Requiere revisión", vacio: "Nada requiere revisión humana." },
+  { key: "cola", titulo: "En cola automática", vacio: "La cola automática está vacía." },
+  { key: "historial", titulo: "Historial", vacio: "Sin incidencias históricas." },
+];
+
+interface Props {
+  /** Abre el contrato en el listado (filtra por su número). */
+  onAbrirContrato?: (numero: string) => void;
 }
 
-/** Tablero de contratos que aún no llegaron a Kommo. */
-export default function KommoPendientesPanel() {
-  const { data, isLoading } = useKommoPendientes();
+/** Tablero de incidencias de la integración Kommo, agrupado por acción requerida. */
+export default function KommoPendientesPanel({ onAbrirContrato }: Props) {
+  const { data, isLoading, error } = useKommoIncidencias();
   const procesar = useProcesarColaKommo();
   const reenviar = useReenviarKommo();
   const { hasPermission } = usePermissions();
   const puedeGestionar = hasPermission("alquileres", "write");
   const [abierto, setAbierto] = useState(false);
+  const [grupo, setGrupo] = useState<GrupoIncidencia>("revision");
 
-  const envios = data ?? [];
-  if (isLoading || envios.length === 0) return null;
+  const envios = data?.envios ?? [];
+  const resumen = useMemo(() => resumir(envios), [envios]);
+  const totales = data?.totales;
+  const coherente = totales ? totales.noEnviados === envios.length : true;
 
-  const requierenAccion = envios.filter((e) => e.estado === "error" && !e.reintentable).length;
+  if (isLoading) return null;
+  if (error) {
+    return (
+      <div className="rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+        No se pudo leer el estado de Kommo. No se muestran conteos para no inventarlos.
+      </div>
+    );
+  }
+  if (envios.length === 0) return null;
+
+  const visibles = envios.filter((e) => clasificarEnvio(e) === grupo);
+  const colaVacia = resumen.registros.cola === 0;
 
   return (
     <Collapsible open={abierto} onOpenChange={setAbierto} className="rounded-lg border bg-card">
       <div className="flex items-center gap-2 px-3 py-2">
-        <CollapsibleTrigger className="flex flex-1 items-center gap-2 text-left text-sm font-medium">
+        <CollapsibleTrigger className="flex flex-1 flex-wrap items-center gap-2 text-left text-sm font-medium">
           <ChevronDown className={`h-4 w-4 transition-transform ${abierto ? "" : "-rotate-90"}`} />
-          <span>Contratos pendientes de enviar a Kommo</span>
-          <Badge variant="secondary" className="text-xs">{envios.length}</Badge>
-          {requierenAccion > 0 && (
-            <Badge variant="destructive" className="text-xs">{requierenAccion} requieren revisión</Badge>
+          <span>Integración Kommo</span>
+          {resumen.contratos.revision > 0 ? (
+            <Badge variant="destructive" className="text-xs">
+              {resumen.contratos.revision} contrato(s) requieren revisión
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="text-xs">Sin casos por revisar</Badge>
           )}
+          <span className="text-xs font-normal text-muted-foreground">
+            En cola: {resumen.registros.cola}
+          </span>
         </CollapsibleTrigger>
         {puedeGestionar && (
-          <Button size="sm" variant="outline" className="h-7" disabled={procesar.isPending} onClick={() => procesar.mutate()}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7"
+            disabled={procesar.isPending || colaVacia}
+            title={colaVacia ? "No hay envíos elegibles en la cola" : undefined}
+            onClick={() => procesar.mutate()}
+          >
             {procesar.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span className="ml-1 hidden sm:inline">Procesar cola</span>
           </Button>
         )}
       </div>
 
-      <CollapsibleContent>
-        <div className="divide-y border-t">
-          {envios.map((e) => (
-            <div key={e.id} className="flex items-start gap-2 px-3 py-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <span className="font-medium">N° {e.numero_contrato}</span>
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {e.tipo === "ACEPTADO" ? "Contrato aceptado" : "Entrega (RECIBÍ)"}
-                </span>
-                <p className="text-[11px] text-muted-foreground">
-                  Intentos {e.intentos}/5 · Último: {fechaCorta(e.ultimo_intento_at)}
-                </p>
-                {mensajeEnvio(e) && (
-                  <p className="text-[11px] text-destructive break-words line-clamp-2">
-                    {mensajeEnvio(e)}
-                  </p>
-                )}
-              </div>
-              {badgeEtiqueta(e)}
-              {puedeGestionar && e.estado !== "procesando" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2"
-                  disabled={reenviar.isPending && reenviar.variables?.envioId === e.id}
-                  onClick={() => reenviar.mutate({ envioId: e.id, numeroContrato: e.numero_contrato })}
-                >
-                  {reenviar.isPending && reenviar.variables?.envioId === e.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-              )}
-            </div>
+      <CollapsibleContent className="border-t">
+        {totales && (
+          <p className="px-3 pt-2 text-[11px] text-muted-foreground">
+            {totales.registros} envíos de {totales.contratos} contratos · {totales.enviados} enviados ·{" "}
+            {totales.noEnviados} sin enviar
+          </p>
+        )}
+        {!coherente && (
+          <p className="mx-3 mt-2 flex items-center gap-1 rounded-md bg-warning/10 px-2 py-1 text-[11px] text-warning">
+            <AlertTriangle className="h-3 w-3" /> Los conteos no coinciden con el detalle; revise antes de actuar.
+          </p>
+        )}
+
+        <div className="flex gap-1 px-3 pt-2" role="tablist">
+          {GRUPOS.map((g) => (
+            <button
+              key={g.key}
+              role="tab"
+              aria-selected={grupo === g.key}
+              onClick={() => setGrupo(g.key)}
+              className={`rounded-full px-3 py-1 text-xs transition-colors ${
+                grupo === g.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {g.titulo} · {resumen.contratos[g.key]}
+            </button>
+          ))}
+        </div>
+        <p className="px-3 pt-1 text-[11px] text-muted-foreground">
+          {resumen.registros[grupo]} evento(s): {resumen.porTipo[grupo].ACEPTADO} ACEPTADO ·{" "}
+          {resumen.porTipo[grupo].RECIBI} RECIBÍ
+        </p>
+
+        <div className="mt-2 max-h-[50vh] divide-y overflow-y-auto border-t">
+          {visibles.length === 0 && (
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+              {GRUPOS.find((g) => g.key === grupo)!.vacio}
+            </p>
+          )}
+          {visibles.map((e) => (
+            <FilaIncidencia
+              key={e.id}
+              e={e}
+              grupo={grupo}
+              puedeGestionar={puedeGestionar}
+              trabajando={reenviar.isPending && reenviar.variables?.envioId === e.id}
+              onReintentar={() => reenviar.mutate({ envioId: e.id, numeroContrato: e.numero_contrato })}
+              onAbrir={onAbrirContrato}
+            />
           ))}
         </div>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function FilaIncidencia({
+  e,
+  grupo,
+  puedeGestionar,
+  trabajando,
+  onReintentar,
+  onAbrir,
+}: {
+  e: EnvioIncidencia;
+  grupo: GrupoIncidencia;
+  puedeGestionar: boolean;
+  trabajando: boolean;
+  onReintentar: () => void;
+  onAbrir?: (n: string) => void;
+}) {
+  // Reintento individual solo para la cola (las validaciones del servidor siguen aplicando).
+  const puedeReintentar = puedeGestionar && grupo === "cola" && e.estado !== "procesando";
+  return (
+    <div className="flex items-start gap-2 px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono font-medium">N° {e.numero_contrato}</span>
+          <span className="text-xs text-muted-foreground">{e.tipo === "ACEPTADO" ? "ACEPTADO" : "RECIBÍ"}</span>
+          <Badge variant={grupo === "revision" ? "destructive" : "outline"} className="text-[10px]">
+            {estadoReal(e)}
+          </Badge>
+          {grupo === "revision" && <span className="text-[11px] text-destructive">Requiere intervención</span>}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {motivoResumido(e)} · Intentos {e.intentos}/5 · Último: {fechaCorta(e.ultimo_intento_at)}
+        </p>
+      </div>
+      {onAbrir && (
+        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => onAbrir(e.numero_contrato)} aria-label={`Abrir contrato ${e.numero_contrato}`}>
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Button>
+      )}
+      {puedeReintentar && (
+        <Button size="sm" variant="ghost" className="h-7 px-2" disabled={trabajando} onClick={onReintentar} aria-label="Reintentar">
+          {trabajando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+        </Button>
+      )}
+    </div>
   );
 }

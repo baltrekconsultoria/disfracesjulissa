@@ -824,11 +824,47 @@ function drawFechasRow(doc: jsPDF, y: number, recoge: string|null|undefined, dev
   return y + H;
 }
 
-function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null) {
+/** Niveles de compactación de las condiciones para que el pie quepa en la hoja. */
+const CONDICIONES_NIVELES = [
+  { fs: 6.8, lineH: 2.6, itemGap: 0.3 },
+  { fs: 6.8, lineH: 2.4, itemGap: 0.1 },
+  { fs: 6.3, lineH: 2.25, itemGap: 0.1 },
+  { fs: 5.9, lineH: 2.1, itemGap: 0 },
+];
+/** Distancia desde la línea de firma hasta la base del agradecimiento + margen. */
+export const FIRMAS_ALTO_PIE = 24;
+export const FIRMAS_Y_MIN = 268;
+export const PAGE_MARGEN_INFERIOR = 4;
+
+/**
+ * Dibuja condiciones + firmas garantizando que el pie (DNI, fecha/hora,
+ * agradecimiento) quede dentro de la hoja. Compacta las condiciones si hace falta.
+ */
+export async function drawCondicionesYFirmas(
+  doc: jsPDF,
+  y: number,
+  aceptaDatos: boolean | null,
+  firmasOpts: Parameters<typeof drawFirmas>[2],
+) {
+  const pageH = doc.internal.pageSize.getHeight();
+  const maxFirmasY = pageH - PAGE_MARGEN_INFERIOR - FIRMAS_ALTO_PIE;
+  let nivel = 0;
+  for (; nivel < CONDICIONES_NIVELES.length - 1; nivel++) {
+    const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true);
+    if (fin + 4 <= maxFirmasY) break;
+  }
+  const fin = drawCondiciones(doc, y, aceptaDatos, nivel);
+  const firmasY = Math.min(Math.max(fin + 4, FIRMAS_Y_MIN), maxFirmasY);
+  await drawFirmas(doc, firmasY, firmasOpts);
+}
+
+function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, nivel = 0, dryRun = false) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
-  const lineH = 2.6;
-  const itemGap = 0.3;
+  const { fs, lineH, itemGap } = CONDICIONES_NIVELES[nivel] ?? CONDICIONES_NIVELES[0];
+  const realText = doc.text.bind(doc);
+  if (dryRun) (doc as unknown as { text: unknown }).text = () => doc;
+  try {
 
   let cursor = y;
 
@@ -845,7 +881,7 @@ function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null) {
   cursor += 3.2;
 
   setText(doc, NAVY);
-  doc.setFontSize(6.8);
+  doc.setFontSize(fs);
 
   const clausulaProtDatos =
     aceptaDatos === true
@@ -878,6 +914,9 @@ function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null) {
   cursor += notaLines.length * 2.8;
 
   return cursor + 1;
+  } finally {
+    if (dryRun) (doc as unknown as { text: unknown }).text = realText;
+  }
 }
 
 
@@ -1094,8 +1133,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   }
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
-  y = drawCondiciones(doc, y, c.cliente.acepta_datos_personales ?? null);
-  await drawFirmas(doc, Math.max(y + 4, 268), {
+  await drawCondicionesYFirmas(doc, y, c.cliente.acepta_datos_personales ?? null, {
     firmaClienteDataUrl: c.firma_cliente ?? null,
     clienteNombre: c.cliente.nombre ?? null,
     clienteDni: c.cliente.dni ?? null,
@@ -1461,8 +1499,7 @@ async function buildContratoDoc(
       y += bannerH + 2;
     }
 
-    y = drawCondiciones(doc, y, c0.cliente.acepta_datos_personales ?? null);
-    await drawFirmas(doc, Math.max(y + 4, 268), {
+    await drawCondicionesYFirmas(doc, y, c0.cliente.acepta_datos_personales ?? null, {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,
       clienteDni: c0.cliente.dni ?? null,

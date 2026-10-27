@@ -840,7 +840,7 @@ export const PAGE_MARGEN_INFERIOR = 4;
  * Dibuja condiciones + firmas garantizando que el pie (DNI, fecha/hora,
  * agradecimiento) quede dentro de la hoja. Compacta las condiciones si hace falta.
  */
-async function drawCondicionesYFirmas(
+export async function drawCondicionesYFirmas(
   doc: jsPDF,
   y: number,
   aceptaDatos: boolean | null,

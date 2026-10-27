@@ -44,7 +44,10 @@ export function elegibleAutomatico(c: ControlAutomatico, e: EventoAutomatico, no
 
 // Non-expiring lock: crash => explicit reconciliation, never race a late worker.
 // A singleton serializes all automatic identities, including equal phone/different contacts.
-export async function withAutomaticWorker<T>(db: any, run: (guard: () => Promise<void>) => Promise<T>): Promise<T> {
+export async function withAutomaticWorker<T>(
+  db: any,
+  run: (guard: () => Promise<void>, retainLock: () => void) => Promise<T>,
+): Promise<T> {
   const value = JSON.stringify({ owner: crypto.randomUUID(), acquired_at: new Date().toISOString() });
   const { error } = await db.from('app_internal_config').insert({ key: CLAVE_WORKER, value });
   if (error) throw new Error(error.code === '23505' ? 'INBOUND_WORKER_BUSY' : 'INBOUND_CONTROL_READ_FAILED');
@@ -52,10 +55,18 @@ export async function withAutomaticWorker<T>(db: any, run: (guard: () => Promise
     const r = await db.from('app_internal_config').select('value').eq('key', CLAVE_WORKER).maybeSingle();
     if (r.error || r.data?.value !== value) throw new Error('INBOUND_STALE_WORKER');
   };
-  try { return await run(guard); }
+  // Un checkpoint de evento incierto debe dejar el singleton retenido:
+  // liberar el lock permitiria un worker tardio/segundo worker sin fencing SQL.
+  let retained = false;
+  const retainLock = () => { retained = true; };
+  try { return await run(guard, retainLock); }
   finally {
-    const r = await db.from('app_internal_config').delete().eq('key', CLAVE_WORKER).eq('value', value);
-    if (r.error) console.error(JSON.stringify({ evt: 'inbound_lock_release_failed' }));
+    if (retained) {
+      console.error(JSON.stringify({ evt: 'inbound_lock_retained_for_reconciliation' }));
+    } else {
+      const r = await db.from('app_internal_config').delete().eq('key', CLAVE_WORKER).eq('value', value);
+      if (r.error) console.error(JSON.stringify({ evt: 'inbound_lock_release_failed' }));
+    }
   }
 }
 

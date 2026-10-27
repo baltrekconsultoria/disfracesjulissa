@@ -121,7 +121,11 @@ describe("F2.1 · eventos inbound", () => {
     expect(FN_INBOUND).toContain("'pipeline_distinto'");
     expect(FN_INBOUND).toContain("'stage_distinto'");
     expect(FN_INBOUND).toContain("reintentable: !motivo");
-    expect(FN_PROCESS).toContain("motivo_ignorado: decision.motivo");
+    // Los motivos son códigos internos; el helper los persiste junto con el
+    // estado terminal y no acepta que el evento vuelva a ser reclamable.
+    expect(decidirOrden(100, 200)).toEqual({ procesar: false, motivo: "evento_fuera_de_orden" });
+    expect(FN_PROCESS).toContain("await marcarIgnorado(decision.motivo)");
+    expect(FN_PROCESS).toMatch(/const marcarIgnorado = async \(motivo: string\) => \{[\s\S]*motivo_ignorado: motivo, reintentable: false,/);
     expect(SQL).toMatch(/motivo_ignorado\s+text/);
   });
 
@@ -198,8 +202,10 @@ describe("F2.1 · resolución de cliente", () => {
 describe("F2.1 · conversión prereserva → alquiler", () => {
   it("16/17. SKU único y multi-SKU comparten numero_contrato", () => {
     expect(SQL).toContain("FOREACH v_sku IN ARRAY v_skus LOOP");
-    expect(SQL).toContain("RETURNING alquileres.numero_contrato INTO v_numero");
-    expect(SQL).toContain("numero_contrato\n      ) VALUES");
+    expect(SQL).toMatch(/RETURNING\s+alquileres\.numero_contrato\s+INTO\s+v_numero/);
+    // Solo la primera fila obtiene el contrato; las siguientes reciben ese
+    // mismo valor explícitamente, sin depender del espacio del SQL.
+    expect(SQL).toMatch(/IF v_numero IS NULL THEN[\s\S]*?RETURNING\s+alquileres\.numero_contrato\s+INTO\s+v_numero;[\s\S]*?ELSE[\s\S]*?notas, numero_contrato[\s\S]*?v_numero\s*\)\s*;/);
   });
 
   it("18/19. SKU inexistente, inactivo o ambiguo aborta la conversión", () => {

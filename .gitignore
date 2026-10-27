@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment settings (do not commit)
+.env
+.env.*
+!.env.example

@@ -529,7 +529,7 @@ async function processRequest(req: Request, automatic?: {
       });
     } catch (e) {
       const stopped = automatic && e instanceof Error && e.message === 'INBOUND_STOPPED';
-      const partialReview = Boolean(automatic && posibleEfectoLocal);
+      const partialReview = Boolean(posibleEfectoLocal);
       const message = stopped && !posibleEfectoLocal ? 'INBOUND_STOPPED'
         : partialReview ? 'INBOUND_PARTIAL_EFFECT_REVIEW'
         : automatic ? 'INBOUND_PROCESSING_FAILED' : sanitizarError(e);

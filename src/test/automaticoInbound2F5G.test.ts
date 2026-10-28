@@ -239,6 +239,41 @@ describe('2F-5G.1B · deterministic overlapping operations (mock Data API, not P
     expect(s.db.tables.kommo_eventos_inbound[0]).toMatchObject({ estado: 'procesado', intentos: 1 });
     expect(s.db.tables.kommo_prereservas).toHaveLength(1); expect(s.db.tables.clientes).toHaveLength(1);
   });
+  it('manual partial Contact link plus failed prereserva write requires reconciliation and no automatic retry', async () => {
+    const s = setup({ control: config({ habilitado: false }), clients: [{ id: 'existing', activo: true, kommo_contact_id: null, dni: '001234558' }] });
+    s.names.authorize.mockResolvedValue({ ok: true, status: 200, admin: s.db });
+    s.db.before = async (op: any) => {
+      if (op.table === 'kommo_prereservas' && op.mode === 'insert') s.db.failures.add('kommo_prereservas');
+    };
+    const request = () => s.handler(new Request('https://example.test', { method: 'POST', body: '{}' }));
+    const first = await request(); const body = await first.json();
+    expect(first.status).toBe(200);
+    expect(s.db.tables.clientes[0].kommo_contact_id).toBe(777);
+    expect(s.db.tables.kommo_prereservas).toHaveLength(0);
+    expect(s.db.tables.kommo_eventos_inbound[0]).toMatchObject({
+      estado: 'error', intentos: 1, reintentable: false,
+      proximo_intento_at: null, ultimo_error: 'INBOUND_PARTIAL_EFFECT_REVIEW',
+    });
+    expect(body.resultados[0].agotado).toBe(true);
+    // A possible committed write must not be replayed by a new manual invocation.
+    s.db.failures.clear(); s.db.before = null;
+    const second = await request(); const retried = await second.json();
+    expect(retried.procesados).toBe(0);
+    expect(s.db.tables.kommo_eventos_inbound[0].intentos).toBe(1);
+    expect(s.db.tables.kommo_prereservas).toHaveLength(0);
+  });
+  it('manual read-only failure before any possible mutation remains retryable', async () => {
+    const s = setup({ control: config({ habilitado: false }) });
+    s.names.authorize.mockResolvedValue({ ok: true, status: 200, admin: s.db });
+    s.remote.mockRejectedValue(new Error('qa failure before mutation'));
+    const response = await s.handler(new Request('https://example.test', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(200);
+    expect(s.db.tables.kommo_eventos_inbound[0].estado).toBe('error');
+    expect(s.db.tables.kommo_eventos_inbound[0].reintentable).toBe(true);
+    expect(s.db.tables.kommo_eventos_inbound[0].proximo_intento_at).toBeTruthy();
+    expect(s.db.tables.clientes).toHaveLength(0);
+    expect(s.db.tables.kommo_prereservas).toHaveLength(0);
+  });
   it('different Leads same Contact overlap during identity RPC: single worker then second run reuses identity', async () => {
     const s = setup({ control: config({ limite: 1 }), events: [event(), event({ id: 'second-lead', kommo_lead_id: 1000 })] });
     const entered = gate(); const resume = gate();

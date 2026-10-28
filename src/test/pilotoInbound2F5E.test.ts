@@ -104,7 +104,7 @@ describe("2F-5E · idempotencia y concurrencia", () => {
     expect(FN).toContain(".neq('estado', 'convertida')");
   });
   it("16. error sin efecto posible reintenta; efecto parcial exige conciliación", () => {
-    expect(FN).toContain("const partialReview = Boolean(automatic && posibleEfectoLocal)");
+    expect(FN).toContain("const partialReview = Boolean(posibleEfectoLocal)");
     expect(FN).toContain("reintentable: !partialReview && !seAgoto");
     expect(FN).toContain("proximo_intento_at: partialReview || seAgoto ? null : proximoIntentoInbound(intentos)");
     expect(FN).toContain("if (a.error) throw new Error(a.error.message)");

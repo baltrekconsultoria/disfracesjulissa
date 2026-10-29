@@ -219,10 +219,8 @@ export default function Alquileres() {
    * Entregas del día sin firma RECIBÍ: aviso insistente hasta completarlas.
    * Se consideran los contratos ya generados cuya fecha de recojo es hoy o anterior.
    */
-  // Móvil: inicia contraído para reducir desplazamiento; escritorio: expandido.
-  const [recibiAbierto, setRecibiAbierto] = useState(
-    () => typeof window === "undefined" || window.innerWidth >= 768,
-  );
+  // Inicia contraído en todos los dispositivos; solo el usuario lo abre.
+  const [recibiAbierto, setRecibiAbierto] = useState(false);
 
   const { data: pendientesRecibi = [] } = useQuery({
     queryKey: ["pendientes-recibi"],

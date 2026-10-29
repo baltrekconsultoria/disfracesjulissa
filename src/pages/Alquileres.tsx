@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { AlertTriangle, Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
+import { AlertTriangle, ChevronDown, Eye, FileSignature, FileText, Inbox, Plus, Search, Truck, X, Package } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useAlquileres, ALQUILER_ESTADOS, type AlquilerEstado, type Alquiler } from "@/hooks/useAlquileres";
 import AlquilerWizard from "@/components/alquileres/AlquilerWizard";
 import AlquilerDetailDialog from "@/components/alquileres/AlquilerDetailDialog";
@@ -218,6 +219,11 @@ export default function Alquileres() {
    * Entregas del día sin firma RECIBÍ: aviso insistente hasta completarlas.
    * Se consideran los contratos ya generados cuya fecha de recojo es hoy o anterior.
    */
+  // Móvil: inicia contraído para reducir desplazamiento; escritorio: expandido.
+  const [recibiAbierto, setRecibiAbierto] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
+
   const { data: pendientesRecibi = [] } = useQuery({
     queryKey: ["pendientes-recibi"],
     refetchInterval: 60000,
@@ -331,29 +337,40 @@ export default function Alquileres() {
         </div>
 
         {pendientesRecibi.length > 0 && (
-          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
-              <AlertTriangle className="h-4 w-4" />
-              Entregas sin firma RECIBÍ ({pendientesRecibi.length})
-            </div>
-            <p className="text-xs text-destructive/90">
-              El disfraz se lleva hoy pero falta la firma de entrega. Complétala para cerrar el contrato.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {pendientesRecibi.map((a: any) => (
-                <Button
-                  key={a.id}
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => void abrirEntregaRecibi(a as Alquiler)}
-                >
-                  <FileSignature className="h-3.5 w-3.5 mr-1" />
-                  N° {a.numero_contrato}
-                  {a.contratos?.cliente_nombre_snapshot ? ` · ${a.contratos.cliente_nombre_snapshot}` : ""}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <Collapsible
+            open={recibiAbierto}
+            onOpenChange={setRecibiAbierto}
+            className="rounded-md border border-destructive/40 bg-destructive/10"
+          >
+            <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-2 p-3 text-left text-sm font-semibold text-destructive">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">Entregas sin firma RECIBÍ</span>
+              <Badge variant="destructive" className="shrink-0 text-xs">{pendientesRecibi.length}</Badge>
+              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${recibiAbierto ? "" : "-rotate-90"}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2 px-3 pb-3">
+              <p className="text-xs text-destructive/90">
+                El disfraz se lleva hoy pero falta la firma de entrega. Complétala para cerrar el contrato.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {pendientesRecibi.map((a: any) => (
+                  <Button
+                    key={a.id}
+                    size="sm"
+                    variant="destructive"
+                    className="h-auto max-w-full whitespace-normal py-1.5 text-left"
+                    onClick={() => void abrirEntregaRecibi(a as Alquiler)}
+                  >
+                    <FileSignature className="h-3.5 w-3.5 mr-1 shrink-0" />
+                    <span className="min-w-0 break-words">
+                      N° {a.numero_contrato}
+                      {a.contratos?.cliente_nombre_snapshot ? ` · ${a.contratos.cliente_nombre_snapshot}` : ""}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         )}
 
         <KommoPendientesPanel onAbrirContrato={(n) => { setSearch(n); setPage(0); }} />

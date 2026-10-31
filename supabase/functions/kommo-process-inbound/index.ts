@@ -127,7 +127,9 @@ function toNumberOrNull(raw: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-async function processRequest(req: Request, automatic?: { admin: SupabaseClient; guard: () => Promise<void>; raw: string }) {
+async function processRequest(req: Request, automatic?: {
+  admin: SupabaseClient; guard: () => Promise<void>; raw: string; retainLock: () => void;
+}, manual?: { guard: () => Promise<void>; retainLock: () => void }): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (isDiagnostic(req)) return await inboundDiagnosticResponse(req, BUILD, corsHeaders, isAdminRequest, async () => {
     // Diagnóstico solo admin: lee el MISMO control de PostgreSQL que el procesador.
@@ -145,13 +147,23 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
   const auth = automatic ? { ok: true, status: 200, admin: automatic.admin, message: '' } : await authorize(req, 'alquileres', 'write');
   if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message });
   const admin = auth.admin;
+  // Un operador y el cron comparten el MISMO lock. La primera pasada manual
+  // solo autentica y toma el singleton; la segunda revalida el modo.
+  if (!automatic && !manual) {
+    try {
+      return await withAutomaticWorker(admin, (guard, retainLock) =>
+        processRequest(req, undefined, { guard, retainLock }));
+    } catch {
+      return json(409, { success: false, code: 'INBOUND_MANUAL_BUSY_OR_UNCERTAIN' });
+    }
+  }
+  if (manual) {
+    try { await manual.guard(); }
+    catch { return json(409, { success: false, code: 'INBOUND_MANUAL_STALE_WORKER' }); }
+  }
   const autoRow = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
   if (autoRow.error) return json(503, { success: false, message: 'INBOUND_CONTROL_READ_FAILED' });
   const autoControl = parseAutomatico(autoRow.data?.value);
-  if (!automatic) {
-    const worker = await admin.from('app_internal_config').select('key').eq('key', CLAVE_WORKER).maybeSingle();
-    if (worker.error || worker.data) return json(409, { success: false, message: 'Worker continuo ocupado: revisión requerida.' });
-  }
   if (!automatic && autoControl.activo) return json(409, { success: false, message: 'Procesamiento continuo activo: revisión manual únicamente.' });
   if (automatic && (!autoControl.activo || automatic.raw !== autoRow.data?.value)) return json(200, { success: true, automatizacion: 'OFF', procesados: 0 });
   const ensureAutomatic = async () => {
@@ -159,6 +171,12 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
     await automatic.guard();
     const fresh = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
     if (fresh.error || fresh.data?.value !== automatic.raw || !parseAutomatico(fresh.data?.value).activo) throw new Error('INBOUND_STOPPED');
+  };
+  const ensureManualBeforeClaim = async () => {
+    if (!manual) return;
+    await manual.guard();
+    const fresh = await admin.from('app_internal_config').select('value').eq('key', CLAVE_AUTOMATICO).maybeSingle();
+    if (fresh.error || parseAutomatico(fresh.data?.value).activo) throw new Error('INBOUND_MANUAL_STOPPED');
   };
 
   let raw: unknown = {};
@@ -215,7 +233,8 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
 
   for (const ev of candidatos) {
     if (automatic && !elegibleAutomatico(autoControl, ev)) continue;
-    try { await ensureAutomatic(); } catch { break; }
+    try { await ensureAutomatic(); await ensureManualBeforeClaim(); }
+    catch { return json(409, { success: false, code: 'INBOUND_MANUAL_OR_AUTOMATIC_STOPPED', resultados }); }
     const claimAt = new Date().toISOString();
     const intentos = (ev.intentos ?? 0) + 1;
     // En piloto, revalidación FRESCA antes del claim: un evento ajeno a la
@@ -246,6 +265,9 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
     if (claimError) return json(503, { success: false, code: 'INBOUND_CLAIM_FAILED' });
     if (!claimed) { resultados.push({ id: ev.id, estado: 'omitido' }); continue; }
 
+    // Desde que una escritura puede llegar a PostgreSQL, un timeout o cambio de
+    // configuracion no permite asumir que no hubo efecto. No borrar intentos.
+    let posibleEfectoLocal = false;
     try {
       // Guard de orden: nunca dejar que un webhook antiguo pise datos más nuevos.
       const { data: previa, error: errPrevia } = await admin
@@ -256,10 +278,12 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
 
       if (errPrevia) throw new Error('INBOUND_PRERESERVA_READ_FAILED');
       const marcarIgnorado = async (motivo: string) => {
-        await admin.from('kommo_eventos_inbound').update({
+        const checkpoint = await admin.from('kommo_eventos_inbound').update({
           estado: 'ignorado', motivo_ignorado: motivo, reintentable: false,
           proximo_intento_at: null, procesado_at: new Date().toISOString(),
-        }).eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando').select('id').single();
+        }).eq('id', ev.id).eq('ultimo_intento_at', claimAt)
+          .eq('estado', 'procesando').select('id').maybeSingle();
+        if (checkpoint.error || !checkpoint.data) throw new Error('INBOUND_IGNORE_CHECKPOINT_FAILED');
         resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo });
       };
       // Una prereserva ya convertida conserva su Lead contractual: jamás se reescribe.
@@ -267,17 +291,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
 
       const decision = decidirOrden(ev.last_modified ?? null, previa?.kommo_last_modified ?? null);
       if (!decision.procesar) {
-        await admin
-          .from('kommo_eventos_inbound')
-          .update({
-            estado: 'ignorado',
-            motivo_ignorado: decision.motivo,
-            reintentable: false,
-            proximo_intento_at: null,
-            procesado_at: new Date().toISOString(),
-          })
-          .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
-        resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'ignorado', motivo: decision.motivo });
+        await marcarIgnorado(decision.motivo);
         continue;
       }
 
@@ -362,11 +376,24 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
             await ensureAutomatic();
             const clientRead = await admin.from('clientes').select('kommo_contact_id').eq('id', m.clienteId).single();
             if (clientRead.error || (clientRead.data.kommo_contact_id != null && Number(clientRead.data.kommo_contact_id) !== contactId)) throw new Error('INBOUND_CONTACT_CONFLICT');
-            const { error: errC } = await admin.from('clientes')
+            // El CAS puede actualizar cero filas si otro escritor vinculó este
+            // cliente a otro Contact después de la lectura inicial.
+            posibleEfectoLocal = true;
+            const { data: linkedRows, error: errC } = await admin.from('clientes')
               .update({ kommo_contact_id: contactId })
               .eq('id', m.clienteId)
-              .is('kommo_contact_id', null);
-            if (errC) throw new Error(errC.message);
+              .is('kommo_contact_id', null)
+              .select('id');
+            if (errC) throw new Error('INBOUND_CONTACT_LINK_FAILED');
+            if (!linkedRows?.length) {
+              // Aceptar el resultado únicamente si otro proceso asignó
+              // exactamente el mismo Contact. Otro ID es un conflicto real.
+              const { data: actual, error: rereadError } = await admin.from('clientes')
+                .select('kommo_contact_id').eq('id', m.clienteId).single();
+              if (rereadError || Number(actual?.kommo_contact_id) !== contactId) {
+                throw new Error('INBOUND_CONTACT_CONFLICT');
+              }
+            }
           }
         } else if (m.motivo === 'sin_candidatos' && (automatic || control.modo === 'piloto')) {
           // Revalidación FRESCA inmediatamente antes de crear el cliente: la alta
@@ -394,6 +421,7 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
                 }
                 await ensureAutomatic();
               }
+              posibleEfectoLocal = true; // RPC puede hacer COMMIT aun si la respuesta se pierde.
               const { data: r, error: errA } = await admin.rpc('kommo_alta_cliente_inbound', {
                 p_contact_id: alta.campos.kommo_contact_id,
                 p_nombre: alta.campos.nombre,
@@ -452,10 +480,12 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
       // Escritura con compare-and-set (2F-5E): nunca una carrera pisa datos más nuevos,
       // una prereserva convertida ni un cliente asignado por otro proceso.
       if (!previa) {
+        posibleEfectoLocal = true;
         const { error: errIns } = await admin.from('kommo_prereservas').insert(fila);
         // 23505: otro procesador creó la prereserva del mismo Lead → reintento con relectura.
         if (errIns) throw new Error(errIns.code === '23505' ? 'Prereserva creada en paralelo; se reevaluará.' : errIns.message);
       } else {
+        posibleEfectoLocal = true;
         let upd = admin.from('kommo_prereservas').update(fila)
           .eq('id', previa.id)
           .neq('estado', 'convertida');
@@ -498,23 +528,42 @@ async function processRequest(req: Request, automatic?: { admin: SupabaseClient;
         requiere_revision_disfraz: !clasif.esSkuExacto,
       });
     } catch (e) {
-      const message = automatic ? (e instanceof Error && e.message === 'INBOUND_STOPPED' ? 'INBOUND_STOPPED' : 'INBOUND_PROCESSING_FAILED') : sanitizarError(e);
-      if (automatic && message === 'INBOUND_STOPPED') {
-        await admin.from('kommo_eventos_inbound').update({ estado: ev.estado, intentos: ev.intentos, ultimo_intento_at: ev.ultimo_intento_at, proximo_intento_at: ev.proximo_intento_at }).eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
+      const stopped = automatic && e instanceof Error && e.message === 'INBOUND_STOPPED';
+      const partialReview = Boolean(automatic && posibleEfectoLocal);
+      const message = stopped && !posibleEfectoLocal ? 'INBOUND_STOPPED'
+        : partialReview ? 'INBOUND_PARTIAL_EFFECT_REVIEW'
+        : automatic ? 'INBOUND_PROCESSING_FAILED' : sanitizarError(e);
+      if (stopped && !posibleEfectoLocal) {
+        // Solo antes de CUALQUIER posible efecto de negocio se puede restaurar
+        // el estado y el contador previos. El checkpoint debe confirmarse.
+        const restored = await admin.from('kommo_eventos_inbound')
+          .update({ estado: ev.estado, intentos: ev.intentos, ultimo_intento_at: ev.ultimo_intento_at, proximo_intento_at: ev.proximo_intento_at })
+          .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando')
+          .select('id').maybeSingle();
+        if (restored.error || !restored.data) {
+          (automatic ?? manual)?.retainLock();
+          throw new Error('INBOUND_CHECKPOINT_UNCERTAIN');
+        }
         break;
       }
       const seAgoto = agotado(intentos);
       console.error(JSON.stringify({ evt: 'kommo_process_inbound_error', evento: ev.id, intentos, detalle: message }));
-      await admin
+      const persisted = await admin
         .from('kommo_eventos_inbound')
         .update({
           estado: 'error',
           ultimo_error: message,
-          reintentable: !seAgoto,
-          proximo_intento_at: seAgoto ? null : proximoIntentoInbound(intentos),
+          // Ante posible commit parcial, detener reintento autonomo y revisar.
+          reintentable: !partialReview && !seAgoto,
+          proximo_intento_at: partialReview || seAgoto ? null : proximoIntentoInbound(intentos),
         })
-        .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando');
-      resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'error', agotado: seAgoto, mensaje: message });
+        .eq('id', ev.id).eq('ultimo_intento_at', claimAt).eq('estado', 'procesando')
+        .select('id').maybeSingle();
+      if (persisted.error || !persisted.data) {
+        (automatic ?? manual)?.retainLock();
+        throw new Error('INBOUND_CHECKPOINT_UNCERTAIN');
+      }
+      resultados.push({ id: ev.id, lead_id: ev.kommo_lead_id, estado: 'error', agotado: seAgoto || partialReview, mensaje: message });
     }
   }
 
@@ -532,9 +581,9 @@ Deno.serve(async (req) => {
   if (ctl.error) return json(503, { success: false, code: 'INBOUND_CONTROL_READ_FAILED' });
   if (!parseAutomatico(ctl.data?.value).activo) return json(200, { success: true, automatizacion: 'OFF', procesados: 0 });
   try {
-    return await withAutomaticWorker(admin, async (guard) => {
+    return await withAutomaticWorker(admin, async (guard, retainLock) => {
       const started = new Date().toISOString();
-      const response = await processRequest(req, { admin, guard, raw: ctl.data.value });
+      const response = await processRequest(req, { admin, guard, raw: ctl.data.value, retainLock });
       const result = await response.clone().json();
       await admin.from('app_internal_config').upsert({ key: CLAVE_ULTIMA, value: JSON.stringify({ inicio: started, fin: new Date().toISOString(), http: response.status, procesados: result.procesados ?? 0, resultados: (result.resultados ?? []).map((r: any) => ({ id: r.id, estado: r.estado, revision: !!r.faltantes?.length, duplicado: ['ambiguo', 'conflicto'].includes(r.match?.motivo) })) }) });
       return response;

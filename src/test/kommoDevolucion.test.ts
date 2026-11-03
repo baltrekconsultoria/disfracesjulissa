@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-const { confirmarEtapaDevolucion, parseDevolucionControl } = await import("../../supabase/functions/_shared/devolucion-kommo.ts");
+const { confirmarEtapaDevolucion, DevolucionStageError, parseDevolucionControl } = await import("../../supabase/functions/_shared/devolucion-kommo.ts");
 const cfg = { subdomain: "demo", token: "test" } as any;
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,6 +20,16 @@ describe("procesador de devolución Kommo", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(confirmarEtapaDevolucion(cfg, 22, { pipelineId: 7, stageId: 11 })).resolves.toBe("etapa_confirmada_post_patch");
     expect(fetch.mock.calls.filter((x) => x[1]?.method === "PATCH")).toHaveLength(1);
+  });
+  it("FAIL confirmado: un 4xx con etapa aún distinta permite compensar el checkbox", async () => {
+    let gets = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: any) => {
+      if ((init?.method ?? "GET") === "PATCH") return new Response("rejected", { status: 400 });
+      gets++;
+      return new Response(JSON.stringify({ id: 22, pipeline_id: 7, status_id: 1 }), { status: 200 });
+    }));
+    await expect(confirmarEtapaDevolucion(cfg, 22, { pipelineId: 7, stageId: 11 })).rejects.toMatchObject({ code: "LEAD_STAGE_PATCH_REJECTED", patch: "confirmed_failed" } satisfies Partial<DevolucionStageError>);
+    expect(gets).toBe(2);
   });
   it("FAIL cerrado: control ausente, inválido o apagado no habilita procesamiento", () => {
     expect(parseDevolucionControl(null).enabled).toBe(false);

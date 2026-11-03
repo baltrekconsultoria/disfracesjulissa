@@ -85,8 +85,12 @@ Deno.test('HTTP: no auth and absent/invalid cron reject', async () => {
   assertEquals((await run('off')).status, 401);
   assertEquals((await run('off', { 'x-cron-token': 'bad' })).status, 401);
 });
-Deno.test('HTTP: valid cron respects disabled feature flag with no Kommo call', async () => {
-  const r = await run('off', { 'x-cron-token': 'cron-ok' });
+Deno.test('HTTP: deployment cron contract reaches handler, but a caller with only gateway credentials is blocked', async () => {
+  // In hosted Supabase, verify_jwt=true admits this secret apikey at the
+  // gateway. The function still requires the independent Vault-backed cron
+  // token, so possession of an API key alone cannot run the worker.
+  assertEquals((await run('off', { apikey: 'vault-secret-key' })).status, 401);
+  const r = await run('off', { apikey: 'vault-secret-key', 'x-cron-token': 'cron-ok' });
   assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
 });

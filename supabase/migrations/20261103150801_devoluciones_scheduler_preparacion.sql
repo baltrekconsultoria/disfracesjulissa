@@ -98,11 +98,32 @@ VALUES ('kommo_devolucion_scheduler', '{"habilitado":false,"cron":"*/15 * * * *"
 ON CONFLICT (key) DO NOTHING;
 
 -- Runbook de activación (NO ejecutar antes de la autorización de despliegue):
--- 1. Confirmar feature flag/cutoff y dejar este control habilitado.
--- 2. Crear el job con nombre kommo-process-devoluciones, frecuencia tomada del
---    control y POST a /functions/v1/kommo-process-devoluciones.
--- 3. Enviar solo Content-Type y x-cron-token; el token se lee de
---    app_internal_config. Nunca se escribe en cron.job ni en logs.
+-- 1. Mantener verify_jwt=true. Antes de crear el job, cargar en Vault
+--    project_url, kommo_devolucion_cron_api_key (una secret API key, no una
+--    publishable key) y kommo_cron_token. El último valor debe coincidir con
+--    el control privado app_internal_config.kommo_cron_token que verifica el
+--    handler; nunca se revela ni desde diagnósticos ni desde el cliente.
+-- 2. Confirmar feature flag/cutoff y dejar este control habilitado.
+-- 3. Crear el job con nombre kommo-process-devoluciones, frecuencia tomada del
+--    control y POST a /functions/v1/kommo-process-devoluciones. Su cuerpo debe
+--    obtener los tres secretos en ejecución (no incrustarlos en cron.job):
+--
+--    SELECT net.http_post(
+--      url := (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'project_url')
+--        || '/functions/v1/kommo-process-devoluciones',
+--      headers := jsonb_build_object(
+--        'Content-Type', 'application/json',
+--        'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'kommo_devolucion_cron_api_key'),
+--        'x-cron-token', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'kommo_cron_token')
+--      ),
+--      body := '{}'::jsonb,
+--      timeout_milliseconds := 55000
+--    );
+--
+--    El apikey secreto permite atravesar el gateway con verify_jwt=true; el
+--    x-cron-token sigue siendo la segunda autenticación de la automatización.
+--    pg_net conserva temporalmente la solicitud en net.http_request_queue:
+--    confirmar sus grants antes de activar el job.
 -- 4. El endpoint adquiere/finaliza este lease y audita cada ejecución. Tras
 --    max_run_seconds recupera el lease sin rearmar PATCH remotos: la outbox
 --    conserva remote_attempted para reconciliación por GET.

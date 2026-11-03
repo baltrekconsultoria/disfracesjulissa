@@ -1,0 +1,123 @@
+const assertEquals = (actual: unknown, expected: unknown) => {
+  if (!Object.is(actual, expected)) throw new Error(`assertEquals failed: ${String(actual)} !== ${String(expected)}`);
+};
+
+Deno.env.set('EDGE_FUNCTION_TEST', '1');
+Deno.env.set('SUPABASE_URL', 'http://supabase.mock');
+Deno.env.set('SUPABASE_ANON_KEY', 'anon-test');
+Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service-test');
+Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
+Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
+Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7777');
+
+type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'uncertain' | 'fence' | 'persist_after' | 'config_timeout' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'reused';
+let mode: Mode = 'off';
+let calls: { method: string; path: string; body: string }[] = [];
+let outboxWrites = 0;
+let checkboxSet = false;
+
+const json = (value: unknown, status = 200) => Response.json(value, { status });
+const control = () => mode === 'off' ? { habilitado: false } : {
+  habilitado: true, cutoff_recepcion_final: '2026-11-01T00:00:00Z', pipeline_id: 7, stage_id: 11,
+};
+const remotePatches = (custom: boolean) => calls.filter((x) => x.method === 'PATCH' && x.path.startsWith('localhost:7777') && x.body.includes('custom_fields_values') === custom);
+
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(String(input)); const method = String(init.method ?? 'GET').toUpperCase();
+  const body = typeof init.body === 'string' ? init.body : '';
+  calls.push({ method, path: `${url.host}${url.pathname}${url.search}`, body });
+  if (url.host === 'supabase.mock') {
+    if (url.pathname === '/auth/v1/user') return new Headers(init.headers).get('Authorization')?.includes('manual-token')
+      ? json({ id: 'user-1' }) : json({ message: 'unauthenticated' }, 401);
+    if (url.pathname.includes('/rpc/has_role') || url.pathname.includes('/rpc/has_permission')) return json(true);
+    if (url.pathname.includes('/rpc/recuperar_claims_devolucion')) return json(0);
+    if (url.pathname.includes('/rpc/claim_kommo_devolucion_outbox')) return !['off', 'config_timeout', 'config_incomplete'].includes(mode)
+      ? json({ id: 'outbox-1', numero_contrato: 'QA-1', kommo_lead_id: 77, recepcion_final_at: '2026-11-02T00:00:00Z', claim_generation: 1 }) : json(null);
+    if (url.pathname === '/rest/v1/app_internal_config') {
+      if (mode === 'config_timeout' && url.search.includes('kommo_devolucion_automatica')) throw new DOMException('timeout', 'AbortError');
+      return url.search.includes('kommo_cron_token') ? json({ value: 'cron-ok' })
+        : json({ value: mode === 'config_incomplete' ? { ...control(), agradecimiento_field_id: null } : { ...control(), agradecimiento_field_id: 9001 } });
+    }
+    if (url.pathname === '/rest/v1/kommo_devolucion_outbox' && method === 'GET') return json(null);
+    if (url.pathname === '/rest/v1/alquileres') return json(mode === 'ambiguous' || mode === 'reused' ? [{ numero_contrato: 'OTRO' }] : [{ numero_contrato: 'QA-1' }]);
+    if (url.pathname === '/rest/v1/kommo_envios') return json([]);
+    if (url.pathname === '/rest/v1/kommo_devolucion_outbox' && method === 'PATCH') {
+      outboxWrites++;
+      if (mode === 'fence' && outboxWrites === 1) return json([], 200);
+      if (mode === 'persist_after' && outboxWrites === 2) return json([], 200);
+      return json([{ id: 'outbox-1' }]);
+    }
+  }
+  if (url.host === 'localhost:7777') {
+    if (method === 'PATCH') {
+      if (body.includes('custom_fields_values')) {
+        if (mode === 'field_write_fail') return new Response('field failed', { status: 500 });
+        checkboxSet = !body.includes('"value":false');
+        return new Response(null, { status: 204 });
+      }
+      return mode === 'uncertain' ? new Response('lost', { status: 500 }) : new Response(null, { status: 204 });
+    }
+    const stage = mode === 'already' || remotePatches(false).length ? 11 : 1;
+    return json({ id: 77, pipeline_id: 7, status_id: stage, custom_fields_values: [{ field_id: 9001, values: [{ value: mode === 'field_verify_fail' ? false : checkboxSet }] }] });
+  }
+  throw new Error(`unexpected network request: ${url}`);
+};
+
+const { handleKommoProcessDevoluciones } = await import('../../kommo-process-devoluciones/index.ts');
+const request = (headers: HeadersInit = {}) => new Request('http://function.mock', { method: 'POST', headers });
+const run = async (next: Mode, headers: HeadersInit = {}) => {
+  mode = next; calls = []; outboxWrites = 0; checkboxSet = false;
+  const response = await handleKommoProcessDevoluciones(request(headers));
+  if (response.status >= 500) console.log(JSON.stringify({ mode, status: response.status, body: await response.clone().text(), calls }));
+  return response;
+};
+
+Deno.test('HTTP: no auth and absent/invalid cron reject', async () => {
+  assertEquals((await run('off')).status, 401);
+  assertEquals((await run('off', { 'x-cron-token': 'bad' })).status, 401);
+});
+Deno.test('HTTP: valid cron respects disabled feature flag with no Kommo call', async () => {
+  const r = await run('off', { 'x-cron-token': 'cron-ok' });
+  assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+});
+Deno.test('HTTP: configuration timeout and incomplete field config fail closed', async () => {
+  assertEquals((await run('config_timeout', { Authorization: 'Bearer manual-token' })).status, 503);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+  assertEquals((await run('config_incomplete', { 'x-cron-token': 'cron-ok' })).status, 503);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+});
+Deno.test('HTTP: eligible cron sets and verifies checkbox before exactly one stage PATCH', async () => {
+  const r = await run('eligible', { 'x-cron-token': 'cron-ok' });
+  assertEquals(r.status, 200); assertEquals((await r.json()).processed, 1);
+  assertEquals(remotePatches(true).length, 2); assertEquals(remotePatches(false).length, 1);
+  assertEquals(outboxWrites, 2);
+});
+Deno.test('HTTP: checkbox write or verification failure never moves the stage', async () => {
+  for (const next of ['field_write_fail', 'field_verify_fail'] as const) {
+    assertEquals((await run(next, { 'x-cron-token': 'cron-ok' })).status, 500);
+    assertEquals(remotePatches(false).length, 0);
+  }
+});
+Deno.test('HTTP: already-destination lead has zero PATCH and no claimed WhatsApp delivery', async () => {
+  const r = await run('already', { Authorization: 'Bearer manual-token' });
+  assertEquals(r.status, 200); assertEquals(remotePatches(true).length, 0); assertEquals(remotePatches(false).length, 0);
+});
+Deno.test('HTTP: uncertain stage PATCH reconciles with GET and never repeats stage PATCH', async () => {
+  const r = await run('uncertain', { Authorization: 'Bearer manual-token' });
+  assertEquals(r.status, 200); assertEquals(remotePatches(false).length, 1);
+  assertEquals(calls.filter((x) => x.method === 'GET' && x.path.startsWith('localhost:7777')).length, 4);
+});
+Deno.test('HTTP: ambiguous or reused Lead is review and cannot reauthorize', async () => {
+  for (const next of ['ambiguous', 'reused'] as const) {
+    const r = await run(next, { 'x-cron-token': 'cron-ok' });
+    assertEquals(r.status, 200); assertEquals((await r.json()).review, true);
+    assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+  }
+});
+Deno.test('HTTP: lost fence and post-PATCH persistence error never report success', async () => {
+  assertEquals((await run('fence', { Authorization: 'Bearer manual-token' })).status, 500);
+  assertEquals(remotePatches(false).length, 0);
+  assertEquals((await run('persist_after', { Authorization: 'Bearer manual-token' })).status, 500);
+  assertEquals(remotePatches(false).length, 1);
+});

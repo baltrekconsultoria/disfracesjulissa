@@ -15,6 +15,8 @@ export { DRIVE_HARD_LIMIT, DRIVE_SAFE_PART, binaryPartSize, safePartSize };
 export interface KommoConfig {
   subdomain: string;
   token: string;
+  /** Local-only test seam. Omitted in production, which keeps the official Kommo URL. */
+  baseUrl?: string;
 }
 
 export class KommoError extends Error {
@@ -36,7 +38,14 @@ export function getKommoConfig(): KommoConfig {
   if (!subdomain || !token) {
     throw new KommoError('Configuración de Kommo incompleta: falta KOMMO_SUBDOMAIN o KOMMO_ACCESS_TOKEN.', 0, false);
   }
-  return { subdomain, token };
+  const baseUrl = Deno.env.get('KOMMO_BASE_URL');
+  if (baseUrl) {
+    let parsed: URL;
+    try { parsed = new URL(baseUrl); } catch { throw new KommoError('KOMMO_BASE_URL inválida.', 0, false); }
+    const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === 'host.docker.internal';
+    if (!local) throw new KommoError('KOMMO_BASE_URL solo admite mocks locales.', 0, false);
+  }
+  return { subdomain, token, ...(baseUrl ? { baseUrl: baseUrl.replace(/\/$/, '') } : {}) };
 }
 
 /** Traduce códigos HTTP a mensajes accionables y marca si el reintento tiene sentido. */
@@ -96,7 +105,8 @@ export async function kommoFetch(
   const started = Date.now();
   const obs: KommoCallLog = { evt: 'kommo_call', method: String(init.method ?? 'GET').toUpperCase(), endpoint: logicalEndpoint(path), mode, status: 0, content_type: null, ms: 0, result: 'error', request_id: null };
   try {
-    const resp = await fetch(`https://${cfg.subdomain}.kommo.com${path}`, {
+    const baseUrl = cfg.baseUrl ?? `https://${cfg.subdomain}.kommo.com`;
+    const resp = await fetch(`${baseUrl}${path}`, {
       ...init, signal: controller.signal,
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
     });
@@ -300,6 +310,22 @@ export async function updateLeadFields(
   if (extra?.pipelineId) body.pipeline_id = extra.pipelineId;
   if (!Object.keys(body).length) return;
   await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) }, 'empty_allowed');
+}
+
+/** Lee exactamente el checkbox configurado. `null` significa que Kommo no devolvió el campo. */
+export async function getLeadCheckboxValue(
+  cfg: KommoConfig,
+  leadId: number,
+  fieldId: number,
+): Promise<boolean | null> {
+  const { data } = await kommoFetch(cfg, `/api/v4/leads/${leadId}`);
+  const field = Array.isArray(data?.custom_fields_values)
+    ? data.custom_fields_values.find((item: any) => Number(item?.field_id) === fieldId)
+    : null;
+  const value = field?.values?.[0]?.value;
+  if (value === true || value === 1 || value === '1') return true;
+  if (value === false || value === 0 || value === '0') return false;
+  return null;
 }
 
 /** Nota de texto (resumen). Nunca sustituye al adjunto real. */

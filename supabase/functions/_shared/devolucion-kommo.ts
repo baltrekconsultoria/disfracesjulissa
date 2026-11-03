@@ -1,7 +1,15 @@
-import { getLeadStage, updateLeadFields, type KommoConfig } from './kommo.ts';
+import { getLeadStage, KommoError, updateLeadFields, type KommoConfig } from './kommo.ts';
 
 export type DevolucionStageConfig = { pipelineId: number; stageId: number };
 export type DevolucionStageResult = 'etapa_confirmada_previa' | 'etapa_confirmada_post_patch';
+
+/** A confirmed 4xx is safe to compensate; a lost/5xx PATCH is not. */
+export class DevolucionStageError extends Error {
+  constructor(
+    readonly code: 'LEAD_STAGE_PATCH_REJECTED' | 'LEAD_STAGE_UNCERTAIN',
+    readonly patch: 'confirmed_failed' | 'uncertain',
+  ) { super(code); this.name = 'DevolucionStageError'; }
+}
 
 /**
  * Mueve una sola vez y confirma siempre leyendo Kommo. Si PATCH es incierto,
@@ -29,13 +37,22 @@ export async function confirmarEtapaDevolucion(
     await updateLeadFields(cfg, leadId, [], { pipelineId: expected.pipelineId, statusId: expected.stageId });
   } catch (error) {
     // Una respuesta perdida puede haber aplicado el PATCH. Confirmar antes de decidir.
-    const afterError = await getLeadStage(cfg, leadId);
+    let afterError;
+    try { afterError = await getLeadStage(cfg, leadId); } catch {
+      throw new DevolucionStageError('LEAD_STAGE_UNCERTAIN', 'uncertain');
+    }
     if (isExpected(afterError)) return 'etapa_confirmada_post_patch';
-    throw error;
+    // Una respuesta HTTP 4xx confirma que Kommo rechazó la mutación. Sólo en
+    // ese caso es seguro desautorizar el checkbox; timeout/red/5xx pueden
+    // haber aplicado el PATCH aunque la lectura todavía no lo refleje.
+    if (error instanceof KommoError && error.status >= 400 && error.status < 500) {
+      throw new DevolucionStageError('LEAD_STAGE_PATCH_REJECTED', 'confirmed_failed');
+    }
+    throw new DevolucionStageError('LEAD_STAGE_UNCERTAIN', 'uncertain');
   }
   const after = await getLeadStage(cfg, leadId);
   if (isExpected(after)) return 'etapa_confirmada_post_patch';
-  throw new Error('LEAD_STAGE_UNCERTAIN');
+  throw new DevolucionStageError('LEAD_STAGE_UNCERTAIN', 'uncertain');
 }
 
 export function parseDevolucionControl(raw: unknown): { enabled: boolean; cutoff: string | null; pipelineId: number | null; stageId: number | null; agradecimientoFieldId: number | null } {

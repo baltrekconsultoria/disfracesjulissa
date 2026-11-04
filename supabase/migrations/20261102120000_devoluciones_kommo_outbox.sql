@@ -18,6 +18,11 @@ CREATE TABLE public.devolucion_inspecciones (
     OR NOT tiene_incidencias
   )
 );
+GRANT SELECT ON public.devolucion_inspecciones TO authenticated;
+GRANT ALL ON public.devolucion_inspecciones TO service_role;
+ALTER TABLE public.devolucion_inspecciones ENABLE ROW LEVEL SECURITY;
+CREATE POLICY devolucion_inspecciones_select_staff ON public.devolucion_inspecciones FOR SELECT TO authenticated
+  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_permission(auth.uid(), 'recepcion', 'read') OR public.has_permission(auth.uid(), 'recepcion', 'write'));
 
 CREATE TABLE public.kommo_devolucion_outbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -37,17 +42,13 @@ CREATE TABLE public.kommo_devolucion_outbox (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_kommo_devolucion_outbox_pendientes ON public.kommo_devolucion_outbox (estado, created_at)
-  WHERE estado IN ('pendiente', 'error');
-
-ALTER TABLE public.devolucion_inspecciones ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.kommo_devolucion_outbox TO authenticated;
+GRANT ALL ON public.kommo_devolucion_outbox TO service_role;
 ALTER TABLE public.kommo_devolucion_outbox ENABLE ROW LEVEL SECURITY;
-GRANT SELECT ON public.devolucion_inspecciones, public.kommo_devolucion_outbox TO authenticated;
-GRANT ALL ON public.devolucion_inspecciones, public.kommo_devolucion_outbox TO service_role;
-CREATE POLICY devolucion_inspecciones_select_staff ON public.devolucion_inspecciones FOR SELECT TO authenticated
-  USING (public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_permission(auth.uid(), 'recepcion', 'read') OR public.has_permission(auth.uid(), 'recepcion', 'write'));
 CREATE POLICY kommo_devolucion_outbox_select_admin ON public.kommo_devolucion_outbox FOR SELECT TO authenticated
   USING (public.has_role(auth.uid(), 'admin'::public.app_role));
+CREATE INDEX idx_kommo_devolucion_outbox_pendientes ON public.kommo_devolucion_outbox (estado, created_at)
+  WHERE estado IN ('pendiente', 'error');
 CREATE TRIGGER trg_kommo_devolucion_outbox_updated_at BEFORE UPDATE ON public.kommo_devolucion_outbox
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
@@ -59,9 +60,9 @@ CREATE TABLE public.devolucion_inspeccion_rectificaciones (
   rectificado_por uuid NOT NULL DEFAULT auth.uid(),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.devolucion_inspeccion_rectificaciones ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.devolucion_inspeccion_rectificaciones TO authenticated;
 GRANT ALL ON public.devolucion_inspeccion_rectificaciones TO service_role;
+ALTER TABLE public.devolucion_inspeccion_rectificaciones ENABLE ROW LEVEL SECURITY;
 CREATE POLICY devolucion_rectificaciones_select_admin ON public.devolucion_inspeccion_rectificaciones FOR SELECT TO authenticated
   USING (public.has_role(auth.uid(), 'admin'::public.app_role));
 CREATE OR REPLACE FUNCTION public.fn_bloquear_mutacion_inspeccion() RETURNS trigger
@@ -210,8 +211,3 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.claim_kommo_devolucion_outbox(uuid,uuid,timestamptz), public.recuperar_claims_devolucion(timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_kommo_devolucion_outbox(uuid,uuid,timestamptz), public.recuperar_claims_devolucion(timestamptz) TO service_role;
-
--- Configuración privada y fail-closed del procesador. No se inserta un stage ID.
-INSERT INTO public.app_internal_config(key, value) VALUES
-  ('kommo_devolucion_automatica', '{"habilitado":false,"cutoff_recepcion_final":null,"pipeline_id":null,"stage_id":null}')
-ON CONFLICT (key) DO NOTHING;

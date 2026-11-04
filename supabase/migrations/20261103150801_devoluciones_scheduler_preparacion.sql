@@ -10,9 +10,9 @@ CREATE TABLE public.kommo_devolucion_scheduler_runs (
   detalle jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.kommo_devolucion_scheduler_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.kommo_devolucion_scheduler_runs FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.kommo_devolucion_scheduler_runs TO service_role;
+ALTER TABLE public.kommo_devolucion_scheduler_runs ENABLE ROW LEVEL SECURITY;
 
 -- Lease recuperable: la recuperación sólo libera el scheduler; los efectos
 -- remotos continúan protegidos por el fence de la outbox y se reconcilian por GET.
@@ -92,10 +92,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.iniciar_kommo_devolucion_scheduler_run(uuid), public.finalizar_kommo_devolucion_scheduler_run(uuid,uuid,text,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.iniciar_kommo_devolucion_scheduler_run(uuid), public.finalizar_kommo_devolucion_scheduler_run(uuid,uuid,text,jsonb) TO service_role;
-
-INSERT INTO public.app_internal_config(key, value)
-VALUES ('kommo_devolucion_scheduler', '{"habilitado":false,"cron":"*/15 * * * *","timeout_milliseconds":55000,"max_run_seconds":600}')
-ON CONFLICT (key) DO NOTHING;
 
 -- Runbook de activación (NO ejecutar antes de la autorización de despliegue):
 -- 1. Mantener verify_jwt=true. Antes de crear el job, cargar en Vault

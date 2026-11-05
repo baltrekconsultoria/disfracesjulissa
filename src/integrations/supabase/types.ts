@@ -554,6 +554,85 @@ export type Database = {
           },
         ]
       }
+      devolucion_inspeccion_rectificaciones: {
+        Row: {
+          created_at: string
+          detalle: Json
+          id: string
+          inspeccion_id: string
+          motivo: string
+          rectificado_por: string
+        }
+        Insert: {
+          created_at?: string
+          detalle: Json
+          id?: string
+          inspeccion_id: string
+          motivo: string
+          rectificado_por?: string
+        }
+        Update: {
+          created_at?: string
+          detalle?: Json
+          id?: string
+          inspeccion_id?: string
+          motivo?: string
+          rectificado_por?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devolucion_inspeccion_rectificaciones_inspeccion_id_fkey"
+            columns: ["inspeccion_id"]
+            isOneToOne: false
+            referencedRelation: "devolucion_inspecciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      devolucion_inspecciones: {
+        Row: {
+          alquiler_id: string
+          created_at: string
+          id: string
+          inspeccionado_por: string
+          numero_contrato: string
+          observacion: string | null
+          piezas: Json
+          recibido_fisicamente_at: string
+          tiene_incidencias: boolean
+        }
+        Insert: {
+          alquiler_id: string
+          created_at?: string
+          id?: string
+          inspeccionado_por?: string
+          numero_contrato: string
+          observacion?: string | null
+          piezas?: Json
+          recibido_fisicamente_at: string
+          tiene_incidencias: boolean
+        }
+        Update: {
+          alquiler_id?: string
+          created_at?: string
+          id?: string
+          inspeccionado_por?: string
+          numero_contrato?: string
+          observacion?: string | null
+          piezas?: Json
+          recibido_fisicamente_at?: string
+          tiene_incidencias?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devolucion_inspecciones_alquiler_id_fkey"
+            columns: ["alquiler_id"]
+            isOneToOne: true
+            referencedRelation: "alquileres"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       disfraces: {
         Row: {
           activo: boolean
@@ -797,6 +876,71 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      kommo_devolucion_outbox: {
+        Row: {
+          claim_generation: number
+          claim_owner: string | null
+          claim_phase: string
+          claim_token: string | null
+          created_at: string
+          estado: string
+          id: string
+          intentos: number
+          kommo_lead_id: number
+          numero_contrato: string
+          procesado_at: string | null
+          recepcion_final_at: string
+          resultado: Json
+          ultimo_error: string | null
+          ultimo_error_codigo: string | null
+          updated_at: string
+        }
+        Insert: {
+          claim_generation?: number
+          claim_owner?: string | null
+          claim_phase?: string
+          claim_token?: string | null
+          created_at?: string
+          estado?: string
+          id?: string
+          intentos?: number
+          kommo_lead_id: number
+          numero_contrato: string
+          procesado_at?: string | null
+          recepcion_final_at: string
+          resultado?: Json
+          ultimo_error?: string | null
+          ultimo_error_codigo?: string | null
+          updated_at?: string
+        }
+        Update: {
+          claim_generation?: number
+          claim_owner?: string | null
+          claim_phase?: string
+          claim_token?: string | null
+          created_at?: string
+          estado?: string
+          id?: string
+          intentos?: number
+          kommo_lead_id?: number
+          numero_contrato?: string
+          procesado_at?: string | null
+          recepcion_final_at?: string
+          resultado?: Json
+          ultimo_error?: string | null
+          ultimo_error_codigo?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kommo_devolucion_outbox_numero_contrato_fkey"
+            columns: ["numero_contrato"]
+            isOneToOne: true
+            referencedRelation: "contratos"
+            referencedColumns: ["numero_contrato"]
+          },
+        ]
       }
       kommo_envios: {
         Row: {
@@ -2050,6 +2194,16 @@ export type Database = {
         Args: { _motivo: string; _numero_contrato: string }
         Returns: Json
       }
+      claim_kommo_devolucion_outbox: {
+        Args: { p_cutoff: string; p_owner: string; p_token: string }
+        Returns: {
+          claim_generation: number
+          id: string
+          kommo_lead_id: number
+          numero_contrato: string
+          recepcion_final_at: string
+        }[]
+      }
       convert_kommo_prereserva: {
         Args: { p_prereserva_id: string; p_user_id: string }
         Returns: {
@@ -2109,6 +2263,27 @@ export type Database = {
       }
       previsualizar_ajuste_precio: {
         Args: { _direccion: string; _porcentaje: number }
+        Returns: Json
+      }
+      rectificar_devolucion_inspeccion: {
+        Args: { p_detalle: Json; p_inspeccion_id: string; p_motivo: string }
+        Returns: string
+      }
+      recuperar_claims_devolucion: {
+        Args: { p_before: string }
+        Returns: number
+      }
+      registrar_devolucion_con_inspeccion: {
+        Args: {
+          p_alquiler_id: string
+          p_cobro_adicional?: number
+          p_comentarios?: string
+          p_observacion_incidencia?: string
+          p_piezas?: Json
+          p_prioridad?: string
+          p_recibido_fisicamente_at: string
+          p_tiene_incidencias?: boolean
+        }
         Returns: Json
       }
       rescatar_eventos_inbound_colgados: {

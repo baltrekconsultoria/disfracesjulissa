@@ -28,7 +28,7 @@ describe("procesador de devolución Kommo", () => {
       gets++;
       return new Response(JSON.stringify({ id: 22, pipeline_id: 7, status_id: 1 }), { status: 200 });
     }));
-    await expect(confirmarEtapaDevolucion(cfg, 22, { pipelineId: 7, stageId: 11 })).rejects.toMatchObject({ code: "LEAD_STAGE_PATCH_REJECTED", patch: "confirmed_failed" } satisfies Partial<DevolucionStageError>);
+    await expect(confirmarEtapaDevolucion(cfg, 22, { pipelineId: 7, stageId: 11 })).rejects.toMatchObject({ code: "LEAD_STAGE_PATCH_REJECTED", patch: "confirmed_failed" } satisfies Partial<InstanceType<typeof DevolucionStageError>>);
     expect(gets).toBe(2);
   });
   it("FAIL cerrado: control ausente, inválido o apagado no habilita procesamiento", () => {

@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock, Info, X } from "lucide-react";
+import { ClipboardCheck, Search, CalendarIcon, PackageCheck, User, Clock, Info, X, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -157,6 +157,8 @@ export default function Recepcion() {
   const [categoriaFilter, setCategoriaFilter] = useState<"vestuario" | "muñeco">("vestuario");
   const [page, setPage] = useState(0);
   const [estadoFilter, setEstadoFilter] = useState<AlquilerEstado | "">("activo");
+  type CampoOrden = "fecha_devuelve" | "fecha_recoge" | "fecha_devolucion_real";
+  const [orden, setOrden] = useState<{ campo: CampoOrden; asc: boolean }>({ campo: "fecha_devuelve", asc: true });
   const [searchSKU, setSearchSKU] = useState("");
   const [selectedAlquiler, setSelectedAlquiler] = useState<any | null>(null);
   const [fechaDevolucion, setFechaDevolucion] = useState<Date>(new Date());
@@ -176,19 +178,47 @@ export default function Recepcion() {
   // Estados ya recibidos: ordenar por fecha real de devolución (lo último recibido primero).
   const estadoActual = estadoFilter || "activo";
   const esPendienteRecepcion = ["activo", "reservado", "vencido"].includes(estadoActual);
+  // Si el orden guardado no corresponde al tipo de lista, usar el predeterminado.
+  const ordenActivo = esPendienteRecepcion
+    ? (orden.campo === "fecha_devolucion_real" ? { campo: "fecha_devuelve" as CampoOrden, asc: true } : orden)
+    : (orden.campo !== "fecha_devolucion_real" ? { campo: "fecha_devolucion_real" as CampoOrden, asc: false } : orden);
   const { data: historial, isLoading } = useAlquileres({
     page,
     pageSize: 15,
     estado: estadoActual,
     categoria: categoriaFilter,
-    orderBy: esPendienteRecepcion
-      ? [
-          { column: "fecha_devuelve", ascending: true, nullsFirst: false },
-          { column: "fecha_recoge", ascending: true, nullsFirst: false },
+    orderBy: ordenActivo.campo === "fecha_devolucion_real"
+      ? [{ column: "fecha_devolucion_real", ascending: ordenActivo.asc, nullsFirst: false }]
+      : [
+          { column: ordenActivo.campo, ascending: ordenActivo.asc, nullsFirst: false },
+          { column: ordenActivo.campo === "fecha_devuelve" ? "fecha_recoge" : "fecha_devuelve", ascending: ordenActivo.asc, nullsFirst: false },
           { column: "numero_contrato", ascending: true, nullsFirst: false },
-        ]
-      : [{ column: "fecha_devolucion_real", ascending: false, nullsFirst: false }],
+        ],
   });
+  const cambiarOrden = (campo: CampoOrden) => {
+    setOrden((o) => (o.campo === campo ? { campo, asc: !o.asc } : { campo, asc: campo !== "fecha_devolucion_real" }));
+    setPage(0);
+  };
+  const EncabezadoOrden = ({ campo, label }: { campo: CampoOrden; label: string }) => {
+    const activo = ordenActivo.campo === campo;
+    const Icono = !activo ? ArrowUpDown : ordenActivo.asc ? ArrowUp : ArrowDown;
+    return (
+      <TableHead aria-sort={activo ? (ordenActivo.asc ? "ascending" : "descending") : "none"}>
+        <button
+          type="button"
+          onClick={() => cambiarOrden(campo)}
+          className={cn(
+            "inline-flex items-center gap-1 -ml-1 px-1 py-0.5 rounded-md transition-colors hover:text-foreground",
+            activo ? "text-foreground font-semibold" : "text-muted-foreground"
+          )}
+          title="Toca para cambiar el orden"
+        >
+          {label}
+          <Icono className={cn("h-3.5 w-3.5", !activo && "opacity-40")} />
+        </button>
+      </TableHead>
+    );
+  };
   const devolucion = useDevolucionAlquiler();
   const ingresoSinContrato = useIngresoSinContrato();
 
@@ -738,11 +768,11 @@ export default function Recepcion() {
                 <TableRow>
                   {esPendienteRecepcion ? (
                     <>
-                      <TableHead>Fecha de salida</TableHead>
-                      <TableHead>Devolución esperada</TableHead>
+                      <EncabezadoOrden campo="fecha_recoge" label="Fecha de salida" />
+                      <EncabezadoOrden campo="fecha_devuelve" label="Devolución esperada" />
                     </>
                   ) : (
-                    <TableHead>Fecha de devolución</TableHead>
+                    <EncabezadoOrden campo="fecha_devolucion_real" label="Fecha de devolución" />
                   )}
                   <TableHead>Disfraz</TableHead>
                   <TableHead>Cliente</TableHead>

@@ -178,7 +178,7 @@ export function useAlquileres(params: AlquilerFetchParams) {
 
       let query = supabase
         .from("alquileres")
-        .select(`*, ${categorias ? "disfraces!inner(sku, nombre, categoria)" : "disfraces(sku, nombre)"}, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)` as "*", { count: "exact" });
+        .select(`*, ${categorias ? "disfraces!inner(sku, nombre, categoria)" : "disfraces(sku, nombre)"}, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)`, { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);

@@ -135,18 +135,13 @@ export function useAlquileres(params: AlquilerFetchParams) {
     queryKey: ["alquileres", params],
     queryFn: async () => {
       // If filtering by categoria, first get matching disfraz IDs
-      let disfrazIds: string[] | null = null;
-      if (params.categoria) {
-        const { data: disfraces } = await supabase
-          .from("disfraces")
-          .select("id")
-          // "Otros disfraces (a pedido)" se gestionan junto con Vestuario.
-          .in("categoria", (params.categoria === "vestuario" ? ["vestuario", "otros"] : [params.categoria]) as any);
-        disfrazIds = disfraces?.map((d) => d.id) ?? [];
-        if (disfrazIds.length === 0) {
-          return { data: [] as Alquiler[], count: 0 };
-        }
-      }
+      // La categoría se filtra con una unión interna en la misma consulta.
+      // No enviar listas de IDs: con miles de disfraces la URL supera el
+      // límite del servidor (414) y la tabla queda vacía.
+      // "Otros disfraces (a pedido)" se gestionan junto con Vestuario.
+      const categorias: string[] | null = params.categoria
+        ? params.categoria === "vestuario" ? ["vestuario", "otros"] : [params.categoria]
+        : null;
 
       // Búsqueda server-side: resuelve coincidencias en disfraces y en la
       // identidad sellada del contrato, y las combina con el número de contrato.
@@ -183,7 +178,7 @@ export function useAlquileres(params: AlquilerFetchParams) {
 
       let query = supabase
         .from("alquileres")
-        .select("*, disfraces(sku, nombre), contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)", { count: "exact" });
+        .select(`*, ${categorias ? "disfraces!inner(sku, nombre, categoria)" : "disfraces(sku, nombre)"}, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)", { count: "exact" });
 
       if (params.estado) {
         query = query.eq("estado", params.estado);
@@ -197,8 +192,8 @@ export function useAlquileres(params: AlquilerFetchParams) {
         query = query.or(orFilter);
       }
 
-      if (disfrazIds) {
-        query = query.in("disfraz_id", disfrazIds);
+      if (categorias) {
+        query = query.in("disfraces.categoria", categorias as any);
       }
 
       if (params.fechaDesde) {

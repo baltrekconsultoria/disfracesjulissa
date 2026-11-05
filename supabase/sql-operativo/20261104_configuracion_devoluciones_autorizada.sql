@@ -1,5 +1,6 @@
 -- ACCIÓN DE DATOS AUTORIZADA ÚNICAMENTE.
--- No ejecutar desde Lovable Cloud, una migración, CI ni el cliente.
+-- No ejecutar desde frontend, CI ni migraciones; ejecutar exclusivamente mediante
+-- una operación administrativa de datos autorizada.
 -- Ejecutar sólo después de instalar y verificar las dos migraciones estructurales
 -- de devoluciones. Esta acción no crea ni activa cron jobs.
 --

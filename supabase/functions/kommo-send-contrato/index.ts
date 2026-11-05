@@ -65,7 +65,6 @@ Deno.serve(async (req) => {
     }
     const resultados = await procesarLote(admin, [data.id], { modo: 'manual_controlado', userId: auth.userId ?? null });
     return json(200, { success: resultados.every((r) => r.ok), modo: 'manual_controlado', build: BUILD, procesados: resultados.length, resultados });
-    candidatos.push(data.id);
   } else if (retry_pending) {
     candidatos.push(...(await envíosPendientes(admin, max ?? 5)));
   } else {

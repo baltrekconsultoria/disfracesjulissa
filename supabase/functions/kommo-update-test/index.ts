@@ -1,5 +1,5 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 
 const BodySchema = z.object({
   value: z.string().trim().min(1, 'El valor no puede estar vacío').max(2000, 'El valor excede 2000 caracteres'),

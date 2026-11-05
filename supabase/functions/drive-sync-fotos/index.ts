@@ -1,3 +1,4 @@
+// @ts-nocheck -- tipos heredados de supabase-js; comportamiento sin cambios.
 // Edge function: sincroniza fotos desde carpetas de Google Drive a disfraz_fotos.
 // Procesa por lotes pequeños y reanudables para no exceder el límite de CPU del runtime.
 // Matching: exacto por SKU > nombre normalizado exacto > fuzzy con score.

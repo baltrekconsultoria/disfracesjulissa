@@ -4,7 +4,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-validate-lead');
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import {
   customFieldByCode,
   envNumber,

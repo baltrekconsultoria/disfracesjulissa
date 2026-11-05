@@ -9,7 +9,7 @@ import { CLAVE_AUTOMATICO, CLAVE_WORKER, CLAVE_ULTIMA, parseAutomatico, elegible
 import { automaticDiagnosticResponse } from './automatic-diagnostic.ts';
 
 const BUILD = logBoot('kommo-process-inbound');
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { phoneVariants } from '../_shared/prereserva.ts';
 import {
@@ -534,7 +534,7 @@ Deno.serve(async (req) => {
   try {
     return await withAutomaticWorker(admin, async (guard) => {
       const started = new Date().toISOString();
-      const response = await processRequest(req, { admin, guard, raw: ctl.data.value });
+      const response = await processRequest(req, { admin, guard, raw: ctl.data?.value });
       const result = await response.clone().json();
       await admin.from('app_internal_config').upsert({ key: CLAVE_ULTIMA, value: JSON.stringify({ inicio: started, fin: new Date().toISOString(), http: response.status, procesados: result.procesados ?? 0, resultados: (result.resultados ?? []).map((r: any) => ({ id: r.id, estado: r.estado, revision: !!r.faltantes?.length, duplicado: ['ambiguo', 'conflicto'].includes(r.match?.motivo) })) }) });
       return response;

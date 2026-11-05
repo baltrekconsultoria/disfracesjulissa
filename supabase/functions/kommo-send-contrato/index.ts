@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-send-contrato');
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote } from '../_shared/envio-cola.ts';
 import { verificarElegibilidadEnvio } from '../_shared/elegibilidad-envio.ts';

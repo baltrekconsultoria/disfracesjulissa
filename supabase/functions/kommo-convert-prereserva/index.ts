@@ -6,7 +6,7 @@
 // error escrita dentro de ella). Por eso el estado 'error' se persiste AQUÍ, en un
 // UPDATE separado y posterior al fallo.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import { authorize } from '../_shared/authorize.ts';
 import { sanitizarError } from '../_shared/inbound.ts';
 

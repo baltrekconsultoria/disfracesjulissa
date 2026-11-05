@@ -9,7 +9,7 @@ import { CLAVE_AUTOMATICO, CLAVE_WORKER, CLAVE_ULTIMA, parseAutomatico, elegible
 import { automaticDiagnosticResponse } from './automatic-diagnostic.ts';
 
 const BUILD = logBoot('kommo-process-inbound');
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { phoneVariants } from '../_shared/prereserva.ts';
 import {

@@ -45,7 +45,7 @@ async function processOne(admin: any, c: ReturnType<typeof parseDevolucionContro
   try {
     if (!await vinculoVigente(admin, row)) { await fencedUpdate(admin, row, { estado: 'revision_manual', ultimo_error_codigo: 'LEAD_CONTRACT_AMBIGUOUS' }, ['procesando']); return json(200, { success: true, processed: 0, review: true }); }
     const cfg = getKommoConfig(), leadId = Number(row.kommo_lead_id);
-    const result = await confirmarEtapaDevolucion(cfg, leadId, { pipelineId: c.pipelineId!, stageId: c.stageId! }, async () => { await fencedUpdate(admin, row, { estado: 'verificacion_pendiente', claim_phase: 'remote_attempted' }, ['procesando']); stageAttemptStarted = true; }, async () => {
+    const result = await confirmarEtapaDevolucion(cfg, leadId, { pipelineId: c.pipelineId!, stageId: c.stageId!, sourceStageIds: c.sourceStageIds }, async () => { await fencedUpdate(admin, row, { estado: 'verificacion_pendiente', claim_phase: 'remote_attempted' }, ['procesando']); stageAttemptStarted = true; }, async () => {
       await clearConfirmedAuthorization(cfg, leadId, c.agradecimientoFieldId!);
       await updateLeadFields(cfg, leadId, [{ field_id: c.agradecimientoFieldId!, value: true }]);
       if (await getLeadCheckboxValue(cfg, leadId, c.agradecimientoFieldId!) !== true) throw new Error('KOMMO_AGRADECIMIENTO_AUTH_NOT_CONFIRMED');
@@ -55,6 +55,13 @@ async function processOne(admin: any, c: ReturnType<typeof parseDevolucionContro
     return json(200, { success: true, processed: 1, enabled: true });
   } catch (error) {
     const code = error instanceof Error ? error.message : 'KOMMO_UNKNOWN'; console.error(JSON.stringify({ evt: 'kommo_devolucion_process_error', code }));
+    // Una etapa de origen no autorizada no ha producido efecto remoto. Se deja
+    // el caso para revisión sin preparar, compensar ni cambiar la casilla.
+    if (error instanceof DevolucionStageError && error.patch === 'not_attempted') {
+      try { await fencedUpdate(admin, row, { estado: 'revision_manual', claim_phase: 'ninguna', ultimo_error_codigo: error.code, ultimo_error: error.code }, ['procesando']); }
+      catch { /* fenced state remains fail-closed */ }
+      return json(200, { success: true, processed: 0, review: true });
+    }
     // Antes del fence remoto no existe PATCH de etapa posible. Incluso si el
     // fallo ocurrió leyendo el checkbox, se compensa y verifica para que no
     // sobreviva una autorización aislada.
@@ -82,7 +89,7 @@ export async function handleKommoProcessDevoluciones(req: Request): Promise<Resp
   let config: any; try { config = await admin.from('app_internal_config').select('key,value').in('key', ['kommo_devolucion_automatica', 'kommo_devolucion_scheduler']); } catch { return json(503, { success: false, message: 'Configuración de devoluciones no disponible.' }); }
   if (config.error) return json(503, { success: false, message: 'Configuración de devoluciones no disponible.' });
   const values = new Map((config.data ?? []).map((x: any) => [x.key, x.value])); const c = parseDevolucionControl(values.get('kommo_devolucion_automatica') ?? null), scheduler = schedulerEnabled(values.get('kommo_devolucion_scheduler') ?? null);
-  if (!c.enabled) return json(200, { success: true, processed: 0, enabled: false }); if (!c.cutoff || !c.pipelineId || !c.stageId || !c.agradecimientoFieldId) return json(503, { success: false, message: 'Configuración de devoluciones incompleta.' }); if (automatico && !scheduler) return json(200, { success: true, processed: 0, enabled: true, scheduler: 'disabled' });
+  if (!c.enabled) return json(200, { success: true, processed: 0, enabled: false }); if (!c.cutoff || !c.pipelineId || !c.stageId || !c.sourceStageIds.length || !c.agradecimientoFieldId) return json(503, { success: false, message: 'Configuración de devoluciones incompleta.' }); if (automatico && !scheduler) return json(200, { success: true, processed: 0, enabled: true, scheduler: 'disabled' });
   let lease: SchedulerLease | null = null;
   if (scheduler) { const owner = crypto.randomUUID(), started = await admin.rpc('iniciar_kommo_devolucion_scheduler_run', { p_owner: owner }).maybeSingle(); const run = started.data as { run_id?: string } | null; if (started.error) return json(503, { success: false, message: 'No se pudo adquirir el scheduler.' }); if (!run?.run_id) return json(200, { success: true, processed: 0, scheduler: 'busy' }); lease = { owner, runId: String(run.run_id) }; }
   let response: Response | undefined;

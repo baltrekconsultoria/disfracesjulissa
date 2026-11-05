@@ -5,6 +5,7 @@ import { type OrdenPrioridad } from "@/lib/prioridad";
 import { esElegibleRecibi, trasladoPendiente } from "@/lib/recibi";
 import { mensajeErrorPago } from "@/hooks/useAlquilerPagos";
 import { rangoFechasLima } from "@/lib/fechas";
+import { clasificarInspeccion } from "@/lib/devolucionAutomatizacion";
 
 
 export type AlquilerEstado = "reservado" | "activo" | "devuelto" | "vencido" | "observado" | "perdido" | "anulado";
@@ -541,6 +542,8 @@ export function useDevolucionAlquiler() {
       piezasInspeccion,
       cobroAdicional,
       prioridad,
+      tieneIncidencias = false,
+      observacionIncidencia,
     }: {
       id: string;
       disfrazId: string;
@@ -549,86 +552,30 @@ export function useDevolucionAlquiler() {
       piezasInspeccion?: PiezaInspeccion[];
       cobroAdicional?: number | null;
       prioridad?: OrdenPrioridad;
+      tieneIncidencias?: boolean;
+      observacionIncidencia?: string;
     }) => {
-      // Idempotencia: si el alquiler ya está cerrado, no re-procesar
-      const { data: actual } = await supabase
-        .from("alquileres")
-        .select("estado")
-        .eq("id", id)
-        .maybeSingle();
-      if (actual && ["devuelto", "observado", "perdido"].includes((actual as any).estado)) {
-        return { skipped: true } as any;
-      }
-
-      // Determine if there are damages
+      // La recepción contractual vive en una RPC: conserva estado, piezas,
+      // movimientos y lavandería dentro de una misma transacción y evalúa el
+      // outbox bajo bloqueo del contrato. No hacer aquí escrituras parciales.
       const hayDanos = piezasInspeccion?.some((p) => p.estado === "dañado") ?? false;
-      const estadoAlquiler = hayDanos ? "observado" : "devuelto";
-
-      // Build notes
-      let notasFinales = comentarios || "";
-      if (hayDanos && piezasInspeccion) {
-        const dañadas = piezasInspeccion
-          .filter((p) => p.estado === "dañado")
-          .map((p) => `• ${p.observacion || "Dañado"}`)
-          .join("\n");
-        notasFinales += (notasFinales ? "\n" : "") + "DAÑOS:\n" + dañadas;
-      }
-      if (cobroAdicional && cobroAdicional > 0) {
-        notasFinales += `\nCobro adicional: S/ ${cobroAdicional}`;
-      }
-
-      const { error } = await supabase
-        .from("alquileres")
-        .update({
-          estado: estadoAlquiler,
-          fecha_devolucion_real: fechaDevolucionReal || new Date().toISOString(),
-          notas: notasFinales || null,
-        } as any)
-        .eq("id", id);
-      if (error) throw error;
-
-      // Update pieza states if inspection provided
-      if (piezasInspeccion && piezasInspeccion.length > 0) {
-        for (const pieza of piezasInspeccion) {
-          await supabase
-            .from("piezas")
-            .update({
-              estado_pieza: pieza.estado === "dañado" ? "dañado" : "ok",
-              observaciones: pieza.observacion || null,
-            } as any)
-            .eq("id", pieza.id);
-        }
-      }
-
-      // Generate return movement
-      await supabase.from("movimientos").insert({
-        disfraz_id: disfrazId,
-        tipo: "entrada",
-        motivo: `Devolución alquiler #${id.slice(0, 8)}${hayDanos ? " (con daños)" : ""}${comentarios ? ` — ${comentarios}` : ""}`,
+      const observacionDanio = piezasInspeccion
+        ?.filter((p) => p.estado === "dañado")
+        .map((p) => p.observacion?.trim() || "Daño registrado")
+        .join("; ") || null;
+      const incidenciaReal = clasificarInspeccion(hayDanos, tieneIncidencias).tieneIncidencias;
+      const { data, error } = await supabase.rpc("registrar_devolucion_con_inspeccion" as any, {
+        p_alquiler_id: id,
+        p_recibido_fisicamente_at: fechaDevolucionReal || new Date().toISOString(),
+        p_comentarios: comentarios?.trim() || null,
+        p_piezas: (piezasInspeccion ?? []).map((p) => ({ id: p.id, estado: p.estado, observacion: p.observacion || null })),
+        p_tiene_incidencias: incidenciaReal,
+        p_observacion_incidencia: observacionDanio || observacionIncidencia?.trim() || null,
+        p_cobro_adicional: cobroAdicional ?? null,
+        p_prioridad: prioridad || (hayDanos ? "alta" : "media"),
       } as any);
-
-      // Auto-create lavanderia order — solo si no existe una abierta para este disfraz
-      const { data: lavExistente } = await supabase
-        .from("ordenes_lavanderia")
-        .select("id")
-        .eq("disfraz_id", disfrazId)
-        .in("estado", ["pendiente", "en_proceso"])
-        .limit(1);
-
-      if (!lavExistente || lavExistente.length === 0) {
-        await supabase.from("ordenes_lavanderia").insert({
-          disfraz_id: disfrazId,
-          estado: "pendiente",
-          prioridad: prioridad || (hayDanos ? "alta" : "media"),
-          comentarios_recepcion: notasFinales || null,
-        } as any);
-
-        await supabase.from("movimientos").insert({
-          disfraz_id: disfrazId,
-          tipo: "envio_lavanderia",
-          motivo: `Auto desde devolución alquiler #${id.slice(0, 8)}`,
-        } as any);
-      }
+      if (error) throw error;
+      return data as any;
     },
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });

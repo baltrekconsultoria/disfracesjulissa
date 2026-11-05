@@ -163,6 +163,8 @@ export default function Recepcion() {
   const [selectedAlquiler, setSelectedAlquiler] = useState<any | null>(null);
   const [fechaDevolucion, setFechaDevolucion] = useState<Date>(new Date());
   const [comentarios, setComentarios] = useState("");
+  const [tieneIncidencia, setTieneIncidencia] = useState(false);
+  const [observacionIncidencia, setObservacionIncidencia] = useState("");
   const [piezasInspeccion, setPiezasInspeccion] = useState<PiezaInspeccion[]>([]);
   const [cobroAdicional, setCobroAdicional] = useState<number | null>(null);
   const [disfrazEscaneado, setDisfrazEscaneado] = useState<{ disfraz: any; alquilerActivo: any | null; ultimoAlquiler: any | null } | null>(null);
@@ -231,6 +233,8 @@ export default function Recepcion() {
     // Preservar searchSKU para que al volver desde recepción la lista del cliente se mantenga
     setPiezasInspeccion([]);
     setCobroAdicional(null);
+    setTieneIncidencia(false);
+    setObservacionIncidencia("");
     setPrioridad("media");
   };
 
@@ -290,10 +294,14 @@ export default function Recepcion() {
         piezasInspeccion: piezasInspeccion.length > 0 ? piezasInspeccion : undefined,
         cobroAdicional,
         prioridad,
+        tieneIncidencias: tieneIncidencia,
+        observacionIncidencia,
       });
     }
     setSelectedAlquiler(null);
     setComentarios("");
+    setTieneIncidencia(false);
+    setObservacionIncidencia("");
     setFechaDevolucion(new Date());
     setPiezasInspeccion([]);
     setCobroAdicional(null);
@@ -691,13 +699,25 @@ export default function Recepcion() {
                     </Popover>
                   </div>
                   <div>
-                    <Label>Comentarios (estado al recibir)</Label>
+                    <Label>Comentarios operativos</Label>
                     <Textarea
-                      placeholder="Ej: Sin daños aparentes, limpio. / Faltan accesorios, manchas en manga..."
+                      placeholder="Ej: Sin daños aparentes, limpio."
                       value={comentarios}
                       onChange={(e) => setComentarios(e.target.value)}
                       rows={3}
                     />
+                    {!selectedAlquiler.__sinContrato && (
+                      <div className="mt-3 space-y-2">
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                          <input type="checkbox" checked={tieneIncidencia} onChange={(e) => setTieneIncidencia(e.target.checked)} />
+                          Registrar observación de inspección
+                        </label>
+                        {tieneIncidencia && (
+                          <Textarea placeholder="Describa la incidencia; requiere revisión humana." value={observacionIncidencia}
+                            onChange={(e) => setObservacionIncidencia(e.target.value)} rows={2} />
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

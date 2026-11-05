@@ -30,6 +30,9 @@ verify_jwt = false
 [functions.kommo-process-inbound]
 verify_jwt = true
 
+[functions.kommo-process-devoluciones]
+verify_jwt = true
+
 [functions.kommo-convert-prereserva]
 verify_jwt = true
 

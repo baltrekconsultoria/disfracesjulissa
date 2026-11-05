@@ -942,6 +942,36 @@ export type Database = {
           },
         ]
       }
+      kommo_devolucion_scheduler_runs: {
+        Row: {
+          created_at: string
+          detalle: Json
+          estado: string
+          finished_at: string | null
+          id: string
+          owner: string
+          started_at: string
+        }
+        Insert: {
+          created_at?: string
+          detalle?: Json
+          estado: string
+          finished_at?: string | null
+          id?: string
+          owner: string
+          started_at?: string
+        }
+        Update: {
+          created_at?: string
+          detalle?: Json
+          estado?: string
+          finished_at?: string | null
+          id?: string
+          owner?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
       kommo_envios: {
         Row: {
           alquiler_id: string | null
@@ -2225,6 +2255,15 @@ export type Database = {
         Returns: Json
       }
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
+      finalizar_kommo_devolucion_scheduler_run: {
+        Args: {
+          p_detalle?: Json
+          p_estado: string
+          p_owner: string
+          p_run: string
+        }
+        Returns: boolean
+      }
       fn_ubicacion_en_almacen: {
         Args: { _almacen_id: string; _ubicacion_id: string }
         Returns: boolean
@@ -2250,6 +2289,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      iniciar_kommo_devolucion_scheduler_run: {
+        Args: { p_owner: string }
+        Returns: Json
       }
       kommo_alta_cliente_inbound: {
         Args: {

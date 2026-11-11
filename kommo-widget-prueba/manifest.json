@@ -1,9 +1,27 @@
 {
-  "widget": {"name": "widget.name", "short_description": "widget.short_description", "description": "widget.description", "tour_description": "widget.tour_description"},
+  "widget": {
+    "name": "widget.name",
+    "short_description": "widget.short_description",
+    "description": "widget.description",
+    "version": "0.1.0",
+    "interface_version": 2,
+    "init_once": false,
+    "locale": ["en", "es"],
+    "installation": true,
+    "support": {"email": "soporte@baltrek.com"}
+  },
   "locations": ["salesbot_designer"],
+  "tour": {"is_tour": true, "tour_description": "widget.tour_description"},
+  "settings": {
+    "probe_installation_ack": {
+      "name": "settings.probe_installation_ack",
+      "type": "text",
+      "required": false
+    }
+  },
   "salesbot_designer": {
-    "logo": "/widgets/dj_salesbot_probe/images/logo.svg",
-    "handler_name": {
+    "logo": "/images/logo.png",
+    "probe_action": {
       "name": "salesbot.handler_name",
       "settings": {
         "probe_url": {"name": "salesbot.probe_url", "type": "url", "default_value": "", "manual": true},

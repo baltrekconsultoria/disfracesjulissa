@@ -1,6 +1,6 @@
 # Widget privado de prueba — Kommo
 
-Este paquete sólo comprueba que la cuenta acepta un widget privado y lo ofrece en el diseñador Salesbot. No contiene credenciales, backend, URLs configuradas, automatizaciones, mensajes, mutaciones CRM ni datos de producción.
+Este paquete cumple el manifiesto v2 y sólo comprueba que la cuenta acepta un widget privado y lo ofrece en el diseñador Salesbot. No contiene credenciales, backend, URLs configuradas, automatizaciones, mensajes, mutaciones CRM ni datos de producción.
 
 ## Instalación manual
 

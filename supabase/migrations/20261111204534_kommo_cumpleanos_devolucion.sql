@@ -29,7 +29,7 @@ ALTER TABLE public.clientes
 CREATE TABLE IF NOT EXISTS public.cliente_consentimientos_promocionales (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   cliente_id uuid NOT NULL REFERENCES public.clientes(id) ON DELETE CASCADE,
-  estado text NOT NULL CHECK (estado IN ('aceptado', 'rechazado', 'baja')),
+  estado text NOT NULL CHECK (estado IN ('aceptado', 'baja')),
   aceptado_at timestamptz NOT NULL DEFAULT now(),
   origen text NOT NULL,
   version text NOT NULL,
@@ -57,7 +57,12 @@ CREATE TABLE IF NOT EXISTS public.kommo_cumpleanos_eventos (
   cliente_id uuid REFERENCES public.clientes(id) ON DELETE SET NULL,
   tipo_respuesta text NOT NULL CHECK (tipo_respuesta IN ('fecha', 'rechazo', 'baja_marketing')),
   fecha_normalizada text,
-  estado text NOT NULL CHECK (estado IN ('procesando', 'guardado', 'fecha_invalida', 'rechazado', 'baja_marketing', 'error')),
+  estado text NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'procesando', 'guardado', 'fecha_invalida', 'rechazado', 'baja_marketing', 'reconciliacion_pendiente', 'error')),
+  claim_owner uuid,
+  claim_token uuid,
+  claim_generation integer NOT NULL DEFAULT 0,
+  claim_phase text NOT NULL DEFAULT 'ninguna' CHECK (claim_phase IN ('ninguna', 'validado', 'remote_attempted', 'remote_confirmed', 'local_confirmed')),
+  claim_expires_at timestamptz,
   kommo_actualizado_at timestamptz,
   lovable_actualizado_at timestamptz,
   ultimo_error_codigo text,
@@ -80,3 +85,27 @@ DROP TRIGGER IF EXISTS trg_kommo_cumpleanos_eventos_updated_at ON public.kommo_c
 CREATE TRIGGER trg_kommo_cumpleanos_eventos_updated_at
   BEFORE UPDATE ON public.kommo_cumpleanos_eventos
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+-- Fencing lease for retries. A remote-attempted lease is never replayed: it is
+-- handed to reconciliation, which may read Kommo and complete local effects but
+-- cannot issue a second remote mutation.
+CREATE OR REPLACE FUNCTION public.claim_kommo_cumpleanos_evento(p_message_id text, p_owner uuid, p_now timestamptz DEFAULT now())
+RETURNS TABLE(id uuid, accion text, claim_token uuid, claim_generation integer, claim_phase text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v public.kommo_cumpleanos_eventos%ROWTYPE; v_token uuid := gen_random_uuid();
+BEGIN
+  SELECT * INTO v FROM public.kommo_cumpleanos_eventos WHERE message_id = p_message_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF v.estado IN ('guardado', 'rechazado', 'baja_marketing', 'fecha_invalida') THEN
+    RETURN QUERY SELECT v.id, 'duplicate'::text, NULL::uuid, v.claim_generation, v.claim_phase; RETURN;
+  END IF;
+  IF v.estado = 'procesando' AND (v.claim_expires_at IS NULL OR v.claim_expires_at >= p_now) THEN
+    RETURN QUERY SELECT v.id, 'busy'::text, NULL::uuid, v.claim_generation, v.claim_phase; RETURN;
+  END IF;
+  UPDATE public.kommo_cumpleanos_eventos SET estado='procesando', claim_owner=p_owner, claim_token=v_token,
+    claim_generation=v.claim_generation+1, claim_expires_at=p_now + interval '2 minutes' WHERE id=v.id;
+  RETURN QUERY SELECT v.id, CASE WHEN v.claim_phase = 'remote_attempted' THEN 'reconcile' ELSE 'process' END,
+    v_token, v.claim_generation+1, v.claim_phase;
+END $$;
+REVOKE ALL ON FUNCTION public.claim_kommo_cumpleanos_evento(text,uuid,timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_kommo_cumpleanos_evento(text,uuid,timestamptz) TO service_role;

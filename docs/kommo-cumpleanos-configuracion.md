@@ -1,39 +1,26 @@
 # Configuración pendiente: cumpleaños tras devolución
 
-Esta rama no modifica el Salesbot activo `97050`, no activa automatizaciones y no envía WhatsApp.
+Esta rama no modifica el Salesbot activo 97050, no activa automatizaciones y no envía WhatsApp.
 
-## Variables de Edge Function
+## Canal autenticado viable
 
-Configure como secretos, nunca en el frontend ni en el cuerpo de la petición:
+Un Salesbot estándar no puede enviar una cabecera HTTP secreta. El mecanismo aprobado es un widget privado de Kommo que use widget_request: Kommo envía en el cuerpo un JWT firmado con Lead, cuenta y widget. La función valida HS256, firma, cuenta, subdominio, client_uid, tipo de entidad e ID de Lead. No acepta secretos en URLs ni IDs afirmados sólo por el Salesbot.
 
-- `KOMMO_CUMPLEANOS_WEBHOOK_TOKEN`: valor aleatorio de al menos 32 bytes.
-- `KOMMO_CONTACT_FIELD_CUMPLEANOS_DDMM`: ID de un campo de texto de Contacto en Kommo. Debe guardar sólo `DD/MM`; no usar un campo `date`, porque obligaría a inventar un año.
-- `KOMMO_SUBDOMAIN` y `KOMMO_ACCESS_TOKEN`: ya existentes, con permiso de actualizar Contactos.
+Requiere plan Advanced o superior y una integración/widget privado instalado. Sin ello, el flujo queda bloqueado hasta implementar un relay autenticado que valide un origen verificable; no debe reintroducirse un secreto en URL.
 
-## Salesbot nuevo (no editar 97050)
+## Secretos y configuración
 
-1. Crear y probar un Salesbot separado, disparado únicamente tras la devolución confirmada en etapa `11`.
-2. Antes de preguntar, verificar que el contacto sea elegible y tenga consentimiento promocional válido según la política aprobada. El consentimiento contractual general no habilita promoción.
-3. En el bloque de respuesta, enviar un `POST` HTTPS a `kommo-cumpleanos-respuesta` con la cabecera `x-kommo-cumpleanos-token` y JSON:
+- KOMMO_SALESBOT_WIDGET_SECRET, KOMMO_SALESBOT_WIDGET_CLIENT_UID, KOMMO_ACCOUNT_ID y KOMMO_SUBDOMAIN.
+- KOMMO_CUMPLEANOS_PIPELINE_ID y KOMMO_CUMPLEANOS_DEVOLUCION_STAGE_ID, comprobados contra el Lead leído de Kommo.
+- KOMMO_MARKETING_CONSENT_VERSION: debe coincidir con el consentimiento promocional vigente persistido; el valor recibido no autoriza nada.
+- KOMMO_CONTACT_FIELD_CUMPLEANOS_DDMM (texto DD/MM) y KOMMO_CONTACT_FIELD_MARKETING_SUSCRITO (checkbox/booleano).
 
-```json
-{
-  "message_id": "identificador-estable-del-mensaje",
-  "lead_id": 123,
-  "contact_id": 456,
-  "tipo_respuesta": "fecha",
-  "respuesta": "29/02",
-  "consentimiento_version": "marketing-cumpleanos-v1"
-}
-```
+## Garantías operativas
 
-4. `message_id` debe ser estable por mensaje entrante. No usar hora actual ni texto libre como identificador.
-5. Sólo enviar `tipo_respuesta: "baja_marketing"` cuando el cliente exprese inequívocamente una baja general (por ejemplo, `BAJA`, `STOP`, `NO QUIERO PUBLICIDAD`). Una respuesta como `no gracias` debe enviarse como `rechazo` y no cambia la suscripción promocional.
-6. Para `fecha_invalida`, el Salesbot solicita corrección exactamente en `DD/MM`. La función no envía WhatsApp.
+El POST contiene { token, data }, con JWT de Kommo. “No gracias” se clasifica como rechazo: queda sólo en kommo_cumpleanos_eventos y no modifica cliente_consentimientos_promocionales. Una baja explícita guarda evidencia local y deja falsa la suscripción del Contacto Kommo; si falla, el evento queda recuperable y no devuelve éxito.
 
-## Controles antes de habilitar
+La función vuelve a leer Lead, Contacto, identidad local, pipeline, etapa y consentimiento vigente. Cada message_id usa una claim con token, generación y vencimiento. Antes de un PATCH remoto se marca remote_attempted; tras una interrupción sólo se reconcilia leyendo Kommo, sin repetir ciegamente el PATCH. Un cumpleaños existente no se sobrescribe.
 
-- Confirmar que el Salesbot puede fijar un header secreto; si no puede, interponer un relay autenticado que lo añada. No usar un token como parámetro de URL.
-- Verificar que el `contact_id` remitido sea el principal del Lead y que el Lead esté asociado al cliente local: la función vuelve a comprobar ambos extremos.
-- Ejecutar los casos de prueba con Lead/Contacto ficticios. No usar el piloto `000887`.
-- Revisar el caso de fallo parcial: si Kommo guarda y Lovable falla, reenviar el mismo `message_id`; la función repara de forma idempotente.
+## Antes de despliegue
+
+Crear y probar un widget/Salesbot nuevo, fuera del piloto 000887, con Leads ficticios. Confirmar el tipo del campo de suscripción, instalar secretos, aplicar la migración en un entorno no productivo y ejecutar la matriz de pruebas. Ninguno de esos pasos está ejecutado por esta rama.

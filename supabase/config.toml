@@ -2,45 +2,33 @@ project_id = "tnaivhxvihivwlwwzcyv"
 
 [functions.admin-create-user]
 verify_jwt = false
-
 [functions.admin-update-user]
 verify_jwt = false
-
 [functions.admin-reset-password]
 verify_jwt = false
-
 [functions.admin-delete-cliente]
 verify_jwt = false
-
 [functions.kommo-sync-lead]
 verify_jwt = true
-
 [functions.kommo-validate-lead]
 verify_jwt = true
-
 [functions.kommo-send-contrato]
 verify_jwt = true
-
 [functions.kommo-retry-queue]
 verify_jwt = false
-
 [functions.kommo-inbound]
 verify_jwt = false
-
 [functions.kommo-process-inbound]
 verify_jwt = true
-
 [functions.kommo-process-devoluciones]
 verify_jwt = true
 
-# Salesbot no porta un JWT de Supabase. La función verifica exclusivamente el
-# secreto interno x-kommo-cumpleanos-token, configurado como secret del proyecto.
+# widget_request porta un JWT firmado en el cuerpo. La funcion verifica firma y
+# claims; no usa secretos en URL ni cabeceras compartidas.
 [functions.kommo-cumpleanos-respuesta]
 verify_jwt = false
 
 [functions.kommo-convert-prereserva]
 verify_jwt = true
-
 [functions.contrato-publico]
 verify_jwt = false
-

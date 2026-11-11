@@ -1,6 +1,10 @@
 const assertEquals = (actual: unknown, expected: unknown) => {
   if (!Object.is(actual, expected)) throw new Error(`assertEquals failed: ${String(actual)} !== ${String(expected)}`);
 };
+// supabase-js starts Realtime heartbeat timers when the mocked client is built.
+// This suite exercises HTTP behavior only; those SDK timers are outside each
+// test's ownership and are not a resource leak of the processor.
+const test = (name: string, fn: () => void | Promise<void>) => Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false });
 
 Deno.env.set('EDGE_FUNCTION_TEST', '1');
 Deno.env.set('SUPABASE_URL', 'http://supabase.mock');
@@ -10,7 +14,7 @@ Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
 Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
 Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7777');
 
-type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'reused' | 'scheduler_busy';
+type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy';
 let mode: Mode = 'off';
 let calls: { method: string; path: string; body: string }[] = [];
 let outboxWrites = 0;
@@ -19,12 +23,13 @@ let schedulerStarts = 0;
 let schedulerFinishes = 0;
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
+const PIPELINE = 12309759, ORIGEN_PERMITIDO = 95238179, DEVOLUCION = 95238183, CHECKBOX = 3914317;
 const control = () => mode === 'off' ? { habilitado: false } : {
-  habilitado: true, cutoff_recepcion_final: '2026-11-01T00:00:00Z', pipeline_id: 7, stage_id: 11,
+  habilitado: true, cutoff_recepcion_final: '2026-11-01T00:00:00Z', pipeline_id: PIPELINE, stage_id: DEVOLUCION, stage_ids_origen_permitidos: [ORIGEN_PERMITIDO],
 };
 const remotePatches = (custom: boolean) => calls.filter((x) => x.method === 'PATCH' && x.path.startsWith('localhost:7777') && x.body.includes('custom_fields_values') === custom);
 
-globalThis.fetch = async (input, init = {}) => {
+globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
   const url = new URL(String(input)); const method = String(init.method ?? 'GET').toUpperCase();
   const body = typeof init.body === 'string' ? init.body : '';
   calls.push({ method, path: `${url.host}${url.pathname}${url.search}`, body });
@@ -41,7 +46,7 @@ globalThis.fetch = async (input, init = {}) => {
       if (mode === 'config_timeout' && url.search.includes('kommo_devolucion_automatica')) throw new DOMException('timeout', 'AbortError');
       return url.search.includes('kommo_cron_token') ? json({ value: 'cron-ok' })
         : json([
-          { key: 'kommo_devolucion_automatica', value: mode === 'config_incomplete' ? { ...control(), agradecimiento_field_id: null } : { ...control(), agradecimiento_field_id: 9001 } },
+          { key: 'kommo_devolucion_automatica', value: mode === 'config_incomplete' ? { ...control(), agradecimiento_field_id: null } : mode === 'source_config_incomplete' ? { ...control(), stage_ids_origen_permitidos: [], agradecimiento_field_id: CHECKBOX } : mode === 'config_invalid' ? { ...control(), cutoff_recepcion_final: 'invalid', agradecimiento_field_id: CHECKBOX } : { ...control(), agradecimiento_field_id: CHECKBOX } },
           { key: 'kommo_devolucion_scheduler', value: { habilitado: true } },
         ]);
     }
@@ -66,8 +71,8 @@ globalThis.fetch = async (input, init = {}) => {
       if (mode === 'stage_rejected') return new Response('rejected', { status: 400 });
       return new Response(null, { status: 204 });
     }
-    const stage = mode === 'already' || (remotePatches(false).length && mode !== 'stage_rejected') ? 11 : 1;
-    return json({ id: 77, pipeline_id: 7, status_id: stage, custom_fields_values: [{ field_id: 9001, values: [{ value: mode === 'field_verify_fail' ? false : checkboxSet }] }] });
+    const stage = mode === 'already' || (remotePatches(false).length && mode !== 'stage_rejected') ? DEVOLUCION : mode === 'stage_12' ? 95236771 : mode === 'stage_13' ? 95238187 : mode === 'closed_142' ? 142 : mode === 'closed_143' ? 143 : mode === 'unknown_stage' ? 999 : ORIGEN_PERMITIDO;
+    return json({ id: 77, pipeline_id: mode === 'other_pipeline' ? PIPELINE + 1 : PIPELINE, status_id: stage, custom_fields_values: [{ field_id: CHECKBOX, values: [{ value: mode === 'field_verify_fail' ? false : checkboxSet }] }] });
   }
   throw new Error(`unexpected network request: ${url}`);
 };
@@ -81,11 +86,11 @@ const run = async (next: Mode, headers: HeadersInit = {}) => {
   return response;
 };
 
-Deno.test('HTTP: no auth and absent/invalid cron reject', async () => {
+test('HTTP: no auth and absent/invalid cron reject', async () => {
   assertEquals((await run('off')).status, 401);
   assertEquals((await run('off', { 'x-cron-token': 'bad' })).status, 401);
 });
-Deno.test('HTTP: deployment cron contract reaches handler, but a caller with only gateway credentials is blocked', async () => {
+test('HTTP: deployment cron contract reaches handler, but a caller with only gateway credentials is blocked', async () => {
   // In hosted Supabase, verify_jwt=true admits this secret apikey at the
   // gateway. The function still requires the independent Vault-backed cron
   // token, so possession of an API key alone cannot run the worker.
@@ -94,41 +99,53 @@ Deno.test('HTTP: deployment cron contract reaches handler, but a caller with onl
   assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
 });
-Deno.test('HTTP: configuration timeout and incomplete field config fail closed', async () => {
+test('HTTP: configuration timeout, incomplete field, or missing source rule fail closed', async () => {
   assertEquals((await run('config_timeout', { Authorization: 'Bearer manual-token' })).status, 503);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
   assertEquals((await run('config_incomplete', { 'x-cron-token': 'cron-ok' })).status, 503);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+  assertEquals((await run('source_config_incomplete', { 'x-cron-token': 'cron-ok' })).status, 503);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+  assertEquals((await run('config_invalid', { 'x-cron-token': 'cron-ok' })).status, 503);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
 });
-Deno.test('HTTP: eligible cron sets and verifies checkbox before exactly one stage PATCH', async () => {
+test('HTTP: eligible cron sets and verifies checkbox before exactly one stage PATCH', async () => {
   const r = await run('eligible', { 'x-cron-token': 'cron-ok' });
   assertEquals(r.status, 200); assertEquals((await r.json()).processed, 1);
   assertEquals(remotePatches(true).length, 2); assertEquals(remotePatches(false).length, 1);
   assertEquals(outboxWrites, 2);
 });
-Deno.test('HTTP: checkbox write or verification failure never moves the stage', async () => {
+test('HTTP: checkbox write or verification failure never moves the stage', async () => {
   for (const next of ['field_write_fail', 'field_verify_fail'] as const) {
     assertEquals((await run(next, { 'x-cron-token': 'cron-ok' })).status, 500);
     assertEquals(remotePatches(false).length, 0);
   }
 });
-Deno.test('HTTP: already-destination lead has zero PATCH and no claimed WhatsApp delivery', async () => {
+test('HTTP: already-destination lead has zero PATCH and no claimed WhatsApp delivery', async () => {
   const r = await run('already', { Authorization: 'Bearer manual-token' });
   assertEquals(r.status, 200); assertEquals(remotePatches(true).length, 0); assertEquals(remotePatches(false).length, 0);
 });
-Deno.test('HTTP: uncertain stage PATCH reconciles with GET and never repeats stage PATCH', async () => {
+test('HTTP: stages 12, 13, closures, unknown, and other pipeline are manual review without checkbox or stage PATCH', async () => {
+  for (const next of ['stage_12', 'stage_13', 'closed_142', 'closed_143', 'unknown_stage', 'other_pipeline'] as const) {
+    const r = await run(next, { Authorization: 'Bearer manual-token' });
+    assertEquals(r.status, 200); assertEquals((await r.json()).review, true);
+    assertEquals(remotePatches(true).length, 0); assertEquals(remotePatches(false).length, 0);
+    assertEquals(outboxWrites, 1);
+  }
+});
+test('HTTP: uncertain stage PATCH reconciles with GET and never repeats stage PATCH', async () => {
   const r = await run('uncertain', { Authorization: 'Bearer manual-token' });
   assertEquals(r.status, 200); assertEquals(remotePatches(false).length, 1);
   assertEquals(calls.filter((x) => x.method === 'GET' && x.path.startsWith('localhost:7777')).length, 4);
 });
-Deno.test('HTTP: confirmed stage rejection clears the checkbox and can be retried without duplicate stage PATCH', async () => {
+test('HTTP: confirmed stage rejection clears the checkbox and can be retried without duplicate stage PATCH', async () => {
   const r = await run('stage_rejected', { 'x-cron-token': 'cron-ok' });
   assertEquals(r.status, 500);
   assertEquals(remotePatches(false).length, 1);
   assertEquals(remotePatches(true).length, 3); // reset, authorize, compensating reset
   assertEquals(checkboxSet, false);
 });
-Deno.test('HTTP: scheduler lease is audited and a busy worker performs no Kommo call', async () => {
+test('HTTP: scheduler lease is audited and a busy worker performs no Kommo call', async () => {
   const done = await run('eligible', { 'x-cron-token': 'cron-ok' });
   assertEquals(done.status, 200); assertEquals(schedulerStarts, 1); assertEquals(schedulerFinishes, 1);
   const busy = await run('scheduler_busy', { 'x-cron-token': 'cron-ok' });
@@ -136,14 +153,14 @@ Deno.test('HTTP: scheduler lease is audited and a busy worker performs no Kommo 
   assertEquals(schedulerStarts, 1); assertEquals(schedulerFinishes, 0);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
 });
-Deno.test('HTTP: ambiguous or reused Lead is review and cannot reauthorize', async () => {
+test('HTTP: ambiguous or reused Lead is review and cannot reauthorize', async () => {
   for (const next of ['ambiguous', 'reused'] as const) {
     const r = await run(next, { 'x-cron-token': 'cron-ok' });
     assertEquals(r.status, 200); assertEquals((await r.json()).review, true);
     assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
   }
 });
-Deno.test('HTTP: lost fence and post-PATCH persistence error never report success', async () => {
+test('HTTP: lost fence and post-PATCH persistence error never report success', async () => {
   assertEquals((await run('fence', { Authorization: 'Bearer manual-token' })).status, 500);
   assertEquals(remotePatches(false).length, 0);
   assertEquals((await run('persist_after', { Authorization: 'Bearer manual-token' })).status, 500);

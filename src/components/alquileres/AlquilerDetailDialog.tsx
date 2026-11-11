@@ -244,6 +244,32 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <p><b>Garantía a nombre de:</b> {alquiler.garantia_titular_nombre} {alquiler.garantia_titular_doc_tipo && alquiler.garantia_titular_doc_numero ? `· ${alquiler.garantia_titular_doc_tipo} N° ${alquiler.garantia_titular_doc_numero}` : ""} {alquiler.garantia_titular_relacion ? `(${alquiler.garantia_titular_relacion})` : ""}</p>
                 )}
                 <p><b>Medio de pago:</b> {((alquiler as any).medio_pago ?? "—")}</p>
+                {(() => {
+                  const c: any = (alquiler as any).contratos;
+                  const sellado = !!c?.sellado_at;
+                  const val: boolean | null | undefined = sellado ? c?.cliente_acepta_datos_snapshot : (alquiler as any).clientes?.acepta_datos_personales;
+                  const at: string | null = sellado ? c?.cliente_acepta_datos_at_snapshot : null;
+                  return (
+                    <div className="pt-1">
+                      <p className="flex items-center gap-2 flex-wrap">
+                        <b>Tratamiento de datos (Cláusula 6):</b>
+                        {val === true ? (
+                          <Badge variant="outline" className="border-success/40 bg-success/10 text-success">SÍ AUTORIZÓ</Badge>
+                        ) : val === false ? (
+                          <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive">NO AUTORIZÓ</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">No registrado</span>
+                        )}
+                      </p>
+                      {val != null && (
+                        <p className="text-xs text-muted-foreground">
+                          {val ? "Autoriza el uso de sus datos para comunicaciones relacionadas al servicio." : "No se enviarán comunicaciones comerciales."}
+                          {at ? ` Otorgada el ${fmtDateTime(at)}.` : ""}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </section>
 

@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { logBoot, isDiagnostic, diagnosticResponse } from '../_shared/build-info.ts';
 
 const BUILD = logBoot('kommo-send-contrato');
-import { z } from 'npm:zod@3.23.8';
+import { z } from 'npm:zod@3.25.76';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { envíosPendientes, procesarLote } from '../_shared/envio-cola.ts';
 import { verificarElegibilidadEnvio } from '../_shared/elegibilidad-envio.ts';
@@ -65,7 +65,6 @@ Deno.serve(async (req) => {
     }
     const resultados = await procesarLote(admin, [data.id], { modo: 'manual_controlado', userId: auth.userId ?? null });
     return json(200, { success: resultados.every((r) => r.ok), modo: 'manual_controlado', build: BUILD, procesados: resultados.length, resultados });
-    candidatos.push(data.id);
   } else if (retry_pending) {
     candidatos.push(...(await envíosPendientes(admin, max ?? 5)));
   } else {

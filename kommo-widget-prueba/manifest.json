@@ -1,0 +1,14 @@
+{
+  "widget": {"name": "widget.name", "short_description": "widget.short_description", "description": "widget.description", "tour_description": "widget.tour_description"},
+  "locations": ["salesbot_designer"],
+  "salesbot_designer": {
+    "logo": "/widgets/dj_salesbot_probe/images/logo.svg",
+    "handler_name": {
+      "name": "salesbot.handler_name",
+      "settings": {
+        "probe_url": {"name": "salesbot.probe_url", "type": "url", "default_value": "", "manual": true},
+        "enable_request": {"name": "salesbot.enable_request", "type": "text", "default_value": "", "manual": true}
+      }
+    }
+  }
+}

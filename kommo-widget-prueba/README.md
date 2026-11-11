@@ -11,6 +11,11 @@ Este paquete cumple el manifiesto v2 y sólo comprueba que la cuenta acepta un w
 5. Añada un paso Widget. Debe aparecer Comprobar compatibilidad widget_request.
 6. Guarde el borrador sin completar campos. Produce sólo salida probe_ready; no invoca HTTP.
 
+Si al abrir el bloque no se muestran los campos, primero reemplace el archivo
+por la revisión que declara explícitamente la salida probe_ready. El JSON que
+Kommo muestra con handler widget y params vacío es el bloque previo a la
+expansión de onSalesbotDesignerSave; no es, por sí solo, el flujo final.
+
 ## Qué demuestra compatibilidad
 
 Queda confirmada sólo si Kommo acepta el ZIP, permite instalar la integración, muestra la acción en Widget y permite guardar el Salesbot de prueba. No ejecute el bot. La rama widget_request requiere una frase de confirmación y una URL HTTPS para evitar llamadas accidentales.

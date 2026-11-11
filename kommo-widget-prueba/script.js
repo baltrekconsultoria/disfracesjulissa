@@ -8,6 +8,13 @@ define(['jquery'], function ($) {
       settings: function () { return true; }, init: function () { return true; },
       bind_actions: function () { return true; }, render: function () { return true; },
       destroy: function () { return true; }, onSave: function () { return true; },
+      salesbotDesignerSettings: function () {
+        /*
+         * The designer must know the same exit that onSalesbotDesignerSave
+         * returns. No custom DOM is needed: manifest settings render normally.
+         */
+        return { exits: [{ code: 'probe_ready', title: 'Probe ready (no request)' }] };
+      },
       onSalesbotDesignerSave: function (_handlerCode, params) {
         if (params.enable_request !== ACK || !/^https:\/\//.test(params.probe_url || '')) {
           return JSON.stringify([step([{ handler: 'exits', params: { value: 'probe_ready' } }])]);

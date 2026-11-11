@@ -316,13 +316,16 @@ export async function updateLeadFields(
 export async function updateContactFields(
   cfg: KommoConfig,
   contactId: number,
-  fields: { field_id: number; value: string | number | boolean }[],
+  fields: { field_id: number; value: string | number | boolean; enum_id?: number }[],
 ): Promise<void> {
   if (!Number.isSafeInteger(contactId) || contactId <= 0 || !fields.length) throw invalidKommoResponse();
   await kommoFetch(cfg, `/api/v4/contacts/${contactId}`, {
     method: 'PATCH',
     body: JSON.stringify({
-      custom_fields_values: fields.map((field) => ({ field_id: field.field_id, values: [{ value: field.value }] })),
+      custom_fields_values: fields.map((field) => ({
+        field_id: field.field_id,
+        values: [{ value: field.value, ...(field.enum_id != null ? { enum_id: field.enum_id } : {}) }],
+      })),
     }),
   }, 'empty_allowed');
 }
@@ -1020,6 +1023,16 @@ export function customFieldValue(entity: any, fieldId: number | null): string | 
   const f = list.find((c: any) => Number(c?.field_id) === fieldId);
   const v = f?.values?.[0]?.value;
   return v == null || v === '' ? null : String(v);
+}
+
+/** enum_id del primer valor de un selector de Kommo; no confundir con booleanos. */
+export function customFieldOptionId(entity: any, fieldId: number | null): number | null {
+  if (!fieldId) return null;
+  const field = Array.isArray(entity?.custom_fields_values)
+    ? entity.custom_fields_values.find((item: any) => Number(item?.field_id) === fieldId)
+    : null;
+  const option = Number(field?.values?.[0]?.enum_id);
+  return Number.isSafeInteger(option) && option > 0 ? option : null;
 }
 
 /** Valor de un custom field por field_code (por ejemplo PHONE). */

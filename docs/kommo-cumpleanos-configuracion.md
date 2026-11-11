@@ -2,25 +2,32 @@
 
 Esta rama no modifica el Salesbot activo 97050, no activa automatizaciones y no envía WhatsApp.
 
-## Canal autenticado viable
+## Widget, JWT y respuesta rápida
 
-Un Salesbot estándar no puede enviar una cabecera HTTP secreta. El mecanismo aprobado es un widget privado de Kommo que use widget_request: Kommo envía en el cuerpo un JWT firmado con Lead, cuenta y widget. La función valida HS256, firma, cuenta, subdominio, client_uid, tipo de entidad e ID de Lead. No acepta secretos en URLs ni IDs afirmados sólo por el Salesbot.
+El widget_request de Kommo entrega POST { token, data, return_url }. El JWT HS256 está firmado con el secreto de la integración y sus claims documentados son account_id, subdomain, entity_type, entity_id y client_uid. El receptor debe verificar firma y todos esos claims antes de usar data; contact_id, tipo de respuesta y mensaje siguen siendo datos no confiables y se vuelven a validar contra Kommo y la base local.
 
-Requiere plan Advanced o superior y una integración/widget privado instalado. Sin ello, el flujo queda bloqueado hasta implementar un relay autenticado que valide un origen verificable; no debe reintroducirse un secreto en URL.
+Kommo espera HTTP 200 en aproximadamente dos segundos. El patrón de producción pendiente es:
 
-## Secretos y configuración
+1. validar JWT y formato, insertar por message_id en una bandeja durable y responder 200;
+2. continuar inmediatamente el Salesbot por return_url con { data: { status: 'accepted' } }; return_url se trata como capability URL: sólo HTTPS, host exacto subdomain.kommo.com, ruta oficial /api/v4/(salesbot|marketingbot)/.../continue/...; nunca se registra ni persiste;
+3. un worker interno autenticado toma la bandeja y ejecuta el procesamiento fenced/idempotente. EdgeRuntime.waitUntil puede reducir latencia, pero no es el mecanismo de recuperación: la instancia puede terminar y el worker durable reintenta.
 
-- KOMMO_SALESBOT_WIDGET_SECRET, KOMMO_SALESBOT_WIDGET_CLIENT_UID, KOMMO_ACCOUNT_ID y KOMMO_SUBDOMAIN.
-- KOMMO_CUMPLEANOS_PIPELINE_ID y KOMMO_CUMPLEANOS_DEVOLUCION_STAGE_ID, comprobados contra el Lead leído de Kommo.
-- KOMMO_MARKETING_CONSENT_VERSION: debe coincidir con el consentimiento promocional vigente persistido; el valor recibido no autoriza nada.
-- KOMMO_CONTACT_FIELD_CUMPLEANOS_DDMM (texto DD/MM) y KOMMO_CONTACT_FIELD_MARKETING_SUSCRITO (checkbox/booleano).
+No se implementa aún ese receptor/worker separado: el handler actual no debe habilitarse, porque procesa síncronamente y bloquearía al bot. Supabase confirma que waitUntil no bloquea la respuesta, pero no amplía el límite duro de ejecución. [Tareas en segundo plano](https://supabase.com/docs/guides/functions/background-tasks)
 
-## Garantías operativas
+## Dependencia de widget
 
-El POST contiene { token, data }, con JWT de Kommo. “No gracias” se clasifica como rechazo: queda sólo en kommo_cumpleanos_eventos y no modifica cliente_consentimientos_promocionales. Una baja explícita guarda evidencia local y deja falsa la suscripción del Contacto Kommo; si falla, el evento queda recuperable y no devuelve éxito.
+Kommo documenta widget_request sólo dentro de un Widget step y el tutorial de chatbot privado exige widget instalado y plan Advanced o superior. [Salesbot](https://developers.kommo.com/docs/salesbot-dp) [Widget privado](https://developers.kommo.com/docs/private-chatbot-integration)
 
-La función vuelve a leer Lead, Contacto, identidad local, pipeline, etapa y consentimiento vigente. Cada message_id usa una claim con token, generación y vencimiento. Antes de un PATCH remoto se marca remote_attempted; tras una interrupción sólo se reconcilia leyendo Kommo, sin repetir ciegamente el PATCH. Un cumpleaños existente no se sobrescribe.
+Si la cuenta no tiene widgets personalizados, la alternativa segura es no exponer un webhook de Salesbot: el bot nativo escribe una respuesta estructurada en un campo del Lead y un worker interno, autenticado con OAuth de Kommo, consulta el Lead y Contacto, verifica la etapa y procesa la cola. Requiere diseño/aprobación separados; no está implementada ni debe sustituirse por secretos en URL.
 
-## Antes de despliegue
+## Baja y consentimiento comercial
 
-Crear y probar un widget/Salesbot nuevo, fuera del piloto 000887, con Leads ficticios. Confirmar el tipo del campo de suscripción, instalar secretos, aplicar la migración en un entorno no productivo y ejecutar la matriz de pruebas. Ninguno de esos pasos está ejecutado por esta rama.
+El campo de Contacto 3903510 es selector, no booleano: OPT_IN usa enum_id 3149406 y OPT_OUT enum_id 3149408. La baja escribe explícitamente value OPT_OUT y enum_id 3149408; la configuración debe fijar KOMMO_CONTACT_FIELD_MARKETING_SUSCRIPCION_ID=3903510. Confirmar estos IDs en el administrador de campos del entorno objetivo antes de desplegar.
+
+La aceptación comercial se registra por el flujo autorizado de consentimiento, mediante una fila append-only en cliente_consentimientos_promocionales con estado aceptado, versión aprobada, fecha, origen y evidencia de mensaje/Lead/Contacto. El backend exige que la última fila sea aceptado y que coincida con KOMMO_MARKETING_CONSENT_VERSION. “No gracias” queda sólo en kommo_cumpleanos_eventos; una baja explícita agrega estado baja.
+
+## Acceso y despliegue
+
+Las columnas de cumpleaños quedan en clientes, sin grants nuevos. Las dos tablas nuevas tienen RLS habilitada, PUBLIC/anon/authenticated revocados y sólo service_role tiene acceso; no exponen cumpleaños ni evidencia promocional a otros roles.
+
+Antes de cualquier despliegue: confirmar plan/widget o aprobar la alternativa OAuth, crear el worker interno, probar return_url con un Lead ficticio, confirmar selector/enum, registrar una aceptación comercial de prueba y aplicar la migración sólo en un entorno no productivo. El piloto 000887 queda excluido.

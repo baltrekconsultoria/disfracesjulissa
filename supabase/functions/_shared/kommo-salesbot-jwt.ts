@@ -23,7 +23,8 @@ export async function verifyKommoSalesbotJwt(token: unknown, secret: string, exp
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const header = decodeJson(parts[0]); const payload = decodeJson(parts[1]); const signature = base64UrlBytes(parts[2]);
-  if (!header || !payload || !signature || header.alg !== 'HS256' || header.typ !== 'JWT') return null;
+  // RFC 7519 makes typ optional; Kommo documents the signed claims, not typ.
+  if (!header || !payload || !signature || header.alg !== 'HS256' || (header.typ != null && header.typ !== 'JWT')) return null;
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
   if (!await crypto.subtle.verify('HMAC', key, signature, new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) return null;
   const claims: SalesbotJwtClaims = { account_id: Number(payload.account_id), subdomain: String(payload.subdomain ?? ''), entity_type: String(payload.entity_type ?? ''), entity_id: Number(payload.entity_id), client_uid: String(payload.client_uid ?? ''), ...(typeof payload.exp === 'number' ? { exp: payload.exp } : {}), ...(typeof payload.iat === 'number' ? { iat: payload.iat } : {}) };

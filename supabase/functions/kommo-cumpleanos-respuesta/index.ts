@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.23.8';
 import { esRespuestaCumpleanos, parseFechaCumpleanos } from '../_shared/cumpleanos.ts';
-import { customFieldValue, envNumber, getContact, getKommoConfig, getLeadWithContacts, leadPerteneceAContacto, mainContactDecision, updateContactFields } from '../_shared/kommo.ts';
+import { customFieldOptionId, customFieldValue, envNumber, getContact, getKommoConfig, getLeadWithContacts, leadPerteneceAContacto, mainContactDecision, updateContactFields } from '../_shared/kommo.ts';
 import { verifyKommoSalesbotJwt } from '../_shared/kommo-salesbot-jwt.ts';
 
 const Payload = z.object({
@@ -11,7 +11,9 @@ const Payload = z.object({
 });
 const Body = z.object({ token: z.string().min(20), data: Payload });
 function json(status: number, body: Record<string, unknown>) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }); }
-function isFalse(value: string | null) { return value === 'false' || value === '0' || value === 'no'; }
+const MARKETING_SELECTOR_FIELD_ID = 3903510;
+const MARKETING_OPT_IN_ENUM_ID = 3149406;
+const MARKETING_OPT_OUT_ENUM_ID = 3149408;
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { success: false, code: 'METHOD_NOT_ALLOWED' });
@@ -77,17 +79,18 @@ Deno.serve(async (req) => {
       await fence({ cliente_id: clienteId, estado: 'guardado', claim_phase: 'local_confirmed', lovable_actualizado_at: new Date().toISOString(), claim_expires_at: null, ultimo_error_codigo: null });
       return json(200, { success: true, outcome: localBirthday || remoteBirthday ? 'ya_registrado' : 'guardado' });
     }
-    const subscriptionField = envNumber('KOMMO_CONTACT_FIELD_MARKETING_SUSCRITO'); if (!subscriptionField) return await fail('KOMMO_MARKETING_SUBSCRIPTION_FIELD_NOT_CONFIGURED', 500);
+    const subscriptionField = envNumber('KOMMO_CONTACT_FIELD_MARKETING_SUSCRIPCION_ID');
+    if (subscriptionField !== MARKETING_SELECTOR_FIELD_ID) return await fail('KOMMO_MARKETING_SUBSCRIPTION_SELECTOR_NOT_CONFIGURED', 500);
     const evidence = await admin.from('cliente_consentimientos_promocionales').upsert({ cliente_id: clienteId, estado: 'baja', origen: 'kommo_salesbot_cumpleanos', version: Deno.env.get('KOMMO_MARKETING_CONSENT_VERSION') ?? 'unknown', kommo_lead_id: input.lead_id, kommo_contact_id: input.contact_id, mensaje_id: input.message_id }, { onConflict: 'mensaje_id', ignoreDuplicates: true });
     if (evidence.error) throw new Error('MARKETING_CONSENT_WRITE_FAILED');
-    if (lease.accion === 'reconcile' && !isFalse(customFieldValue(contact, subscriptionField))) {
+    if (lease.accion === 'reconcile' && customFieldOptionId(contact, subscriptionField) !== MARKETING_OPT_OUT_ENUM_ID) {
       await fence({ estado: 'reconciliacion_pendiente', ultimo_error_codigo: 'REMOTE_EFFECT_UNCONFIRMED', claim_expires_at: null });
       return json(202, { success: false, code: 'RECONCILIATION_REQUIRED' });
     }
-    if (!isFalse(customFieldValue(contact, subscriptionField))) {
+    if (customFieldOptionId(contact, subscriptionField) !== MARKETING_OPT_OUT_ENUM_ID) {
       await fence({ cliente_id: clienteId, claim_phase: 'remote_attempted' });
       remoteAttempted = true;
-      await updateContactFields(cfg, input.contact_id, [{ field_id: subscriptionField, value: false }]);
+      await updateContactFields(cfg, input.contact_id, [{ field_id: subscriptionField, value: 'OPT_OUT', enum_id: MARKETING_OPT_OUT_ENUM_ID }]);
       await fence({ claim_phase: 'remote_confirmed', kommo_actualizado_at: new Date().toISOString() });
     }
     await fence({ cliente_id: clienteId, estado: 'baja_marketing', claim_phase: 'local_confirmed', lovable_actualizado_at: new Date().toISOString(), claim_expires_at: null, ultimo_error_codigo: null });

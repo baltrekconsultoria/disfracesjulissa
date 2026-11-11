@@ -20,6 +20,13 @@ Kommo documenta widget_request sólo dentro de un Widget step y el tutorial de c
 
 Si la cuenta no tiene widgets personalizados, la alternativa segura es no exponer un webhook de Salesbot: el bot nativo escribe una respuesta estructurada en un campo del Lead y un worker interno, autenticado con OAuth de Kommo, consulta el Lead y Contacto, verifica la etapa y procesa la cola. Requiere diseño/aprobación separados; no está implementada ni debe sustituirse por secretos en URL.
 
+La evaluación de B es favorable sólo como fallback: Kommo documenta set_custom_fields con value {{message_text}} en campos de Lead o Contacto. No entrega al backend una firma, callback ni message_id estable, así que el worker debe detectar una marca de procesamiento junto al campo temporal, leer por API OAuth el Lead exacto, comprobar su Contacto principal y hacer compare-and-set remoto antes de limpiarlo. Es más barato y no depende de widget, pero añade polling, retención temporal de texto y una idempotencia menos directa. A es más segura y mantenible si el widget puede instalarse.
+
+| Alternativa | Seguridad | Complejidad/mantenimiento | Requisito |
+| --- | --- | --- | --- |
+| A: widget_request | JWT firmado y return_url acotada | Menor; cola durable + worker | Widget privado compatible |
+| B: campo temporal + sondeo OAuth | Sin webhook entrante; verificación remota | Mayor; polling, CAS y limpieza | Campo temporal y worker OAuth |
+
 ## Baja y consentimiento comercial
 
 El campo de Contacto 3903510 es selector, no booleano: OPT_IN usa enum_id 3149406 y OPT_OUT enum_id 3149408. La baja escribe explícitamente value OPT_OUT y enum_id 3149408; la configuración debe fijar KOMMO_CONTACT_FIELD_MARKETING_SUSCRIPCION_ID=3903510. Confirmar estos IDs en el administrador de campos del entorno objetivo antes de desplegar.

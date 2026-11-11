@@ -7,8 +7,7 @@
     "interface_version": 2,
     "init_once": false,
     "locale": ["en", "es"],
-    "installation": true,
-    "support": {"email": "soporte@baltrek.com"}
+    "installation": true
   },
   "locations": ["salesbot_designer"],
   "tour": {"is_tour": true, "tour_description": "widget.tour_description"},

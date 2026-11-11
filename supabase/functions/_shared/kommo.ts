@@ -312,6 +312,21 @@ export async function updateLeadFields(
   await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) }, 'empty_allowed');
 }
 
+/** Actualiza campos del Contacto ya verificado. Nunca crea ni resuelve identidades. */
+export async function updateContactFields(
+  cfg: KommoConfig,
+  contactId: number,
+  fields: { field_id: number; value: string | number | boolean }[],
+): Promise<void> {
+  if (!Number.isSafeInteger(contactId) || contactId <= 0 || !fields.length) throw invalidKommoResponse();
+  await kommoFetch(cfg, `/api/v4/contacts/${contactId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      custom_fields_values: fields.map((field) => ({ field_id: field.field_id, values: [{ value: field.value }] })),
+    }),
+  }, 'empty_allowed');
+}
+
 /** Lee exactamente el checkbox configurado. `null` significa que Kommo no devolvió el campo. */
 export async function getLeadCheckboxValue(
   cfg: KommoConfig,

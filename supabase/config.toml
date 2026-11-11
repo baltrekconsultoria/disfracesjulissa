@@ -33,6 +33,11 @@ verify_jwt = true
 [functions.kommo-process-devoluciones]
 verify_jwt = true
 
+# Salesbot no porta un JWT de Supabase. La función verifica exclusivamente el
+# secreto interno x-kommo-cumpleanos-token, configurado como secret del proyecto.
+[functions.kommo-cumpleanos-respuesta]
+verify_jwt = false
+
 [functions.kommo-convert-prereserva]
 verify_jwt = true
 

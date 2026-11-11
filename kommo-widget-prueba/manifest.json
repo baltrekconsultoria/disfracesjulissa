@@ -3,7 +3,7 @@
     "name": "widget.name",
     "short_description": "widget.short_description",
     "description": "widget.description",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "interface_version": 2,
     "init_once": false,
     "locale": ["en", "es"],

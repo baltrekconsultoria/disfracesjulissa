@@ -28,6 +28,6 @@ La aceptación comercial se registra por el flujo autorizado de consentimiento, 
 
 ## Acceso y despliegue
 
-Las columnas de cumpleaños quedan en clientes, sin grants nuevos. Las dos tablas nuevas tienen RLS habilitada, PUBLIC/anon/authenticated revocados y sólo service_role tiene acceso; no exponen cumpleaños ni evidencia promocional a otros roles.
+Las columnas de cumpleaños quedan en clientes, sin grants nuevos. Por las políticas existentes de clientes, sólo admin y personal con permiso operativo de escritura (alquileres, inventario o recepción) pueden seleccionar la tabla completa; los usuarios de sólo lectura usan clientes_publico y no reciben estas columnas. Las dos tablas nuevas tienen RLS habilitada, PUBLIC/anon/authenticated revocados y sólo service_role tiene acceso. Si el cumpleaños debe ser más restringido que el resto de PII, habrá que moverlo a una tabla separada con RLS antes de habilitar el flujo.
 
 Antes de cualquier despliegue: confirmar plan/widget o aprobar la alternativa OAuth, crear el worker interno, probar return_url con un Lead ficticio, confirmar selector/enum, registrar una aceptación comercial de prueba y aplicar la migración sólo en un entorno no productivo. El piloto 000887 queda excluido.

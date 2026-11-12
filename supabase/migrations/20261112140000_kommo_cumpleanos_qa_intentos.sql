@@ -100,9 +100,9 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'QA_ATTEMPT_STATE_INCOMPATIBLE';
   END IF;
 
-  UPDATE public.kommo_cumpleanos_qa_intentos
+  UPDATE public.kommo_cumpleanos_qa_intentos AS intento
   SET estado = 'cerrado', cerrado_at = now(), cerrado_por = v_actor, motivo_cierre = v_motivo
-  WHERE id = v_intento.id AND kommo_lead_id = p_kommo_lead_id AND estado = 'abierto'
+  WHERE intento.id = v_intento.id AND intento.kommo_lead_id = p_kommo_lead_id AND intento.estado = 'abierto'
   RETURNING * INTO v_intento;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'QA_ATTEMPT_CLOSE_RACE';

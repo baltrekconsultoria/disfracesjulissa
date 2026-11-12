@@ -16,7 +16,7 @@ describe('contrato SQL de cierre de intentos QA', () => {
 
   it('usa un cierre CAS transaccional y hace repetición exacta idempotente', () => {
     expect(migration).toContain('FOR UPDATE;');
-    expect(migration).toContain("WHERE id = v_intento.id AND kommo_lead_id = p_kommo_lead_id AND estado = 'abierto'");
+    expect(migration).toContain("WHERE intento.id = v_intento.id AND intento.kommo_lead_id = p_kommo_lead_id AND intento.estado = 'abierto'");
     expect(migration).toContain("'already_closed'::text");
     expect(migration).toContain('INSERT INTO public.kommo_cumpleanos_qa_intento_transiciones');
   });

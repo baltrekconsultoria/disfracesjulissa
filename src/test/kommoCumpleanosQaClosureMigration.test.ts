@@ -9,6 +9,8 @@ describe('contrato SQL de cierre de intentos QA', () => {
     expect(migration).toContain("estado = 'cerrado' AND cerrado_at IS NOT NULL AND cerrado_por IS NOT NULL AND motivo_cierre IS NOT NULL");
     expect(migration).toContain('CREATE TABLE public.kommo_cumpleanos_qa_intento_transiciones');
     expect(migration).toContain("UNIQUE (intento_id, estado_anterior, estado_nuevo)");
+    expect(migration).toContain('BEFORE UPDATE OR DELETE ON public.kommo_cumpleanos_qa_intento_transiciones');
+    expect(migration).toContain('QA_ATTEMPT_AUDIT_APPEND_ONLY');
   });
 
   it('usa un cierre CAS transaccional y hace repetición exacta idempotente', () => {

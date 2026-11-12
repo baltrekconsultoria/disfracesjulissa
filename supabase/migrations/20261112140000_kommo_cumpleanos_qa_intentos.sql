@@ -35,6 +35,21 @@ CREATE TABLE public.kommo_cumpleanos_qa_intento_transiciones (
   UNIQUE (intento_id, estado_anterior, estado_nuevo)
 );
 
+-- Even service_role must not rewrite or remove closure evidence after insert.
+CREATE OR REPLACE FUNCTION public.proteger_kommo_cumpleanos_qa_transiciones()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'QA_ATTEMPT_AUDIT_APPEND_ONLY';
+END;
+$$;
+CREATE TRIGGER trg_kommo_cumpleanos_qa_transiciones_append_only
+  BEFORE UPDATE OR DELETE ON public.kommo_cumpleanos_qa_intento_transiciones
+  FOR EACH ROW EXECUTE FUNCTION public.proteger_kommo_cumpleanos_qa_transiciones();
+
 -- This is the only permitted way to release an open QA attempt for a second
 -- run.  FOR UPDATE + the state predicate make the update and audit insert one
 -- transaction; an identical repeated request is a no-op with outcome=already_closed.
@@ -110,3 +125,4 @@ REVOKE ALL ON SEQUENCE public.kommo_cumpleanos_qa_intento_transiciones_id_seq FR
 GRANT USAGE, SELECT ON SEQUENCE public.kommo_cumpleanos_qa_intento_transiciones_id_seq TO service_role;
 REVOKE ALL ON FUNCTION public.cerrar_kommo_cumpleanos_qa_intento(uuid, bigint, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cerrar_kommo_cumpleanos_qa_intento(uuid, bigint, text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.proteger_kommo_cumpleanos_qa_transiciones() FROM PUBLIC, anon, authenticated;

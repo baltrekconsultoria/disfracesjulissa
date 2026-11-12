@@ -22,6 +22,10 @@ Anotar los tres IDs numéricos. No reutilizar campos comerciales ni de contacto.
 
 Usar el Salesbot de prueba sin disparadores; nunca 97050. Sustituir `A`, `R` y `RA` por los IDs de los campos y usar únicamente URLs QA aisladas.
 
+El widget incluido en esta rama ahora expone `QA: preparar UUID de intento`. Configurar sus cinco campos manuales con la URL de `kommo-cumpleanos-qa-preparar`, `ENABLE_QA_CAPTURE_ATTEMPT` y los IDs A/R/RA. Si falta uno, produce sólo la salida inerte `probe_ready`.
+
+Antes de desplegar sólo a QA: aplicar `20261112140000_kommo_cumpleanos_qa_intentos.sql` al proyecto aislado y configurar `KOMMO_CUMPLEANOS_QA_ENABLED=true`, `KOMMO_CUMPLEANOS_QA_LEADS=<id-ficticio>` y las credenciales existentes del widget (`KOMMO_ACCOUNT_ID`, subdominio, client UID y secret). La allowlist debe contener exclusivamente el Lead ficticio. El endpoint no almacena JWT ni capability URL y no tiene cron.
+
 1. Widget `prepare`: POST autenticado de `widget_request` con `data: { purpose: 'qa_prepare_attempt', lead_id: '{{lead.id}}' }`.
 2. El servicio QA verifica el JWT y el Lead autorizado, crea un UUID y continúa el bot con `{ data: { attempt_id: '<uuid>' } }`.
 3. En el bloque posterior, ejecutar `set_custom_fields`: `type: 2`, `custom_fields_id: A`, `value: '{{json.attempt_id}}'`.

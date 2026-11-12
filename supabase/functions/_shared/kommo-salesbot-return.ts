@@ -19,11 +19,11 @@ export type SalesbotContinuation = 'continued' | 'rejected' | 'unknown';
  * would be a duplicate continuation.  The caller must record the uncertainty
  * and require reconciliation.
  */
-export async function continueKommoSalesbot(returnUrl: string): Promise<SalesbotContinuation> {
-  const response = await fetch(returnUrl, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ data: { status: 'accepted' } }),
-  });
+export async function continueKommoSalesbot(returnUrl: string, data: Record<string, string> = { status: 'accepted' }): Promise<SalesbotContinuation> {
+  let response: Response;
+  const timeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(900) : undefined;
+  try { response = await fetch(returnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data }), signal: timeout }); }
+  catch { return 'unknown'; }
   if (response.status === 202 || response.ok) return 'continued';
   if (response.status >= 400 && response.status < 500) return 'rejected';
   return 'unknown';

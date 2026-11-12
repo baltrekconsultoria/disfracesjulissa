@@ -28,6 +28,10 @@ verify_jwt = true
 [functions.kommo-cumpleanos-respuesta]
 verify_jwt = false
 
+# QA widget endpoint verifies Kommo's body JWT itself and has a strict Lead allowlist.
+[functions.kommo-cumpleanos-qa-preparar]
+verify_jwt = false
+
 [functions.kommo-convert-prereserva]
 verify_jwt = true
 [functions.contrato-publico]

@@ -26,6 +26,16 @@
         "probe_url": {"name": "salesbot.probe_url", "type": "url", "default_value": "", "manual": true},
         "enable_request": {"name": "salesbot.enable_request", "type": "text", "default_value": "", "manual": true}
       }
+    },
+    "qa_capture_attempt": {
+      "name": "QA: preparar UUID de intento",
+      "settings": {
+        "qa_prepare_url": {"name":"Endpoint QA HTTPS","type":"url","default_value":"","manual":true},
+        "qa_enable": {"name":"Escriba ENABLE_QA_CAPTURE_ATTEMPT","type":"text","default_value":"","manual":true},
+        "qa_attempt_field_id": {"name":"Campo Lead UUID intento","type":"numeric","default_value":"","manual":true},
+        "qa_response_field_id": {"name":"Campo Lead respuesta","type":"numeric","default_value":"","manual":true},
+        "qa_response_attempt_field_id": {"name":"Campo Lead UUID respuesta","type":"numeric","default_value":"","manual":true}
+      }
     }
   }
 }

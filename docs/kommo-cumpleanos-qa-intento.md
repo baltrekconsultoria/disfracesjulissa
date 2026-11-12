@@ -1,0 +1,55 @@
+# QA aislado: correlación de intento de cumpleaños
+
+## Alcance y decisión
+
+Esta prueba demuestra sólo que Salesbot puede conservar un UUID emitido por el servidor en un Lead y copiarlo junto a una respuesta posterior. No escribe cumpleaños, consentimiento ni Contactos; no activa el receptor productivo (`CAPTURE_PROTOCOL_NOT_CONFIGURED`).
+
+Kommo documenta que la respuesta de `widget_request` queda disponible en bloques posteriores como `{{json.<clave>}}`, y que `set_custom_fields` acepta placeholders para campos de Lead. La prueba debe confirmar esas dos capacidades en esta cuenta concreta antes de construir el worker.
+
+## Preparación requerida en Kommo (requiere autorización)
+
+Crear **tres campos de texto de una línea en Lead** (tipo entidad `2`; no Contacto, porque la correlación es por ejecución/Lead):
+
+| Nombre visible recomendado | Uso | Valor máximo recomendado |
+| --- | --- | --- |
+| `QA TEC · Cumpleaños · Intento UUID` | `capture_attempt_id` | UUID, 36 |
+| `QA TEC · Cumpleaños · Respuesta temporal` | `capture_response` | texto corto, 32 |
+| `QA TEC · Cumpleaños · UUID de respuesta` | `capture_response_attempt_id` | UUID, 36 |
+
+Anotar los tres IDs numéricos. No reutilizar campos comerciales ni de contacto. No crear los campos ni editar un bot sin autorización explícita del administrador de Kommo.
+
+## Flujo del Salesbot de prueba
+
+Usar el Salesbot de prueba sin disparadores; nunca 97050. Sustituir `A`, `R` y `RA` por los IDs de los campos y usar únicamente URLs QA aisladas.
+
+1. Widget `prepare`: POST autenticado de `widget_request` con `data: { purpose: 'qa_prepare_attempt', lead_id: '{{lead.id}}' }`.
+2. El servicio QA verifica el JWT y el Lead autorizado, crea un UUID y continúa el bot con `{ data: { attempt_id: '<uuid>' } }`.
+3. En el bloque posterior, ejecutar `set_custom_fields`: `type: 2`, `custom_fields_id: A`, `value: '{{json.attempt_id}}'`.
+4. Mostrar el texto de prueba: `QA técnica: escribe A-29/02` y esperar respuesta.
+5. En `answer`, primero guardar `{{message_text}}` en `R`; inmediatamente después guardar `{{lead.cf.A}}` en `RA`.
+6. Terminar el bot. Para esta primera prueba no se notifica ni procesa backend: se inspeccionan los tres campos por UI/API.
+
+Ejemplo de las dos acciones de respuesta:
+
+```json
+[
+  {"handler":"action","params":{"name":"set_custom_fields","params":{"type":2,"custom_fields_id":R,"value":"{{message_text}}"}}},
+  {"handler":"action","params":{"name":"set_custom_fields","params":{"type":2,"custom_fields_id":RA,"value":"{{lead.cf.A}}"}}}
+]
+```
+
+## Ejecución y evidencias
+
+Usar un Lead ficticio nuevo, fuera del piloto 000887, con un contacto ficticio y sin automatizaciones. Capturar: fuente del bot, IDs de campos, tarjeta antes/después y `GET /api/v4/leads/{id}` autenticado sin tokens en la evidencia.
+
+Ejecutar tres casos, anotando UUID, texto y `updated_at` de Lead:
+
+1. **A:** enviar `A-29/02`. PASS si `R=A-29/02` y `A=RA` con UUID válido.
+2. **B:** iniciar una nueva ejecución sólo después de terminar A; enviar `B-28/02`. PASS si A y RA cambian al nuevo UUID antes de escribir B y R=B. Si B conserva el UUID de A, FAIL.
+3. **Replay:** repetir el webhook de preparación con la misma capability sólo en el entorno aislado. PASS si no crea/acepta un segundo UUID para la misma ejecución; `unknown` o rechazo requiere reconciliación. No repetir una capability con resultado incierto.
+
+## Criterios de aprobación
+
+PASS solamente si el UUID retornado se materializa en el Lead mediante `{{json.attempt_id}}`, el valor leído desde `{{lead.cf.A}}` se copia a RA en la misma respuesta, y B no puede sobrescribir silenciosamente A mientras A sigue abierta. FAIL si falta cualquier placeholder, el orden no se conserva, se reutiliza un UUID, o la lectura API no refleja los tres valores.
+
+Un PASS habilita diseñar el endpoint de preparación durable y el worker fenced; no habilita aún producción. Un FAIL mínimo viable: conservar el campo temporal y usar un flujo manual de revisión, sin escritura automática de cumpleaños.

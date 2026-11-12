@@ -2,11 +2,13 @@
 
 ## Estado de seguridad (apagado por defecto)
 
-El receptor `kommo-cumpleanos-respuesta` valida JWT, cuenta/widget/Lead y el `return_url`; inserta el evento antes de continuar el bot y no hace consultas ni PATCH a Kommo. No conserva JWT ni `return_url`; sólo un SHA-256 del JWT para reconocer el mismo sobre firmado. No usa `waitUntil`.
+El receptor `kommo-cumpleanos-respuesta` valida JWT, cuenta/widget/Lead y el `return_url`; inserta el evento antes de responder y no hace consultas, PATCH ni continuación HTTP a Kommo. No conserva JWT; conserva sólo un SHA-256 del JWT y cifra la capability de continuación con una clave independiente de entorno. No usa `waitUntil`.
 
-Permanece cerrado hasta que QA configure conjuntamente `KOMMO_CUMPLEANOS_RECEIVER_ENABLED=true` y `KOMMO_CUMPLEANOS_EVENT_ID_SOURCE=qa_verified`. No configurarlos aún. La documentación oficial permite `data` arbitrario y no garantiza un `message_id` firmado/estable: no se puede demostrar idempotencia ni integridad de la respuesta con ese protocolo. Por ello no hay worker productivo, cron ni mutación remota habilitados.
+Permanece cerrado. La documentación oficial permite `data` arbitrario y no garantiza un `message_id` firmado/estable: no se puede demostrar idempotencia ni integridad de la respuesta con ese protocolo. Una variable no sustituye esa garantía; por ello no hay worker productivo, cron ni mutación remota habilitados.
 
-QA debe obtener de Kommo una garantía escrita de identificador por entrega e integridad, o rediseñar el flujo para que el worker lea evidencia remota autorizada. Ante una continuación timeout/5xx se registra sólo `unknown` y no se reintenta la capability URL: podría haberse ejecutado. Requiere reconciliación manual.
+Arquitectura propuesta para QA: (1) un widget_request de **preparación** autenticado crea un UUID de intento del lado servidor para el Lead del JWT; (2) Salesbot escribe ese UUID en un campo temporal antes de preguntar; (3) al responder, Salesbot escribe texto y UUID en campos temporales; (4) un segundo webhook sólo despierta al worker; (5) éste obtiene ambos campos por API Kommo, exige coincidencia con el intento pendiente y revalida Lead/contacto/etapa/consentimiento antes de cualquier escritura. El UUID del servidor, no `message_id`, es la identidad de la captura. Sólo puede habilitarse si QA demuestra esa propagación y orden con Lead ficticio.
+
+La capability `return_url` queda cifrada para un continuador autenticado separado. Un timeout/5xx de continuación se registra como `unknown` y no se repite automáticamente: podría haberse ejecutado. Requiere reconciliación manual.
 
 Para QA: aplicar la migración sólo fuera de producción; cargar secretos sólo en el gestor seguro; probar con Lead/contacto ficticio autorizado; y mantener sin tocar Salesbot 97050, el piloto 000887 y el widget/bot de prueba. Lovable debe preparar el entorno QA, aplicar la migración, revisar estados de cola/reconciliación y mantener las variables de activación ausentes. Apagado: dejarlas ausentes/false. Recuperación: verificar Kommo primero; nunca repetir PATCH remoto a ciegas.
 

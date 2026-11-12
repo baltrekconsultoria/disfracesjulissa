@@ -14,6 +14,6 @@ describe('frontera rápida de cumpleaños', () => {
     const source = readFileSync('supabase/functions/kommo-cumpleanos-respuesta/index.ts', 'utf8');
     expect(source).not.toContain('updateContactFields');
     expect(source).not.toContain('getLeadWithContacts');
-    expect(source).toContain('EVENT_ID_NOT_VERIFIED');
+    expect(source).toContain('CAPTURE_PROTOCOL_NOT_CONFIGURED');
   });
 });

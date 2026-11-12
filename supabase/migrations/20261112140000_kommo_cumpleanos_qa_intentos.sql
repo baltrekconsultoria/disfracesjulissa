@@ -40,7 +40,7 @@ CREATE OR REPLACE FUNCTION public.proteger_kommo_cumpleanos_qa_transiciones()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = pg_catalog, public
 AS $$
 BEGIN
   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'QA_ATTEMPT_AUDIT_APPEND_ONLY';
@@ -62,7 +62,7 @@ CREATE OR REPLACE FUNCTION public.cerrar_kommo_cumpleanos_qa_intento(
 RETURNS TABLE(outcome text, intento_id uuid, estado text, cerrado_at timestamptz)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_intento public.kommo_cumpleanos_qa_intentos%ROWTYPE;
@@ -114,6 +114,10 @@ BEGIN
   RETURN QUERY SELECT 'closed'::text, v_intento.id, v_intento.estado, v_intento.cerrado_at;
 END;
 $$;
+
+-- SECURITY DEFINER functions must not resolve built-ins from a schema writable
+-- by an untrusted role. Migrations still run as the database owner.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
 ALTER TABLE public.kommo_cumpleanos_qa_intentos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.kommo_cumpleanos_qa_intentos FROM PUBLIC, anon, authenticated;

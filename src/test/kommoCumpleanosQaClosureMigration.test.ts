@@ -11,6 +11,7 @@ describe('contrato SQL de cierre de intentos QA', () => {
     expect(migration).toContain("UNIQUE (intento_id, estado_anterior, estado_nuevo)");
     expect(migration).toContain('BEFORE UPDATE OR DELETE ON public.kommo_cumpleanos_qa_intento_transiciones');
     expect(migration).toContain('QA_ATTEMPT_AUDIT_APPEND_ONLY');
+    expect(migration).toContain('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
   });
 
   it('usa un cierre CAS transaccional y hace repetición exacta idempotente', () => {
@@ -32,5 +33,6 @@ describe('contrato SQL de cierre de intentos QA', () => {
     expect(migration).toContain('REVOKE ALL ON SEQUENCE public.kommo_cumpleanos_qa_intento_transiciones_id_seq FROM PUBLIC, anon, authenticated');
     expect(migration).toContain('REVOKE ALL ON FUNCTION public.cerrar_kommo_cumpleanos_qa_intento(uuid, bigint, text, text) FROM PUBLIC, anon, authenticated');
     expect(migration).toContain('GRANT EXECUTE ON FUNCTION public.cerrar_kommo_cumpleanos_qa_intento(uuid, bigint, text, text) TO service_role');
+    expect(migration).toContain('SET search_path = pg_catalog, public');
   });
 });

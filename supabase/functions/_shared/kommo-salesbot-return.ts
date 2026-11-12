@@ -11,10 +11,20 @@ export function validatedKommoSalesbotReturnUrl(raw: unknown, subdomain: string)
 }
 
 /** Only the documented continuation payload is sent; callers must not log the URL. */
-export async function continueKommoSalesbot(returnUrl: string): Promise<boolean> {
+export type SalesbotContinuation = 'continued' | 'rejected' | 'unknown';
+
+/**
+ * A timeout is deliberately `unknown`, not a retryable false.  A POST may have
+ * reached Kommo even when its response was lost; retrying a capability URL
+ * would be a duplicate continuation.  The caller must record the uncertainty
+ * and require reconciliation.
+ */
+export async function continueKommoSalesbot(returnUrl: string): Promise<SalesbotContinuation> {
   const response = await fetch(returnUrl, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ data: { status: 'accepted' } }),
   });
-  return response.status === 202 || response.ok;
+  if (response.status === 202 || response.ok) return 'continued';
+  if (response.status >= 400 && response.status < 500) return 'rejected';
+  return 'unknown';
 }

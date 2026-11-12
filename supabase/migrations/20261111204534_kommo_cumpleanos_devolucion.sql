@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS public.kommo_cumpleanos_eventos (
 CREATE INDEX IF NOT EXISTS ix_kommo_cumpleanos_eventos_lead_contacto
   ON public.kommo_cumpleanos_eventos (kommo_lead_id, kommo_contact_id, created_at DESC);
 
+-- JWT fingerprint is not a credential (SHA-256 digest only).  It fences an
+-- identical signed request without retaining the JWT or the return capability.
+ALTER TABLE public.kommo_cumpleanos_eventos
+  ADD COLUMN IF NOT EXISTS jwt_fingerprint text,
+  ADD COLUMN IF NOT EXISTS continuacion_estado text NOT NULL DEFAULT 'pendiente'
+    CHECK (continuacion_estado IN ('pendiente', 'continued', 'rejected', 'unknown')),
+  ADD COLUMN IF NOT EXISTS continuado_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_kommo_cumpleanos_eventos_jwt_fingerprint
+  ON public.kommo_cumpleanos_eventos (jwt_fingerprint) WHERE jwt_fingerprint IS NOT NULL;
+
 ALTER TABLE public.kommo_cumpleanos_eventos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.kommo_cumpleanos_eventos FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.kommo_cumpleanos_eventos TO service_role;

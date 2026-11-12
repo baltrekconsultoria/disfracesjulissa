@@ -1,5 +1,15 @@
 # Configuración pendiente: cumpleaños tras devolución
 
+## Estado de seguridad (apagado por defecto)
+
+El receptor `kommo-cumpleanos-respuesta` valida JWT, cuenta/widget/Lead y el `return_url`; inserta el evento antes de continuar el bot y no hace consultas ni PATCH a Kommo. No conserva JWT ni `return_url`; sólo un SHA-256 del JWT para reconocer el mismo sobre firmado. No usa `waitUntil`.
+
+Permanece cerrado hasta que QA configure conjuntamente `KOMMO_CUMPLEANOS_RECEIVER_ENABLED=true` y `KOMMO_CUMPLEANOS_EVENT_ID_SOURCE=qa_verified`. No configurarlos aún. La documentación oficial permite `data` arbitrario y no garantiza un `message_id` firmado/estable: no se puede demostrar idempotencia ni integridad de la respuesta con ese protocolo. Por ello no hay worker productivo, cron ni mutación remota habilitados.
+
+QA debe obtener de Kommo una garantía escrita de identificador por entrega e integridad, o rediseñar el flujo para que el worker lea evidencia remota autorizada. Ante una continuación timeout/5xx se registra sólo `unknown` y no se reintenta la capability URL: podría haberse ejecutado. Requiere reconciliación manual.
+
+Para QA: aplicar la migración sólo fuera de producción; cargar secretos sólo en el gestor seguro; probar con Lead/contacto ficticio autorizado; y mantener sin tocar Salesbot 97050, el piloto 000887 y el widget/bot de prueba. Lovable debe preparar el entorno QA, aplicar la migración, revisar estados de cola/reconciliación y mantener las variables de activación ausentes. Apagado: dejarlas ausentes/false. Recuperación: verificar Kommo primero; nunca repetir PATCH remoto a ciegas.
+
 Esta rama no modifica el Salesbot activo 97050, no activa automatizaciones y no envía WhatsApp.
 
 ## Widget, JWT y respuesta rápida

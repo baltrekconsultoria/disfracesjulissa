@@ -10,7 +10,11 @@ describe('return_url de Salesbot', () => {
   });
   it('continúa con el payload protocolario mínimo', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 202 })); vi.stubGlobal('fetch', fetch);
-    await expect(continueKommoSalesbot(good)).resolves.toBe(true);
+    await expect(continueKommoSalesbot(good)).resolves.toBe('continued');
     expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toEqual({ data: { status: 'accepted' } });
+  });
+  it('does not classify an uncertain server response as safe to retry', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })));
+    await expect(continueKommoSalesbot(good)).resolves.toBe('unknown');
   });
 });

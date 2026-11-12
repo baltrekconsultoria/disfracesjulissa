@@ -2,7 +2,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.23.8';
 import { envNumber } from '../_shared/kommo.ts';
-import { qaLeadAllowlist, qaPrepareAllowed, tokenFingerprint } from '../_shared/kommo-cumpleanos-qa.ts';
+import { prepareQaAttempt, qaLeadAllowlist, qaPrepareAllowed, tokenFingerprint, type QaAttemptStore } from '../_shared/kommo-cumpleanos-qa.ts';
 import { verifyKommoSalesbotJwt } from '../_shared/kommo-salesbot-jwt.ts';
 import { continueKommoSalesbot, validatedKommoSalesbotReturnUrl } from '../_shared/kommo-salesbot-return.ts';
 
@@ -22,12 +22,27 @@ Deno.serve(async (req) => {
   const returnUrl = validatedKommoSalesbotReturnUrl(return_url, subdomain); if (!returnUrl) return json(400, { success: false, code: 'INVALID_RETURN_URL' });
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const id = crypto.randomUUID(), fingerprint = await tokenFingerprint(token);
-  const inserted = await admin.from('kommo_cumpleanos_qa_intentos').insert({ id, kommo_lead_id: data.lead_id, jwt_fingerprint: fingerprint, estado: 'continuando' }).select('id').maybeSingle();
-  if (inserted.error?.code === '23505') return json(200, { success: true, outcome: 'duplicate_or_open' });
-  if (inserted.error || !inserted.data) return json(503, { success: false, code: 'ATTEMPT_PERSIST_FAILED' });
-  // QA is deliberately non-recoverable: do not retain the capability URL. A lost response is uncertainty, never a second POST.
-  const continuation = await continueKommoSalesbot(returnUrl, { status: 'qa_ready', attempt_id: id }).catch(() => 'unknown' as const);
-  const state = continuation === 'continued' ? 'abierto' : continuation === 'rejected' ? 'continuacion_rechazada' : 'continuacion_incierta';
-  await admin.from('kommo_cumpleanos_qa_intentos').update({ estado: state, continuado_at: continuation === 'continued' ? new Date().toISOString() : null, ultimo_error_codigo: continuation === 'continued' ? null : `CONTINUATION_${continuation.toUpperCase()}` }).eq('id', id).eq('estado', 'continuando');
-  return continuation === 'continued' ? json(200, { success: true, outcome: 'prepared' }) : json(503, { success: false, code: 'CONTINUATION_UNCERTAIN' });
+  const store: QaAttemptStore = {
+    async insert(input) {
+      const result = await admin.from('kommo_cumpleanos_qa_intentos')
+        .insert({ id: input.id, kommo_lead_id: input.leadId, jwt_fingerprint: input.fingerprint, estado: 'continuando' })
+        .select('id').maybeSingle();
+      if (result.error?.code === '23505') return 'duplicate';
+      return result.error || !result.data ? 'failed' : 'inserted';
+    },
+    async markContinuation(input) {
+      await admin.from('kommo_cumpleanos_qa_intentos')
+        .update({ estado: input.state, continuado_at: input.continuedAt, ultimo_error_codigo: input.errorCode })
+        .eq('id', input.id).eq('estado', 'continuando');
+    },
+  };
+  const outcome = await prepareQaAttempt(
+    { id, leadId: data.lead_id, fingerprint }, store,
+    (attemptId) => continueKommoSalesbot(returnUrl, { status: 'qa_ready', attempt_id: attemptId }),
+  );
+  if (outcome === 'duplicate_or_open') return json(200, { success: true, outcome });
+  if (outcome === 'persist_failed') return json(503, { success: false, code: 'ATTEMPT_PERSIST_FAILED' });
+  return outcome === 'prepared'
+    ? json(200, { success: true, outcome })
+    : json(503, { success: false, code: 'CONTINUATION_UNCERTAIN' });
 });

@@ -15,4 +15,14 @@ describe('widget privado de prueba', () => {
     expect(script).toContain("params.enable_request !== ACK");
     expect(script).toContain("!/^https:\\/\\//.test(params.probe_url || '')");
   });
+
+  it('expone la acción QA sólo con sus cinco parámetros manuales', () => {
+    const qa = manifest.salesbot_designer.qa_capture_attempt.settings;
+    expect(qa.qa_prepare_url.manual).toBe(true);
+    expect(qa.qa_enable.manual).toBe(true);
+    expect(qa.qa_attempt_field_id.manual).toBe(true);
+    expect(qa.qa_response_field_id.manual).toBe(true);
+    expect(qa.qa_response_attempt_field_id.manual).toBe(true);
+    expect(script).toContain("params.qa_enable !== 'ENABLE_QA_CAPTURE_ATTEMPT'");
+  });
 });

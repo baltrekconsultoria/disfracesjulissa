@@ -49,8 +49,9 @@ Usar un Lead ficticio nuevo, fuera del piloto 000887, con un contacto ficticio y
 Ejecutar tres casos, anotando UUID, texto y `updated_at` de Lead:
 
 1. **A:** enviar `A-29/02`. PASS si `R=A-29/02` y `A=RA` con UUID válido.
-2. **B:** iniciar una nueva ejecución sólo después de terminar A; enviar `B-28/02`. PASS si A y RA cambian al nuevo UUID antes de escribir B y R=B. Si B conserva el UUID de A, FAIL.
-3. **Replay:** repetir el webhook de preparación con la misma capability sólo en el entorno aislado. PASS si no crea/acepta un segundo UUID para la misma ejecución; `unknown` o rechazo requiere reconciliación. No repetir una capability con resultado incierto.
+2. **Cerrar A (obligatorio):** no editar tablas manualmente. Un administrador de QA, usando una conexión/runner que autentique como `service_role`, ejecuta la RPC `cerrar_kommo_cumpleanos_qa_intento` con el UUID de A, el ID del Lead, `cerrado_por` (identificador del operador) y `motivo_cierre` (p. ej. `QA A verificado antes de B`). Debe devolver `outcome=closed` y crear exactamente una fila en `kommo_cumpleanos_qa_intento_transiciones`. Repetir con los mismos cuatro valores debe devolver `already_closed` sin una segunda auditoría; cambiar actor o motivo debe rechazar. Nunca cerrar `continuacion_incierta`: requiere reconciliación previa.
+3. **B:** iniciar una nueva ejecución sólo después del cierre correcto de A; enviar `B-28/02`. PASS si A y RA cambian al nuevo UUID antes de escribir B y R=B. Si B conserva el UUID de A, FAIL.
+4. **Replay:** repetir el webhook de preparación con la misma capability sólo en el entorno aislado. PASS si no crea/acepta un segundo UUID para la misma ejecución; `unknown` o rechazo requiere reconciliación. No repetir una capability con resultado incierto.
 
 ## Criterios de aprobación
 

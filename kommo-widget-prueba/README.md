@@ -1,5 +1,11 @@
 # Widget privado de prueba - Kommo
 
+## Revision v5: controles QA
+
+El paquete v5 (version 0.1.4) omite manual en los cinco campos QA para que Kommo muestre el selector nativo. Despues de instalarlo manualmente en una fase autorizada, abra el bloque de prueba sin disparadores. Seleccione «Entrada manual» en cada uno de los cuatro campos distintos de habilitacion y escriba valores de prueba no habilitantes. Deje vacia la frase de habilitacion. Guarde y reabra el bloque: compruebe que se conservan los cuatro valores y que la frase sigue vacia. La unica salida debe ser probe_ready. No ejecute el Salesbot.
+
+El bundle examinado indica que Kommo muestra la entrada al seleccionar custom_value, guarda los literales en params.params y los restaura al volver a renderizar. La visibilidad y persistencia reales deben comprobarse en Kommo. Los cinco valores predeterminados siguen vacios.
+
 ## Revision v4: controles QA
 
 Instale manualmente `disfraces-julissa-kommo-widget-probe-v4.zip` (version

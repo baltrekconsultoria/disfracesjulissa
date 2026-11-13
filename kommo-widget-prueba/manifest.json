@@ -3,7 +3,7 @@
     "name": "widget.name",
     "short_description": "widget.short_description",
     "description": "widget.description",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "interface_version": 2,
     "init_once": false,
     "locale": ["en", "es"],
@@ -28,13 +28,13 @@
       }
     },
     "qa_capture_attempt": {
-      "name": "QA: preparar UUID de intento",
+      "name": "salesbot.qa_capture_attempt",
       "settings": {
-        "qa_prepare_url": {"name":"Endpoint QA HTTPS","type":"url","default_value":"","manual":true},
-        "qa_enable": {"name":"Escriba ENABLE_QA_CAPTURE_ATTEMPT","type":"text","default_value":"","manual":true},
-        "qa_attempt_field_id": {"name":"Campo Lead UUID intento","type":"numeric","default_value":"","manual":true},
-        "qa_response_field_id": {"name":"Campo Lead respuesta","type":"numeric","default_value":"","manual":true},
-        "qa_response_attempt_field_id": {"name":"Campo Lead UUID respuesta","type":"numeric","default_value":"","manual":true}
+        "qa_prepare_url": {"name":"salesbot.qa_prepare_url","type":"url","default_value":"","manual":true},
+        "qa_enable": {"name":"salesbot.qa_enable","type":"text","default_value":"","manual":true},
+        "qa_attempt_field_id": {"name":"salesbot.qa_attempt_field_id","type":"numeric","default_value":"","manual":true},
+        "qa_response_field_id": {"name":"salesbot.qa_response_field_id","type":"numeric","default_value":"","manual":true},
+        "qa_response_attempt_field_id": {"name":"salesbot.qa_response_attempt_field_id","type":"numeric","default_value":"","manual":true}
       }
     }
   }

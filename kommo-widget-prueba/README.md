@@ -1,4 +1,18 @@
-# Widget privado de prueba — Kommo
+# Widget privado de prueba - Kommo
+
+## Revision v4: controles QA
+
+Instale manualmente `disfraces-julissa-kommo-widget-probe-v4.zip` (version
+`0.1.3`). El v4 sustituye los textos literales de los cinco controles QA por
+claves `salesbot.*` con traducciones completas en ambos idiomas, como requiere
+el ejemplo oficial del SDK. El callback conserva solamente la salida
+`probe_ready` y no altera el DOM ni los controles generados por el manifiesto.
+
+En `QA: preparar UUID de intento` deben verse: endpoint HTTPS, frase de
+habilitacion, UUID intento, respuesta y UUID de respuesta. Cierre y reabra el
+bloque antes de guardar para comprobar que Kommo conserva los cinco valores.
+Si falta endpoint, la frase exacta o un ID positivo, guardar genera solo
+`probe_ready`; no ejecute el Salesbot.
 
 Este paquete cumple el manifiesto v2 y sólo comprueba que la cuenta acepta un widget privado y lo ofrece en el diseñador Salesbot. No contiene credenciales, backend, URLs configuradas, automatizaciones, mensajes, mutaciones CRM ni datos de producción.
 

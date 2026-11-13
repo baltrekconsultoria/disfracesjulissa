@@ -1,5 +1,16 @@
 # QA aislado: correlación de intento de cumpleaños
 
+## Widget v4 para controles visibles
+
+Para la prueba manual use `disfraces-julissa-kommo-widget-probe-v4.zip`
+(manifiesto `0.1.3`) y seleccione `QA: preparar UUID de intento` en el
+Salesbot de prueba sin disparadores. Deben verse los cinco campos manuales:
+`qa_prepare_url` (url), `qa_enable` (texto), `qa_attempt_field_id`,
+`qa_response_field_id` y `qa_response_attempt_field_id` (numeric). Use el
+endpoint QA autorizado, `ENABLE_QA_CAPTURE_ATTEMPT` y A/R/RA. Cerrar y volver
+a abrir el bloque debe conservar los valores. Si falta cualquiera de ellos,
+la salida es solamente `probe_ready` y no hay solicitud HTTP.
+
 ## Alcance y decisión
 
 Esta prueba demuestra sólo que Salesbot puede conservar un UUID emitido por el servidor en un Lead y copiarlo junto a una respuesta posterior. No escribe cumpleaños, consentimiento ni Contactos; no activa el receptor productivo (`CAPTURE_PROTOCOL_NOT_CONFIGURED`).

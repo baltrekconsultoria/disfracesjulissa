@@ -6,13 +6,22 @@ import { prepareQaAttempt, qaLeadAllowlist, qaPrepareAllowed, tokenFingerprint, 
 import { verifyKommoSalesbotJwt } from '../_shared/kommo-salesbot-jwt.ts';
 import { continueKommoSalesbot, validatedKommoSalesbotReturnUrl } from '../_shared/kommo-salesbot-return.ts';
 
-const Data = z.object({ purpose: z.literal('qa_prepare_attempt'), lead_id: z.number().int().positive() }).strict();
+const LeadId = z.string().regex(/^[1-9][0-9]{0,15}$/).transform(Number).pipe(z.number().int().positive().safe());
+const Data = z.object({ purpose: z.literal('qa_prepare_attempt'), lead_id: LeadId }).strict();
 const Body = z.object({ token: z.string().min(20), data: Data, return_url: z.string().min(1).max(2048) }).strict();
 const json = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { success: false, code: 'METHOD_NOT_ALLOWED' });
-  let raw: unknown; try { raw = await req.json(); } catch { return json(400, { success: false, code: 'INVALID_BODY' }); }
+  let raw: unknown;
+  try {
+    // Read the original numeric spelling before JSON parsing can hide exponents or round fractions.
+    raw = JSON.parse(await req.text(), (key, value: unknown, context?: { source?: string }) => {
+      return key === 'lead_id' && typeof value === 'number' ? context?.source : value;
+    });
+  } catch {
+    return json(400, { success: false, code: 'INVALID_BODY' });
+  }
   const parsed = Body.safeParse(raw); if (!parsed.success) return json(400, { success: false, code: 'INVALID_PAYLOAD' });
   const { token, data, return_url } = parsed.data;
   const accountId = envNumber('KOMMO_ACCOUNT_ID'), subdomain = Deno.env.get('KOMMO_SUBDOMAIN');

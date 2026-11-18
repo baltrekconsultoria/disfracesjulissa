@@ -1,5 +1,11 @@
 # QA aislado: correlación de intento de cumpleaños
 
+## Primer lanzamiento con el widget v5
+
+- Un eventual lanzamiento autorizado de `DJ - PRUEBA TÉCNICA WIDGET` sobre el Lead `65255419`, con `qa_enable` vacío, sólo comprueba el arranque del bot si se observa la salida `probe_ready`. El widget no ejecuta `widget_request`, así que el resultado no acredita la entrega de un JWT ni la autenticación del endpoint. Kommo vincula el lanzamiento al contacto del chat. La viabilidad depende de los requisitos de chat de esa cuenta y sigue sin confirmarse para un Lead con sólo teléfono. [Lanzar un Salesbot](https://es-developers.kommo.com/reference/lanzar-salesbot)
+- Omitir la prueba negativa real de `403 QA_LEAD_NOT_ALLOWED` sobre el Lead `65255419`. El receptor corta antes de llamar a `return_url` y el bot podría quedar esperando. El `202` de `stop` confirma que se creó la tarea de detención. Falta verificar que esa operación libere un bot que espera la continuación del widget tras un `403`. La evidencia válida para este rechazo es la [prueba local con JWT sintético](../src/test/kommoCumpleanosQaPrepareEndpoint.test.ts), que comprueba el `403` con QA deshabilitado sin insertar intentos ni invocar `return_url`. [Continuación del widget](https://developers.kommo.com/reference/salesbot-widget-block-execution-confirmation) · [Detener un Salesbot](https://developers.kommo.com/reference/stop-salesbot)
+- **Comprobación nativa con Deno pendiente.** `deno check --cached-only --no-lock --node-modules-dir=manual supabase/functions/kommo-cumpleanos-qa-preparar/index.ts` se detuvo al resolver `npm:zod@3.23.8` porque `node_modules` no contiene esa versión. Vitest usa el Zod local mediante un alias de pruebas. Completar la comprobación con la versión fijada antes del despliegue QA.
+
 ## Widget v4 para controles visibles
 
 Para la prueba manual use `disfraces-julissa-kommo-widget-probe-v4.zip`

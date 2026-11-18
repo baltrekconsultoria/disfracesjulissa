@@ -1,0 +1,2 @@
+ALTER TABLE public.alquileres ADD COLUMN IF NOT EXISTS sede_recojo text NULL;
+ALTER TABLE public.alquileres ADD CONSTRAINT alquileres_sede_recojo_chk CHECK (sede_recojo IS NULL OR sede_recojo IN ('BRENA','LINCE'));

@@ -42,6 +42,7 @@ export interface Alquiler {
   recoge_doc_numero: string | null;
   recoge_relacion: string | null;
   medio_pago: string | null;
+  sede_recojo?: string | null;
   actividad: string | null;
   detalles: string | null;
   almacen_origen_id: string | null;
@@ -84,6 +85,7 @@ export interface AlquilerInsert {
   garantia_titular_doc_tipo?: string | null;
   garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
+  sede_recojo?: string | null;
   actividad?: string | null;
   detalles?: string | null;
   almacen_origen_id?: string | null;
@@ -371,6 +373,7 @@ export interface AlquilerGrupoInsert {
   garantia_titular_doc_tipo?: string | null;
   garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
+  sede_recojo?: string | null;
   detalles?: string | null;
   notas?: string | null;
   /** Lead YA EXISTENTE de Kommo al que debe vincularse TODO el contrato (opcional). */
@@ -398,6 +401,7 @@ export function buildGrupoCommon(payload: AlquilerGrupoInsert): Record<string, u
     garantia_titular_doc_tipo: payload.garantia_titular_doc_tipo ?? null,
     garantia_titular_doc_numero: payload.garantia_titular_doc_numero ?? null,
     medio_pago: payload.medio_pago ?? null,
+    sede_recojo: payload.sede_recojo ?? null,
     detalles: payload.detalles ?? null,
     notas: payload.notas ?? null,
     kommo_lead_id: Number.isSafeInteger(leadId) && leadId > 0 ? leadId : null,
@@ -705,6 +709,7 @@ export interface GenerarContratoPayload {
   garantia_titular_doc_tipo?: string | null;
   garantia_titular_doc_numero?: string | null;
   medio_pago?: string | null;
+  sede_recojo?: string | null;
   actividad?: string | null;
   detalles?: string | null;
   notas?: string | null;
@@ -744,7 +749,7 @@ export function useGenerarContrato() {
         "garantia_tipo", "garantia_doc",
         "garantia_titular_nombre", "garantia_titular_relacion",
         "garantia_titular_doc_tipo", "garantia_titular_doc_numero",
-        "medio_pago", "actividad", "detalles", "notas",
+        "medio_pago", "sede_recojo", "actividad", "detalles", "notas",
       ];
       fields.forEach((f) => {
         if (p[f] !== undefined) update[f] = p[f];

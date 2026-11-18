@@ -189,6 +189,7 @@ export type Database = {
           recoge_nombre: string | null
           recoge_relacion: string | null
           requiere_traslado: boolean
+          sede_recojo: string | null
           total: number | null
           traslado_id: string | null
           updated_at: string
@@ -237,6 +238,7 @@ export type Database = {
           recoge_nombre?: string | null
           recoge_relacion?: string | null
           requiere_traslado?: boolean
+          sede_recojo?: string | null
           total?: number | null
           traslado_id?: string | null
           updated_at?: string
@@ -285,6 +287,7 @@ export type Database = {
           recoge_nombre?: string | null
           recoge_relacion?: string | null
           requiere_traslado?: boolean
+          sede_recojo?: string | null
           total?: number | null
           traslado_id?: string | null
           updated_at?: string

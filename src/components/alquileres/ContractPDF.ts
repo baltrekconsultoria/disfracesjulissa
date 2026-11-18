@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
-import { EMPRESA } from "@/lib/constants";
+import { EMPRESA, textoSede } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
@@ -33,7 +33,7 @@ const CLAUSULAS_BASE = [
   'Al realizar su contrato Ud. debe estar seguro del disfraz que va a alquilar, la empresa no se responsabiliza por cambios ni devoluciones, por lo tanto, no se devolverá dinero, aunque solo lo haya separado. Podremos hacer valer el monto que ha dejado del alquiler para otra oportunidad. (Por tiempo indefinido).',
   'El alquiler es solo por 24 horas, en este contrato se indica la fecha de devolución del disfraz. En caso de retraso en la entrega del traje en las fechas acordadas, se cobrará el mismo valor del alquiler acordado o el 50% de este, por día de retraso, (previa autorización de gerencia) comprometiéndose el cliente a abonarlo, a la firma de este contrato.',
   'Dentro del precio del alquiler se incluye solo el servicio de lavado de las prendas post-uso, excluidos por tanto los rotos, desgarros o aquellas manchas que no puedan eliminarse con facilidad. Estos desperfectos que sean subsanables o reparables mediante un servicio de compostura, deberá ser cobrado según las condiciones de la prenda, comprometiéndose el cliente a abonarlo. En aquellos casos en los que los desperfectos o el estado del disfraz a su entrega hagan imposible su uso posterior, el cliente deberá pagar el valor íntegro del traje, descontando el precio pagado por su alquiler.',
-  'El Cliente es responsable de la custodia del disfraz desde su recepción hasta su entrega en nuestra tienda. Por ello, el Cliente responderá en caso de la pérdida, robo o extravío del disfraz alquilado. En estos casos y mediante la firma de este contrato, el cliente autoriza expresamente a "Disfraces Comercial Julissa S.A.C" con RUC: 20451717368 a cobrar el precio íntegro del disfraz o la prenda. A este precio se le restaría el precio del alquiler que haya pagado por el disfraz o la prenda.',
+  'El Cliente es responsable de la custodia del disfraz desde su recepción hasta su entrega en cualquiera de nuestras sedes. Por ello, el Cliente responderá en caso de la pérdida, robo o extravío del disfraz alquilado. En estos casos y mediante la firma de este contrato, el cliente autoriza expresamente a "Disfraces Comercial Julissa S.A.C" con RUC: 20451717368 a cobrar el precio íntegro del disfraz o la prenda. A este precio se le restaría el precio del alquiler que haya pagado por el disfraz o la prenda.',
 ];
 
 const CLAUSULA_PROT_DATOS_SI =
@@ -163,21 +163,26 @@ function drawHeader(doc: jsPDF, title: string, numero: string, logo: string, wha
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   setFill(doc, RED);
-  doc.circle(M + 31.2, 24.5 - 0.6, 0.8, "F");
-  const direccionTxt = `${EMPRESA.direccion} • `;
-  doc.text(direccionTxt, M + 33.5, 24.5);
-  const dirW = doc.getTextWidth(direccionTxt);
-  // WhatsApp icon next to the phone number
+  doc.setFontSize(6);
+  const lineasSede = EMPRESA.sedes.map((s) => `${s.nombre}: ${s.direccion}`);
+  [23.4, 26.1].forEach((yy, i) => {
+    doc.circle(M + 31.2, yy - 0.6, 0.7, "F");
+    doc.text(lineasSede[i], M + 33.5, yy);
+  });
+  const contactoY = 28.8;
+  doc.circle(M + 31.2, contactoY - 0.6, 0.7, "F");
+  let cx = M + 33.5;
   if (whatsapp) {
     try {
-      doc.addImage(whatsapp, "PNG", M + 33.5 + dirW, 24.5 - 2.6, 3, 3, undefined, "FAST");
+      doc.addImage(whatsapp, "PNG", cx, contactoY - 2.3, 2.6, 2.6, undefined, "FAST");
     } catch { /* ignore */ }
+    cx += 3.2;
   }
-  doc.text(String(EMPRESA.telefono), M + 33.5 + dirW + 3.6, 24.5);
-  doc.circle(M + 31.2, 28 - 0.6, 0.8, "F");
-  doc.text(wrapLines(doc, EMPRESA.web, 62, 6.5)[0], M + 33.5, 28);
-  doc.circle(M + 31.2, 31.5 - 0.6, 0.8, "F");
-  doc.text(wrapLines(doc, EMPRESA.email, 62, 6.5)[0], M + 33.5, 31.5);
+  const telTxt = `${EMPRESA.telefono} • `;
+  doc.text(telTxt, cx, contactoY);
+  doc.text(wrapLines(doc, EMPRESA.web, 40, 6)[0], cx + doc.getTextWidth(telTxt), contactoY);
+  doc.circle(M + 31.2, 31.5 - 0.6, 0.7, "F");
+  doc.text(wrapLines(doc, EMPRESA.email, 62, 6)[0], M + 33.5, 31.5);
 
   // Center column: CONTRATO / PROFORMA + N°
   let titleFont = 22;
@@ -697,6 +702,22 @@ function drawPagosLinea(doc: jsPDF, y: number, pagos: PagoPDF[]): number {
   return y + 3 + lines.length * 3.2;
 }
 
+/** Línea con la sede de recojo y devolución (se omite si el contrato no tiene sede). */
+function drawSedeLinea(doc: jsPDF, y: number, sede: string | null | undefined): number {
+  const txt = textoSede(sede);
+  if (!txt) return y;
+  const M = 12;
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  setText(doc, NAVY);
+  const label = "SEDE DE RECOJO Y DEVOLUCIÓN: ";
+  doc.text(label, M + 2, y + 3.4);
+  doc.setFont("helvetica", "normal");
+  setText(doc, TEXT);
+  doc.text(`${txt}.`, M + 2 + doc.getTextWidth(label), y + 3.4);
+  return y + 4.4;
+}
+
 export type EstadoSello = "CANCELADO" | "PENDIENTE" | "ANULADO";
 
 /** Sello grande en diagonal que certifica el estado de pago del contrato. */
@@ -1064,6 +1085,8 @@ export interface ContractData {
   /** "TITULAR" | "QUIEN_RECOGE" | "TERCERO" */
   garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
+  /** "BRENA" | "LINCE" — sede de recojo y devolución. */
+  sede_recojo?: string|null;
   fecha: Date;
   sku: string;
   nombre_disfraz: string;
@@ -1113,6 +1136,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   y += 3;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
   y = drawPagosLinea(doc, y, c.pagos ?? []);
+  y = drawSedeLinea(doc, y, c.sede_recojo);
   y += 3;
   y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
   y += 5;
@@ -1178,6 +1202,8 @@ export interface AlquilerForPDF {
   garantia_titular_nombre?: string|null;
   garantia_titular_relacion?: string|null;
   medio_pago?: string|null;
+  /** "BRENA" | "LINCE" — sede de recojo y devolución. */
+  sede_recojo?: string|null;
   actividad?: string|null;
   detalles?: string|null;
   created_at?: string;
@@ -1219,6 +1245,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     },
     garantia_tipo: a.garantia_tipo ?? null,
     medio_pago: a.medio_pago ?? null,
+    sede_recojo: a.sede_recojo ?? null,
     garantia_doc: a.garantia_doc ?? null,
     garantia_monto: a.garantia ?? null,
     garantia_titular_nombre: a.garantia_titular_nombre ?? null,
@@ -1481,6 +1508,7 @@ async function buildContratoDoc(
 
     y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
     y = drawPagosLinea(doc, y, c0.pagos ?? []);
+    y = drawSedeLinea(doc, y, c0.sede_recojo);
     y += 3;
     y = drawFechasRow(doc, y, c0.fecha_recoge, c0.fecha_devuelve);
     y += 5;

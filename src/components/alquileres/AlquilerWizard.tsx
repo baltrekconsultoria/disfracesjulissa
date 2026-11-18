@@ -15,6 +15,7 @@ import { AlertTriangle, FileText, Lock, Trash2, Package, Calendar, Wallet, User,
 import { Checkbox } from "@/components/ui/checkbox";
 import { CONSENT_DATOS_VERSION, type Cliente } from "@/hooks/useClientes";
 import { usePiezas } from "@/hooks/useDisfraces";
+import { EMPRESA } from "@/lib/constants";
 
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
@@ -266,6 +267,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     total: "",
     a_cuenta: "",
     medio_pago: "",
+    sede_recojo: "",
     notas: "",
   });
 
@@ -320,6 +322,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
       total: alquiler.total?.toString() ?? (alquiler.disfraces?.precio_alquiler != null ? String(alquiler.disfraces.precio_alquiler) : ""),
       a_cuenta: alquiler.a_cuenta?.toString() ?? "",
       medio_pago: (alquiler as any).medio_pago ?? "",
+      sede_recojo: (alquiler as any).sede_recojo ?? "",
       notas: alquiler.notas ?? "",
     });
     setStep(2); // skip disfraz picker
@@ -346,7 +349,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     setCliente(null);
     setForm({
       detalles: "", fecha_recoge: "", fecha_devuelve: "",
-      total: "", a_cuenta: "", medio_pago: "",
+      total: "", a_cuenta: "", medio_pago: "", sede_recojo: "",
       notas: "",
     });
     setTotalEditadoManual(false);
@@ -590,6 +593,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     !!form.fecha_recoge &&
     !!form.fecha_devuelve &&
     !!form.medio_pago &&
+    !!form.sede_recojo &&
     aCuenta <= total;
 
   // Mientras se cargan los datos del usuario no se juzga el almacén (evita aviso falso).
@@ -672,6 +676,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         total: total || null,
         a_cuenta: aCuenta || null,
         medio_pago: form.medio_pago || null,
+        sede_recojo: form.sede_recojo || null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
         kommo_lead_id: origenCliente === "kommo" && vinculoLead.estado === "valido" ? vinculoLead.lead.lead_id : null,
@@ -722,6 +727,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           garantia_titular_doc_tipo: null,
           garantia_titular_doc_numero: null,
           medio_pago: form.medio_pago || null,
+        sede_recojo: form.sede_recojo || null,
           actividad: "",
           detalles: form.detalles,
           created_at: new Date().toISOString(),
@@ -807,6 +813,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         total: total || null,
         a_cuenta: aCuenta || null,
         medio_pago: form.medio_pago || null,
+        sede_recojo: form.sede_recojo || null,
         actividad: null,
         detalles: form.detalles.toUpperCase() || null,
         notas: form.notas || null,
@@ -1305,6 +1312,33 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
               <div className="sm:col-span-2">
                 <Label>Detalles del disfraz</Label>
                 <Textarea rows={2} value={form.detalles} onChange={(e) => setForm({ ...form, detalles: e.target.value.toUpperCase() })} />
+              </div>
+              <div className="sm:col-span-2">
+                <Label id="sede-recojo-label">Sede de recojo y devolución *</Label>
+                <div role="radiogroup" aria-labelledby="sede-recojo-label" className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                  {EMPRESA.sedes.map((s) => {
+                    const sel = form.sede_recojo === s.key;
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={sel}
+                        onClick={() => setForm({ ...form, sede_recojo: s.key })}
+                        className={`flex items-start gap-2.5 rounded-lg border p-3 text-left text-sm transition-colors ${sel ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50"}`}
+                      >
+                        <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${sel ? "border-primary" : "border-muted-foreground/50"}`}>
+                          {sel && <span className="h-2 w-2 rounded-full bg-primary" />}
+                        </span>
+                        <span>
+                          <span className="block font-medium">{s.nombre}</span>
+                          <span className="block text-xs text-muted-foreground">{s.direccion}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!form.sede_recojo && <p className="mt-1 text-xs text-muted-foreground">Elige dónde el cliente recoge y devuelve el disfraz.</p>}
               </div>
               <div>
                 <Label>Fecha de recoge *</Label>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { textoSede } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -244,6 +245,7 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                   <p><b>Garantía a nombre de:</b> {alquiler.garantia_titular_nombre} {alquiler.garantia_titular_doc_tipo && alquiler.garantia_titular_doc_numero ? `· ${alquiler.garantia_titular_doc_tipo} N° ${alquiler.garantia_titular_doc_numero}` : ""} {alquiler.garantia_titular_relacion ? `(${alquiler.garantia_titular_relacion})` : ""}</p>
                 )}
                 <p><b>Medio de pago:</b> {((alquiler as any).medio_pago ?? "—")}</p>
+                <p><b>Sede de recojo y devolución:</b> {textoSede((alquiler as any).sede_recojo) ?? "No registrada"}</p>
                 {(() => {
                   const c: any = (alquiler as any).contratos;
                   const sellado = !!c?.sellado_at;

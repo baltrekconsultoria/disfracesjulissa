@@ -1,7 +1,7 @@
 /** Verification for the JWT that Kommo sends to a Salesbot widget_request URL.
  * The token is supplied in the JSON body by Kommo; no secret belongs in a URL.
  */
-function base64UrlBytes(part: string): Uint8Array | null {
+function base64UrlBytes(part: string) {
   if (!/^[A-Za-z0-9_-]+$/.test(part)) return null;
   try {
     const text = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));

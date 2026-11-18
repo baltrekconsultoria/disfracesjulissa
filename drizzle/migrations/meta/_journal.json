@@ -43,6 +43,13 @@
       "when": 1795008226150,
       "tag": "0005_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795008718386,
+      "tag": "0006_restrict_select_active_staff_4",
+      "breakpoints": true
     }
   ]
 }

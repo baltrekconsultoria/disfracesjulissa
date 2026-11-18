@@ -3,6 +3,7 @@ import { Search, X, MapPin, Clock, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { buscarUbicaciones } from "@/lib/buscarUbicacion";
 import { ubicacionesHoja, useUbicaciones } from "@/hooks/useUbicaciones";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ interface Reciente {
   path: string;
 }
 
-const MAX_RESULTS = 8;
+const MAX_RESULTS = 50;
 const MAX_RECIENTES = 5;
 
 const STORAGE_PREFIX = "julissa:ubicaciones-recientes:";
@@ -129,12 +130,8 @@ export default function UbicacionQuickSelect({ value, onChange }: Props) {
       .filter(Boolean);
   }, [query]);
 
-  const results = useMemo(() => {
-    if (tokens.length === 0) return [];
-    return sectores
-      .filter((s) => tokens.every((t) => s.normPath.includes(t)))
-      .slice(0, MAX_RESULTS);
-  }, [sectores, tokens]);
+  const allResults = useMemo(() => buscarUbicaciones(sectores, query), [sectores, query]);
+  const results = useMemo(() => allResults.slice(0, MAX_RESULTS), [allResults]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -241,6 +238,11 @@ export default function UbicacionQuickSelect({ value, onChange }: Props) {
                   </li>
                 ))}
               </ul>
+            )}
+            {allResults.length > MAX_RESULTS && (
+              <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+                Mostrando {MAX_RESULTS} de {allResults.length} coincidencias. Escribe más para afinar (ej. bloque o sección).
+              </p>
             )}
           </div>
         )}

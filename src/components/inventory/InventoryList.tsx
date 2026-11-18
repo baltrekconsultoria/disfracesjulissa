@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Percent } from "lucide-react";
 import DisfrazDetail from "./DisfrazDetail";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useUbicaciones } from "@/hooks/useUbicaciones";
+import { ubicacionesHoja, useUbicaciones } from "@/hooks/useUbicaciones";
 import {
   useDisfraces, useSoftDeleteDisfraz, useReactivateDisfraz, useUpdateDisfraz,
   CATEGORIAS, ESTADOS_ALQUILER, SUBCATEGORIAS_VESTUARIO,
@@ -309,7 +309,7 @@ export default function InventoryList() {
 
   // Data
   const { data: ubicaciones } = useUbicaciones();
-  const cuartos = ubicaciones?.filter((u) => u.tipo === "sector") ?? [];
+  const cuartos = ubicacionesHoja(ubicaciones ?? []);
 
   const { data, isLoading, isError, error, isFetching } = useDisfraces({
     page, pageSize: PAGE_SIZE,

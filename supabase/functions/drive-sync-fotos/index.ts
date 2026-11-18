@@ -193,11 +193,19 @@ function modelKey(nombre: string | null | undefined, talla: string | null | unde
 }
 
 async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
-  const { data: disfraces, error: dErr } = await admin
-    .from("disfraces")
-    .select("id, sku, nombre, talla, activo")
-    .eq("activo", true);
-  if (dErr) throw dErr;
+  // Paginado: el Data API devuelve como máximo 1000 filas por consulta.
+  const disfraces: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error: dErr } = await admin
+      .from("disfraces")
+      .select("id, sku, nombre, talla, activo")
+      .eq("activo", true)
+      .order("id")
+      .range(off, off + 999);
+    if (dErr) throw dErr;
+    disfraces.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
 
   // byName ahora usa normalizeStrong + incluye talla, para que el lookup directo
   // tolere tildes, paréntesis y puntuación.
@@ -229,7 +237,14 @@ async function loadDisfracesIndex(admin: ReturnType<typeof createClient>) {
     });
   }
 
-  const { data: fotos } = await admin.from("disfraz_fotos").select("disfraz_id");
+  const fotos: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error: fErr } = await admin
+      .from("disfraz_fotos").select("id, disfraz_id").order("id").range(off, off + 999);
+    if (fErr) throw fErr;
+    fotos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
   const hasPhoto = new Set<string>(((fotos ?? []) as any[]).map((f) => f.disfraz_id));
 
   // Mapa modelo → lista de disfraces, para resolver empates entre réplicas.

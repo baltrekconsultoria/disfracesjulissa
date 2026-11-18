@@ -3,7 +3,7 @@ import { Search, X, MapPin, Clock, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useUbicaciones } from "@/hooks/useUbicaciones";
+import { ubicacionesHoja, useUbicaciones } from "@/hooks/useUbicaciones";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
@@ -100,8 +100,7 @@ export default function UbicacionQuickSelect({ value, onChange }: Props) {
   // Index of sectores (only leaf nodes are assignable)
   const sectores = useMemo(() => {
     if (!ubicaciones) return [];
-    return ubicaciones
-      .filter((u) => u.tipo === "sector")
+    return ubicacionesHoja(ubicaciones)
       .map((u) => ({
         id: u.id,
         path: u.path,

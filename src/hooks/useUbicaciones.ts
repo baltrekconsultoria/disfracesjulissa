@@ -39,6 +39,12 @@ export const CHILD_TIPO: Record<UbicacionTipo, UbicacionTipo | null> = {
   sector: null,
 };
 
+/** Ubicaciones asignables: activas y sin subniveles activos (misma regla que la base de datos). */
+export function ubicacionesHoja<T extends { id: string; parent_id: string | null; tipo: string; activo?: boolean }>(list: T[]): T[] {
+  const padres = new Set(list.filter((u) => u.activo !== false && u.parent_id).map((u) => u.parent_id as string));
+  return list.filter((u) => u.activo !== false && u.tipo !== "almacen" && !padres.has(u.id));
+}
+
 export function useUbicaciones() {
   return useQuery({
     queryKey: ["ubicaciones"],

@@ -2294,6 +2294,7 @@ export type Database = {
         Args: { p_owner: string }
         Returns: Json
       }
+      is_active_staff: { Args: { _user_id: string }; Returns: boolean }
       kommo_alta_cliente_inbound: {
         Args: {
           p_contact_id: number

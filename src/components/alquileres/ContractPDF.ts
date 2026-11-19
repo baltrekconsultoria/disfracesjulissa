@@ -851,19 +851,23 @@ const CONDICIONES_NIVELES = [
   { fs: 6.8, lineH: 2.4, itemGap: 0.1 },
   { fs: 6.3, lineH: 2.25, itemGap: 0.1 },
   { fs: 5.9, lineH: 2.1, itemGap: 0 },
-];
+  { fs: 5.6, lineH: 2.0, itemGap: 0 },
+  { fs: 5.3, lineH: 1.9, itemGap: 0 },
+  { fs: 5.0, lineH: 1.8, itemGap: 0 },
+  { fs: 4.7, lineH: 1.7, itemGap: 0 },
+]
 /** Distancia desde la línea de firma hasta la base del agradecimiento + margen. */
 export const FIRMAS_ALTO_PIE = 24;
 export const FIRMAS_Y_MIN = 268;
 export const PAGE_MARGEN_INFERIOR = 4;
 /** Alto máximo del trazo de firma, que se dibuja hacia arriba desde la línea. */
 export const FIRMA_ALTO_IMG = 16;
-export const FIRMA_ALTO_IMG_MIN = 13;
+export const FIRMA_ALTO_IMG_MIN = 9;
 
 /** Calcula la línea de firma y el alto permitido del trazo para que no pise los términos. */
 export function calcularPosicionFirmas(finTerminos: number, maxFirmasY: number) {
   const firmasY = Math.min(Math.max(finTerminos + FIRMA_ALTO_IMG + 1, FIRMAS_Y_MIN), maxFirmasY);
-  const firmaMaxH = Math.max(FIRMA_ALTO_IMG_MIN, Math.min(FIRMA_ALTO_IMG, firmasY - finTerminos - 1));
+  const firmaMaxH = Math.max(0, Math.min(FIRMA_ALTO_IMG, firmasY - finTerminos - 1));
   return { firmasY, firmaMaxH };
 }
 
@@ -882,7 +886,7 @@ export async function drawCondicionesYFirmas(
   let nivel = 0;
   for (; nivel < CONDICIONES_NIVELES.length - 1; nivel++) {
     const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true);
-    if (fin + FIRMA_ALTO_IMG + 1 <= maxFirmasY) break;
+    if (fin + FIRMA_ALTO_IMG_MIN + 1 <= maxFirmasY) break;
   }
   const fin = drawCondiciones(doc, y, aceptaDatos, nivel);
   const { firmasY, firmaMaxH } = calcularPosicionFirmas(fin, maxFirmasY);

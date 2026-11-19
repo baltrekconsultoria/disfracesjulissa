@@ -21,7 +21,7 @@ describe('widget privado de prueba', () => {
   const qaKeys = ['qa_prepare_url', 'qa_enable', 'qa_attempt_field_id', 'qa_response_field_id', 'qa_response_attempt_field_id'];
 
   it('declara los cinco controles QA con tipos del SDK y etiquetas i18n resueltas', () => {
-    expect(manifest.widget.version).toBe('0.1.5');
+    expect(manifest.widget.version).toBe('0.1.6');
     expect(Object.keys(qa)).toEqual(qaKeys);
     expect(qa.qa_prepare_url.type).toBe('url');
     expect(qa.qa_enable.type).toBe('text');
@@ -101,8 +101,21 @@ describe('salvaguardas y compatibilidad del widget', () => {
     }
     expect(JSON.parse(save('probe_action', { probe_url: authProbeUrl, enable_request: enableAuthProbe }))[0].question[0].handler).toBe('widget_request');
     expect(JSON.parse(save('qa_capture_attempt', { probe_url: authProbeUrl, enable_request: enableAuthProbe }))).toEqual(inert);
-    expect(manifest.salesbot_designer.probe_action.settings.probe_url.manual).toBe(true);
-    expect(manifest.salesbot_designer.probe_action.settings.enable_request.manual).toBe(true);
+  });
+
+  it('declara los controles diagnósticos con el selector nativo usado por el intento QA', () => {
+    const { probe_action, qa_capture_attempt } = manifest.salesbot_designer;
+    for (const [name, reference, type] of [
+      ['probe_url', 'qa_prepare_url', 'url'],
+      ['enable_request', 'qa_enable', 'text'],
+    ]) {
+      const field = probe_action.settings[name];
+      expect(field).toEqual({ name: 'salesbot.' + name, type, default_value: '' });
+      expect(qa_capture_attempt.settings[reference].manual).toBeUndefined();
+      expect(qa_capture_attempt.settings[reference].type).toBe(type);
+      expect(es.salesbot[name]).toEqual(expect.any(String));
+      expect(en.salesbot[name]).toEqual(expect.any(String));
+    }
   });
 
   it('conserva el payload v5 y solo ofrece salida de éxito después del callback para el Lead QA', () => {
@@ -137,6 +150,25 @@ describe('salvaguardas y compatibilidad del widget', () => {
 });
 
 describe('parametros literales guardados por el diseñador', () => {
+  it('consume literales restaurados del diagnóstico y deja inerte una reapertura sin habilitación', () => {
+    const save = loadWidget().callbacks.onSalesbotDesignerSave;
+    const persisted = JSON.stringify({
+      widget_source_code: 'probe_action',
+      params: { params: { probe_url: authProbeUrl, enable_request: '', value_manual: '' } },
+    });
+    const reopened = JSON.parse(persisted);
+    expect(reopened.params.params.probe_url).toBe(authProbeUrl);
+    expect(JSON.parse(save(reopened.widget_source_code, reopened.params.params))).toEqual([
+      { question: [{ handler: 'exits', params: { value: 'probe_ready' } }], require: [] },
+    ]);
+    expect(save(reopened.widget_source_code, { ...reopened.params.params, value_manual: enableAuthProbe }))
+      .toBe(save(reopened.widget_source_code, reopened.params.params));
+    const enabledFixture = JSON.parse(JSON.stringify({
+      ...reopened.params.params, enable_request: enableAuthProbe,
+    }));
+    expect(JSON.parse(save(reopened.widget_source_code, enabledFixture))[0].question[0])
+      .toMatchObject({ handler: 'widget_request', params: { url: authProbeUrl } });
+  });
   it('acepta valores restaurados y permanece inerte con habilitacion vacia', () => {
     // El bundle describe custom_value y params.params; esta prueba no ejecuta Kommo.
     const action = { params: { params: { qa_prepare_url: 'https://example.test/prepare', qa_enable: '', qa_attempt_field_id: '11', qa_response_field_id: '12', qa_response_attempt_field_id: '13' } } };

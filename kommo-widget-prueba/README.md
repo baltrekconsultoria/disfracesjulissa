@@ -1,5 +1,11 @@
 # Widget privado de prueba - Kommo
 
+## Revisión 0.1.6 verificada en Kommo
+
+En 0.1.5, Kommo mostró las etiquetas de `probe_action` sin controles editables y guardó el bloque con `params: {}`. En 0.1.6 se quita `manual: true` de `probe_url` y `enable_request` para usar el mismo selector nativo que `qa_capture_attempt`. Se conservan los tipos `url` y `text`, las traducciones y los valores predeterminados vacíos. [SDK de Salesbot](https://developers.kommo.com/docs/salesbot-sdk)
+
+**PASS de edición y persistencia, 19/11/2026.** Se instaló el ZIP v7 en la integración privada `1298476`. En el Salesbot QA `207831`, ambos campos fueron editables y conservaron los valores al guardar y reabrir. Se usó el marcador inerte `QA_PERSISTENCE_CHECK` y luego se retiraron los valores temporales. El código guardado muestra `widget_source_code = probe_action` y `probe_url`, `enable_request` y `value_manual` vacíos. Las salidas `probe_ready`, `qa_auth_ok` y `qa_auth_fail` quedaron conectadas. No hubo lanzamiento. Conservar los ZIP v5 y v6 como respaldo.
+
 ## Revisión 0.1.5 preparada
 
 `probe_action` requiere `ENABLE_QA_AUTH_PROBE` y la URL exacta del endpoint `kommo-cumpleanos-qa-auth-probe` del proyecto `bjfzbpyfnwshdkmdfxcn`. Los valores de habilitación de 0.1.4 generan solo `probe_ready`. La acción `qa_capture_attempt` conserva su configuración y comportamiento.

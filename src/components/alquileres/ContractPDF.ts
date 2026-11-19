@@ -856,6 +856,16 @@ const CONDICIONES_NIVELES = [
 export const FIRMAS_ALTO_PIE = 24;
 export const FIRMAS_Y_MIN = 268;
 export const PAGE_MARGEN_INFERIOR = 4;
+/** Alto máximo del trazo de firma, que se dibuja hacia arriba desde la línea. */
+export const FIRMA_ALTO_IMG = 16;
+export const FIRMA_ALTO_IMG_MIN = 13;
+
+/** Calcula la línea de firma y el alto permitido del trazo para que no pise los términos. */
+export function calcularPosicionFirmas(finTerminos: number, maxFirmasY: number) {
+  const firmasY = Math.min(Math.max(finTerminos + FIRMA_ALTO_IMG + 1, FIRMAS_Y_MIN), maxFirmasY);
+  const firmaMaxH = Math.max(FIRMA_ALTO_IMG_MIN, Math.min(FIRMA_ALTO_IMG, firmasY - finTerminos - 1));
+  return { firmasY, firmaMaxH };
+}
 
 /**
  * Dibuja condiciones + firmas garantizando que el pie (DNI, fecha/hora,
@@ -872,11 +882,11 @@ export async function drawCondicionesYFirmas(
   let nivel = 0;
   for (; nivel < CONDICIONES_NIVELES.length - 1; nivel++) {
     const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true);
-    if (fin + 4 <= maxFirmasY) break;
+    if (fin + FIRMA_ALTO_IMG + 1 <= maxFirmasY) break;
   }
   const fin = drawCondiciones(doc, y, aceptaDatos, nivel);
-  const firmasY = Math.min(Math.max(fin + 4, FIRMAS_Y_MIN), maxFirmasY);
-  await drawFirmas(doc, firmasY, firmasOpts);
+  const { firmasY, firmaMaxH } = calcularPosicionFirmas(fin, maxFirmasY);
+  await drawFirmas(doc, firmasY, { ...firmasOpts, firmaMaxH });
 }
 
 function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, nivel = 0, dryRun = false) {
@@ -958,6 +968,7 @@ async function drawFirmas(
     recogeDocNumero?: string | null;
     recogeRelacion?: string | null;
     firmaRecibiAt?: string | null;
+    firmaMaxH?: number;
   },
 ) {
   const W = doc.internal.pageSize.getWidth();
@@ -985,7 +996,7 @@ async function drawFirmas(
     if (firmaTrim) {
       try {
         const maxW = 58;
-        const maxH = 16;
+        const maxH = opts?.firmaMaxH ?? FIRMA_ALTO_IMG;
         const aspect = firmaTrim.w / firmaTrim.h;
         let w = maxW;
         let h = w / aspect;

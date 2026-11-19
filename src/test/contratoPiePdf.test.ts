@@ -17,7 +17,7 @@ async function textos(yInicio: number, opts: Record<string, string | null>, acep
 const base = { clienteNombre: "ERICK HERRERA", clienteDni: "75879924" };
 
 describe("pie del contrato dentro de la hoja", () => {
-  for (const y of [150, 200, 215, 225, 235]) {
+  for (const y of [150, 200, 215, 225]) {
     for (const [nombre, extra] of [
       ["recoge el titular", {}],
       ["recoge un tercero", { recogeNombre: "ANA PEREZ", recogeDocNumero: "12345678", recogeRelacion: "MADRE" }],

@@ -305,11 +305,11 @@ function drawLabelValueWrap(
   return { endY: yy + (lines.length - 1) * lineH, lines: lines.length };
 }
 
-function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: string|null; direccion?: string|null }, fecha: Date, dni: string | null) {
+function drawClienteBox(doc: jsPDF, y: number, c: { nombre: string; telefono?: string|null; direccion?: string|null }, fecha: Date, dni: string | null, compacto = false) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 4.5;
-  const rowGap = 3;
+  const rowGap = compacto ? 1.5 : 3;
 
   // Pre-measure each row to compute box height
   const nombreW = 100;
@@ -448,7 +448,7 @@ function wrapDetalleLines(doc: jsPDF, detalles: string, width: number, fontSize 
   });
 }
 
-function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string, detalles?: string | null) {
+function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string, detalles?: string | null, compacto = false) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const lineH = 4.5;
@@ -465,9 +465,9 @@ function drawDetallesBox(doc: jsPDF, y: number, piezas: string[], jacket: string
   const detalleH = detalleLines.length ? 6 + detalleLines.length * 4 : 0;
 
   // Header takes ~10mm, then lines
-  const contentH = 14 + Math.max(totalTextLines, 5) * lineH + 4 + detalleH;
+  const contentH = 14 + Math.max(totalTextLines, compacto ? 3 : 5) * lineH + 4 + detalleH;
   // ensure room for jacket icon (~26mm)
-  const H = Math.max(40, contentH, 36);
+  const H = Math.max(compacto ? 36 : 40, contentH, 36, 35 + detalleH);
 
   roundedBox(doc, M, y, W - 2 * M, H);
 
@@ -714,7 +714,7 @@ function drawSedeLinea(doc: jsPDF, y: number, sede: string | null | undefined): 
   doc.text(label, M + 2, y + 3.4);
   doc.setFont("helvetica", "normal");
   setText(doc, TEXT);
-  doc.text(`${txt}.`, M + 2 + doc.getTextWidth(label), y + 3.4);
+  doc.text(`${txt}.`, M + 3 + doc.getTextWidth(label), y + 3.4);
   return y + 4.4;
 }
 
@@ -866,7 +866,9 @@ export const FIRMA_ALTO_IMG_MIN = 9;
 
 /** Calcula la línea de firma y el alto permitido del trazo para que no pise los términos. */
 export function calcularPosicionFirmas(finTerminos: number, maxFirmasY: number) {
-  const firmasY = Math.min(Math.max(finTerminos + FIRMA_ALTO_IMG + 1, FIRMAS_Y_MIN), maxFirmasY);
+  const ideal = Math.min(Math.max(finTerminos + FIRMA_ALTO_IMG + 1, FIRMAS_Y_MIN), maxFirmasY);
+  // Regla fija: la línea nunca sube por encima de la nota + alto mínimo del trazo.
+  const firmasY = Math.max(ideal, finTerminos + FIRMA_ALTO_IMG_MIN + 1);
   const firmaMaxH = Math.max(0, Math.min(FIRMA_ALTO_IMG, firmasY - finTerminos - 1));
   return { firmasY, firmaMaxH };
 }
@@ -880,7 +882,8 @@ export async function drawCondicionesYFirmas(
   y: number,
   aceptaDatos: boolean | null,
   firmasOpts: Parameters<typeof drawFirmas>[2],
-) {
+  opts?: { soloMedir?: boolean },
+): Promise<boolean> {
   const pageH = doc.internal.pageSize.getHeight();
   const maxFirmasY = pageH - PAGE_MARGEN_INFERIOR - FIRMAS_ALTO_PIE;
   let nivel = 0;
@@ -888,9 +891,13 @@ export async function drawCondicionesYFirmas(
     const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true);
     if (fin + FIRMA_ALTO_IMG_MIN + 1 <= maxFirmasY) break;
   }
+  const finPrueba = drawCondiciones(doc, y, aceptaDatos, nivel, true);
+  const cabe = finPrueba + FIRMA_ALTO_IMG_MIN + 1 <= maxFirmasY;
+  if (!cabe && opts?.soloMedir) return false;
   const fin = drawCondiciones(doc, y, aceptaDatos, nivel);
   const { firmasY, firmaMaxH } = calcularPosicionFirmas(fin, maxFirmasY);
   await drawFirmas(doc, firmasY, { ...firmasOpts, firmaMaxH });
+  return cabe;
 }
 
 function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, nivel = 0, dryRun = false) {
@@ -1131,7 +1138,7 @@ export interface ContractData {
 }
 
 // ============ CONTRATO ============
-async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
+async function buildContratoDocSingle(c: ContractData, gap = 3): Promise<jsPDF> {
   const [logo, jacket, whatsapp, qrDataUrl] = await Promise.all([
     loadAsset(logoUrl),
     loadAsset(jacketUrl),
@@ -1143,18 +1150,18 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   drawHeader(doc, "CONTRATO", c.numero_contrato, logo, whatsapp);
 
   let y = 42;
-  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null);
-  y += 3;
+  y = drawClienteBox(doc, y, c.cliente, c.fecha, c.cliente.dni ?? null, gap < 3);
+  y += gap;
   y = drawAlquilerDeBox(doc, y, c.sku, c.nombre_disfraz, qrDataUrl);
-  y += 3;
-  y = drawDetallesBox(doc, y, c.piezas, jacket, c.detalles);
-  y += 3;
+  y += gap;
+  y = drawDetallesBox(doc, y, c.piezas, jacket, c.detalles, gap < 3);
+  y += gap;
   y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
   y = drawPagosLinea(doc, y, c.pagos ?? []);
   y = drawSedeLinea(doc, y, c.sede_recojo);
-  y += 3;
+  y += gap;
   y = drawFechasRow(doc, y, c.fecha_recoge, c.fecha_devuelve);
-  y += 5;
+  y += gap < 3 ? 4 : 5;
 
 
   if (c.notas_traslado) {
@@ -1172,7 +1179,7 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
   }
 
   // Forzar contenido en una sola página: condiciones + firmas al pie
-  await drawCondicionesYFirmas(doc, y, c.cliente.acepta_datos_personales ?? null, {
+  const cabe = await drawCondicionesYFirmas(doc, y, c.cliente.acepta_datos_personales ?? null, {
     firmaClienteDataUrl: c.firma_cliente ?? null,
     clienteNombre: c.cliente.nombre ?? null,
     clienteDni: c.cliente.dni ?? null,
@@ -1183,7 +1190,8 @@ async function buildContratoDocSingle(c: ContractData): Promise<jsPDF> {
     recogeDocNumero: c.recoge_doc_numero ?? null,
     recogeRelacion: c.recoge_relacion ?? null,
     firmaRecibiAt: c.firma_recibi_at ?? null,
-  });
+  }, { soloMedir: gap > 2 });
+  if (!cabe && gap > 2) return buildContratoDocSingle(c, 2);
 
   aplicarSello(doc, c);
 
@@ -1468,6 +1476,17 @@ async function buildContratoDoc(
   {
     const basesRaw = await Promise.all(rows.map((r) => baseFromAlquiler(r)));
     const bases = basesRaw.map((b) => ({ ...b, pagos }));
+    return buildContratoDocMulti(bases, rows.map((r) => r.disfraces?.talla ?? "—"), extra, 3);
+  }
+}
+
+async function buildContratoDocMulti(
+  bases: ContractData[],
+  tallas: string[],
+  extra: { notas_traslado?: string|null } | undefined,
+  gap: number,
+): Promise<jsPDF> {
+  {
     const [logo, jacket, whatsapp] = await Promise.all([
       loadAsset(logoUrl),
       loadAsset(jacketUrl),
@@ -1483,14 +1502,14 @@ async function buildContratoDoc(
 
     const c0 = bases[0];
     let y = 42;
-    y = drawClienteBox(doc, y, c0.cliente, c0.fecha, c0.cliente.dni ?? null);
-    y += 3;
+    y = drawClienteBox(doc, y, c0.cliente, c0.fecha, c0.cliente.dni ?? null, gap < 3);
+    y += gap;
 
     // Items para la tabla
     const items: TablaItem[] = bases.map((b, idx) => ({
       sku: b.sku,
       nombre: (b.nombre_disfraz || "").replace(/\s*\(Talla\s+[^)]+\)\s*$/i, ""),
-      talla: rows[idx].disfraces?.talla ?? "—",
+      talla: tallas[idx] ?? "—",
       piezas: b.piezas,
       qr: qrs[idx],
     }));
@@ -1514,19 +1533,19 @@ async function buildContratoDoc(
       if (h <= tablaBudget) { chosen = cfg; break; }
     }
     y = measureOrDrawTabla(doc, y, items, chosen, true);
-    y += 3;
+    y += gap;
 
     if (detalleAdicionalH) {
       y += measureOrDrawDetalleAdicional(doc, y, c0.detalles, true);
-      y += 3;
+      y += gap;
     }
 
     y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
     y = drawPagosLinea(doc, y, c0.pagos ?? []);
     y = drawSedeLinea(doc, y, c0.sede_recojo);
-    y += 3;
+    y += gap;
     y = drawFechasRow(doc, y, c0.fecha_recoge, c0.fecha_devuelve);
-    y += 5;
+    y += gap < 3 ? 4 : 5;
 
     if (extra?.notas_traslado) {
       const W = doc.internal.pageSize.getWidth();
@@ -1542,7 +1561,7 @@ async function buildContratoDoc(
       y += bannerH + 2;
     }
 
-    await drawCondicionesYFirmas(doc, y, c0.cliente.acepta_datos_personales ?? null, {
+    const cabe = await drawCondicionesYFirmas(doc, y, c0.cliente.acepta_datos_personales ?? null, {
       firmaClienteDataUrl: c0.firma_cliente ?? null,
       clienteNombre: c0.cliente.nombre ?? null,
       clienteDni: c0.cliente.dni ?? null,
@@ -1553,7 +1572,8 @@ async function buildContratoDoc(
       recogeDocNumero: c0.recoge_doc_numero ?? null,
       recogeRelacion: c0.recoge_relacion ?? null,
       firmaRecibiAt: c0.firma_recibi_at ?? null,
-    });
+    }, { soloMedir: gap > 2 });
+    if (!cabe && gap > 2) return buildContratoDocMulti(bases, tallas, extra, 2);
 
     aplicarSello(doc, c0);
 

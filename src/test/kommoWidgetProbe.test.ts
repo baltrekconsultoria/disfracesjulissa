@@ -5,6 +5,8 @@ const manifest = JSON.parse(readFileSync('kommo-widget-prueba/manifest.json', 'u
 const es = JSON.parse(readFileSync('kommo-widget-prueba/i18n/es.json', 'utf8'));
 const en = JSON.parse(readFileSync('kommo-widget-prueba/i18n/en.json', 'utf8'));
 const script = readFileSync('kommo-widget-prueba/script.js', 'utf8');
+const authProbeUrl = 'https://bjfzbpyfnwshdkmdfxcn.supabase.co/functions/v1/kommo-cumpleanos-qa-auth-probe';
+const enableAuthProbe = 'ENABLE_QA_AUTH_PROBE';
 
 function loadWidget() {
   let Constructor: new () => { callbacks: Record<string, (...args: any[]) => any> };
@@ -19,7 +21,7 @@ describe('widget privado de prueba', () => {
   const qaKeys = ['qa_prepare_url', 'qa_enable', 'qa_attempt_field_id', 'qa_response_field_id', 'qa_response_attempt_field_id'];
 
   it('declara los cinco controles QA con tipos del SDK y etiquetas i18n resueltas', () => {
-    expect(manifest.widget.version).toBe('0.1.4');
+    expect(manifest.widget.version).toBe('0.1.5');
     expect(Object.keys(qa)).toEqual(qaKeys);
     expect(qa.qa_prepare_url.type).toBe('url');
     expect(qa.qa_enable.type).toBe('text');
@@ -36,9 +38,14 @@ describe('widget privado de prueba', () => {
     expect(es.salesbot.qa_capture_attempt).toBe('QA: preparar UUID de intento');
   });
 
-  it('declara probe_ready sin reemplazar los controles del manifiesto', () => {
+  it('anuncia las salidas diagnósticas solo en probe_action y preserva la salida del intento QA', () => {
     const widget = loadWidget();
-    expect(widget.callbacks.salesbotDesignerSettings({}, () => '<row/>', {})).toEqual({ exits: [{ code: 'probe_ready', title: 'Probe ready (no request)' }] });
+    const body = (field: string) => ({
+      find: (selector: string) => ({ length: selector === `[data-field-name="${field}"]` ? 1 : 0 }),
+    });
+    const { exits } = widget.callbacks.salesbotDesignerSettings(body('probe_url'));
+    expect(exits.map(({ code }: { code: string }) => code)).toEqual(['probe_ready', 'qa_auth_ok', 'qa_auth_fail']);
+    expect(widget.callbacks.salesbotDesignerSettings(body('qa_prepare_url'))).toEqual({ exits: [exits[0]] });
     expect(script).not.toContain('.replaceWith(');
     expect(script).not.toContain('renderRow(');
   });
@@ -78,13 +85,47 @@ describe('salvaguardas y compatibilidad del widget', () => {
     expect(JSON.parse(save('qa_capture_attempt', {}))).toEqual(inert);
   });
 
-  it('conserva la accion original inerte por defecto y habilitada solo con su frase y URL', () => {
+  it('invalida la configuración anterior y exige la frase nueva y el endpoint QA exactos', () => {
     const save = loadWidget().callbacks.onSalesbotDesignerSave;
     expect(JSON.parse(save('probe_action', {}))).toEqual(inert);
-    expect(JSON.parse(save('probe_action', { probe_url: 'https://example.test', enable_request: 'incorrecto' }))).toEqual(inert);
-    expect(JSON.parse(save('probe_action', { probe_url: 'https://example.test', enable_request: 'ENABLE_WIDGET_REQUEST_PROBE' }))[0].question[0].handler).toBe('widget_request');
+    for (const params of [
+      { probe_url: authProbeUrl, enable_request: 'ENABLE_WIDGET_REQUEST_PROBE' },
+      { probe_url: authProbeUrl, enable_request: 'ENABLE_QA_CAPTURE_ATTEMPT' },
+      { probe_url: authProbeUrl, enable_request: enableAuthProbe + ' ' },
+      { probe_url: 'https://example.test', enable_request: enableAuthProbe },
+      { probe_url: authProbeUrl.replace('-auth-probe', '-preparar'), enable_request: enableAuthProbe },
+      { probe_url: authProbeUrl + '?legacy=1', enable_request: enableAuthProbe },
+      complete,
+    ]) {
+      expect(JSON.parse(save('probe_action', params))).toEqual(inert);
+    }
+    expect(JSON.parse(save('probe_action', { probe_url: authProbeUrl, enable_request: enableAuthProbe }))[0].question[0].handler).toBe('widget_request');
+    expect(JSON.parse(save('qa_capture_attempt', { probe_url: authProbeUrl, enable_request: enableAuthProbe }))).toEqual(inert);
     expect(manifest.salesbot_designer.probe_action.settings.probe_url.manual).toBe(true);
     expect(manifest.salesbot_designer.probe_action.settings.enable_request.manual).toBe(true);
+  });
+
+  it('conserva el payload v5 y solo ofrece salida de éxito después del callback para el Lead QA', () => {
+    const save = loadWidget().callbacks.onSalesbotDesignerSave;
+    const params = { probe_url: authProbeUrl, enable_request: enableAuthProbe };
+    expect(JSON.parse(save('unknown_action', params))).toEqual(inert);
+    expect(JSON.parse(save('probe_action', params))).toEqual([
+      { require: [], question: [
+        { handler: 'widget_request', params: { url: params.probe_url, data: {
+          purpose: 'disfraces_julissa_widget_compatibility_probe', lead_id: '{{lead.id}}', contact_id: '{{contact.id}}',
+        } } },
+        { handler: 'goto', params: { type: 'question', step: 1 } },
+      ] },
+      { require: [], question: [
+        { handler: 'conditions', params: {
+          logic: 'and', conditions: [
+            { term1: '{{json.status}}', term2: 'qa_auth_ok', operation: '=' },
+            { term1: '{{lead.id}}', term2: '65255419', operation: '=' },
+          ], result: [{ handler: 'exits', params: { value: 'qa_auth_ok' } }],
+        } },
+        { handler: 'exits', params: { value: 'qa_auth_fail' } },
+      ] },
+    ]);
   });
 
   it('no ejecuta solicitudes HTTP al inicializar ni al generar el flujo', () => {

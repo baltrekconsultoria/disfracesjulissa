@@ -1,5 +1,11 @@
 # Widget privado de prueba - Kommo
 
+## Revisión 0.1.5 preparada
+
+`probe_action` requiere `ENABLE_QA_AUTH_PROBE` y la URL exacta del endpoint `kommo-cumpleanos-qa-auth-probe` del proyecto `bjfzbpyfnwshdkmdfxcn`. Los valores de habilitación de 0.1.4 generan solo `probe_ready`. La acción `qa_capture_attempt` conserva su configuración y comportamiento.
+
+La revisión está preparada en el código fuente. El ZIP v5 instalado sigue siendo 0.1.4. El [procedimiento diagnóstico](../docs/kommo-cumpleanos-qa-auth-probe.md) describe las salidas y la futura prueba autorizada.
+
 ## Revision v5: controles QA
 
 El paquete v5 (version 0.1.4) omite manual en los cinco campos QA para que Kommo muestre el selector nativo. Despues de instalarlo manualmente en una fase autorizada, abra el bloque de prueba sin disparadores. Seleccione «Entrada manual» en cada uno de los cuatro campos distintos de habilitacion y escriba valores de prueba no habilitantes. Deje vacia la frase de habilitacion. Guarde y reabra el bloque: compruebe que se conservan los cuatro valores y que la frase sigue vacia. La unica salida debe ser probe_ready. No ejecute el Salesbot.

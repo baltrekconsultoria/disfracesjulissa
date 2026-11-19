@@ -32,6 +32,10 @@ verify_jwt = false
 [functions.kommo-cumpleanos-qa-preparar]
 verify_jwt = false
 
+# The isolated QA probe verifies Kommo's body JWT in the handler.
+[functions.kommo-cumpleanos-qa-auth-probe]
+verify_jwt = false
+
 [functions.kommo-convert-prereserva]
 verify_jwt = true
 [functions.contrato-publico]

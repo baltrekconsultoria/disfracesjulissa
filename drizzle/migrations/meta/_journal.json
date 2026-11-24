@@ -71,6 +71,13 @@
       "when": 1795490421372,
       "tag": "0009_taxonomias_select_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795491013545,
+      "tag": "0010_disfraz_baja_validada",
+      "breakpoints": true
     }
   ]
 }

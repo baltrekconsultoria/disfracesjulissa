@@ -651,6 +651,9 @@ export type Database = {
           deactivated_reason: string | null
           descripcion: string | null
           estado_alquiler: Database["public"]["Enums"]["disfraz_estado_alquiler"]
+          estado_antes_baja:
+            | Database["public"]["Enums"]["disfraz_estado_alquiler"]
+            | null
           fecha_alta: string
           genero: Database["public"]["Enums"]["disfraz_genero"]
           id: string
@@ -677,6 +680,9 @@ export type Database = {
           deactivated_reason?: string | null
           descripcion?: string | null
           estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
+          estado_antes_baja?:
+            | Database["public"]["Enums"]["disfraz_estado_alquiler"]
+            | null
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -703,6 +709,9 @@ export type Database = {
           deactivated_reason?: string | null
           descripcion?: string | null
           estado_alquiler?: Database["public"]["Enums"]["disfraz_estado_alquiler"]
+          estado_antes_baja?:
+            | Database["public"]["Enums"]["disfraz_estado_alquiler"]
+            | null
           fecha_alta?: string
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
@@ -2332,6 +2341,7 @@ export type Database = {
         }
         Returns: Json
       }
+      motivo_bloqueo_baja: { Args: { _id: string }; Returns: string }
       previsualizar_ajuste_precio: {
         Args: {
           _cat_vest?: string[]

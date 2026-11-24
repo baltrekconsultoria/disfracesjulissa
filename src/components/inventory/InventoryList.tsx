@@ -704,10 +704,15 @@ export default function InventoryList() {
                       <TableCell>
                         <InlineStatusSelect
                           disfrazId={d.id}
-                          currentStatus={(d as any).estado_alquiler ?? "disponible"}
+                          currentStatus={d.activo ? ((d as any).estado_alquiler ?? "disponible") : "de_baja"}
                           onChangeStatus={handleInlineStatusChange}
-                          readOnly={!canWrite}
+                          readOnly={!canWrite || !d.activo}
                         />
+                        {!d.activo && (d as any).estado_alquiler !== "de_baja" && (
+                          <span className="block mt-1 text-[11px] font-medium text-destructive">
+                            Revisar: baja con proceso abierto
+                          </span>
+                        )}
                       </TableCell>
 
                       <TableCell>

@@ -321,7 +321,7 @@ export function useSoftDeleteDisfraz() {
       toast.success("Disfraz dado de baja");
     },
     onError: (e: Error) => {
-      toast.error("Error al dar de baja: " + e.message);
+      toast.error(e.message.replace(/^No se puede dar de baja: /, "No se puede dar de baja. "));
     },
   });
 }

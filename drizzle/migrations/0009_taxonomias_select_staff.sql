@@ -1,0 +1,2 @@
+ALTER POLICY tk_select_auth ON public.taxonomia_keywords USING (public.is_active_staff(auth.uid()));
+ALTER POLICY taxonomias_select_authenticated ON public.taxonomias USING (public.is_active_staff(auth.uid()));

@@ -64,6 +64,13 @@
       "when": 1795490136067,
       "tag": "0008_ajuste_precio_filtros",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795490421372,
+      "tag": "0009_taxonomias_select_staff",
+      "breakpoints": true
     }
   ]
 }

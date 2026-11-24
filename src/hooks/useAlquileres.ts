@@ -133,113 +133,115 @@ export interface PiezaInspeccion {
   observacion?: string;
 }
 
+export async function fetchAlquileres(params: AlquilerFetchParams) {
+    // If filtering by categoria, first get matching disfraz IDs
+    // La categoría se filtra con una unión interna en la misma consulta.
+    // No enviar listas de IDs: con miles de disfraces la URL supera el
+    // límite del servidor (414) y la tabla queda vacía.
+    // "Otros disfraces (a pedido)" se gestionan junto con Vestuario.
+    const categorias: string[] | null = params.categoria
+      ? params.categoria === "vestuario" ? ["vestuario", "otros"] : [params.categoria]
+      : null;
+
+    // Búsqueda server-side: resuelve coincidencias en disfraces y en la
+    // identidad sellada del contrato, y las combina con el número de contrato.
+    const term = (params.search ?? "").trim();
+    let orFilter: string | null = null;
+    if (term) {
+      const like = term.replace(/[%,()]/g, " ");
+      const [{ data: dMatch }, { data: cMatch }] = await Promise.all([
+        supabase
+          .from("disfraces")
+          .select("id")
+          .or(`sku.ilike.%${like}%,nombre.ilike.%${like}%`)
+          .limit(500),
+        supabase
+          .from("contratos")
+          .select("numero_contrato")
+          .or(
+            `cliente_nombre_snapshot.ilike.%${like}%,cliente_dni_snapshot.ilike.%${like}%`
+          )
+          .limit(500),
+      ]);
+
+      const clauses: string[] = [`numero_contrato.ilike.%${like}%`];
+      // "297" debe encontrar "000297"
+      if (/^\d{1,6}$/.test(term)) {
+        clauses.push(`numero_contrato.eq.${term.padStart(6, "0")}`);
+      }
+      const dIds = (dMatch ?? []).map((d: any) => d.id);
+      if (dIds.length) clauses.push(`disfraz_id.in.(${dIds.join(",")})`);
+      const nums = (cMatch ?? []).map((c: any) => c.numero_contrato);
+      if (nums.length) clauses.push(`numero_contrato.in.(${nums.join(",")})`);
+      orFilter = clauses.join(",");
+    }
+
+    let query = supabase
+      .from("alquileres")
+      .select(`*, ${categorias ? "disfraces!inner(sku, nombre, categoria)" : "disfraces(sku, nombre)"}, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)`, { count: "exact" });
+
+    if (params.estado) {
+      query = query.eq("estado", params.estado);
+    } else if (!term) {
+      // Los contratos anulados solo se ven si se filtran explícitamente
+      // o si el usuario está buscando algo concreto.
+      query = query.neq("estado", "anulado");
+    }
+
+    if (orFilter) {
+      query = query.or(orFilter);
+    }
+
+    if (categorias) {
+      query = query.in("disfraces.categoria", categorias as any);
+    }
+
+    if (params.fechaDesde) {
+      const r = rangoFechasLima(params.fechaDesde, params.fechaHasta || params.fechaDesde);
+      if (r) {
+        const col = params.fechaTipo === "cerrados" ? "fecha_devolucion_real" : "created_at";
+        query = query.gte(col, r.desde).lt(col, r.hastaExclusivo);
+      }
+    }
+
+
+    const from = params.page * params.pageSize;
+    const to = from + params.pageSize - 1;
+
+    if (params.orderBy && params.orderBy.length > 0) {
+      params.orderBy.forEach((o) => {
+        query = query.order(o.column, { ascending: o.ascending, nullsFirst: o.nullsFirst ?? false });
+      });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
+
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) throw error;
+
+    // Fetch linked traslados in a second query (avoids FK embed ambiguity)
+    const rows = (data ?? []) as any[];
+    const trasladoIds = Array.from(
+      new Set(rows.map((r) => r.traslado_id).filter(Boolean))
+    ) as string[];
+    let trMap: Record<string, any> = {};
+    if (trasladoIds.length > 0) {
+      const { data: trs } = await supabase
+        .from("traslados")
+        .select("id, estado, fecha_limite, almacen_origen_id, almacen_destino_id")
+        .in("id", trasladoIds);
+      (trs ?? []).forEach((t: any) => (trMap[t.id] = t));
+    }
+    const enriched = rows.map((r) => ({ ...r, traslado: r.traslado_id ? trMap[r.traslado_id] ?? null : null }));
+
+    return { data: enriched as unknown as Alquiler[], count: count ?? 0 };
+}
+
 export function useAlquileres(params: AlquilerFetchParams) {
   return useQuery({
     queryKey: ["alquileres", params],
-    queryFn: async () => {
-      // If filtering by categoria, first get matching disfraz IDs
-      // La categoría se filtra con una unión interna en la misma consulta.
-      // No enviar listas de IDs: con miles de disfraces la URL supera el
-      // límite del servidor (414) y la tabla queda vacía.
-      // "Otros disfraces (a pedido)" se gestionan junto con Vestuario.
-      const categorias: string[] | null = params.categoria
-        ? params.categoria === "vestuario" ? ["vestuario", "otros"] : [params.categoria]
-        : null;
-
-      // Búsqueda server-side: resuelve coincidencias en disfraces y en la
-      // identidad sellada del contrato, y las combina con el número de contrato.
-      const term = (params.search ?? "").trim();
-      let orFilter: string | null = null;
-      if (term) {
-        const like = term.replace(/[%,()]/g, " ");
-        const [{ data: dMatch }, { data: cMatch }] = await Promise.all([
-          supabase
-            .from("disfraces")
-            .select("id")
-            .or(`sku.ilike.%${like}%,nombre.ilike.%${like}%`)
-            .limit(500),
-          supabase
-            .from("contratos")
-            .select("numero_contrato")
-            .or(
-              `cliente_nombre_snapshot.ilike.%${like}%,cliente_dni_snapshot.ilike.%${like}%`
-            )
-            .limit(500),
-        ]);
-
-        const clauses: string[] = [`numero_contrato.ilike.%${like}%`];
-        // "297" debe encontrar "000297"
-        if (/^\d{1,6}$/.test(term)) {
-          clauses.push(`numero_contrato.eq.${term.padStart(6, "0")}`);
-        }
-        const dIds = (dMatch ?? []).map((d: any) => d.id);
-        if (dIds.length) clauses.push(`disfraz_id.in.(${dIds.join(",")})`);
-        const nums = (cMatch ?? []).map((c: any) => c.numero_contrato);
-        if (nums.length) clauses.push(`numero_contrato.in.(${nums.join(",")})`);
-        orFilter = clauses.join(",");
-      }
-
-      let query = supabase
-        .from("alquileres")
-        .select(`*, ${categorias ? "disfraces!inner(sku, nombre, categoria)" : "disfraces(sku, nombre)"}, contratos(cliente_nombre_snapshot, cliente_dni_snapshot, cliente_telefono_snapshot, cliente_direccion_snapshot, cliente_acepta_datos_snapshot, cliente_acepta_datos_at_snapshot, snapshot_origen, snapshot_confianza, sellado_at)`, { count: "exact" });
-
-      if (params.estado) {
-        query = query.eq("estado", params.estado);
-      } else if (!term) {
-        // Los contratos anulados solo se ven si se filtran explícitamente
-        // o si el usuario está buscando algo concreto.
-        query = query.neq("estado", "anulado");
-      }
-
-      if (orFilter) {
-        query = query.or(orFilter);
-      }
-
-      if (categorias) {
-        query = query.in("disfraces.categoria", categorias as any);
-      }
-
-      if (params.fechaDesde) {
-        const r = rangoFechasLima(params.fechaDesde, params.fechaHasta || params.fechaDesde);
-        if (r) {
-          const col = params.fechaTipo === "cerrados" ? "fecha_devolucion_real" : "created_at";
-          query = query.gte(col, r.desde).lt(col, r.hastaExclusivo);
-        }
-      }
-
-
-      const from = params.page * params.pageSize;
-      const to = from + params.pageSize - 1;
-
-      if (params.orderBy && params.orderBy.length > 0) {
-        params.orderBy.forEach((o) => {
-          query = query.order(o.column, { ascending: o.ascending, nullsFirst: o.nullsFirst ?? false });
-        });
-      } else {
-        query = query.order("created_at", { ascending: false });
-      }
-
-      const { data, error, count } = await query.range(from, to);
-
-      if (error) throw error;
-
-      // Fetch linked traslados in a second query (avoids FK embed ambiguity)
-      const rows = (data ?? []) as any[];
-      const trasladoIds = Array.from(
-        new Set(rows.map((r) => r.traslado_id).filter(Boolean))
-      ) as string[];
-      let trMap: Record<string, any> = {};
-      if (trasladoIds.length > 0) {
-        const { data: trs } = await supabase
-          .from("traslados")
-          .select("id, estado, fecha_limite, almacen_origen_id, almacen_destino_id")
-          .in("id", trasladoIds);
-        (trs ?? []).forEach((t: any) => (trMap[t.id] = t));
-      }
-      const enriched = rows.map((r) => ({ ...r, traslado: r.traslado_id ? trMap[r.traslado_id] ?? null : null }));
-
-      return { data: enriched as unknown as Alquiler[], count: count ?? 0 };
-    },
+    queryFn: () => fetchAlquileres(params),
     placeholderData: (prev) => prev,
   });
 }

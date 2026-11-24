@@ -57,6 +57,13 @@
       "when": 1795009006955,
       "tag": "0007_alquileres_sede_recojo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795490136067,
+      "tag": "0008_ajuste_precio_filtros",
+      "breakpoints": true
     }
   ]
 }

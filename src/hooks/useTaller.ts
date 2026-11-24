@@ -79,31 +79,33 @@ export interface TallerFetchParams {
   disfrazId?: string;
 }
 
+export async function fetchTaller(params: TallerFetchParams) {
+    let query = supabase
+      .from("ordenes_taller")
+      .select("*, disfraces(sku, nombre), piezas(nombre_pieza)", { count: "exact" });
+
+    if (params.estado) {
+      query = query.eq("estado", params.estado);
+    }
+    if (params.disfrazId) {
+      query = query.eq("disfraz_id", params.disfrazId);
+    }
+
+    const from = params.page * params.pageSize;
+    const to = from + params.pageSize - 1;
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) throw error;
+    return { data: data as OrdenTaller[], count: count ?? 0 };
+}
+
 export function useTaller(params: TallerFetchParams) {
   return useQuery({
     queryKey: ["taller", params],
-    queryFn: async () => {
-      let query = supabase
-        .from("ordenes_taller")
-        .select("*, disfraces(sku, nombre), piezas(nombre_pieza)", { count: "exact" });
-
-      if (params.estado) {
-        query = query.eq("estado", params.estado);
-      }
-      if (params.disfrazId) {
-        query = query.eq("disfraz_id", params.disfrazId);
-      }
-
-      const from = params.page * params.pageSize;
-      const to = from + params.pageSize - 1;
-
-      const { data, error, count } = await query
-        .order("created_at", { ascending: false })
-        .range(from, to);
-
-      if (error) throw error;
-      return { data: data as OrdenTaller[], count: count ?? 0 };
-    },
+    queryFn: () => fetchTaller(params),
     placeholderData: (prev) => prev,
   });
 }

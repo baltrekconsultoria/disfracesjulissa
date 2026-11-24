@@ -21,6 +21,25 @@ import {
 } from "@/hooks/useUbicaciones";
 import type { Ubicacion, UbicacionTipo } from "@/hooks/useUbicaciones";
 import { cn } from "@/lib/utils";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { supabase } from "@/integrations/supabase/client";
+
+/** Lista ubicaciones activas con la cantidad de disfraces activos asignados directamente. */
+async function filasUbicaciones(lista: Ubicacion[]) {
+  const { filas: disf } = await traerTodo(async (p, ps) => {
+    const { data, error } = await supabase.from("disfraces").select("ubicacion_id")
+      .eq("activo", true).not("ubicacion_id", "is", null).order("id").range(p * ps, p * ps + ps - 1);
+    if (error) throw error;
+    return { data: data ?? [] };
+  }, 200000);
+  const cnt: Record<string, number> = {};
+  disf.forEach((d: any) => { cnt[d.ubicacion_id] = (cnt[d.ubicacion_id] ?? 0) + 1; });
+  const filas = lista.filter((u) => u.activo)
+    .map((u) => ({ ...u, cantidad: cnt[u.id] ?? 0 }))
+    .sort((a, b) => a.path.localeCompare(b.path, "es", { numeric: true }));
+  return { filas, truncado: false };
+}
 
 const TIPO_ICON: Record<UbicacionTipo, typeof Building2> = {
   almacen: Building2,
@@ -212,11 +231,24 @@ export default function UbicacionesTree() {
             Gestiona almacenes, pisos, bloques, secciones y sectores. Solo los sectores pueden asignarse a disfraces.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+        <BotonDescargar
+          titulo="Ubicaciones"
+          nombreArchivo="ubicaciones"
+          filtros="Ubicaciones activas"
+          obtenerFilas={() => filasUbicaciones(ubicaciones ?? [])}
+          columnas={[
+            { header: "Ubicación", valor: (u: any) => u.path },
+            { header: "Tipo", valor: (u: any) => UBICACION_TIPOS.find((t) => t.value === u.tipo)?.label ?? u.tipo },
+            { header: "Disfraces asignados", valor: (u: any) => u.cantidad },
+          ]}
+        />
         {canWrite && (
           <Button onClick={() => openCreate(null, "almacen")}>
             <Plus className="mr-2 h-4 w-4" /> Nuevo Almacén
           </Button>
         )}
+        </div>
       </div>
 
       <div className="rounded-lg border bg-card">

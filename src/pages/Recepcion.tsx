@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { COLUMNAS_RECEPCION } from "@/lib/exportColumnas";
+import { fetchAlquileres, type AlquilerFetchParams } from "@/hooks/useAlquileres";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAlquileres, useDevolucionAlquiler, useIngresoSinContrato, ALQUILER_ESTADOS, type AlquilerEstado, type PiezaInspeccion } from "@/hooks/useAlquileres";
@@ -184,9 +188,7 @@ export default function Recepcion() {
   const ordenActivo = esPendienteRecepcion
     ? (orden.campo === "fecha_devolucion_real" ? { campo: "fecha_devuelve" as CampoOrden, asc: true } : orden)
     : (orden.campo !== "fecha_devolucion_real" ? { campo: "fecha_devolucion_real" as CampoOrden, asc: false } : orden);
-  const { data: historial, isLoading } = useAlquileres({
-    page,
-    pageSize: 15,
+  const paramsHistorial: Omit<AlquilerFetchParams, "page" | "pageSize"> = {
     estado: estadoActual,
     categoria: categoriaFilter,
     orderBy: ordenActivo.campo === "fecha_devolucion_real"
@@ -196,7 +198,8 @@ export default function Recepcion() {
           { column: ordenActivo.campo === "fecha_devuelve" ? "fecha_recoge" : "fecha_devuelve", ascending: ordenActivo.asc, nullsFirst: false },
           { column: "numero_contrato", ascending: true, nullsFirst: false },
         ],
-  });
+  };
+  const { data: historial, isLoading } = useAlquileres({ page, pageSize: 15, ...paramsHistorial });
   const cambiarOrden = (campo: CampoOrden) => {
     setOrden((o) => (o.campo === campo ? { campo, asc: !o.asc } : { campo, asc: campo !== "fecha_devolucion_real" }));
     setPage(0);
@@ -779,6 +782,13 @@ export default function Recepcion() {
                   ))}
                 </SelectContent>
               </Select>
+              <BotonDescargar
+                titulo="Recepción de devoluciones"
+                nombreArchivo="recepcion"
+                columnas={COLUMNAS_RECEPCION}
+                filtros={`Estado: ${ALQUILER_ESTADOS.find((e) => e.value === estadoActual)?.label ?? estadoActual} · ${categoriaFilter === "vestuario" ? "Vestuario" : "Muñecos"}`}
+                obtenerFilas={() => traerTodo((p, ps) => fetchAlquileres({ page: p, pageSize: ps, ...paramsHistorial }))}
+              />
             </div>
           </div>
 

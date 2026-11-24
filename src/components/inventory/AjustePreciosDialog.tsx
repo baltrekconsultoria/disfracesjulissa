@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { traerTodo } from "@/lib/exportar";
+import { CATEGORIAS } from "@/hooks/useDisfraces";
 import { PORCENTAJES_RAPIDOS, etiquetaAjuste, type DireccionAjuste } from "@/lib/ajustePrecio";
 
 const soles = (n: number) => `S/ ${Number(n).toFixed(2)}`;
@@ -33,16 +36,59 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
   const [deshacer, setDeshacer] = useState<any | null>(null);
   const [detalleId, setDetalleId] = useState<string | null>(null);
 
+  const [fCategorias, setFCategorias] = useState<string[]>([]);
+  const [fCatVest, setFCatVest] = useState<string[]>([]);
+  const [fSubs, setFSubs] = useState<string[]>([]);
+  const [fTemps, setFTemps] = useState<string[]>([]);
+  const hayFiltros = fCategorias.length + fCatVest.length + fSubs.length + fTemps.length > 0;
+  const catLabel = (v: string) => CATEGORIAS.find((c) => c.value === v)?.label ?? v;
+  const filtrosRpc = {
+    _categorias: fCategorias.length ? fCategorias.map((l) => CATEGORIAS.find((c) => c.label === l)?.value ?? l) : null,
+    _cat_vest: fCatVest.length ? fCatVest : null,
+    _subcategorias: fSubs.length ? fSubs : null,
+    _temporadas: fTemps.length ? fTemps : null,
+  };
+  const resumenFiltros = [
+    fCategorias.length && `Categoría: ${fCategorias.join(", ")}`,
+    fCatVest.length && `Tipo: ${fCatVest.join(", ")}`,
+    fSubs.length && `Subcategoría: ${fSubs.join(", ")}`,
+    fTemps.length && `Temporada: ${fTemps.join(", ")}`,
+  ].filter(Boolean).join(" · ");
+
+  // Valores que existen hoy en el inventario activo
+  const opciones = useQuery({
+    queryKey: ["ajuste-opciones"],
+    enabled: open,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { filas } = await traerTodo(async (p, ps) => {
+        const { data, error } = await supabase.from("disfraces")
+          .select("categoria, categoria_vestuario, subcategorias, temporada")
+          .eq("activo", true).order("id").range(p * ps, p * ps + ps - 1);
+        if (error) throw error;
+        return { data: data ?? [] };
+      }, 200000);
+      const uniq = (xs: (string | null | undefined)[]) =>
+        [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "es"));
+      return {
+        categorias: uniq(filas.map((f: any) => catLabel(f.categoria))),
+        catVest: uniq(filas.map((f: any) => f.categoria_vestuario)),
+        subs: uniq(filas.flatMap((f: any) => f.subcategorias ?? [])),
+        temps: uniq(filas.map((f: any) => f.temporada)),
+      };
+    },
+  });
+
   const porcentaje = Number(pct.replace(",", "."));
   const valido = porcentaje > 0 && !(direccion === "bajar" && porcentaje > 100);
 
-  useEffect(() => { if (!open) { setConfirmar(false); setMotivo(""); } }, [open]);
+  useEffect(() => { if (!open) { setConfirmar(false); setMotivo(""); setFCategorias([]); setFCatVest([]); setFSubs([]); setFTemps([]); } }, [open]);
 
   const preview = useQuery({
-    queryKey: ["ajuste-preview", porcentaje, direccion],
+    queryKey: ["ajuste-preview", porcentaje, direccion, filtrosRpc],
     enabled: open && valido,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("previsualizar_ajuste_precio", { _porcentaje: porcentaje, _direccion: direccion });
+      const { data, error } = await supabase.rpc("previsualizar_ajuste_precio", { _porcentaje: porcentaje, _direccion: direccion, ...filtrosRpc } as any);
       if (error) throw error;
       return data as unknown as Preview;
     },
@@ -103,7 +149,7 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
 
   const aplicar = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("aplicar_ajuste_precio", { _porcentaje: porcentaje, _direccion: direccion, _motivo: motivo });
+      const { data, error } = await supabase.rpc("aplicar_ajuste_precio", { _porcentaje: porcentaje, _direccion: direccion, _motivo: motivo, ...filtrosRpc } as any);
       if (error) throw error;
       return data as { ajuste_id: string; cantidad: number };
     },
@@ -135,7 +181,7 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Ajustar precios</DialogTitle>
-            <DialogDescription>El cambio se aplica a todo el inventario activo.</DialogDescription>
+            <DialogDescription>Aplica a todo el inventario activo o solo a lo que elijas abajo.</DialogDescription>
           </DialogHeader>
 
           <Tabs defaultValue="ajustar">
@@ -149,6 +195,29 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
                 <ToggleGroupItem value="subir">Subir</ToggleGroupItem>
                 <ToggleGroupItem value="bajar">Bajar</ToggleGroupItem>
               </ToggleGroup>
+
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <Label>Aplicar a</Label>
+                  {hayFiltros && (
+                    <button type="button" className="text-xs text-muted-foreground underline"
+                      onClick={() => { setFCategorias([]); setFCatVest([]); setFSubs([]); setFTemps([]); }}>
+                      Quitar filtros
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <MultiSelect options={opciones.data?.categorias ?? []} value={fCategorias} onChange={setFCategorias} placeholder="Categoría" />
+                  <MultiSelect options={opciones.data?.catVest ?? []} value={fCatVest} onChange={setFCatVest} placeholder="Tipo de vestuario" />
+                  <MultiSelect options={opciones.data?.subs ?? []} value={fSubs} onChange={setFSubs} placeholder="Subcategoría" />
+                  <MultiSelect options={opciones.data?.temps ?? []} value={fTemps} onChange={setFTemps} placeholder="Temporada" />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {hayFiltros
+                    ? "Cambian solo los disfraces que cumplen todos los filtros elegidos."
+                    : "Sin filtros: cambia todo el inventario activo."}
+                </p>
+              </div>
 
               <div className="space-y-2">
                 <Label>Porcentaje</Label>
@@ -171,7 +240,7 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
                   <p className="text-sm text-destructive">{(preview.error as Error).message}</p>
                 ) : preview.data && (
                   <>
-                    <p className="font-medium">Se actualizarán {preview.data.cambian.toLocaleString("es-PE")} disfraces (todo el inventario activo).</p>
+                    <p className="font-medium">Se actualizarán {preview.data.cambian.toLocaleString("es-PE")} disfraces {hayFiltros ? `(${resumenFiltros})` : "(todo el inventario activo)"}.</p>
                     {preview.data.sin_precio > 0 && (
                       <p className="text-sm text-muted-foreground">{preview.data.sin_precio} disfraces sin precio no cambian.</p>
                     )}
@@ -206,6 +275,16 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
                     <div>
                       <p className="font-medium">{etiquetaAjuste(Number(a.porcentaje), a.direccion)} · {a.cantidad.toLocaleString("es-PE")} disfraces</p>
                       <p className="text-xs text-muted-foreground">{fecha(a.created_at)} · {a.quien}</p>
+                      {a.filtros && Object.keys(a.filtros).length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Aplicado a: {[
+                            a.filtros.categorias && (a.filtros.categorias as string[]).map(catLabel).join(", "),
+                            a.filtros.categorias_vestuario?.join(", "),
+                            a.filtros.subcategorias?.join(", "),
+                            a.filtros.temporadas?.join(", "),
+                          ].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
                       {a.motivo && <p className="text-xs">{a.motivo}</p>}
                       {a.revertido_at && (
                         <p className="text-xs text-muted-foreground">Deshecho el {fecha(a.revertido_at)} por {a.quien_revirtio} · {a.revertidos} restaurados{a.omitidos_revertir ? `, ${a.omitidos_revertir} omitidos` : ""}</p>
@@ -228,9 +307,9 @@ export default function AjustePreciosDialog({ open, onClose }: { open: boolean; 
       <AlertDialog open={confirmar} onOpenChange={setConfirmar}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿{accion.toLowerCase().replace(/^./, (c) => c.toUpperCase())} el precio de todo el inventario?</AlertDialogTitle>
+            <AlertDialogTitle>¿{accion.toLowerCase().replace(/^./, (c) => c.toUpperCase())} el precio {hayFiltros ? "de los disfraces elegidos" : "de todo el inventario"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cambiarán {preview.data?.cambian.toLocaleString("es-PE")} precios. Los contratos ya hechos no cambian. Puedes deshacerlo desde el historial.
+              Cambiarán {preview.data?.cambian.toLocaleString("es-PE")} precios{hayFiltros ? ` (${resumenFiltros})` : ""}. Los contratos ya hechos no cambian. Puedes deshacerlo desde el historial.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -48,31 +48,33 @@ export interface LavanderiaFetchParams {
   disfrazId?: string;
 }
 
+export async function fetchLavanderia(params: LavanderiaFetchParams) {
+    let query = supabase
+      .from("ordenes_lavanderia")
+      .select("*, disfraces(sku, nombre)", { count: "exact" });
+
+    if (params.estado) {
+      query = query.eq("estado", params.estado);
+    }
+    if (params.disfrazId) {
+      query = query.eq("disfraz_id", params.disfrazId);
+    }
+
+    const from = params.page * params.pageSize;
+    const to = from + params.pageSize - 1;
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) throw error;
+    return { data: data as OrdenLavanderia[], count: count ?? 0 };
+}
+
 export function useLavanderia(params: LavanderiaFetchParams) {
   return useQuery({
     queryKey: ["lavanderia", params],
-    queryFn: async () => {
-      let query = supabase
-        .from("ordenes_lavanderia")
-        .select("*, disfraces(sku, nombre)", { count: "exact" });
-
-      if (params.estado) {
-        query = query.eq("estado", params.estado);
-      }
-      if (params.disfrazId) {
-        query = query.eq("disfraz_id", params.disfrazId);
-      }
-
-      const from = params.page * params.pageSize;
-      const to = from + params.pageSize - 1;
-
-      const { data, error, count } = await query
-        .order("created_at", { ascending: false })
-        .range(from, to);
-
-      if (error) throw error;
-      return { data: data as OrdenLavanderia[], count: count ?? 0 };
-    },
+    queryFn: () => fetchLavanderia(params),
     placeholderData: (prev) => prev,
   });
 }

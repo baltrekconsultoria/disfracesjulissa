@@ -1,4 +1,8 @@
 import { useState, useMemo } from "react";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { COLUMNAS_LAVANDERIA } from "@/lib/exportColumnas";
+import { fetchLavanderia } from "@/hooks/useLavanderia";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import {
@@ -389,6 +393,15 @@ export default function Lavanderia() {
             onSelect={(d) => { setScanFilter(d.id); setScanLabel(`${d.sku} — ${d.nombre}`); setPage(0); }}
             onClear={() => { setScanFilter(""); setScanLabel(""); setPage(0); }}
           />
+          <div className="ml-auto">
+            <BotonDescargar
+              titulo="Lavandería"
+              nombreArchivo="lavanderia"
+              columnas={COLUMNAS_LAVANDERIA}
+              filtros={[estadoFilter ? `Estado: ${LAVANDERIA_ESTADOS.find((e) => e.value === estadoFilter)?.label}` : "Todos los estados", scanLabel && `Disfraz: ${scanLabel}`].filter(Boolean).join(" · ")}
+              obtenerFilas={() => traerTodo((p, ps) => fetchLavanderia({ page: p, pageSize: ps, estado: estadoFilter, disfrazId: scanFilter || undefined }))}
+            />
+          </div>
         </div>
 
         <div className="border rounded-lg">

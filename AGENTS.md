@@ -14,3 +14,6 @@
 
 ## Teléfonos
 - Política única frontend/backend: Perú (+51) predeterminado y solo celulares (9 dígitos empezando en 9); extranjeros validados por país con libphonenumber-js en `src/lib/telefono.ts`; se guarda siempre E.164. El backend (`normalizePhone` en `_shared/kommo.ts`) acepta la forma E.164 (8–15 dígitos con «+») además de los formatos peruanos históricos, sin rechazar lo que el frontend validó. Por qué: un fijo o un celular incompleto firmaba el contrato y Kommo lo rechazaba al enviar (caso 000697).
+
+## Exportaciones
+- Las descargas Excel/PDF usan `BotonDescargar` + `traerTodo` y reutilizan las funciones `fetchX` de cada hook con los mismos filtros de pantalla. Por qué: lo descargado coincide siempre con lo filtrado, sin duplicar consultas.

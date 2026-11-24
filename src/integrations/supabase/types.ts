@@ -20,6 +20,7 @@ export type Database = {
           cantidad: number
           created_at: string
           direccion: string
+          filtros: Json
           id: string
           motivo: string | null
           omitidos_revertir: number | null
@@ -33,6 +34,7 @@ export type Database = {
           cantidad?: number
           created_at?: string
           direccion: string
+          filtros?: Json
           id?: string
           motivo?: string | null
           omitidos_revertir?: number | null
@@ -46,6 +48,7 @@ export type Database = {
           cantidad?: number
           created_at?: string
           direccion?: string
+          filtros?: Json
           id?: string
           motivo?: string | null
           omitidos_revertir?: number | null
@@ -2218,9 +2221,30 @@ export type Database = {
       }
     }
     Functions: {
+      _ajuste_precio_coincide: {
+        Args: {
+          _cat: string
+          _cat_vest: string[]
+          _categorias: string[]
+          _cv: string
+          _subcategorias: string[]
+          _subs: string[]
+          _temp: string
+          _temporadas: string[]
+        }
+        Returns: boolean
+      }
       _factor_ajuste: { Args: { _dir: string; _pct: number }; Returns: number }
       aplicar_ajuste_precio: {
-        Args: { _direccion: string; _motivo: string; _porcentaje: number }
+        Args: {
+          _cat_vest?: string[]
+          _categorias?: string[]
+          _direccion: string
+          _motivo: string
+          _porcentaje: number
+          _subcategorias?: string[]
+          _temporadas?: string[]
+        }
         Returns: Json
       }
       cancelar_alquiler_contrato: {
@@ -2309,7 +2333,14 @@ export type Database = {
         Returns: Json
       }
       previsualizar_ajuste_precio: {
-        Args: { _direccion: string; _porcentaje: number }
+        Args: {
+          _cat_vest?: string[]
+          _categorias?: string[]
+          _direccion: string
+          _porcentaje: number
+          _subcategorias?: string[]
+          _temporadas?: string[]
+        }
         Returns: Json
       }
       rectificar_devolucion_inspeccion: {

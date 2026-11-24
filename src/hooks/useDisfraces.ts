@@ -85,77 +85,90 @@ export interface FetchParams {
   categoriaVestuario?: string;
 }
 
+/** «De Baja» = disfraces inactivos (soft delete), sin importar su estado. */
+export function resolverFiltroBaja(p: Pick<FetchParams, "estadoAlquiler" | "soloActivos">): "solo_bajas" | "solo_activos" | "todos" {
+  if (p.estadoAlquiler === "de_baja") return "solo_bajas";
+  return p.soloActivos !== false ? "solo_activos" : "todos";
+}
+
+export async function fetchDisfraces(params: FetchParams) {
+    let query = supabase
+      .from("disfraces")
+      .select("*, ubicaciones(path, nombre)", { count: "exact" });
+
+    const filtroBaja = resolverFiltroBaja(params);
+    if (filtroBaja === "solo_bajas") {
+      // Dar de baja marca activo=false sin cambiar el estado: se listan
+      // los inactivos y, por compatibilidad, los marcados con estado de_baja.
+      query = query.or("activo.eq.false,estado_alquiler.eq.de_baja");
+    } else if (filtroBaja === "solo_activos") {
+      query = query.eq("activo", true);
+    }
+    if (params.search) {
+      const s = params.search.replace(/%/g, "");
+      query = query.or(
+        `sku.ilike.%${s}%,nombre.ilike.%${s}%,subcategoria.ilike.%${s}%`
+      );
+    }
+    if (params.categoria) {
+      query = query.eq("categoria", params.categoria);
+    }
+    if (params.condicion) {
+      query = query.eq("condicion_general", params.condicion);
+    }
+    if (params.estadoAlquiler && params.estadoAlquiler !== "de_baja") {
+      query = query.eq("estado_alquiler", params.estadoAlquiler);
+    }
+    if (params.talla) {
+      query = query.ilike("talla", `%${params.talla}%`);
+    }
+    if (params.ubicacionId) {
+      query = query.eq("ubicacion_id", params.ubicacionId);
+    }
+    if (params.subcategoriasIn && params.subcategoriasIn.length > 0) {
+      query = query.overlaps("subcategorias", params.subcategoriasIn);
+    }
+    if (params.categoriaVestuario) {
+      query = query.eq("categoria_vestuario", params.categoriaVestuario);
+    }
+
+    const sortBy = params.sortBy ?? "created_at";
+    const ascending = (params.sortDir ?? "desc") === "asc";
+
+    const from = params.page * params.pageSize;
+    const to = from + params.pageSize - 1;
+
+    const { data, error, count } = await query
+      .order(sortBy, { ascending })
+      .range(from, to);
+
+    if (error) throw error;
+
+    // Resolve created_by profile names
+    const rows = data as Disfraz[];
+    const creatorIds = [...new Set(rows.map((r) => r.created_by).filter(Boolean))] as string[];
+    if (creatorIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, nombre_completo")
+        .in("id", creatorIds);
+      if (profiles) {
+        const map = Object.fromEntries(profiles.map((p) => [p.id, p.nombre_completo]));
+        rows.forEach((r) => {
+          if (r.created_by && map[r.created_by]) {
+            r.created_by_profile = { nombre_completo: map[r.created_by] };
+          }
+        });
+      }
+    }
+
+    return { data: rows, count: count ?? 0 };
+}
+
 export function useDisfraces(params: FetchParams) {
   return useQuery({
     queryKey: ["disfraces", params],
-    queryFn: async () => {
-      let query = supabase
-        .from("disfraces")
-        .select("*, ubicaciones(path, nombre)", { count: "exact" });
-
-      if (params.soloActivos !== false) {
-        query = query.eq("activo", true);
-      }
-      if (params.search) {
-        const s = params.search.replace(/%/g, "");
-        query = query.or(
-          `sku.ilike.%${s}%,nombre.ilike.%${s}%,subcategoria.ilike.%${s}%`
-        );
-      }
-      if (params.categoria) {
-        query = query.eq("categoria", params.categoria);
-      }
-      if (params.condicion) {
-        query = query.eq("condicion_general", params.condicion);
-      }
-      if (params.estadoAlquiler) {
-        query = query.eq("estado_alquiler", params.estadoAlquiler);
-      }
-      if (params.talla) {
-        query = query.ilike("talla", `%${params.talla}%`);
-      }
-      if (params.ubicacionId) {
-        query = query.eq("ubicacion_id", params.ubicacionId);
-      }
-      if (params.subcategoriasIn && params.subcategoriasIn.length > 0) {
-        query = query.overlaps("subcategorias", params.subcategoriasIn);
-      }
-      if (params.categoriaVestuario) {
-        query = query.eq("categoria_vestuario", params.categoriaVestuario);
-      }
-
-      const sortBy = params.sortBy ?? "created_at";
-      const ascending = (params.sortDir ?? "desc") === "asc";
-
-      const from = params.page * params.pageSize;
-      const to = from + params.pageSize - 1;
-
-      const { data, error, count } = await query
-        .order(sortBy, { ascending })
-        .range(from, to);
-
-      if (error) throw error;
-
-      // Resolve created_by profile names
-      const rows = data as Disfraz[];
-      const creatorIds = [...new Set(rows.map((r) => r.created_by).filter(Boolean))] as string[];
-      if (creatorIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("id, nombre_completo")
-          .in("id", creatorIds);
-        if (profiles) {
-          const map = Object.fromEntries(profiles.map((p) => [p.id, p.nombre_completo]));
-          rows.forEach((r) => {
-            if (r.created_by && map[r.created_by]) {
-              r.created_by_profile = { nombre_completo: map[r.created_by] };
-            }
-          });
-        }
-      }
-
-      return { data: rows, count: count ?? 0 };
-    },
+    queryFn: () => fetchDisfraces(params),
     placeholderData: (prev) => prev,
   });
 }

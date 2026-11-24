@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { COLUMNAS_TALLER } from "@/lib/exportColumnas";
+import { fetchTaller } from "@/hooks/useTaller";
 import { usePermissions } from "@/hooks/usePermissions";
 import AppLayout from "@/components/layout/AppLayout";
 import {
@@ -353,6 +357,15 @@ export default function Taller() {
             onSelect={(d) => { setScanFilter(d.id); setScanLabel(`${d.sku} — ${d.nombre}`); setPage(0); }}
             onClear={() => { setScanFilter(""); setScanLabel(""); setPage(0); }}
           />
+          <div className="ml-auto">
+            <BotonDescargar
+              titulo="Taller"
+              nombreArchivo="taller"
+              columnas={COLUMNAS_TALLER}
+              filtros={[estadoFilter ? `Estado: ${TALLER_ESTADOS.find((e) => e.value === estadoFilter)?.label}` : "Todos los estados", scanLabel && `Disfraz: ${scanLabel}`].filter(Boolean).join(" · ")}
+              obtenerFilas={() => traerTodo((p, ps) => fetchTaller({ page: p, pageSize: ps, estado: estadoFilter, disfrazId: scanFilter || undefined }))}
+            />
+          </div>
         </div>
 
         <div className="border rounded-lg">

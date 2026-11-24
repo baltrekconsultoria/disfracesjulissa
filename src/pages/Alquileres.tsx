@@ -19,6 +19,10 @@ import EntregaRecibiDialog from "@/components/alquileres/EntregaRecibiDialog";
 import KommoPendientesPanel from "@/components/alquileres/KommoPendientesPanel";
 import { useKommoIncidencias } from "@/hooks/useKommoEnvios";
 import { resumir } from "@/lib/kommoClasificacion";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { COLUMNAS_ALQUILERES } from "@/lib/exportColumnas";
+import { fetchAlquileres } from "@/hooks/useAlquileres";
 import FiltroFechasAlquiler, { FILTRO_FECHA_VACIO, type FiltroFecha } from "@/components/alquileres/FiltroFechasAlquiler";
 
 import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
@@ -415,6 +419,22 @@ export default function Alquileres() {
               </SelectContent>
             </Select>
             <FiltroFechasAlquiler value={filtroFecha} onChange={(v) => { setFiltroFecha(v); setPage(0); }} />
+            <div className="ml-auto">
+              <BotonDescargar
+                titulo="Alquileres"
+                nombreArchivo="alquileres"
+                columnas={COLUMNAS_ALQUILERES}
+                filtros={[
+                  debouncedSearch && `Búsqueda: ${debouncedSearch}`,
+                  estado && `Estado: ${ALQUILER_ESTADOS.find((e) => e.value === estado)?.label ?? estado}`,
+                  filtroFecha.desde && `${filtroFecha.tipo === "cerrados" ? "Cerrados" : "Creados"}: ${filtroFecha.desde}${filtroFecha.hasta && filtroFecha.hasta !== filtroFecha.desde ? ` a ${filtroFecha.hasta}` : ""}`,
+                ].filter(Boolean).join(" · ")}
+                obtenerFilas={() => traerTodo((p, ps) => fetchAlquileres({
+                  page: p, pageSize: ps, estado, search: debouncedSearch,
+                  fechaTipo: filtroFecha.tipo, fechaDesde: filtroFecha.desde, fechaHasta: filtroFecha.hasta,
+                }))}
+              />
+            </div>
           </CardContent>
         </Card>
 

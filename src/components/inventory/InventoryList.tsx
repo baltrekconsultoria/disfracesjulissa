@@ -43,6 +43,9 @@ import { extractDisfrazIdFromScan } from "@/hooks/useScannerInput";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import CameraScanButton from "@/components/scanner/CameraScanButton";
+import { BotonDescargar } from "@/components/common/BotonDescargar";
+import { traerTodo } from "@/lib/exportar";
+import { fetchDisfraces, CATEGORIAS as CATS_EXP, ESTADOS_ALQUILER as EST_EXP } from "@/hooks/useDisfraces";
 
 const PAGE_SIZE = 25;
 
@@ -361,7 +364,7 @@ export default function InventoryList() {
           <h1 className="text-2xl font-display font-bold text-foreground">Inventario de Disfraces</h1>
           <div className="flex items-center gap-3 mt-1">
             <p className="text-sm text-muted-foreground">
-              {data?.count != null ? data.count.toLocaleString("es-PE") : "—"} {soloActivos ? "activos" : "totales"}
+              {data?.count != null ? data.count.toLocaleString("es-PE") : "—"} {estadoAlquilerFilter === "de_baja" ? "de baja" : soloActivos ? "activos" : "totales"}
             </p>
             {isFetching && !isLoading && (
               <span className="text-xs text-muted-foreground animate-pulse">Actualizando...</span>
@@ -432,6 +435,7 @@ export default function InventoryList() {
           <Label className="text-xs text-muted-foreground px-0.5">Estado</Label>
           <Select value={estadoAlquilerFilter || "__all__"} onValueChange={(v) => {
             setEstadoAlquilerFilter(v === "__all__" ? "" : v as DisfrazEstadoAlquiler);
+            if (v === "de_baja") setSoloActivos(false);
             setPage(0);
           }}>
             <SelectTrigger className="w-[160px]">
@@ -511,6 +515,38 @@ export default function InventoryList() {
 
 
         <div className="flex items-center gap-2 ml-auto">
+          <BotonDescargar<Disfraz>
+            titulo="Inventario de disfraces"
+            nombreArchivo="inventario"
+            filtros={[
+              search && `Búsqueda: ${search}`,
+              categoriaFilter && `Categoría: ${CATS_EXP.find((c) => c.value === categoriaFilter)?.label ?? categoriaFilter}`,
+              estadoAlquilerFilter && `Estado: ${EST_EXP.find((e) => e.value === estadoAlquilerFilter)?.label ?? estadoAlquilerFilter}`,
+              talla && `Talla: ${talla}`,
+              ubicacionFilter && `Ubicación: ${cuartos.find((u) => u.id === ubicacionFilter)?.path ?? ""}`,
+              subcategoriasFilter.length > 0 && `Subcategorías: ${subcategoriasFilter.join(", ")}`,
+              estadoAlquilerFilter !== "de_baja" && (soloActivos ? "Solo activos" : "Incluye inactivos"),
+            ].filter(Boolean).join(" · ")}
+            obtenerFilas={() => traerTodo((p, ps) => fetchDisfraces({
+              page: p, pageSize: ps, search: search || undefined, categoria: categoriaFilter,
+              estadoAlquiler: estadoAlquilerFilter, talla: talla || undefined,
+              ubicacionId: ubicacionFilter || undefined,
+              subcategoriasIn: subcategoriasFilter.length > 0 ? subcategoriasFilter : undefined,
+              soloActivos, sortBy, sortDir,
+            }))}
+            columnas={[
+              { header: "SKU", valor: (d) => d.sku },
+              { header: "Nombre", valor: (d) => d.nombre },
+              { header: "Categoría", valor: (d) => CATS_EXP.find((c) => c.value === d.categoria)?.label ?? d.categoria },
+              { header: "Subcategorías", valor: (d) => ((d as any).subcategorias ?? []).join(", ") },
+              { header: "Talla", valor: (d) => d.talla ?? "" },
+              { header: "Temporada", valor: (d) => d.temporada ?? "" },
+              { header: "Estado", valor: (d) => d.activo === false ? "DE BAJA" : (EST_EXP.find((e) => e.value === (d as any).estado_alquiler)?.label ?? (d as any).estado_alquiler ?? "") },
+              { header: "Ubicación", valor: (d) => (d as any).ubicaciones?.path ?? "Sin asignar" },
+              { header: "Precio (S/)", valor: (d) => (d as any).precio_alquiler ?? null },
+              { header: "Registrado por", valor: (d) => (d as any).created_by_profile?.nombre_completo ?? "" },
+            ]}
+          />
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs text-muted-foreground">
               Limpiar filtros

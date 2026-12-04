@@ -6,7 +6,7 @@ Que al subir el Excel cada disfraz nuevo quede completo: datos, precio, ubicaci�
 ## Lo que verá el usuario
 
 ### 1. Formato descargable mejorado
-- Dos columnas nuevas al final: «Piezas» y «Cantidad de piezas» no; solo **«Piezas»**, separadas por coma. Ej.: `CAPA, MÁSCARA, PANTALÓN, GUANTES (2)`.
+- Columna nueva **«Piezas»**, separadas por coma. Ej.: `CAPA, MÁSCARA, PANTALÓN, GUANTES (2)`.
 - Un número entre paréntesis indica varias unidades de la misma pieza: `GUANTES (2)` crea 2 piezas.
 - La columna «Ubicación» acepta la ruta completa o el **código corto** de la ubicación.
 - Hoja 2 «Piezas permitidas»: lista estándar de piezas del catálogo.

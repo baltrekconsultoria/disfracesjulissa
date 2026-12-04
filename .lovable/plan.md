@@ -7,6 +7,26 @@ En Inventario, junto a «Descargar», un botón **«Importar Excel»** que abre 
 2. **Revisar** — tabla con cada fila marcada: Lista (verde), Advertencia (ámbar) o Error (rojo, con el motivo exacto: «Fila 14: Talla "XXL" no existe para Niño»). Resumen arriba: «48 listas · 2 con error». Filtro «Ver solo errores» y botón «Descargar errores» para corregir en Excel y volver a subir.
 3. **Confirmar** — «Crear 48 disfraces». Barra de progreso; al terminar, resultado con los SKU nuevos y opción «Imprimir QR» del lote.
 
+## Guía dentro del mismo botón
+Al abrir «Importar Excel», antes de subir nada, se muestra:
+- **«Descargar formato»**: Excel con las mismas columnas que la exportación, una fila de ejemplo y una segunda hoja «Instrucciones» con qué va en cada columna y los valores válidos (categorías, tallas, temporadas y ubicaciones).
+- **Paso a paso** (4 pasos numerados, breves):
+  1. Descarga el formato.
+  2. Llena una fila por disfraz; deja el SKU vacío.
+  3. Guarda como .xlsx y súbelo aquí.
+  4. Revisa los errores marcados y confirma.
+- **Cantidad máxima visible**: «Hasta 1.000 disfraces por archivo (5 MB)». Si se excede, se avisa antes de procesar.
+
+## Resultado al finalizar
+- **Todo subió**: «Se crearon 48 de 48 disfraces» con la lista de SKU.
+- **No todo subió**: «Se crearon 0 de 50. Revisa 2 filas» con cada fila, columna y qué corregir, más «Descargar errores» para arreglar en Excel y volver a subir solo esas filas.
+- Si falla la conexión a mitad: no se crea nada y se indica volver a intentar.
+
+## Garantía: no afecta lo existente
+- Solo crea disfraces nuevos; nunca edita, reemplaza ni borra registros actuales.
+- No cambia precios, estados, ubicaciones, contratos, alquileres ni Kommo de disfraces ya existentes.
+- La secuencia de SKU continúa normal; los cambios en la base solo agregan (tabla de historial y una columna opcional).
+
 ## Columnas (mismo formato que la exportación)
 SKU · Nombre · Categoría · Subcategorías · Talla · Temporada · Estado · Ubicación · Precio (S/) · Registrado por
 

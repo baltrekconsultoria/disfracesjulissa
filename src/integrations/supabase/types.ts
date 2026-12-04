@@ -2359,6 +2359,10 @@ export type Database = {
           recepcion_final_at: string
         }[]
       }
+      completar_disfraces_masivo: {
+        Args: { _ids: string[]; _piezas: string[]; _ubicacion_id: string }
+        Returns: Json
+      }
       convert_kommo_prereserva: {
         Args: { p_prereserva_id: string; p_user_id: string }
         Returns: {

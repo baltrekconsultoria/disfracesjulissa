@@ -7,22 +7,27 @@ import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
-import { CATEGORIAS } from "@/hooks/useDisfraces";
+import { CATEGORIAS, PIEZAS_VESTUARIO } from "@/hooks/useDisfraces";
+import UbicacionQuickSelect from "./alta/UbicacionQuickSelect";
+import CompletarDisfracesDialog from "./CompletarDisfracesDialog";
 import { useTaxonomias, useTaxonomiaValues } from "@/hooks/useTaxonomias";
 import { ubicacionesHoja, useUbicaciones } from "@/hooks/useUbicaciones";
 import { downloadBlob } from "@/lib/exportar";
 import {
-  COLUMNAS_IMPORT, MAX_BYTES_IMPORT, MAX_FILAS_IMPORT, aPayload, validarFilas, type FilaImport,
+  COLUMNAS_IMPORT, MAX_BYTES_IMPORT, MAX_FILAS_IMPORT, MAX_PIEZAS_DISFRAZ, aPayload, parsearPiezas, piezasFueraDeCatalogo,
+  recalcularFila, validarFilas, type FilaImport,
 } from "@/lib/importarInventario";
 import { cn } from "@/lib/utils";
 
 type Paso = "guia" | "revisar" | "guardando" | "resultado";
-interface Resultado { ok: boolean; creados: { fila: number; sku: string }[]; errores: { fila: number; error: string }[]; total: number; mensaje?: string }
+interface Resultado { ok: boolean; importacionId?: string; piezas?: number; conUbicacion?: number; creados: { fila: number; sku: string; piezas?: number }[]; errores: { fila: number; error: string }[]; total: number; mensaje?: string }
 
 const bold = (v: string) => ({ value: v, fontWeight: "bold" as const });
 
@@ -36,25 +41,65 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
   const [leyendo, setLeyendo] = useState(false);
   const [arrastrando, setArrastrando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [ubMasivo, setUbMasivo] = useState<{ id: string; path: string } | null>(null);
+  const [piezasMasivo, setPiezasMasivo] = useState("");
+  const [completarOpen, setCompletarOpen] = useState(false);
 
   const { data: tallasDb = [] } = useTaxonomias("talla" as any);
   const temporadas = useTaxonomiaValues("temporada" as any);
+  const piezasDb = useTaxonomiaValues("pieza" as any);
+  const piezasCatalogo = piezasDb.length ? piezasDb : PIEZAS_VESTUARIO;
   const { data: ubicaciones = [] } = useUbicaciones();
   const hojas = useMemo(() => ubicacionesHoja(ubicaciones as any[]) as { id: string; path: string }[], [ubicaciones]);
   const ctx = useMemo(() => ({
     categorias: CATEGORIAS,
     tallas: (tallasDb as any[]).map((t) => ({ valor: t.valor, parent: t.parent_valor ?? null })),
-    temporadas, ubicaciones: hojas,
-  }), [tallasDb, temporadas, hojas]);
+    temporadas, ubicaciones: hojas, piezasCatalogo,
+  }), [tallasDb, temporadas, hojas, piezasCatalogo]);
 
   const conError = filas.filter((f) => f.nivel === "error");
   const visibles = soloErrores ? conError : filas;
 
-  const reiniciar = () => { setPaso("guia"); setFilas([]); setArchivo(""); setResultado(null); setSoloErrores(false); };
+  const sinPiezas = filas.filter((f) => !f.piezas.length).length;
+  const reiniciar = () => {
+    setPaso("guia"); setFilas([]); setArchivo(""); setResultado(null); setSoloErrores(false);
+    setSel(new Set()); setUbMasivo(null); setPiezasMasivo("");
+  };
+
+  /** Aplica un cambio a las filas indicadas y recalcula su revisión. */
+  const editar = (nums: number[], fn: (f: FilaImport) => void) => {
+    const set = new Set(nums);
+    setFilas((prev) => prev.map((f) => {
+      if (!set.has(f.fila)) return f;
+      const c: FilaImport = { ...f, piezas: [...f.piezas], piezasNuevas: [...f.piezasNuevas], errores: [...f.errores], avisos: [...f.avisos] };
+      fn(c); recalcularFila(c); return c;
+    }));
+  };
+  const asignarUbicacion = (nums: number[], u: { id: string; path: string }) =>
+    editar(nums, (f) => { f.ubicacion_id = u.id; f.ubicacionTexto = u.path; f.ubicacionSugerencias = []; });
+  const usarPieza = (num: number, de: string, a: string) =>
+    editar([num], (f) => {
+      f.piezas = f.piezas.map((p) => (p === de ? a : p));
+      f.piezasNuevas = f.piezasNuevas.filter((p) => p.texto !== de);
+    });
+  const pzMasivo = parsearPiezas(piezasMasivo);
+  const agregarPiezas = () => {
+    const nums = Array.from(sel);
+    const exceden = filas.filter((f) => sel.has(f.fila) && f.piezas.length + pzMasivo.piezas.length > MAX_PIEZAS_DISFRAZ);
+    if (exceden.length) { toast.error(`Máximo ${MAX_PIEZAS_DISFRAZ} piezas por disfraz (fila ${exceden[0].fila}).`); return; }
+    editar(nums, (f) => {
+      f.piezas = [...f.piezas, ...pzMasivo.piezas];
+      f.piezasNuevas = piezasFueraDeCatalogo(f.piezas, piezasCatalogo);
+    });
+    setPiezasMasivo("");
+    toast.success(`Piezas agregadas a ${nums.length} disfraces.`);
+  };
+  const todosSel = visibles.length > 0 && visibles.every((f) => sel.has(f.fila));
   const cerrar = () => { if (paso === "guardando") return; reiniciar(); onClose(); };
 
   const descargarFormato = async () => {
-    const ejemplo = ["", "ZORRO SEXY", "Vestuario", "SEXY, EL ZORRO", "M", "", "", hojas[0]?.path ?? "", 70, ""];
+    const ejemplo = ["", "ZORRO SEXY", "Vestuario", "SEXY, EL ZORRO", "M", "", "", hojas[0]?.path ?? "", 70, "", "CAPA, MÁSCARA, SOMBRERO, GUANTES (2)"];
     const instrucciones = [
       [bold("Columna"), bold("Qué escribir")],
       ...[
@@ -68,14 +113,20 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
         ["Ubicación", "Opcional. Copia la ruta exacta desde la hoja «Ubicaciones»."],
         ["Precio (S/)", "Opcional. Número mayor o igual a 0, sin símbolo."],
         ["Registrado por", "Se ignora. Queda registrado quien importa."],
+        ["Piezas", `Opcional. Separadas por coma. Para varias iguales pon la cantidad entre paréntesis: GUANTES (2). Usa los nombres de la hoja «Piezas». Máximo ${MAX_PIEZAS_DISFRAZ} por disfraz.`],
         ["", ""],
+        ["Paso 1", "Llena una fila por cada unidad física (2 trajes iguales = 2 filas)."],
+        ["Paso 2", "Ubicación: copia la ruta desde la hoja «Ubicaciones», o escribe solo el final si no se repite (ej. PISO 4 > BLOQUE A > SECCIÓN 1)."],
+        ["Paso 3", "Guarda como .xlsx y súbelo en «Importar Excel». Revisa la vista previa; ahí puedes corregir ubicación y piezas sin volver al Excel."],
+        ["Paso 4", "Confirma. Si una fila falla no se crea ninguna; descarga los errores, corrige y vuelve a subir."],
         ["Máximo", `${MAX_FILAS_IMPORT} disfraces por archivo (5 MB). Una fila = una unidad.`],
       ].map((r) => r.map((v) => ({ value: v }))),
     ];
     const blob = await writeExcelFile([
-      { data: [COLUMNAS_IMPORT.map(bold), ejemplo.map((v) => (v === "" ? null : { value: v }))], sheet: "Disfraces", columns: Array(10).fill({ width: 22 }), stickyRowsCount: 1 },
+      { data: [COLUMNAS_IMPORT.map(bold), ejemplo.map((v) => (v === "" ? null : { value: v }))], sheet: "Disfraces", columns: [...Array(10).fill({ width: 22 }), { width: 45 }], stickyRowsCount: 1 },
       { data: instrucciones, sheet: "Instrucciones", columns: [{ width: 18 }, { width: 90 }] },
       { data: [[bold("Ubicación")], ...hojas.map((u) => [{ value: u.path }])], sheet: "Ubicaciones", columns: [{ width: 80 }] },
+      { data: [[bold("Pieza")], ...[...piezasCatalogo].sort().map((p) => [{ value: p }])], sheet: "Piezas", columns: [{ width: 40 }] },
     ] as any).toBlob();
     downloadBlob(blob, "formato_importacion_inventario.xlsx");
   };
@@ -107,7 +158,10 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
         errores: d?.errores ?? [], mensaje: error ? "No se guardó nada. Revisa tu conexión e inténtalo de nuevo." : undefined,
       });
     } else {
-      setResultado({ ok: true, creados: d.creados, errores: [], total: filas.length });
+      setResultado({
+        ok: true, creados: d.creados, errores: [], total: filas.length, importacionId: d.importacion_id,
+        piezas: d.piezas ?? 0, conUbicacion: filas.filter((f) => f.ubicacion_id).length,
+      });
       qc.invalidateQueries({ queryKey: ["disfraces"] });
     }
     setPaso("resultado");
@@ -134,8 +188,8 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
           <div className="space-y-5">
             <ol className="grid gap-3 sm:grid-cols-2">
               {[
-                ["Descarga el formato", "Tiene las mismas columnas que el Excel que exportas, con instrucciones y la lista de ubicaciones."],
-                ["Llena una fila por disfraz", "Deja el SKU vacío: el sistema lo asigna. Nombre, Categoría y Talla son obligatorios."],
+                ["Descarga el formato", "Mismas columnas que el Excel que exportas, más «Piezas». Incluye instrucciones, ubicaciones y piezas."],
+                ["Llena una fila por disfraz", "Deja el SKU vacío. Nombre, Categoría y Talla son obligatorios. Piezas separadas por coma: CAPA, GUANTES (2)."],
                 ["Guarda y súbelo aquí", `Archivo .xlsx de hasta ${MAX_FILAS_IMPORT} disfraces (5 MB).`],
                 ["Revisa y confirma", "Verás cada fila marcada. Si algo falla, no se crea ninguno y te decimos qué corregir."],
               ].map(([t, d], i) => (
@@ -162,7 +216,7 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
               <input ref={inputRef} type="file" accept=".xlsx" className="hidden" aria-label="Archivo Excel"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) leer(f); }} />
             </div>
-            <p className="text-xs text-muted-foreground">Solo se crean disfraces nuevos: no se modifica ni borra nada de lo que ya existe. Todos entran en estado «Nuevo». Fotos y piezas se agregan después desde cada disfraz.</p>
+            <p className="text-xs text-muted-foreground">Solo se crean disfraces nuevos: no se modifica ni borra nada de lo que ya existe. Todos entran en estado «Nuevo». Las fotos se agregan después desde cada disfraz.</p>
           </div>
         )}
 
@@ -184,20 +238,76 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
                 <span>Corrige las {conError.length} filas marcadas en tu Excel y vuelve a subirlo. Mientras haya errores no se crea ningún disfraz.</span>
               </div>
             )}
+            {sinPiezas > 0 && (
+              <p className="flex items-center gap-2 text-sm text-warning"><AlertTriangle className="h-4 w-4" />{sinPiezas} disfraces quedarán sin piezas. Selecciónalos y agrégalas abajo, o hazlo después.</p>
+            )}
+            <div className="grid gap-3 rounded-xl border bg-muted/30 p-3 md:grid-cols-2">
+              <p className="text-sm font-medium md:col-span-2">
+                {sel.size ? `${sel.size} filas seleccionadas` : "Selecciona filas para corregirlas en grupo"}
+              </p>
+              <div className="space-y-2">
+                <Label className="text-xs">Asignar ubicación</Label>
+                <UbicacionQuickSelect value={ubMasivo?.id ?? null} onChange={(id, path) => setUbMasivo(id && path ? { id, path } : null)} />
+                <Button size="sm" variant="secondary" disabled={!sel.size || !ubMasivo}
+                  onClick={() => { asignarUbicacion(Array.from(sel), ubMasivo!); toast.success(`Ubicación asignada a ${sel.size} disfraces.`); }}>
+                  Asignar a {sel.size}
+                </Button>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="piezas-import" className="text-xs">Agregar piezas</Label>
+                <Input id="piezas-import" value={piezasMasivo} onChange={(e) => setPiezasMasivo(e.target.value)} placeholder="CAPA, MÁSCARA, GUANTES (2)" />
+                {pzMasivo.errores.map((e) => <p key={e} className="text-xs text-destructive">{e}</p>)}
+                <Button size="sm" variant="secondary" disabled={!sel.size || !pzMasivo.piezas.length || pzMasivo.errores.length > 0} onClick={agregarPiezas}>
+                  Agregar a {sel.size}
+                </Button>
+              </div>
+            </div>
             <div className="max-h-[45vh] overflow-auto rounded-lg border">
               <Table>
                 <TableHeader><TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox aria-label="Seleccionar todas" checked={todosSel}
+                      onCheckedChange={(v) => setSel((s) => { const n = new Set(s); visibles.forEach((f) => (v ? n.add(f.fila) : n.delete(f.fila))); return n; })} />
+                  </TableHead>
                   <TableHead className="w-14">Fila</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead>
-                  <TableHead>Talla</TableHead><TableHead>Precio</TableHead><TableHead>Revisión</TableHead>
+                  <TableHead>Talla</TableHead><TableHead>Precio</TableHead><TableHead>Ubicación</TableHead><TableHead>Piezas</TableHead><TableHead>Revisión</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {visibles.map((f) => (
-                    <TableRow key={f.fila}>
+                    <TableRow key={f.fila} data-state={sel.has(f.fila) ? "selected" : undefined}>
+                      <TableCell>
+                        <Checkbox aria-label={`Seleccionar fila ${f.fila}`} checked={sel.has(f.fila)}
+                          onCheckedChange={() => setSel((s) => { const n = new Set(s); n.has(f.fila) ? n.delete(f.fila) : n.add(f.fila); return n; })} />
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{f.fila}</TableCell>
                       <TableCell className="font-medium">{f.nombre || "—"}</TableCell>
                       <TableCell>{f.categoriaLabel || "—"}</TableCell>
                       <TableCell>{f.talla || "—"}</TableCell>
                       <TableCell>{f.precio ?? "—"}</TableCell>
+                      <TableCell className="min-w-[160px] text-xs">
+                        {f.ubicacion_id ? <span className="text-success">{f.ubicacionTexto}</span>
+                          : f.ubicacionTexto && f.ubicacionTexto !== "SIN ASIGNAR" ? <span className="text-destructive">{f.ubicacionTexto}</span>
+                          : <span className="text-muted-foreground">—</span>}
+                        {f.ubicacionSugerencias.map((u) => (
+                          <button key={u.id} type="button" onClick={() => asignarUbicacion([f.fila], u)}
+                            className="mt-1 block w-full rounded-md border px-1.5 py-0.5 text-left hover:border-primary hover:bg-primary/5">
+                            Usar: {u.path}
+                          </button>
+                        ))}
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
+                        <div className="flex flex-wrap gap-1">
+                          {f.piezas.length ? f.piezas.map((p, i) => (
+                            <Badge key={i} variant="outline" className={cn("text-[10px]", f.piezasNuevas.some((n) => n.texto === p) && "border-warning text-warning")}>{p}</Badge>
+                          )) : <span className="text-xs text-muted-foreground">—</span>}
+                        </div>
+                        {f.piezasNuevas.filter((n) => n.sugerencia).map((n) => (
+                          <button key={n.texto} type="button" onClick={() => usarPieza(f.fila, n.texto, n.sugerencia!)}
+                            className="mt-1 block rounded-md border px-1.5 py-0.5 text-left text-xs hover:border-primary hover:bg-primary/5">
+                            Usar {n.sugerencia} en vez de {n.texto}
+                          </button>
+                        ))}
+                      </TableCell>
                       <TableCell className="text-xs">
                         {f.nivel === "ok" && <span className="flex items-center gap-1 text-success"><CheckCircle2 className="h-3.5 w-3.5" /> Lista</span>}
                         {[...f.errores.map((m) => ["e", m]), ...f.avisos.map((m) => ["a", m])].map(([t, m], i) => (
@@ -235,7 +345,11 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
                 <CheckCircle2 className="h-6 w-6 shrink-0 text-success" />
                 <div>
                   <p className="font-semibold">Se crearon {resultado.creados.length} de {resultado.total} disfraces</p>
-                  <p className="text-sm text-muted-foreground">Todo subió correctamente. Quedaron en estado «Nuevo». Agrega fotos y piezas desde cada disfraz e imprime sus QR.</p>
+                  <p className="text-sm text-muted-foreground">
+                    Todo subió correctamente: {resultado.piezas} piezas y {resultado.conUbicacion} con ubicación. Quedaron en estado «Nuevo».
+                    {resultado.creados.some((c) => !c.piezas) || (resultado.conUbicacion ?? 0) < resultado.creados.length
+                      ? " Algunos quedaron sin piezas o sin ubicación: complétalos con el botón de abajo." : ""}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -251,10 +365,13 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
             )}
             <div className="max-h-[40vh] overflow-auto rounded-lg border">
               <Table>
-                <TableHeader><TableRow><TableHead className="w-14">Fila</TableHead><TableHead>{resultado.ok ? "SKU asignado" : "Qué revisar"}</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead className="w-14">Fila</TableHead><TableHead>{resultado.ok ? "SKU asignado" : "Qué revisar"}</TableHead>{resultado.ok && <TableHead>Piezas</TableHead>}</TableRow></TableHeader>
                 <TableBody>
-                  {(resultado.ok ? resultado.creados.map((c) => [c.fila, c.sku]) : resultado.errores.map((e) => [e.fila, e.error])).map(([f, t], i) => (
-                    <TableRow key={i}><TableCell className="text-muted-foreground">{f}</TableCell><TableCell className="font-medium">{t}</TableCell></TableRow>
+                  {(resultado.ok ? resultado.creados.map((c) => [c.fila, c.sku, c.piezas ?? 0]) : resultado.errores.map((e) => [e.fila, e.error])).map(([f, t, n], i) => (
+                    <TableRow key={i}>
+                      <TableCell className="text-muted-foreground">{f}</TableCell><TableCell className="font-medium">{t}</TableCell>
+                      {resultado.ok && <TableCell>{n || <span className="text-warning">Sin piezas</span>}</TableCell>}
+                    </TableRow>
                   ))}
                 </TableBody>
               </Table>
@@ -262,11 +379,13 @@ export default function ImportarExcelDialog({ open, onClose }: { open: boolean; 
             <DialogFooter className="gap-2 sm:gap-2">
               {!resultado.ok && resultado.errores.length > 0 && <Button variant="outline" onClick={descargarErrores}><Download className="mr-2 h-4 w-4" />Descargar errores</Button>}
               {!resultado.ok && <Button variant="ghost" onClick={reiniciar}>Subir otro archivo</Button>}
+              {resultado.ok && <Button variant="outline" onClick={() => setCompletarOpen(true)}>Completar piezas o ubicación</Button>}
               <Button onClick={cerrar}>Listo</Button>
             </DialogFooter>
           </div>
         )}
       </DialogContent>
+      <CompletarDisfracesDialog open={completarOpen} onClose={() => setCompletarOpen(false)} importacionId={resultado?.importacionId} />
     </Dialog>
   );
 }

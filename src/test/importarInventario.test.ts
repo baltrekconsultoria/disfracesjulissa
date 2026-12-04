@@ -38,3 +38,32 @@ describe("importación de inventario", () => {
     expect(validarFilas([["SKU", "Nombre"]], ctx).errorArchivo).toMatch(/Categoría/);
   });
 });
+
+import { parsearPiezas as _pp, resolverUbicacion as _ru, piezasFueraDeCatalogo as _pf } from "@/lib/importarInventario";
+
+describe("piezas en la carga masiva", () => {
+  it("separa por coma y repite según la cantidad entre paréntesis", () => {
+    expect(_pp("capa, Guantes (2), máscara").piezas).toEqual(["CAPA", "GUANTES", "GUANTES", "MASCARA"]);
+  });
+  it("rechaza más de 30 piezas por disfraz", () => {
+    expect(_pp("CAPA (10), BOTAS (10), GUANTES (10), CINTURON").errores.length).toBe(1);
+  });
+  it("sugiere la pieza del catálogo más parecida", () => {
+    expect(_pf(["MASCRA"], ["MÁSCARA", "CAPA"])[0].sugerencia).toBe("MÁSCARA");
+  });
+});
+
+describe("ubicación en la carga masiva", () => {
+  const hojas = [
+    { id: "a", path: "Almacén Breña > Piso 4 > Bloque A > Sección 1" },
+    { id: "b", path: "Almacén Breña > Piso 1 > Bloque A > Sección 1" },
+  ];
+  it("acepta el final de la ruta si es único", () => {
+    expect(_ru("PISO 4 > BLOQUE A > SECCION 1", hojas).id).toBe("a");
+  });
+  it("una ruta que no es final no se acepta y da sugerencias", () => {
+    const r = _ru("ALMACEN BRENA > PISO 4", hojas);
+    expect(r.id).toBeNull();
+    expect(r.sugerencias[0].id).toBe("a");
+  });
+});

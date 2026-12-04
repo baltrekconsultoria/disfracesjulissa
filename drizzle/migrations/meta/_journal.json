@@ -85,6 +85,13 @@
       "when": 1796390759175,
       "tag": "0011_importacion_masiva_disfraces",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796401361152,
+      "tag": "0012_importacion_piezas_y_completar",
+      "breakpoints": true
     }
   ]
 }

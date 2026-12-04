@@ -669,6 +669,7 @@ export type Database = {
           genero: Database["public"]["Enums"]["disfraz_genero"]
           id: string
           imagen_url: string | null
+          importacion_id: string | null
           nombre: string
           notas: string | null
           precio_alquiler: number | null
@@ -699,6 +700,7 @@ export type Database = {
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
           imagen_url?: string | null
+          importacion_id?: string | null
           nombre: string
           notas?: string | null
           precio_alquiler?: number | null
@@ -728,6 +730,7 @@ export type Database = {
           genero?: Database["public"]["Enums"]["disfraz_genero"]
           id?: string
           imagen_url?: string | null
+          importacion_id?: string | null
           nombre?: string
           notas?: string | null
           precio_alquiler?: number | null
@@ -740,6 +743,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "disfraces_importacion_id_fkey"
+            columns: ["importacion_id"]
+            isOneToOne: false
+            referencedRelation: "importaciones_inventario"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "disfraces_ubicacion_id_fkey"
             columns: ["ubicacion_id"]
@@ -904,6 +914,43 @@ export type Database = {
           total?: number
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      importaciones_inventario: {
+        Row: {
+          archivo: string
+          creados: number
+          created_at: string
+          estado: string
+          id: string
+          importado_por: string
+          revertido_at: string | null
+          revertido_por: string | null
+          total_filas: number
+        }
+        ComputedFields: never
+        Insert: {
+          archivo: string
+          creados?: number
+          created_at?: string
+          estado?: string
+          id?: string
+          importado_por: string
+          revertido_at?: string | null
+          revertido_por?: string | null
+          total_filas?: number
+        }
+        Update: {
+          archivo?: string
+          creados?: number
+          created_at?: string
+          estado?: string
+          id?: string
+          importado_por?: string
+          revertido_at?: string | null
+          revertido_por?: string | null
+          total_filas?: number
         }
         Relationships: []
       }
@@ -2368,6 +2415,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      importar_disfraces: {
+        Args: { _archivo: string; _filas: Json }
+        Returns: Json
+      }
       iniciar_kommo_devolucion_scheduler_run: {
         Args: { p_owner: string }
         Returns: Json
@@ -2421,6 +2472,7 @@ export type Database = {
         Returns: number
       }
       revertir_ajuste_precio: { Args: { _ajuste_id: string }; Returns: Json }
+      revertir_importacion: { Args: { _id: string }; Returns: Json }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       taxonomia_usage_count: {

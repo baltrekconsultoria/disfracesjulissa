@@ -78,6 +78,13 @@
       "when": 1795491013545,
       "tag": "0010_disfraz_baja_validada",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796390759175,
+      "tag": "0011_importacion_masiva_disfraces",
+      "breakpoints": true
     }
   ]
 }

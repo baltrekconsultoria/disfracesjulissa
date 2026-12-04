@@ -22,6 +22,8 @@ import EstadoBadge, { EstadoAlquilerBadge } from "./EstadoBadge";
 import DisfrazForm from "./DisfrazForm";
 import DisfrazPedidoRapidoDialog from "./DisfrazPedidoRapidoDialog";
 import AjustePreciosDialog from "./AjustePreciosDialog";
+import ImportarExcelDialog from "./ImportarExcelDialog";
+import { FileUp } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Percent } from "lucide-react";
 import DisfrazDetail from "./DisfrazDetail";
@@ -139,6 +141,7 @@ export default function InventoryList() {
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [pedidoOpen, setPedidoOpen] = useState(false);
   const [editingDisfraz, setEditingDisfraz] = useState<Disfraz | null>(null);
   const [detailDisfraz, setDetailDisfraz] = useState<Disfraz | null>(null);
@@ -383,6 +386,9 @@ export default function InventoryList() {
             </Button>
             <Button variant="outline" onClick={() => setPedidoOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> Disfraz a pedido (rápido)
+            </Button>
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <FileUp className="mr-2 h-4 w-4" /> Importar Excel
             </Button>
             <Button onClick={handleCreate}>
               <Plus className="mr-2 h-4 w-4" /> Nuevo Disfraz
@@ -814,6 +820,7 @@ export default function InventoryList() {
 
       <DisfrazPedidoRapidoDialog open={pedidoOpen} onClose={() => setPedidoOpen(false)} />
       {isAdmin && <AjustePreciosDialog open={preciosOpen} onClose={() => setPreciosOpen(false)} />}
+      <ImportarExcelDialog open={importOpen} onClose={() => setImportOpen(false)} />
       <DisfrazForm open={formOpen} onClose={() => { setFormOpen(false); setEditingDisfraz(null); }} disfraz={editingDisfraz} />
       <DisfrazDetail
         open={!!detailDisfraz || detailLoading} onClose={handleDetailClose} disfraz={detailDisfraz}

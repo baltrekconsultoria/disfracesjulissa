@@ -17,3 +17,6 @@
 
 ## Exportaciones
 - Las descargas Excel/PDF usan `BotonDescargar` + `traerTodo` y reutilizan las funciones `fetchX` de cada hook con los mismos filtros de pantalla. Por qué: lo descargado coincide siempre con lo filtrado, sin duplicar consultas.
+
+## Importación de inventario
+- La carga masiva por Excel valida en el navegador (`src/lib/importarInventario.ts`) y crea solo vía la RPC `importar_disfraces`, que revalida y es todo-o-nada; nunca edita disfraces existentes. Por qué: evitar lotes a medias y no tocar inventario actual.

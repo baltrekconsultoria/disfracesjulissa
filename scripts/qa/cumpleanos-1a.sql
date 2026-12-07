@@ -31,6 +31,11 @@ DO $$ BEGIN
     INSERT INTO public.cliente_cumpleanos(cliente_id,dia,mes,actualizado_por) VALUES ('00000000-0000-4000-8000-000000000013',29,2,'00000000-0000-4000-8000-000000000012');
     RAISE EXCEPTION 'Unauthorized insert accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version,origen,registrado_por)
+    VALUES ('00000000-0000-4000-8000-000000000016','00000000-0000-4000-8000-000000000013','aceptado','qa','qa','00000000-0000-4000-8000-000000000012');
+    RAISE EXCEPTION 'Unauthorized consent insert accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF EXISTS (SELECT 1 FROM public.cliente_consentimiento_comercial) THEN RAISE EXCEPTION 'Unauthorized consent read'; END IF;
 END $$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
@@ -46,6 +51,11 @@ INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND dia=29 AND mes=2) <> 1 THEN RAISE EXCEPTION 'Repeat update failed'; END IF;
  IF (SELECT count(*) FROM public.cliente_consentimiento_comercial WHERE cliente_id='00000000-0000-4000-8000-000000000013') <> 2 THEN RAISE EXCEPTION 'Consent audit failed'; END IF;
+ BEGIN
+   INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version,origen,registrado_por)
+   VALUES ('00000000-0000-4000-8000-000000000015','00000000-0000-4000-8000-000000000013','revocado','qa-v1','manual-qa','00000000-0000-4000-8000-000000000001');
+   RAISE EXCEPTION 'Duplicate event accepted';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
  BEGIN
    DELETE FROM public.cliente_consentimiento_comercial WHERE id='00000000-0000-4000-8000-000000000015';
    RAISE EXCEPTION 'Consent delete accepted';

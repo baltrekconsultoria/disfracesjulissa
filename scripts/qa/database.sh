@@ -29,6 +29,10 @@ for file in supabase/migrations/*.sql; do
     echo 'Seeding one synthetic inventory record required by historical setval migration'
     "${psql[@]}" < scripts/qa/historical-fixture.sql
   fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260601024006_bf8b75d9-d566-4da9-8390-1af75e49bf44.sql ]]; then
+    echo 'Adding minimal Storage compatibility shim; this is not a Storage integration test'
+    "${psql[@]}" < scripts/qa/storage-shim.sql
+  fi
   # These historical files contain person-specific statements. Never execute
   # them against QA data. Pin source hashes so future changes fail closed.
   if [[ "$file" == *20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql ]]; then

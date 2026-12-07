@@ -29,6 +29,22 @@ for file in supabase/migrations/*.sql; do
     echo 'Seeding one synthetic inventory record required by historical setval migration'
     "${psql[@]}" < scripts/qa/historical-fixture.sql
   fi
+  # These historical files contain person-specific statements. Never execute
+  # them against QA data. Pin source hashes so future changes fail closed.
+  if [[ "$file" == *20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == 2398252df6772cda1a501df1011202e16b281a427c1acaa95753fbba25be98d2 ]] || exit 1
+    [[ "$mode" == historical-fixture ]] || { echo 'Personal-data migration blocked in empty mode'; exit 1; }
+    echo 'Applying synthetic substitute for person-specific data migration (not exact replay)'
+    "${psql[@]}" < scripts/qa/synthetic-user.sql
+    continue
+  fi
+  if [[ "$file" == *20260528142501_8dfffff5-b23e-4f05-a880-9e226287318d.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == 06d26833a5de3a7c1680de08f950527bb28b72c64b787386d2405a9b4b1c4b3b ]] || exit 1
+    [[ "$mode" == historical-fixture ]] || { echo 'Personal-data migration blocked in empty mode'; exit 1; }
+    echo 'Applying schema/policies while excluding the person-specific UPDATE (not exact replay)'
+    sed -e '/^--/d' -e '/^UPDATE public\.profiles SET exclude_from_metrics = true WHERE dni = /d' "$file" | "${psql[@]}"
+    continue
+  fi
   echo "Applying $file"
   "${psql[@]}" < "$file" || { echo "Migration failed: $file" >&2; exit 1; }
 done

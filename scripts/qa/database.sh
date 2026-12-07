@@ -76,4 +76,3 @@ echo 'Migration replay completed with documented substitutions. Checking invaria
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
-

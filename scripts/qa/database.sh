@@ -22,7 +22,7 @@ for _ in $(seq 1 120); do
 done
 docker logs "$name" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null
 docker exec "$name" pg_isready -U postgres -d postgres
-psql=(docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres)
+psql=(docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres)
 test "$("${psql[@]}" -Atc "show cron.launch_active_jobs")" = off
 for file in supabase/migrations/*.sql; do
   if [[ "$mode" == historical-fixture && "$file" == *20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql ]]; then
@@ -54,4 +54,5 @@ for file in supabase/migrations/*.sql; do
 done
 echo 'All historical migrations applied. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
+
 

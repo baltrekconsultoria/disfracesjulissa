@@ -10,6 +10,12 @@ Línea base: `79b53b78ae24cba687a3a5cb576dd370a4cb7008` (main, consultado 2026-1
 - Deno 2.9.6: `deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts`: 12 aprobadas, 0 fallidas. Es una prueba de handler con `fetch` simulado, sin permiso de red; no acredita comunicación con Kommo ni ejecución de scheduler real.
 - Docker local: acceso al daemon denegado; migraciones, RLS y restricciones no se ejecutaron localmente. Los resultados de CI determinarán si la imagen reproduce las dependencias históricas. No se ha validado aún que esta infraestructura cubra toda la pila Supabase.
 
+## Primera ejecución real en GitHub Actions
+
+[Ejecución 47929224453](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47929224453), commit `6046c0e45683c1242382036f1774cab731107e59`: build de la rama y Edge Functions aprobados. Main no llegó a build ni tests porque falló `npm ci`. Vitest de la rama: 806 aprobadas, 9 fallidas, 2 archivos fallidos de 62: seis pruebas de `kommoValidateFase2C.test.ts` por `Unexpected dependency npm:zod@3.25.76` y tres de `kommoWizardFase2B.test.tsx` por expectativas de interfaz. No se puede establecer si son preexistentes con el lockfile original, que no instala.
+
+La base sin datos aplicó siete migraciones y falló en `20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql`: `setval` intenta establecer cero en una secuencia cuyo mínimo es uno. Ninguna comprobación posterior de esquema se ejecutó. Se añadió una segunda variante separada que introduce un disfraz totalmente ficticio antes de esa migración para descubrir bloqueos posteriores; la variante vacía se conserva fallida para no ocultar la incompatibilidad. El fixture no convierte el resultado de base vacía en aprobado.
+
 ## Seguridad y límites
 
 `.env` está versionado y contiene variables de configuración del proyecto; `supabase/config.toml` contiene un identificador de proyecto. Tratarlos como potencialmente productivos. El workflow inyecta variables Vite sintéticas, no ejecuta `supabase link`, no usa claves ni `.env` como fuente efectiva para los valores Vite y no sirve el frontend. Build y Vitest se ejecutan en un espacio de red Linux vacío tras instalar dependencias. No se permite que estos comandos reciban credenciales.

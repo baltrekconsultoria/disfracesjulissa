@@ -80,9 +80,13 @@ jobs:
   qa-database:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [empty, historical-fixture]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Replay migrations inside a networkless disposable container
-        run: bash scripts/qa/database.sh
+        run: bash scripts/qa/database.sh '${{ matrix.mode }}'

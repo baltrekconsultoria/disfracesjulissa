@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Always creates its own disposable container. Never accepts a database URL.
 set -Eeuo pipefail
+mode="${1:-empty}"
+[[ "$mode" == empty || "$mode" == historical-fixture ]] || exit 2
 name="dj-qa-${GITHUB_RUN_ID:-local}-$$"
 image='supabase/postgres:15.8.1.085'
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
@@ -19,6 +21,10 @@ docker exec "$name" pg_isready -U postgres -d postgres
 psql=(docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres)
 test "$("${psql[@]}" -Atc "show cron.launch_active_jobs")" = off
 for file in supabase/migrations/*.sql; do
+  if [[ "$mode" == historical-fixture && "$file" == *20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql ]]; then
+    echo 'Seeding one synthetic inventory record required by historical setval migration'
+    "${psql[@]}" < scripts/qa/historical-fixture.sql
+  fi
   echo "Applying $file"
   "${psql[@]}" < "$file" || { echo "Migration failed: $file" >&2; exit 1; }
 done

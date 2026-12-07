@@ -1,0 +1,29 @@
+# QA comercial: línea base y ejecución
+
+Línea base: `79b53b78ae24cba687a3a5cb576dd370a4cb7008` (main, consultado 2026-12-07). La ejecución y sus logs serán visibles en la pestaña Actions del PR; no hay resultado de Actions hasta que exista una ejecución completada. El flujo no despliega, no recibe secretos y no usa el proyecto Supabase vinculado.
+
+## Resultado local observado
+
+- Sobre main, Node 22.23.5 y npm 10.9.9: `npm ci --ignore-scripts --no-audit --no-fund` falló por incompatibilidad previa entre `package.json` y `package-lock.json` (incluye dependencias ausentes y versiones incompatibles). Por ello no pudo ejecutarse el build/test de main con su lockfile original. El workflow conserva esos fallos en la matriz `baseline`.
+- En esta rama se regeneró el lockfile sin cambiar package.json; instalación limpia con scripts desactivados: exit 0, 647 paquetes. El lockfile tiene cambios extensos y puede cambiar versiones dentro de rangos existentes; requiere revisión de dependencias y no es evidencia de compatibilidad de producción.
+- Con lockfile actualizado, build y Vitest locales no arrancaron: esbuild recibió «Cannot read directory … Acceso denegado» al resolver sus archivos de configuración en el sandbox Windows. No atribuir estos errores a la aplicación ni declarar pruebas aprobadas. Se requieren los resultados de Actions.
+- Deno 2.9.6: `deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts`: 12 aprobadas, 0 fallidas. Es una prueba de handler con `fetch` simulado, sin permiso de red; no acredita comunicación con Kommo ni ejecución de scheduler real.
+- Docker local: acceso al daemon denegado; migraciones, RLS y restricciones no se ejecutaron localmente. Los resultados de CI determinarán si la imagen reproduce las dependencias históricas. No se ha validado aún que esta infraestructura cubra toda la pila Supabase.
+
+## Seguridad y límites
+
+`.env` está versionado y contiene variables de configuración del proyecto; `supabase/config.toml` contiene un identificador de proyecto. Tratarlos como potencialmente productivos. El workflow inyecta variables Vite sintéticas, no ejecuta `supabase link`, no usa claves ni `.env` como fuente efectiva para los valores Vite y no sirve el frontend. Build y Vitest se ejecutan en un espacio de red Linux vacío tras instalar dependencias. No se permite que estos comandos reciban credenciales.
+
+La migración `20260819140823_dea754a4-dfc9-40a8-82bd-0627dea182dc.sql` registra un cron con URL hospedada: nunca ejecutar el conjunto en un Supabase local normal conectado a red. El script crea un contenedor propio, sin red ni puertos, fija `cron.launch_active_jobs=off`, comprueba ambas condiciones y usa `docker exec` en vez de aceptar URLs. Si la instancia no arranca, el setting no se puede verificar o una migración falla, termina con error y conserva el mensaje en Actions. El contenedor es eliminado al salir. No editar SQL histórico para que pase.
+
+Supabase local completo se evaluó como primera opción por Auth/RLS/extensiones; su arranque aplica automáticamente migraciones, entre ellas el cron anterior. Sin aislamiento de red verificable antes de aplicar SQL, no es adecuado para esta línea base. Se propone provisionalmente una imagen de PostgreSQL de Supabase con red `none`; no equivale a Auth/Storage/Supabase local y puede fallar por objetos de plataforma faltantes. El fallo debe documentarse antes de diseñar un bootstrap que reproduzca fielmente esos objetos. No se aceptan conexiones a bases externas.
+
+## Ejecución
+
+En GitHub Actions, `qa-build` y `qa-unit-tests` ejecutan main fijado y la revisión actual; `qa-edge-functions` ejecuta las pruebas Deno simuladas; `qa-database` intenta las migraciones en orden y ejecuta comprobaciones de claves y RLS sólo si todas terminaron. Los fallos no se ignoran. Las ejecuciones se disparan al actualizar la rama QA y en PR a main, con `contents: read` y límites de tiempo. Los logs de cada job son la evidencia; nunca copiar secretos o datos reales a los logs.
+
+Para reproducción local Linux con Docker: inspeccionar y comprender `scripts/qa/database.sh`, ejecutar `bash scripts/qa/database.sh` únicamente con un daemon local aislado. La imagen se descarga antes de crear el contenedor; las migraciones se ejecutan exclusivamente en el contenedor sin red, que no monta volúmenes. Para tests de Deno, cachear dependencias y luego ejecutar el comando anterior sin `--allow-net` ni `--allow-run`. Los jobs de Node requieren Linux con `sudo unshare --net`; no quitar el aislamiento para probar el frontend.
+
+## Trabajo pendiente
+
+No se han implementado como jobs independientes `qa-kommo-mock`, `qa-scheduled-jobs`, `qa-e2e` ni `qa-security`: el test Deno existente simula fallos, duplicados y resultados inciertos de devoluciones, pero no cubre el motor comercial ni sustituye suites específicas. Faltan fixtures comerciales sintéticos, reloj inyectable reutilizable, pruebas SQL de permisos por rol, concurrentes, integración Auth y E2E. No se ha ejecutado QA del PR #5. Primero deben resolverse el lockfile de main y la reproducción segura de migraciones; registrar los resultados reales de Actions antes de declarar fase 0B terminada.

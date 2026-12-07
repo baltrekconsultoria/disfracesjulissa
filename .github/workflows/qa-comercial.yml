@@ -1,0 +1,88 @@
+name: QA comercial aislado
+on:
+  push:
+    branches: [chore/qa-ci-comercial]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  VITE_SUPABASE_URL: http://127.0.0.1:54321
+  VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-test-key
+  VITE_SUPABASE_PROJECT_ID: qa-local-only
+  SUPABASE_URL: http://127.0.0.1:54321
+  SUPABASE_PUBLISHABLE_KEY: synthetic-test-key
+
+jobs:
+  qa-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [baseline, current]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref == 'baseline' && '79b53b78ae24cba687a3a5cb576dd370a4cb7008' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build without network
+        run: sudo --preserve-env=PATH,VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY unshare --net npm run build
+
+  qa-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [baseline, current]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref == 'baseline' && '79b53b78ae24cba687a3a5cb576dd370a4cb7008' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Vitest without network
+        run: sudo --preserve-env=PATH,VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY unshare --net npm test
+
+  qa-edge-functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Cache dependencies without running tests
+        run: deno cache supabase/functions/tests/kommo-process-devoluciones/index_test.ts
+      - name: Run mocked handler tests with no network permission
+        run: deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts
+
+  qa-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay migrations inside a networkless disposable container
+        run: bash scripts/qa/database.sh

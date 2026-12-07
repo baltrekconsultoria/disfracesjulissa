@@ -35,3 +35,7 @@ Para reproducción local Linux con Docker: inspeccionar y comprender `scripts/qa
 ## Trabajo pendiente
 
 No se han implementado como jobs independientes `qa-kommo-mock`, `qa-scheduled-jobs`, `qa-e2e` ni `qa-security`: el test Deno existente simula fallos, duplicados y resultados inciertos de devoluciones, pero no cubre el motor comercial ni sustituye suites específicas. Faltan fixtures comerciales sintéticos, reloj inyectable reutilizable, pruebas SQL de permisos por rol, concurrentes, integración Auth y E2E. No se ha ejecutado QA del PR #5. Primero deben resolverse el lockfile de main y la reproducción segura de migraciones; registrar los resultados reales de Actions antes de declarar fase 0B terminada.
+
+## Ejecución posterior: contenedor inicializado
+
+[Actions 47930560125](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47930560125), commit `44b7d458d89e31a9778db76e991c58ea8a5a46dd`: build de rama y Edge aprobados; línea base `npm ci`, Vitest y ambas variantes de base fallaron. La variante vacía reprodujo el error de secuencia. Con el fixture de inventario, el replay avanzó hasta `20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql` y se detuvo por FK `user_roles_user_id_fkey`: falta un usuario en la base aislada. No se validaron RLS ni checks finales. Investigar una estrategia de identidades sintéticas y procedencia de migraciones antes de modificar el bootstrap; no cargar identidades ni datos productivos. La ejecución fixture anterior también detectó un fallo de SIGPIPE en la espera, corregido en este commit.

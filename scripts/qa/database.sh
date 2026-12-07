@@ -39,9 +39,14 @@ for file in supabase/migrations/*.sql; do
     "${psql[@]}" < scripts/qa/realtime-shim.sql
   fi
   if [[ "$mode" == historical-fixture && "$file" == *20260819140823_dea754a4-dfc9-40a8-82bd-0627dea182dc.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == a71ea099e722f7e367088e6a11e9c97608a4174bc1c1316e63a52f2d024d7010 ]] || exit 1
     echo 'Preinstalling pg_cron in its required schema with job execution disabled'
     "${psql[@]}" -c 'CREATE EXTENSION IF NOT EXISTS pg_cron;'
     test "$("${psql[@]}" -Atc 'show cron.launch_active_jobs')" = off
+    echo 'Applying preceding DDL only; person-independent scheduler registration is omitted in QA'
+    awk '/^DO \$\$/ {exit} {print}' "$file" | "${psql[@]}"
+    test "$("${psql[@]}" -Atc 'select count(*) from cron.job')" = 0
+    continue
   fi
   # These historical files contain person-specific statements. Never execute
   # them against QA data. Pin source hashes so future changes fail closed.
@@ -62,9 +67,9 @@ for file in supabase/migrations/*.sql; do
   echo "Applying $file"
   "${psql[@]}" < "$file" || { echo "Migration failed: $file" >&2; exit 1; }
 done
-echo 'All historical migrations applied. Checking invariants.'
+echo 'Migration replay completed with documented substitutions. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
 "${psql[@]}" < scripts/qa/rls-checks.sql
+"${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
-
 

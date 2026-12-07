@@ -12,6 +12,6 @@ BEGIN
     RAISE EXCEPTION 'RLS disabled on app_internal_config';
   END IF;
 END $$;
--- Some historical migrations register a job. The database process was started
--- with cron.launch_active_jobs=off and the container has no network or ports.
-SELECT jobname, active FROM cron.job;
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM cron.job) THEN RAISE EXCEPTION 'QA must not register cron jobs'; END IF;
+END $$;

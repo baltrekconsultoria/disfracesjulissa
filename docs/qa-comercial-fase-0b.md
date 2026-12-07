@@ -39,3 +39,26 @@ No se han implementado como jobs independientes `qa-kommo-mock`, `qa-scheduled-j
 ## Ejecución posterior: contenedor inicializado
 
 [Actions 47930560125](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47930560125), commit `44b7d458d89e31a9778db76e991c58ea8a5a46dd`: build de rama y Edge aprobados; línea base `npm ci`, Vitest y ambas variantes de base fallaron. La variante vacía reprodujo el error de secuencia. Con el fixture de inventario, el replay avanzó hasta `20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql` y se detuvo por FK `user_roles_user_id_fkey`: falta un usuario en la base aislada. No se validaron RLS ni checks finales. Investigar una estrategia de identidades sintéticas y procedencia de migraciones antes de modificar el bootstrap; no cargar identidades ni datos productivos. La ejecución fixture anterior también detectó un fallo de SIGPIPE en la espera, corregido en este commit.
+
+
+## Actualización fase 0B.1
+
+La [ejecución 47935761301](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47935761301) prueba el commit `2626660d6a33ca1fab8c83eebb23480876e45619`. Build actual y Edge pasan, 815 pruebas unitarias de la rama pasan, y el replay histórico adaptado junto con pruebas SQL pasa. El job de base vacía falla en el `setval(0)`; build/tests de main original fallan en `npm ci`. Esos tres fallos se mantienen visibles. El build y tests verdes emplean código de main más cambios exclusivos de QA/mocks y el lockfile reparado: no son una ejecución con el lockfile original. Las cifras y logs de jobs son la fuente de verdad.
+
+### Dependencias
+
+El lockfile original no representa el package.json: faltan dependencias directas y varias versiones quedan fuera de sus rangos. Regenerar desde ese lockfile con npm 10.9.9 y `--package-lock-only --ignore-scripts` produjo exactamente el lockfile actual del PR; conservó 542 rutas/versiones, cambió 29, agregó 219 y retiró 13 (conteo por ruta, incluida raíz). Inventario completo de cambios directos y transitivos: [qa-dependencias-0b1.md](qa-dependencias-0b1.md). Los cambios de versión son sensibles, especialmente Supabase, React Router y Recharts: revisión independiente requerida antes de fusionar. No se modificó package.json.
+
+### Causas de las nueve pruebas
+
+Seis pruebas del handler no llegaban a ejecutarse: el mapa cerrado de mocks esperaba una versión anterior del import npm de Zod; se actualizó el nombre exacto al import real, sin cambiar validación ni aserciones. Las tres pruebas del wizard no elegían la sede obligatoria agregada a la interfaz; ahora la seleccionan antes de avanzar y mantienen sus verificaciones de selección del Lead, bloqueo, identidad y creación. No se ha demostrado un defecto funcional mediante esos fallos.
+
+### Alcance y límites del replay
+
+El modo vacío conserva la falla de `20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql`: propone `setval(0)` pese a mínimo 1. Propuesta independiente: evaluar en una migración de reparación o reconstrucción controlada el tratamiento de secuencia vacía; no editar el historial ni aplicarlo remotamente sin revisión de estado y plan de rollback.
+
+El modo histórico adaptado inserta y retira un disfraz sintético para pasar dicha migración. La migración `20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql` contiene datos de una persona y un FK ligado a su identidad: no se ejecuta literalmente, se sustituye por operaciones sobre un usuario sintético. En `20260528142501_8dfffff5-b23e-4f05-a880-9e226287318d.sql` se conserva el DDL/políticas pero se omite un UPDATE dirigido a una persona. En `20260819140823_dea754a4-dfc9-40a8-82bd-0627dea182dc.sql` se omite la sección que registra cron. Los tres archivos están fijados por SHA-256 y cambios futuros fallan cerrados. Es una reproducción de esquema adaptada, no una certificación de replay literal ni de datos existentes. Los shims de Auth, Storage y Realtime son mínimos: no prueban sus servicios, versiones, gateways o configuración real de Lovable Cloud.
+
+El script comprueba red Docker `none`, ausencia de puertos, `cron.launch_active_jobs=off` y ausencia de tareas cron; no acepta URLs externas, no usa secretos y elimina el contenedor al terminar. La prueba SQL comprueba FKs, rechazo de contrato sin cliente, RLS de cliente para usuario no privilegiado y admin, acceso denegado a configuración interna y la suite existente de contratos, alquileres, devolución, outbox e idempotencia con rollback. No sustituye una auditoría exhaustiva de todas las políticas ni una prueba end-to-end de Supabase. La protección de red de build y Vitest usa `unshare --net`; Deno corre sin permiso de red. No activar en producción.
+
+No se han implementado jobs especializados de scheduler, campañas o E2E; son obligatorios antes de liberar dichas funcionalidades. La fase queda lista únicamente para revisión técnica del alcance mínimo, no para publicación ni para fusionar automáticamente.

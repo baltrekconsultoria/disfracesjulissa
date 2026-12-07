@@ -9,6 +9,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    alias: {
+      "npm:@supabase/supabase-js@2": "@supabase/supabase-js",
+      "npm:zod@3.23.8": "zod",
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

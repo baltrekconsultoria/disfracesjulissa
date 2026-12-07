@@ -66,10 +66,14 @@ for file in supabase/migrations/*.sql; do
   fi
   echo "Applying $file"
   "${psql[@]}" < "$file" || { echo "Migration failed: $file" >&2; exit 1; }
+  if [[ "$mode" == historical-fixture && "$file" == *20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql ]]; then
+    "${psql[@]}" -c "DELETE FROM public.disfraces WHERE sku='DJ-000001' AND nombre='QA INVENTARIO FICTICIO';"
+  fi
 done
 echo 'Migration replay completed with documented substitutions. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
+
 

@@ -16,11 +16,11 @@ test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$name")" = 0
 for _ in $(seq 1 120); do
   # pg_isready alone can catch the temporary initialization server, which is
   # stopped and restarted by the image entrypoint after bootstrap.
-  if docker logs "$name" 2>&1 | grep -q 'PostgreSQL init process complete' && \
+  if docker logs "$name" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null && \
      docker exec "$name" pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
   sleep 1
 done
-docker logs "$name" 2>&1 | grep -q 'PostgreSQL init process complete'
+docker logs "$name" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null
 docker exec "$name" pg_isready -U postgres -d postgres
 psql=(docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres)
 test "$("${psql[@]}" -Atc "show cron.launch_active_jobs")" = off
@@ -34,3 +34,4 @@ for file in supabase/migrations/*.sql; do
 done
 echo 'All historical migrations applied. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
+

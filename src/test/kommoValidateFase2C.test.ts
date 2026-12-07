@@ -12,7 +12,7 @@ beforeEach(async()=>{
  const compiled=transpileModule(source,{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
  const dependencies:Record<string,unknown>={
   'npm:@supabase/supabase-js@2/cors':{corsHeaders:{'Access-Control-Allow-Origin':'*'}},
-  'npm:zod@3.23.8':{z},'../_shared/authorize.ts':{authorize:async()=>({ok:true}),isAdminRequest:async()=>false},
+  'npm:zod@3.25.76':{z},'../_shared/authorize.ts':{authorize:async()=>({ok:true}),isAdminRequest:async()=>false},
   '../_shared/lead-vinculo.ts':leadRules,'../_shared/build-info.ts':{logBoot:(fn:string)=>({commit:'test',built_at:'test',fn}),isDiagnostic:()=>false,diagnosticResponse:async()=>new Response('')},
   '../_shared/lead-ocupacion.ts':{filtrarLeadsOcupados:(l:any[])=>({tipo:'ok',libres:l,ocupados:[]}),cargarAsociacionesLocales:async()=>[]},
   '../_shared/lead-reference.ts':{contractReference:()=>null},

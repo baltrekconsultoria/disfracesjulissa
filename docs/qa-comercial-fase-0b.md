@@ -16,6 +16,8 @@ Línea base: `79b53b78ae24cba687a3a5cb576dd370a4cb7008` (main, consultado 2026-1
 
 La base sin datos aplicó siete migraciones y falló en `20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql`: `setval` intenta establecer cero en una secuencia cuyo mínimo es uno. Ninguna comprobación posterior de esquema se ejecutó. Se añadió una segunda variante separada que introduce un disfraz totalmente ficticio antes de esa migración para descubrir bloqueos posteriores; la variante vacía se conserva fallida para no ocultar la incompatibilidad. El fixture no convierte el resultado de base vacía en aprobado.
 
+En la [segunda ejecución](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47929794259), la variante con fixture perdió la conexión durante la segunda migración (`terminating connection due to administrator command`), antes de cargar el fixture. Hipótesis de infraestructura: `pg_isready` detectó el servidor temporal de inicialización que luego se reinicia. El script se ajustó para esperar además el fin de inicialización; falta verificar su siguiente ejecución.
+
 ## Seguridad y límites
 
 `.env` está versionado y contiene variables de configuración del proyecto; `supabase/config.toml` contiene un identificador de proyecto. Tratarlos como potencialmente productivos. El workflow inyecta variables Vite sintéticas, no ejecuta `supabase link`, no usa claves ni `.env` como fuente efectiva para los valores Vite y no sirve el frontend. Build y Vitest se ejecutan en un espacio de red Linux vacío tras instalar dependencias. No se permite que estos comandos reciban credenciales.

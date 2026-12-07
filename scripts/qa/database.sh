@@ -37,6 +37,11 @@ for file in supabase/migrations/*.sql; do
     echo 'Adding minimal Realtime schema shim; no Realtime service is running'
     "${psql[@]}" < scripts/qa/realtime-shim.sql
   fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260819140823_dea754a4-dfc9-40a8-82bd-0627dea182dc.sql ]]; then
+    echo 'Preinstalling pg_cron in its required schema with job execution disabled'
+    "${psql[@]}" -c 'CREATE EXTENSION IF NOT EXISTS pg_cron;'
+    test "$("${psql[@]}" -Atc 'show cron.launch_active_jobs')" = off
+  fi
   # These historical files contain person-specific statements. Never execute
   # them against QA data. Pin source hashes so future changes fail closed.
   if [[ "$file" == *20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql ]]; then
@@ -58,4 +63,6 @@ for file in supabase/migrations/*.sql; do
 done
 echo 'All historical migrations applied. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
+"${psql[@]}" < scripts/qa/rls-checks.sql
+"${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
 

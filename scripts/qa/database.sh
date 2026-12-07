@@ -33,6 +33,10 @@ for file in supabase/migrations/*.sql; do
     echo 'Adding minimal Storage compatibility shim; this is not a Storage integration test'
     "${psql[@]}" < scripts/qa/storage-shim.sql
   fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260603012416_ea71da06-1c39-4799-b53f-bb5dcbb1de13.sql ]]; then
+    echo 'Adding minimal Realtime schema shim; no Realtime service is running'
+    "${psql[@]}" < scripts/qa/realtime-shim.sql
+  fi
   # These historical files contain person-specific statements. Never execute
   # them against QA data. Pin source hashes so future changes fail closed.
   if [[ "$file" == *20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql ]]; then
@@ -54,5 +58,4 @@ for file in supabase/migrations/*.sql; do
 done
 echo 'All historical migrations applied. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
-
 

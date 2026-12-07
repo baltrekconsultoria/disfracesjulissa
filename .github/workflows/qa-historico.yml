@@ -1,0 +1,29 @@
+name: Diagnósticos históricos comerciales
+on:
+  push:
+    branches: [develop/comercial, 'feat/comercial-**']
+  pull_request:
+    branches: [develop/comercial]
+permissions:
+  contents: read
+jobs:
+  main-lock-original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 79b53b78ae24cba687a3a5cb576dd370a4cb7008
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+  migraciones-base-vacia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/qa/database.sh empty

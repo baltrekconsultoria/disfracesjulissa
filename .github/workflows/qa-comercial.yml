@@ -1,9 +1,9 @@
 name: QA comercial aislado
 on:
   push:
-    branches: [chore/qa-ci-comercial]
+    branches: [chore/qa-ci-comercial, develop/comercial, 'feat/comercial-**']
   pull_request:
-    branches: [main]
+    branches: [main, develop/comercial]
 
 permissions:
   contents: read
@@ -23,14 +23,9 @@ jobs:
   qa-build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [baseline, current]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref == 'baseline' && '79b53b78ae24cba687a3a5cb576dd370a4cb7008' || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -42,14 +37,9 @@ jobs:
   qa-unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [baseline, current]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref == 'baseline' && '79b53b78ae24cba687a3a5cb576dd370a4cb7008' || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -80,13 +70,9 @@ jobs:
   qa-database:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [empty, historical-fixture]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Replay migrations inside a networkless disposable container
-        run: bash scripts/qa/database.sh '${{ matrix.mode }}'
+        run: bash scripts/qa/database.sh historical-fixture

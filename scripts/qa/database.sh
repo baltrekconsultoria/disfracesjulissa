@@ -10,7 +10,8 @@ trap cleanup EXIT
 docker pull "$image"
 docker run -d --name "$name" --network none \
   -e POSTGRES_PASSWORD=synthetic-local-only -e POSTGRES_DB=postgres \
-  "$image" postgres -c cron.launch_active_jobs=off >/dev/null
+  "$image" postgres -c shared_preload_libraries=pg_cron,pg_net \
+  -c cron.database_name=postgres -c cron.launch_active_jobs=off >/dev/null
 test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
 test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$name")" = 0
 for _ in $(seq 1 120); do
@@ -65,4 +66,5 @@ echo 'All historical migrations applied. Checking invariants.'
 "${psql[@]}" < scripts/qa/schema-checks.sql
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
+
 

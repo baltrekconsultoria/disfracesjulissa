@@ -76,3 +76,16 @@ echo 'Migration replay completed with documented substitutions. Checking invaria
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
+# Two database sessions: wait until writer A has updated and is sleeping while
+# holding its transaction lock before starting the stale writer B.
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/cumpleanos-concurrencia-a.sql &
+writer_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_cumpleanos_a' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer A did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-b.sql
+wait "$writer_pid"

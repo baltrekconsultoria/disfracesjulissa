@@ -1,0 +1,124 @@
+name: QA comercial aislado
+on:
+  push:
+    branches: [chore/qa-ci-comercial, develop/comercial, 'feat/comercial-**', 'integracion/**', 'release/comercial-**']
+  pull_request:
+    branches: [main, develop/comercial, 'integracion/**']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  VITE_SUPABASE_URL: http://127.0.0.1:54321
+  VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-test-key
+  VITE_SUPABASE_PROJECT_ID: qa-local-only
+  SUPABASE_URL: http://127.0.0.1:54321
+  SUPABASE_PUBLISHABLE_KEY: synthetic-test-key
+
+jobs:
+  qa-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build without network
+        run: sudo --preserve-env=PATH,VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY unshare --net npm run build
+
+  qa-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Vitest without network
+        run: sudo --preserve-env=PATH,VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY unshare --net npm test
+
+  qa-edge-functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Cache dependencies without running tests
+        run: deno cache supabase/functions/tests/kommo-process-devoluciones/index_test.ts supabase/functions/admin-delete-cliente/index.ts
+      - name: Type-check client deletion without running it
+        run: deno check --cached-only supabase/functions/admin-delete-cliente/index.ts
+      - name: Run mocked handler tests with no network permission
+        run: deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts
+
+  qa-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay migrations inside a networkless disposable container
+        run: bash scripts/qa/database.sh historical-fixture 2>&1 | tee qa-database.log
+      - name: Replay candidate schema in a separate disposable container
+        run: bash scripts/qa/database.sh historical-fixture candidate 2>&1 | tee qa-database-candidate.log
+      - name: Upload synthetic database evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-database-synthetic
+          path: |
+            qa-database.log
+            qa-database-candidate.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  qa-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned QA runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --ignore-scripts --no-audit --no-fund @playwright/test@1.57.0
+          test ! -e node_modules/@playwright
+          ln -s "$RUNNER_TEMP/pw/node_modules/@playwright" node_modules/@playwright
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_RUNNER=$RUNNER_TEMP/pw/node_modules/.bin/playwright" >> "$GITHUB_ENV"
+      - run: '"$PLAYWRIGHT_RUNNER" install --with-deps chromium'
+      - name: Exercise browser in isolated network namespace
+        run: sudo --preserve-env=PATH,NODE_PATH,PLAYWRIGHT_RUNNER,VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_PROJECT_ID unshare --net bash scripts/qa/e2e.sh
+      - name: Upload synthetic browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-e2e-synthetic
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7

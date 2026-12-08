@@ -92,8 +92,10 @@ fi
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
+echo "QA $variant: cumpleaños, eliminación y rollback"
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
 "${psql[@]}" < scripts/qa/cliente-borrado.sql
+echo "QA $variant: concurrencia de cumpleaños y eliminación"
 "${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
 # Two database sessions: wait until writer A has updated and is sleeping while
 # holding its transaction lock before starting the stale writer B.
@@ -131,6 +133,7 @@ for escenario in consentimiento alquiler; do
   "${psql[@]}" < "scripts/qa/cliente-borrado-carrera-${escenario}-reader.sql"
   wait "$race_pid"
 done
+echo "QA $variant: métricas y concurrencia de clasificación"
 "${psql[@]}" < scripts/qa/segmentos-2a.sql
 "${psql[@]}" < scripts/qa/segmentos-concurrente-setup.sql
 docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/segmentos-concurrente-writer.sql &

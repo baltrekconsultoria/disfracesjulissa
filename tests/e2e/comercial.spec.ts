@@ -72,8 +72,15 @@ test('usuario sin rol administrador no entra al módulo', async ({ page }) => {
 test('demostración manual file:// sin backend y con estado efímero', async ({ page }, info) => {
   await page.goto(pathToFileURL(resolve('scripts/demo/comercial-demo.html')).href);
   await page.getByRole('button', { name: 'Entrar a la demostración' }).click();
+  await expect(page.getByText(/Ejemplo QA: 10%/)).toBeVisible();
+  await page.getByLabel('Segmento de ejemplo').selectOption({ label: 'Nuevo' });
+  await expect(page.getByRole('button', { name: /Alba/ })).toHaveCount(0);
+  await page.getByLabel('Segmento de ejemplo').selectOption({ label: 'Todos' });
   await page.getByLabel('Buscar cliente').fill('Bruno');
   await page.getByRole('button', { name: /Bruno/ }).click();
+  await page.getByLabel('Cumpleaños DD/MM').fill('31/02');
+  await page.getByRole('button', { name: 'Guardar cumpleaños simulado' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Ingrese una fecha válida DD/MM');
   await page.getByLabel('Cumpleaños DD/MM').fill('29/02');
   await page.getByRole('button', { name: 'Guardar cumpleaños simulado' }).click();
   await expect(page.getByText('Cumpleaños: 29/02')).toBeVisible();

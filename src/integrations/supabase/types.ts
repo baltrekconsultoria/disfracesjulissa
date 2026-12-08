@@ -2325,6 +2325,7 @@ export type Database = {
       }
     }
     Functions: {
+      guardar_cumpleanos_revision: { Args: { p_cliente: string; p_dia: number; p_mes: number; p_revision: number | null }; Returns: Json }
       _ajuste_precio_coincide: {
         Args: {
           _cat: string

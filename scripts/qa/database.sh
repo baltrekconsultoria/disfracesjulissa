@@ -3,6 +3,12 @@
 set -Eeuo pipefail
 mode="${1:-empty}"
 [[ "$mode" == empty || "$mode" == historical-fixture ]] || exit 2
+variant="${2:-experimental}"
+[[ "$variant" == candidate || "$variant" == experimental ]] || exit 2
+# Fail closed if an experimental identifier leaks back into production migrations.
+if grep -R -n -E --include='*.sql' 'consentimiento_comercial_eventos|consentimiento_comercial_secuencia|registrar_consentimiento_qa|consultar_consentimiento_qa' supabase/migrations; then
+  echo 'Experimental consent object found in production migrations' >&2; exit 1
+fi
 name="dj-qa-${GITHUB_RUN_ID:-local}-$$"
 image='supabase/postgres:15.8.1.085'
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
@@ -71,12 +77,23 @@ for file in supabase/migrations/*.sql; do
   fi
 done
 echo 'Migration replay completed with documented substitutions. Checking invariants.'
+if [[ "$variant" == experimental ]]; then
+  echo 'Installing experimental QA-only consent fixture and delete override'
+  "${psql[@]}" < scripts/qa/consentimiento-eventos-fixture.sql
+  "${psql[@]}" < scripts/qa/consentimiento-borrado-override.sql
+else
+  "${psql[@]}" -c "DO \$\$ BEGIN IF to_regclass('public.consentimiento_comercial_eventos') IS NOT NULL OR to_regclass('public.consentimiento_comercial_secuencia') IS NOT NULL OR to_regprocedure('public.registrar_consentimiento_qa(uuid,uuid,text,text,text,text,text,text)') IS NOT NULL OR to_regprocedure('public.consultar_consentimiento_qa(uuid,text,text)') IS NOT NULL OR position('consentimiento_comercial_eventos' in pg_get_functiondef('public.admin_gestionar_cliente(uuid,text)'::regprocedure)) > 0 THEN RAISE EXCEPTION 'QA object leaked into candidate'; END IF; END \$\$;"
+fi
 "${psql[@]}" < scripts/qa/schema-checks.sql
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
 "${psql[@]}" < scripts/qa/cliente-borrado.sql
+if [[ "$variant" == candidate ]]; then
+  echo 'Candidate baseline checks complete; experimental fixture not installed.'
+  exit 0
+fi
 "${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
 # Two database sessions: wait until writer A has updated and is sleeping while
 # holding its transaction lock before starting the stale writer B.
@@ -127,3 +144,39 @@ if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer did not
 "${psql[@]}" < scripts/qa/segmentos-concurrente-before.sql
 wait "$writer_pid"
 "${psql[@]}" < scripts/qa/segmentos-concurrente-after.sql
+"${psql[@]}" < scripts/qa/consentimiento-v1.sql
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000111','QA CONSENT CONCURRENTE')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/consentimiento-concurrente-a.sql &
+consent_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_consent_v1' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$consent_pid" || true; echo 'Consent writer did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/consentimiento-concurrente-b.sql
+wait "$consent_pid"
+
+# The actual delete RPC retains its table lock until transaction commit. Test
+# an unrelated customer's send with a separate session, without external I/O.
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000121','QA CONTENCION BORRAR'),('00000000-0000-4000-8000-000000000122','QA CONTENCION OTRO')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-borrado-a.sql &
+holder=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_contencion_delete' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$holder" || true; echo 'Delete did not hold expected lock' >&2; exit 1; fi
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-envio-b.sql &
+waiter=$!
+ready=false
+for _ in $(seq 1 30); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_contencion_envio' AND wait_event_type='Lock'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$holder" || true; wait "$waiter" || true; echo 'Expected lock contention not observed' >&2; exit 1; fi
+"${psql[@]}" -c "SELECT a.application_name, a.wait_event_type, a.wait_event, clock_timestamp()-a.xact_start AS transaction_age, l.mode, l.granted, pg_blocking_pids(a.pid) AS blocking_pids FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.application_name IN ('qa_contencion_delete','qa_contencion_envio') AND l.relation='public.kommo_envios'::regclass ORDER BY a.application_name,l.granted;"
+wait "$holder"
+wait "$waiter"
+"${psql[@]}" -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000121') OR NOT EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000122') OR (SELECT count(*) FROM public.kommo_envios WHERE numero_contrato IN ('QA-CONTENCION-AJENA','QA-CONTENCION-AJENA-2','QA-CONTENCION-AJENA-3')) <> 3 THEN RAISE EXCEPTION 'Integridad de contención falló'; END IF; END \$\$;"

@@ -11,15 +11,9 @@ export async function guardarCumpleanos(clienteId: string, texto: string, revisi
   if (!fecha) throw new Error('Fecha inválida; use DD/MM');
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) throw authError ?? new Error('Sesión requerida');
-  const cambio = { dia: fecha.dia, mes: fecha.mes, actualizado_por: user.id };
-  if (revision === null) {
-    const { data, error } = await supabase.from('cliente_cumpleanos').insert({ cliente_id: clienteId, ...cambio }).select('revision').single();
-    if (error) throw error;
-    return data;
-  }
-  if (!Number.isInteger(revision) || revision < 1) throw new Error('Revisión inválida');
-  const { data, error } = await supabase.from('cliente_cumpleanos').update(cambio).eq('cliente_id', clienteId).eq('revision', revision).select('revision').maybeSingle();
+  if (revision !== null && (!Number.isInteger(revision) || revision < 1)) throw new Error('Revisión inválida');
+  const { data, error } = await supabase.rpc('guardar_cumpleanos_revision', { p_cliente: clienteId, p_dia: fecha.dia, p_mes: fecha.mes, p_revision: revision });
   if (error) throw error;
-  if (!data) throw new Error('Sin acceso o conflicto de revisión; vuelve a consultar');
-  return data;
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.ok !== true || typeof data.revision !== 'number') throw new Error('Sin acceso o conflicto de revisión; vuelve a consultar');
+  return { revision: data.revision };
 }

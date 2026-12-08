@@ -100,6 +100,12 @@ export type Database = {
           },
         ]
       }
+      cliente_cumpleanos: {
+        Row: { cliente_id: string; dia: number; mes: number; revision: number; actualizado_at: string; actualizado_por: string }
+        Insert: { cliente_id: string; dia: number; mes: number; revision?: number; actualizado_at?: string; actualizado_por: string }
+        Update: { dia?: number; mes?: number; actualizado_por?: string }
+        Relationships: []
+      }
       alquiler_pagos: {
         Row: {
           anulado_at: string | null

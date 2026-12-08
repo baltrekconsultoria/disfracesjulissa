@@ -1,5 +1,15 @@
 # Cumpleaños 1A — diseño y alcance
 
+## Revisión de seguridad 2026-12-08
+
+El UPDATE anterior concedía toda la tabla y la política sólo comprobaba que el actor era admin: [ejecución de reproducción](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48112759700) demuestra que se podía reasignar la fecha a otro cliente. La migración aditiva revoca UPDATE de tabla, concede únicamente columnas de valor/actor e impide cambios de identidad mediante trigger. Añade revisión monotónica: crear con INSERT y actualizar con comparación por revisión; quien recibe cero filas debe volver a leer. La prueba SQL cubre el caso de dos escritores que parten de la misma revisión; aún falta prueba con transacciones físicamente concurrentes.
+
+**Bloqueo de integración:** `admin-delete-cliente/index.ts` en modo hard elimina pagos/envíos/alquileres/contratos en pasos separados antes de borrar clientes. Si hay consentimiento, la FK RESTRICT falla al final y puede dejar esos datos borrados parcialmente. Archivo archivado (`modo=archive`) no borra la fila. No fusionar ni aplicar esta migración hasta rediseñar el borrado de forma transaccional y decidir la retención; una comprobación previa aislada no cubre carreras. No se cambió esa función ni se borró historial.
+
+Consentimiento vigente: propuesta pendiente, no implementada. Serializar por cliente+finalidad+canal mediante bloqueo transaccional y generar secuencia por ámbito; guardar eventos inmutables con versión textual/evidencia, actor, fecha del servidor y clave de idempotencia. Resolver vigente por mayor secuencia comprometida, nunca por hora o UUID; revocación es evento explícito y prevalece hasta una nueva aceptación válida. Rechazar claves repetidas con contenido distinto y revalidar al momento de uso. Sin aprobación de finalidad, canal, versión y política de retención, la elegibilidad promocional permanece bloqueada; no existe consumidor de campañas en este paquete.
+
+Los tipos de la tabla son una extensión manual local pendiente de regeneración desde un esquema aislado validado; no certifican el esquema de producción. El servicio ya no usa `supabase as any` y devuelve conflicto o acceso insuficiente de forma conjunta para no filtrar existencia.
+
 Base: `develop/comercial` en `05538558950574f48f3b8d78c05eb873f6af33d6`; [QA de integración](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47942292808) aprobó build, unitarias, Edge y replay histórico adaptado. [Diagnósticos separados](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/47942293029) mantienen visibles las incompatibilidades de main y base vacía. Este paquete no configura ni invoca Kommo.
 
 ## Modelo

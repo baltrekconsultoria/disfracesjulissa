@@ -1,0 +1,11 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const m=vi.hoisted(()=>({ getUser:vi.fn(), from:vi.fn(), select:vi.fn(), eq:vi.fn(), maybeSingle:vi.fn(), single:vi.fn(), insert:vi.fn(), update:vi.fn() }));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{auth:{getUser:m.getUser},from:m.from}}));
+import { consultarCumpleanos, guardarCumpleanos } from '@/lib/comercial/clienteComercial';
+describe('servicio cumpleaños',()=>{
+ beforeEach(()=>{vi.clearAllMocks(); const chain={select:m.select,eq:m.eq,maybeSingle:m.maybeSingle,single:m.single,insert:m.insert,update:m.update}; m.from.mockReturnValue(chain);m.select.mockReturnValue(chain);m.eq.mockReturnValue(chain);m.insert.mockReturnValue(chain);m.update.mockReturnValue(chain);m.getUser.mockResolvedValue({data:{user:{id:'qa-user'}},error:null});});
+ it('consulta fecha y propaga denegación',async()=>{m.maybeSingle.mockResolvedValueOnce({data:{dia:29,mes:2,revision:1},error:null});expect((await consultarCumpleanos('qa'))?.dia).toBe(29);m.maybeSingle.mockResolvedValueOnce({data:null,error:new Error('denegado')});await expect(consultarCumpleanos('qa')).rejects.toThrow('denegado')});
+ it('rechaza fecha inválida y sesión ausente',async()=>{await expect(guardarCumpleanos('qa','31/02',null)).rejects.toThrow();m.getUser.mockResolvedValueOnce({data:{user:null},error:null});await expect(guardarCumpleanos('qa','29/02',null)).rejects.toThrow('Sesión requerida')});
+ it('crea y propaga inexistente o permiso denegado',async()=>{m.single.mockResolvedValueOnce({data:{revision:1},error:null});expect(await guardarCumpleanos('qa','29/02',null)).toEqual({revision:1});for(const error of ['foreign key','permission denied']){m.single.mockResolvedValueOnce({data:null,error:new Error(error)});await expect(guardarCumpleanos('qa','29/02',null)).rejects.toThrow(error)}});
+ it('usa revisión y rechaza cambios obsoletos',async()=>{m.maybeSingle.mockResolvedValueOnce({data:{revision:2},error:null});expect(await guardarCumpleanos('qa','28/02',1)).toEqual({revision:2});expect(m.eq).toHaveBeenCalledWith('revision',1);m.maybeSingle.mockResolvedValueOnce({data:null,error:null});await expect(guardarCumpleanos('qa','27/02',1)).rejects.toThrow('conflicto')});
+});

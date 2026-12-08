@@ -57,6 +57,13 @@ DO $$ BEGIN
 END $$;
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND dia=29 AND mes=2) <> 1 THEN RAISE EXCEPTION 'Repeat update failed'; END IF;
+ DECLARE v integer; n integer; BEGIN
+  SELECT revision INTO v FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000013';
+  UPDATE public.cliente_cumpleanos SET dia=28,actualizado_por=auth.uid() WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND revision=v;
+  GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'First writer failed'; END IF;
+  UPDATE public.cliente_cumpleanos SET dia=27,actualizado_por=auth.uid() WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND revision=v;
+  GET DIAGNOSTICS n=ROW_COUNT; IF n<>0 THEN RAISE EXCEPTION 'Stale writer overwrote'; END IF;
+ END;
  IF (SELECT count(*) FROM public.cliente_consentimiento_comercial WHERE cliente_id='00000000-0000-4000-8000-000000000013') <> 2 THEN RAISE EXCEPTION 'Consent audit failed'; END IF;
  BEGIN
    INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version,origen,registrado_por)

@@ -75,3 +75,42 @@ echo 'Migration replay completed with documented substitutions. Checking invaria
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
+"${psql[@]}" < scripts/qa/cumpleanos-1a.sql
+"${psql[@]}" < scripts/qa/cliente-borrado.sql
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
+# Two database sessions: wait until writer A has updated and is sleeping while
+# holding its transaction lock before starting the stale writer B.
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/cumpleanos-concurrencia-a.sql &
+writer_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_cumpleanos_a' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer A did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-b.sql
+wait "$writer_pid"
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000081','QA CARRERA BORRADO')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/cliente-borrado-concurrencia-a.sql &
+delete_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_delete_a' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$delete_pid" || true; echo 'Delete session did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/cliente-borrado-concurrencia-b.sql
+wait "$delete_pid"
+"${psql[@]}" < scripts/qa/cliente-borrado-carreras-setup.sql
+for escenario in consentimiento alquiler; do
+  docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "scripts/qa/cliente-borrado-carrera-${escenario}.sql" &
+  race_pid=$!
+  ready=false
+  for _ in $(seq 1 100); do
+    if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_${escenario}_writer' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+    sleep 0.1
+  done
+  if [[ "$ready" != true ]]; then wait "$race_pid" || true; echo 'Race writer did not reach uncommitted state' >&2; exit 1; fi
+  "${psql[@]}" < "scripts/qa/cliente-borrado-carrera-${escenario}-reader.sql"
+  wait "$race_pid"
+done

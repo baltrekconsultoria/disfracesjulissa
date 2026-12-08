@@ -43,3 +43,12 @@ En el código existente React Router se usa en `src/App.tsx` y páginas de alqui
 
 
 Evidencia: [QA 48114220950](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48114220950), commit `33e6be85e05ed122e7e8e3b0be1ee26e13f50051`: build, Edge, pruebas unitarias y base. Las pruebas de servicio ejercitan sesión ausente, error de permiso y FK simulado, consulta y revisión obsoleta. La prueba SQL de identidad y concurrencia usa datos sintéticos y dos sesiones; no reproduce red ni PostgREST real. Ver el resultado de cada job para el SHA indicado.
+
+
+## Evidencia de borrado transaccional
+
+[Actions 48144511609](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48144511609), commit `9c712567f3df175111cc7e35191117b5b8bb4860`: cuatro jobs QA aprobados. La prueba reproduce con datos ficticios la eliminación anterior por pasos y un rechazo FK específico de consentimiento; la RPC conserva datos ante error sintético intermedio, bloquea consentimiento y alquiler activo, rechaza envío con cliente distinto, conserva otro cliente y permite archivar/borrar caso elegible. Dos sesiones comprobaron el caso borrar primero frente a insertar consentimiento: el insert espera y falla por FK tras el commit del borrado. No se ha probado el orden inverso ni una carrera con creación de alquiler; tampoco se ha probado el contrato HTTP completo de la Edge Function, sólo su type-check y la RPC. No dar por cerrado el riesgo de concurrencia hasta esas pruebas y revisión independiente.
+
+### Contrato propuesto de consentimiento
+
+Por cada cliente/finalidad/canal se necesita una cabecera bloqueable con secuencia transaccional y eventos inmutables: estado aceptado/revocado, versión de texto, evidencia mínima aprobada, actor, momento servidor e idempotency key única. La solicitud repetida con el mismo contenido devuelve el evento; la misma clave con otro contenido se rechaza. Adquirir bloqueo antes de asignar secuencia; último evento comprometido define estado y se revalida antes de cualquier uso. No existe todavía esa estructura ni servicio: la tabla actual no contiene finalidad/canal/evidencia y no debe utilizarse para habilitar elegibilidad. `src/test/consentimientoModelo.test.ts` simula los órdenes posibles, no prueba simultaneidad real ni implementa persistencia.

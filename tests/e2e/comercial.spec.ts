@@ -34,6 +34,7 @@ test('login simulado y prototipo en memoria', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('clientes-promociones.png'), fullPage: true });
   await page.getByLabel('Buscar cliente').fill('Bruno');
   await expect(page.getByRole('button', { name: /Bruno/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('clientes-filtro.png'), fullPage: true });
   await page.getByRole('button', { name: /Bruno/ }).click();
   await page.getByLabel('Cumpleaños DD/MM').fill('29/02');
   await page.getByRole('button', { name: 'Guardar cumpleaños simulado' }).click();
@@ -43,6 +44,18 @@ test('login simulado y prototipo en memoria', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Revocar simulada' }).click();
   await expect(page.getByText('Consentimiento simulado: No aceptado')).toBeVisible();
   await page.screenshot({ path: info.outputPath('ficha-cumpleanos-consentimiento.png'), fullPage: true });
+});
+
+test('navega dashboard y abre asistente de alquiler con backend simulado', async ({ page }, info) => {
+  await mockBackend(page);
+  await login(page);
+  await page.goto('/usabilidad');
+  await expect(page.getByRole('heading', { name: 'USABILIDAD DEL APP' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('dashboard.png'), fullPage: true });
+  await page.goto('/alquileres');
+  await page.getByRole('button', { name: 'Nuevo contrato' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('asistente-alquiler.png'), fullPage: true });
 });
 
 test('usuario sin rol administrador no entra al módulo', async ({ page }) => {

@@ -12,7 +12,7 @@ No hubo deadlock ni timeout en ese escenario concreto; esto no demuestra ausenci
 | --- | --- | --- |
 | Build, Vitest, Edge simuladas, replay SQL | [48163826289](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48163826289) | Commit `de4e2d5`; no prueba navegador integrado ni paridad Lovable Cloud. |
 | HTTP borrado, roles, revisión cumpleaños | [48163131419](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48163131419) | Commit PR #7 `d91bdfb`; dependencias y datos simulados. |
-| Login, rol y módulo comercial en navegador | Job `qa-e2e` en esta rama | Consultar el resultado del commit exacto; el backend se intercepta con respuestas sintéticas. |
+| Login, rol y módulo comercial en navegador | [48167251662](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167251662), commit `5dc15ca`: 4 pruebas aprobadas en escritorio/móvil | El backend se intercepta con respuestas sintéticas. [Reporte y capturas](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167251662/artifacts/16220498510); retención limitada. |
 | Alquiler, multidisfraz, pagos, devolución, PDF y gráficos | Hay pruebas unitarias/SQL parciales en los paquetes | Regresión de navegador extremo a extremo pendiente; no afirmar operaciones integradas. |
 | Dashboard, asistente y capturas solicitadas | Pendiente | No hay evidencia visual completa hasta ejecutar y revisar las capturas. |
 

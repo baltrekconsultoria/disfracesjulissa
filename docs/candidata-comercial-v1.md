@@ -1,0 +1,50 @@
+# Candidata comercial v1: revisión y preparación
+
+Base: `main` `79b53b78ae24cba687a3a5cb576dd370a4cb7008`. Estrategia acordada: [decisión de despliegue](https://github.com/baltrekconsultoria/disfracesjulissa/blob/docs/estrategia-despliegue-comercial-20261208/docs/estrategia-despliegue-comercial-2026-12-08.md). Esta rama es una propuesta para revisión; no autoriza fusionar, migrar, publicar ni usar la función.
+
+## Contenido y orden propuesto
+
+1. `supabase/migrations/20261207231553_comercial_cumpleanos_1a.sql`: cumpleaños sin año, RLS y fecha válida; no crea tabla de consentimiento.
+2. `supabase/migrations/20261208165859_asegurar_cumpleanos_1a.sql`: revisión e identidad inmutable.
+3. `supabase/migrations/20261208192632_cliente_borrado_transaccional.sql`: RPC de borrado; consulta de forma opcional una tabla de consentimiento antigua sólo si existe. Preserva archivo y verificaciones de integridad. Exige revisión del esquema real y carreras antes de autorizarla.
+4. `supabase/migrations/20261208210257_metricas_comerciales_integracion.sql`: métricas contractuales y pagos; no establece segmentos.
+5. `supabase/migrations/20261208211122_cumpleanos_revision_obligatoria.sql`: obliga a guardar con revisión mediante RPC.
+
+La Edge Function modificada es `supabase/functions/admin-delete-cliente/index.ts`, con `handler.ts`. El módulo emplea `src/pages/ClientesComercial.tsx`, `src/lib/comercial/clienteComercial.ts` y `cumpleanos.ts`, ruta en `src/App.tsx`, menú en `src/components/layout/AppSidebar.tsx` y tipos en `src/integrations/supabase/types.ts`. `src/lib/comercial/segmentos.ts` es lógica parametrizable sin activación de reglas. El diff del PR es el inventario exacto de archivos, incluidos QA y pruebas; no copiar `scripts/qa/` a migraciones. No se incorpora el receptor Kommo, descuentos, campañas ni las RPC experimentales de consentimiento.
+
+Las migraciones aquí son propuestas, nunca instrucciones para volver a ejecutar las históricas. Antes de programar su aplicación, comprobar historia y esquema reales, colisiones de versiones, extensiones, grants/RLS, dependencias y existencia de tablas opcionales. No inferir equivalencia a partir del replay adaptado. El cambio de borrado y las nuevas relaciones deben revisarse como una unidad; si persiste riesgo crítico, detener la liberación.
+
+## Dependencias y seguridad
+
+El lock QA reparado es necesario para `npm ci`; cambia el grafo respecto a main. Inventario previo: [qa-dependencias-0b1](https://github.com/baltrekconsultoria/disfracesjulissa/blob/chore/qa-ci-comercial/docs/qa-dependencias-0b1.md). Requieren regresión explícita React Router DOM 6→7, Recharts 2→3, Supabase JS y jsPDF. Un build o Vitest aprobado no demuestra compatibilidad con Lovable. Ninguna versión se degrada aquí. La ruta y las RPC comerciales exigen administrador en correspondencia con los permisos implementados en cumpleaños y métricas; no hay flag de acceso Baltrek. Los usuarios autorizados pueden acceder inmediatamente al desplegar, incluso antes del correo administrativo.
+
+## Integración futura con Lovable — no ejecutar todavía
+
+1. Identificar mediante el responsable qué rama/commit sincroniza Lovable y la versión publicada; no está confirmado desde GitHub. Verificar si una actualización del repositorio dispara sincronización o publicación automática antes de fusionar cualquier cosa.
+2. Contrastar configuración, migraciones aplicadas, estructura real y permisos, sin imprimir ni copiar secretos. Acordar ventana y aviso de no uso al cliente.
+3. Verificar respaldo recuperable, punto de recuperación y responsable; ensayar recuperación de esquema y correcciones selectivas. Restaurar toda la base podría borrar transacciones ajenas posteriores. Los efectos remotos y mensajes no se revierten con SQL.
+4. Someter el diff y los cinco jobs del commit exacto a revisión independiente; resolver incidencias de integridad, seguridad, pagos y envíos. Solicitar autorización explícita de despliegue antes de realizar cualquier cambio remoto.
+5. Con autorización, coordinar el orden de migraciones y Edge Function con la plataforma y verificar estado de cada operación; no reconstruir la funcionalidad. Si falla, detener y aplicar el plan aprobado de recuperación selectiva, preservando datos nuevos.
+6. Ejecutar el protocolo controlado, documentar evidencia y sólo después solicitar autorización operativa administrativa al cliente por correo. El agente no envía correo por esta instrucción.
+
+### Prompt preparado para Lovable (uso sólo tras autorización)
+
+> Usa el commit aprobado del PR candidato de GitHub como fuente de verdad. Inspecciona los archivos y migraciones identificados en `docs/candidata-comercial-v1.md`; conserva su código y permisos existentes, sin reconstruir componentes desde cero. Antes de modificar nada, informa la rama y commit sincronizados, diferencias de esquema, migraciones ya aplicadas, efectos automáticos y el plan exacto de integración. No ejecutes migraciones, despliegues, cron, campañas ni envíos hasta recibir autorización explícita. No incorpores fixtures de QA, RPC de consentimiento experimental ni reglas comerciales no aprobadas.
+
+## Validación controlada posterior al despliegue autorizado
+
+- Identificar previamente registros y contratos de prueba con un prefijo acordado; no guardar números personales ni credenciales en el repositorio. Usar sólo teléfonos propios autorizados y un inventario reservado coordinado con operaciones.
+- Verificar sesiones y permisos; cliente, búsqueda, cumpleaños 29/02 y conflicto de revisión; métricas, estados, contratos multidisfraz, pagos, devoluciones, PDF y gráficos. Registrar fecha, commit, resultado y evidencia sin exponer datos personales.
+- Antes de cualquier operación, revisar los automatismos activos y asegurar que ningún flujo de prueba contacte clientes reales; no activar cron, Salesbots, campañas ni WhatsApp sin autorización específica. Evitar pagos reales y conciliar los datos de prueba con reportes financieros.
+- Detener ante acceso indebido, pérdida o inconsistencia de datos, importes incorrectos, duplicados, mensajes o conexiones inesperadas. Conservar evidencia, avisar al responsable y no continuar hasta resolución.
+- Limpieza: inventariar registros exactos y dependencias, acordar con el responsable si archivar, anular o conservar trazas; no borrar en bloque ni tocar datos legítimos. Conciliar inventario, pagos y reportes, y documentar lo realizado.
+
+## Roadmap
+
+1. Cumpleaños manual y ficha comercial inicial con métricas verificadas.
+2. Clasificación con criterios, fuentes y precedencias aprobadas.
+3. Captura automática Kommo: correlación y seguridad verificadas; lo manual no sustituye este entregable.
+4. Descuento automático de cumpleaños y aplicación transaccional a contratos, tras aprobación de reglas.
+5. Campañas segmentadas, consentimiento aprobado, idempotencia y autorización de envíos.
+
+Los cinco entregables originales siguen siendo cumpleaños, clasificación, descuentos automáticos de cumpleaños, módulo clientes/promociones y campañas segmentadas. El orden anterior permite publicar incrementos sin esperar el conjunto completo. Las reglas de segmentos, descuentos, consentimiento y campañas siguen pendientes.

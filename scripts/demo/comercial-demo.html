@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<title>Demostración comercial local</title>
+<style>
+body{font:16px system-ui,sans-serif;color:#252231;background:#f7f5f8;margin:0}main{max-width:1050px;margin:auto;padding:1.5rem}h1{margin-bottom:.2rem}small{color:#604959}section{background:white;border:1px solid #e3dbe2;border-radius:12px;padding:1rem;margin:1rem 0}label{display:block;margin:.7rem 0 .3rem}input,select,button{font:inherit;padding:.6rem;border-radius:7px;border:1px solid #a599a4}button{cursor:pointer;background:#77395e;color:white;margin:.25rem .4rem .25rem 0}button.secondary{background:white;color:#51263f}button:focus,input:focus,select:focus{outline:3px solid #de9ebe}#grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}@media(max-width:650px){#grid{grid-template-columns:1fr}}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Clientes y promociones</h1><p><strong>Demostración local:</strong> datos ficticios y cambios en memoria. No es un inicio de sesión real.</p>
+<section id="acceso"><h2>Acceso de demostración</h2><p>Perfil disponible: administrador ficticio.</p><button id="entrar">Entrar a la demostración</button></section>
+<div id="app" hidden><button id="salir" class="secondary">Salir y borrar los cambios</button><div id="grid">
+<section><h2>Clientes</h2><label for="buscar">Buscar cliente</label><input id="buscar" autocomplete="off"><label for="segmento">Segmento de ejemplo</label><select id="segmento"><option>Todos</option><option>Frecuente</option><option>Nuevo</option></select><div id="lista" aria-live="polite"></div></section>
+<section><h2>Ficha individual</h2><h3 id="nombre"></h3><p id="fecha-actual"></p><label for="cumple">Cumpleaños DD/MM</label><input id="cumple" placeholder="DD/MM" maxlength="5"><button id="guardar">Guardar cumpleaños simulado</button><p id="error" role="alert"></p><p id="consentimiento"></p><button id="cambiar"></button></section>
+</div><section><h2>Historial y métricas</h2><p id="metricas"></p><p id="historial"></p></section><section><h2>Promociones · vista preliminar</h2><p>Ejemplo QA: 10% durante el mes de cumpleaños, una vez al año. No se aplica ningún descuento.</p></section></div>
+<p><small>Sin servicios remotos, cookies ni almacenamiento persistente. Al cerrar o salir se borran los cambios.</small></p>
+</main><script>
+(() => {
+ 'use strict';
+ const initial=()=>[{id:'a',nombre:'Cliente ficticio Alba',segmento:'Frecuente',cumple:'12/02',consent:false,contratos:2,facturado:240,pagado:120},{id:'b',nombre:'Cliente ficticio Bruno',segmento:'Nuevo',cumple:'',consent:false,contratos:0,facturado:0,pagado:0}];
+ let clientes=initial(), selected='a';
+ const $=id=>document.getElementById(id);
+ const current=()=>clientes.find(c=>c.id===selected);
+ function render(){const q=$('buscar').value.toLocaleLowerCase();const s=$('segmento').value;const list=$('lista');list.replaceChildren();clientes.filter(c=>c.nombre.toLocaleLowerCase().includes(q)&&(s==='Todos'||c.segmento===s)).forEach(c=>{const b=document.createElement('button');b.className='secondary';b.textContent=c.nombre+' · '+c.segmento;b.addEventListener('click',()=>{selected=c.id;$('error').textContent='';render()});list.appendChild(b)});const c=current();$('nombre').textContent=c.nombre+' · '+c.segmento;$('fecha-actual').textContent='Cumpleaños: '+(c.cumple||'Sin registrar');$('consentimiento').textContent='Consentimiento simulado: '+(c.consent?'Aceptado':'No aceptado');$('cambiar').textContent=c.consent?'Revocar simulada':'Registrar aceptación simulada';$('metricas').textContent=`Contratos: ${c.contratos} · Facturación contractual: S/ ${c.facturado.toFixed(2)} · Pagado: S/ ${c.pagado.toFixed(2)}`;$('historial').textContent=c.contratos?'Contrato ficticio QA-001 · total S/ 120.00 · pago S/ 60.00':'Sin contratos ficticios';}
+ $('entrar').onclick=()=>{$('acceso').hidden=true;$('app').hidden=false;render()};$('salir').onclick=()=>{clientes=initial();selected='a';$('buscar').value='';$('segmento').value='Todos';$('cumple').value='';$('error').textContent='';$('app').hidden=true;$('acceso').hidden=false};$('buscar').oninput=render;$('segmento').onchange=render;$('cambiar').onclick=()=>{current().consent=!current().consent;render()};$('guardar').onclick=()=>{const value=$('cumple').value.trim();const m=/^(\d{2})\/(\d{2})$/.exec(value);const d=m?Number(m[1]):0,month=m?Number(m[2]):0;const days=[31,29,31,30,31,30,31,31,30,31,30,31];if(!m||month<1||month>12||d<1||d>days[month-1]){$('error').textContent='Ingrese una fecha válida DD/MM';return}current().cumple=value;$('cumple').value='';$('error').textContent='';render()};
+})();
+</script></body></html>

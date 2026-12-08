@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 
 const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: '00000000@disfracesjulissa.app', app_metadata: {}, user_metadata: {}, created_at: '2020-01-01T00:00:00Z' };
 const session = { access_token: 'synthetic.token.only', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'synthetic-refresh', user };
@@ -65,4 +67,23 @@ test('usuario sin rol administrador no entra al módulo', async ({ page }) => {
   await page.goto('/comercial-qa');
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
   await expect(page.getByRole('heading', { name: 'Clientes y promociones' })).toHaveCount(0);
+});
+
+test('demostración manual file:// sin backend y con estado efímero', async ({ page }, info) => {
+  await page.goto(pathToFileURL(resolve('scripts/demo/comercial-demo.html')).href);
+  await page.getByRole('button', { name: 'Entrar a la demostración' }).click();
+  await page.getByLabel('Buscar cliente').fill('Bruno');
+  await page.getByRole('button', { name: /Bruno/ }).click();
+  await page.getByLabel('Cumpleaños DD/MM').fill('29/02');
+  await page.getByRole('button', { name: 'Guardar cumpleaños simulado' }).click();
+  await expect(page.getByText('Cumpleaños: 29/02')).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar aceptación simulada' }).click();
+  await expect(page.getByText('Consentimiento simulado: Aceptado')).toBeVisible();
+  await page.getByRole('button', { name: 'Revocar simulada' }).click();
+  await expect(page.getByText('Consentimiento simulado: No aceptado')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('demostracion-manual.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Salir y borrar los cambios' }).click();
+  await page.getByRole('button', { name: 'Entrar a la demostración' }).click();
+  await page.getByRole('button', { name: /Bruno/ }).click();
+  await expect(page.getByText('Cumpleaños: Sin registrar')).toBeVisible();
 });

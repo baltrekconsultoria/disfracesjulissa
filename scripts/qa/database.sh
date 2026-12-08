@@ -3,6 +3,12 @@
 set -Eeuo pipefail
 mode="${1:-empty}"
 [[ "$mode" == empty || "$mode" == historical-fixture ]] || exit 2
+variant="${2:-experimental}"
+[[ "$variant" == candidate || "$variant" == experimental ]] || exit 2
+# Fail closed if an experimental identifier leaks back into production migrations.
+if grep -R -n -E --include='*.sql' 'consentimiento_comercial_eventos|consentimiento_comercial_secuencia|registrar_consentimiento_qa|consultar_consentimiento_qa' supabase/migrations; then
+  echo 'Experimental consent object found in production migrations' >&2; exit 1
+fi
 name="dj-qa-${GITHUB_RUN_ID:-local}-$$"
 image='supabase/postgres:15.8.1.085'
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
@@ -71,12 +77,23 @@ for file in supabase/migrations/*.sql; do
   fi
 done
 echo 'Migration replay completed with documented substitutions. Checking invariants.'
+if [[ "$variant" == experimental ]]; then
+  echo 'Installing experimental QA-only consent fixture and delete override'
+  "${psql[@]}" < scripts/qa/consentimiento-eventos-fixture.sql
+  "${psql[@]}" < scripts/qa/consentimiento-borrado-override.sql
+else
+  "${psql[@]}" -c "DO \$\$ BEGIN IF to_regclass('public.consentimiento_comercial_eventos') IS NOT NULL OR to_regclass('public.consentimiento_comercial_secuencia') IS NOT NULL OR to_regprocedure('public.registrar_consentimiento_qa(uuid,uuid,text,text,text,text,text,text)') IS NOT NULL OR to_regprocedure('public.consultar_consentimiento_qa(uuid,text,text)') IS NOT NULL OR position('consentimiento_comercial_eventos' in pg_get_functiondef('public.admin_gestionar_cliente(uuid,text)'::regprocedure)) > 0 THEN RAISE EXCEPTION 'QA object leaked into candidate'; END IF; END \$\$;"
+fi
 "${psql[@]}" < scripts/qa/schema-checks.sql
 "${psql[@]}" < scripts/qa/rls-checks.sql
 "${psql[@]}" < scripts/qa/auth-shim.sql
 "${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
 "${psql[@]}" < scripts/qa/cliente-borrado.sql
+if [[ "$variant" == candidate ]]; then
+  echo 'Candidate baseline checks complete; experimental fixture not installed.'
+  exit 0
+fi
 "${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
 # Two database sessions: wait until writer A has updated and is sleeping while
 # holding its transaction lock before starting the stale writer B.

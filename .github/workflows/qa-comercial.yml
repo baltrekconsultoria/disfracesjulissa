@@ -78,12 +78,16 @@ jobs:
           persist-credentials: false
       - name: Replay migrations inside a networkless disposable container
         run: bash scripts/qa/database.sh historical-fixture 2>&1 | tee qa-database.log
+      - name: Replay candidate schema in a separate disposable container
+        run: bash scripts/qa/database.sh historical-fixture candidate 2>&1 | tee qa-database-candidate.log
       - name: Upload synthetic database evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qa-database-synthetic
-          path: qa-database.log
+          path: |
+            qa-database.log
+            qa-database-candidate.log
           if-no-files-found: warn
           retention-days: 7
 

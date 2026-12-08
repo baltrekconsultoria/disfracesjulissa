@@ -16,8 +16,7 @@ BEGIN
    UPDATE public.clientes SET activo=false WHERE id=p_cliente;
    RETURN jsonb_build_object('success',true,'modo','archive');
  END IF;
- IF EXISTS (SELECT 1 FROM public.cliente_consentimiento_comercial WHERE cliente_id=p_cliente)
-    OR EXISTS (SELECT 1 FROM public.consentimiento_comercial_eventos WHERE cliente_id=p_cliente) THEN
+ IF EXISTS (SELECT 1 FROM public.cliente_consentimiento_comercial WHERE cliente_id=p_cliente) THEN
    RETURN jsonb_build_object('error','No se puede eliminar: existe historial de consentimiento.','code','consent_restricted');
  END IF;
  -- Lock existing contract/rental rows and reject inconsistent shared ownership.

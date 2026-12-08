@@ -101,6 +101,8 @@ jobs:
       - name: Install pinned QA runner
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --ignore-scripts --no-audit --no-fund @playwright/test@1.57.0
+          test ! -e node_modules/@playwright
+          ln -s "$RUNNER_TEMP/pw/node_modules/@playwright" node_modules/@playwright
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
           echo "PLAYWRIGHT_RUNNER=$RUNNER_TEMP/pw/node_modules/.bin/playwright" >> "$GITHUB_ENV"
       - run: '"$PLAYWRIGHT_RUNNER" install --with-deps chromium'

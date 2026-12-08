@@ -1,7 +1,7 @@
 -- All decisions and deletions happen in one database transaction. No HTTP.
 CREATE FUNCTION public.admin_gestionar_cliente(p_cliente uuid, p_modo text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_numeros text[]; v_activos integer; v_contratos integer; v_alquileres integer; v_pagos integer; v_envios integer;
+DECLARE v_numeros text[]; v_activos integer; v_contratos integer; v_alquileres integer; v_pagos integer; v_envios integer; v_activos_lista jsonb;
 BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin'::public.app_role) THEN
    RAISE EXCEPTION 'Solo administradores pueden eliminar clientes' USING ERRCODE='42501';
@@ -34,7 +34,10 @@ BEGIN
    RETURN jsonb_build_object('error','Contrato compartido o identidad inconsistente: revisión manual.','code','shared_contract');
  END IF;
  SELECT count(*) INTO v_activos FROM public.alquileres WHERE cliente_id=p_cliente AND estado IN ('reservado','activo','vencido','observado');
- IF v_activos>0 THEN RETURN jsonb_build_object('error',format('No se puede eliminar: el cliente tiene %s alquiler(es) en curso.',v_activos),'code','active_rentals','en_curso',v_activos); END IF;
+ IF v_activos>0 THEN
+   SELECT coalesce(jsonb_agg(DISTINCT numero_contrato),'[]'::jsonb) INTO v_activos_lista FROM public.alquileres WHERE cliente_id=p_cliente AND estado IN ('reservado','activo','vencido','observado');
+   RETURN jsonb_build_object('error',format('No se puede eliminar: el cliente tiene %s alquiler(es) en curso.',v_activos),'code','active_rentals','en_curso',v_activos,'contratos',v_activos_lista);
+ END IF;
  -- Preserve immutable physical inspections and durable outbox, which have RESTRICT FKs.
  IF EXISTS (SELECT 1 FROM public.devolucion_inspecciones i JOIN public.alquileres a ON a.id=i.alquiler_id WHERE a.cliente_id=p_cliente)
     OR EXISTS (SELECT 1 FROM public.kommo_devolucion_outbox WHERE numero_contrato=ANY(v_numeros)) THEN

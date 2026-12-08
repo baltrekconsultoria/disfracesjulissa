@@ -17,3 +17,8 @@ El clasificador puro recibe umbrales de quien llama; los valores en tests son ej
 PR #5 es borrador y su receptor permanece cerrado con 503; no constituye captura funcional. La documentación del PR exige demostrar la propagación del UUID antes de habilitar procesamiento. Plan/instalación de widget, alcance OAuth y garantías de orden no están verificados para esta cuenta. CI puede simular JWT válidos/inválidos, claims, URL, expiración, replays, dos intentos, identidad ambigua, orden invertido, latencia, 429, timeout tras efecto y reconciliación; mocks deben bloquear red. Ninguna simulación acredita protocolo real ni autoriza activar integración.
 
 Pendiente decidir alternativa, identidad cliente/contacto, alcance del consentimiento, texto y revocación, reloj 29/02, retención, frecuencia, contratos anulados/mixtos, pagos devueltos y permisos. Nunca usar datos de clientes ni contactar Kommo real en QA.
+
+
+## Ejecución QA
+
+[Actions 48113888013](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48113888013), commit `8fafafb6309ea9117e1b900fe6f7bf71d0a741b6`: build, 818 unitarias, Edge y base adaptada aprobados. La base comprueba cliente sin operaciones, un contrato con dos disfraces contado una vez, contrato anulado, pagos parciales, fecha de corte y acceso denegado. Los resultados de clasificación se repiten sin persistencia. Los diagnósticos históricos fallan separadamente por las incompatibilidades ya documentadas. Todavía faltan pruebas de pagos anulados, totales inconsistentes, cambios simultáneos y revisión de rendimiento y RLS integral antes de usar en producción.

@@ -101,3 +101,16 @@ done
 if [[ "$ready" != true ]]; then wait "$delete_pid" || true; echo 'Delete session did not acquire lock' >&2; exit 1; fi
 "${psql[@]}" < scripts/qa/cliente-borrado-concurrencia-b.sql
 wait "$delete_pid"
+"${psql[@]}" < scripts/qa/cliente-borrado-carreras-setup.sql
+for escenario in consentimiento alquiler; do
+  docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "scripts/qa/cliente-borrado-carrera-${escenario}.sql" &
+  race_pid=$!
+  ready=false
+  for _ in $(seq 1 100); do
+    if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_${escenario}_writer' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+    sleep 0.1
+  done
+  if [[ "$ready" != true ]]; then wait "$race_pid" || true; echo 'Race writer did not reach uncommitted state' >&2; exit 1; fi
+  "${psql[@]}" < "scripts/qa/cliente-borrado-carrera-${escenario}-reader.sql"
+  wait "$race_pid"
+done

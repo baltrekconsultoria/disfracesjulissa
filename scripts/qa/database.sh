@@ -139,3 +139,27 @@ done
 if [[ "$ready" != true ]]; then wait "$consent_pid" || true; echo 'Consent writer did not acquire lock' >&2; exit 1; fi
 "${psql[@]}" < scripts/qa/consentimiento-concurrente-b.sql
 wait "$consent_pid"
+
+# The actual delete RPC retains its table lock until transaction commit. Test
+# an unrelated customer's send with a separate session, without external I/O.
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000121','QA CONTENCION BORRAR'),('00000000-0000-4000-8000-000000000122','QA CONTENCION OTRO')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-borrado-a.sql &
+holder=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_contencion_delete' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$holder" || true; echo 'Delete did not hold expected lock' >&2; exit 1; fi
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-envio-b.sql &
+waiter=$!
+ready=false
+for _ in $(seq 1 30); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_contencion_envio' AND wait_event_type='Lock'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$holder" || true; wait "$waiter" || true; echo 'Expected lock contention not observed' >&2; exit 1; fi
+"${psql[@]}" -c "SELECT a.application_name, a.wait_event_type, a.wait_event, clock_timestamp()-a.xact_start AS transaction_age, l.mode, l.granted, pg_blocking_pids(a.pid) AS blocking_pids FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.application_name IN ('qa_contencion_delete','qa_contencion_envio') AND l.relation='public.kommo_envios'::regclass ORDER BY a.application_name,l.granted;"
+wait "$holder"
+wait "$waiter"
+"${psql[@]}" -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000121') OR NOT EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000122') OR NOT EXISTS(SELECT 1 FROM public.kommo_envios WHERE numero_contrato='QA-CONTENCION-AJENA') THEN RAISE EXCEPTION 'Integridad de contención falló'; END IF; END \$\$;"

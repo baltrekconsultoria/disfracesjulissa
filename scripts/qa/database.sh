@@ -114,3 +114,16 @@ for escenario in consentimiento alquiler; do
   "${psql[@]}" < "scripts/qa/cliente-borrado-carrera-${escenario}-reader.sql"
   wait "$race_pid"
 done
+"${psql[@]}" < scripts/qa/segmentos-2a.sql
+"${psql[@]}" < scripts/qa/segmentos-concurrente-setup.sql
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/segmentos-concurrente-writer.sql &
+writer_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_segment_writer' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer did not reach uncommitted state' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/segmentos-concurrente-before.sql
+wait "$writer_pid"
+"${psql[@]}" < scripts/qa/segmentos-concurrente-after.sql

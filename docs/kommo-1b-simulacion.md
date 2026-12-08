@@ -1,0 +1,5 @@
+# Kommo 1B: simulación aislada
+
+Sólo pruebas: se copiaron los auxiliares puros de verificación JWT y preparación de intento del PR #5, commit 70d6937b03c59be0d81bfe60d0a34dc83ab35ffb, a fixtures de test. No se copia ni activa receptor, widget, cron ni worker. No se usa red ni credenciales reales; los tests se ejecutan dentro del job Vitest sin red. El JWT autentica claims, pero no convierte el contenido arbitrario de data en una respuesta firmada. El UUID de ejemplo y almacén simulado no prueban correlación real en Salesbot ni persistencia transaccional.
+
+Pendiente: demostrar propagación del UUID y orden A/B, relación Lead-contacto-cliente, caducidad, concurrencia, autenticación de widget real en un entorno aislado autorizado y reconciliación del callback incierto. El PR #5 permanece cerrado por defecto; ninguna prueba simulada autoriza despliegue o comunicación real.

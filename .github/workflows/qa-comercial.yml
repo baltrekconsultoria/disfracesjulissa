@@ -1,9 +1,9 @@
 name: QA comercial aislado
 on:
   push:
-    branches: [chore/qa-ci-comercial, develop/comercial, 'feat/comercial-**']
+    branches: [chore/qa-ci-comercial, develop/comercial, 'feat/comercial-**', 'integracion/**']
   pull_request:
-    branches: [main, develop/comercial]
+    branches: [main, develop/comercial, 'integracion/**']
 
 permissions:
   contents: read

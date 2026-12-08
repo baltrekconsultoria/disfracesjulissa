@@ -60,7 +60,7 @@ SET LOCAL ROLE authenticated;
 DO $$ DECLARE r jsonb; BEGIN
  r:=public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000071','hard');
  IF r->>'success'<>'true' OR (r->'resumen'->>'pagos')::int<>1 THEN RAISE EXCEPTION 'Borrado elegible incorrecto'; END IF;
- IF NOT EXISTS (SELECT 1 FROM public.alquiler_pagos WHERE numero_contrato='QA-DEL3') THEN RAISE EXCEPTION 'Pago ajeno afectado'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.alquiler_pagos WHERE numero_contrato='QA-DEL3') OR NOT EXISTS (SELECT 1 FROM public.contratos WHERE numero_contrato='QA-DEL3') OR NOT EXISTS (SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000073') THEN RAISE EXCEPTION 'Datos ajenos afectados'; END IF;
 END $$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
 DO $$ BEGIN

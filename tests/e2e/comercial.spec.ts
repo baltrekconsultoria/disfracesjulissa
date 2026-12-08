@@ -1,0 +1,54 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: '00000000@disfracesjulissa.app', app_metadata: {}, user_metadata: {}, created_at: '2020-01-01T00:00:00Z' };
+const session = { access_token: 'synthetic.token.only', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now()/1000)+3600, refresh_token: 'synthetic-refresh', user };
+
+async function mockBackend(page: Page, role = 'admin') {
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === 'http://127.0.0.1:4173') return route.continue();
+    if (url.origin !== 'http://127.0.0.1:54321') return route.abort('blockedbyclient');
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'content-type': 'application/json' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url.pathname.includes('/auth/v1/token')) return route.fulfill({ headers, body: JSON.stringify(session) });
+    if (url.pathname.endsWith('/auth/v1/user')) return route.fulfill({ headers, body: JSON.stringify(user) });
+    if (url.pathname.endsWith('/user_roles')) return route.fulfill({ headers, body: JSON.stringify({ role }) });
+    if (url.pathname.endsWith('/profiles')) return route.fulfill({ headers, body: JSON.stringify({ id: user.id, dni: '00000000', nombre_completo: 'Usuario QA', activo: true }) });
+    return route.fulfill({ headers, body: '[]' });
+  });
+}
+
+async function login(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Número de DNI').fill('00000000');
+  await page.getByLabel('Contraseña').fill('synthetic-password');
+  await page.getByRole('button', { name: 'Iniciar Sesión' }).click();
+  await expect(page).toHaveURL('http://127.0.0.1:4173/');
+}
+
+test('login simulado y prototipo en memoria', async ({ page }, info) => {
+  await mockBackend(page);
+  await login(page);
+  await page.goto('/comercial-qa');
+  await expect(page.getByRole('heading', { name: 'Clientes y promociones' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('clientes-promociones.png'), fullPage: true });
+  await page.getByLabel('Buscar cliente').fill('Bruno');
+  await expect(page.getByRole('button', { name: /Bruno/ })).toBeVisible();
+  await page.getByRole('button', { name: /Bruno/ }).click();
+  await page.getByLabel('Cumpleaños DD/MM').fill('29/02');
+  await page.getByRole('button', { name: 'Guardar cumpleaños simulado' }).click();
+  await expect(page.getByText('Cumpleaños: 29/02')).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar aceptación simulada' }).click();
+  await expect(page.getByText('Consentimiento simulado: Aceptado')).toBeVisible();
+  await page.getByRole('button', { name: 'Revocar simulada' }).click();
+  await expect(page.getByText('Consentimiento simulado: No aceptado')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('ficha-cumpleanos-consentimiento.png'), fullPage: true });
+});
+
+test('usuario sin rol administrador no entra al módulo', async ({ page }) => {
+  await mockBackend(page, 'usuario');
+  await login(page);
+  await page.goto('/comercial-qa');
+  await expect(page).toHaveURL('http://127.0.0.1:4173/');
+  await expect(page.getByRole('heading', { name: 'Clientes y promociones' })).toHaveCount(0);
+});

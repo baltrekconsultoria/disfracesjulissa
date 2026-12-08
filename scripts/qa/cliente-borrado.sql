@@ -3,11 +3,16 @@ BEGIN;
 INSERT INTO public.clientes(id,nombre) VALUES
 ('00000000-0000-4000-8000-000000000071','QA BORRADO'),
 ('00000000-0000-4000-8000-000000000072','QA CONSENTIMIENTO'),
-('00000000-0000-4000-8000-000000000073','QA OTRO');
+('00000000-0000-4000-8000-000000000073','QA OTRO'),
+('00000000-0000-4000-8000-000000000075','QA ACTIVO');
 INSERT INTO public.contratos(numero_contrato,cliente_id,cliente_nombre_snapshot) VALUES
 ('QA-DEL1','00000000-0000-4000-8000-000000000071','QA'),
 ('QA-DEL2','00000000-0000-4000-8000-000000000072','QA'),
-('QA-DEL3','00000000-0000-4000-8000-000000000073','QA');
+('QA-DEL3','00000000-0000-4000-8000-000000000073','QA'),
+('QA-ACTIVO','00000000-0000-4000-8000-000000000075','QA');
+INSERT INTO public.disfraces(id,nombre) VALUES ('00000000-0000-4000-8000-000000000076','QA ACTIVO');
+INSERT INTO public.alquileres(disfraz_id,cliente_id,user_id,numero_contrato,estado) VALUES
+('00000000-0000-4000-8000-000000000076','00000000-0000-4000-8000-000000000075','00000000-0000-4000-8000-000000000001','QA-ACTIVO','activo');
 INSERT INTO public.alquiler_pagos(numero_contrato,monto) VALUES ('QA-DEL1',30),('QA-DEL2',40),('QA-DEL3',50);
 INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version,origen,registrado_por) VALUES
 ('00000000-0000-4000-8000-000000000074','00000000-0000-4000-8000-000000000072','aceptado','qa','qa','00000000-0000-4000-8000-000000000001');
@@ -31,6 +36,8 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001'
 DO $$ DECLARE r jsonb; BEGIN
  r:=public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000072','hard');
  IF r->>'code'<>'consent_restricted' THEN RAISE EXCEPTION 'No bloqueó consentimiento'; END IF;
+ r:=public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000075','hard');
+ IF r->>'code'<>'active_rentals' THEN RAISE EXCEPTION 'No bloqueó alquiler activo'; END IF;
  BEGIN
   PERFORM public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000071','hard');
   RAISE EXCEPTION 'Fallo intermedio no ocurrió';
@@ -41,6 +48,14 @@ DO $$ DECLARE r jsonb; BEGIN
 END $$;
 RESET ROLE;
 DROP TRIGGER qa_error ON public.contratos;
+INSERT INTO public.kommo_envios(numero_contrato,tipo,cliente_id) VALUES ('QA-DEL1','ACEPTADO','00000000-0000-4000-8000-000000000073');
+SET LOCAL ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+ r:=public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000071','hard');
+ IF r->>'code'<>'shared_contract' THEN RAISE EXCEPTION 'No bloqueó envío de otro cliente'; END IF;
+END $$;
+RESET ROLE;
+DELETE FROM public.kommo_envios WHERE numero_contrato='QA-DEL1';
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE r jsonb; BEGIN
  r:=public.admin_gestionar_cliente('00000000-0000-4000-8000-000000000071','hard');

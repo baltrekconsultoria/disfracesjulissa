@@ -22,6 +22,9 @@ BEGIN
  -- Lock existing contract/rental rows and reject inconsistent shared ownership.
  PERFORM 1 FROM public.contratos WHERE cliente_id=p_cliente ORDER BY numero_contrato FOR UPDATE;
  PERFORM 1 FROM public.alquileres WHERE cliente_id=p_cliente ORDER BY id FOR UPDATE;
+ -- numero_contrato is text without an FK in kommo_envios: row locks alone do
+ -- not prevent a conflicting insert after the ownership check.
+ LOCK TABLE public.kommo_envios IN SHARE ROW EXCLUSIVE MODE;
  SELECT coalesce(array_agg(numero_contrato ORDER BY numero_contrato),ARRAY[]::text[]),count(*) INTO v_numeros,v_contratos
  FROM public.contratos WHERE cliente_id=p_cliente;
  IF EXISTS (SELECT 1 FROM public.alquileres WHERE (numero_contrato=ANY(v_numeros) AND cliente_id<>p_cliente)

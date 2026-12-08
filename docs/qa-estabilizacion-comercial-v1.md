@@ -6,6 +6,8 @@ En [Actions 48166400681](https://github.com/baltrekconsultoria/disfracesjulissa/
 
 No hubo deadlock ni timeout en ese escenario concreto; esto no demuestra ausencia general de deadlocks. El replay también ejecuta las carreras existentes de eliminación con consentimiento y alquiler, y pruebas de devoluciones, pero no mide todos los cruces simultáneos solicitados. Faltan ensayos con devoluciones y múltiples eliminaciones/envíos, límites de espera deliberados y volúmenes representativos. Una alternativa de bloqueo por contrato necesitaría un mecanismo vinculante para todos los escritores, también los existentes; un advisory lock que sólo adopte la RPC no protege inserciones directas. No se cambió el lock.
 
+En [48167977978](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167977978), commit `1ad943d`, se indujo además un `lock_timeout` de 1 segundo: se observó a los 1002,748 ms y el reintento esperó 3767,819 ms hasta el commit; las comprobaciones de integridad pasaron. [Log descargable](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167977978/artifacts/16220721524). La frase anterior sobre límites de espera se refiere a otros cruces y volúmenes, no a este caso aislado.
+
 ## Matriz de regresión y alcance
 
 | Flujo | Evidencia | Límite |
@@ -15,6 +17,8 @@ No hubo deadlock ni timeout en ese escenario concreto; esto no demuestra ausenci
 | Login, rol y módulo comercial en navegador | [48167251662](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167251662), commit `5dc15ca`: 4 pruebas aprobadas en escritorio/móvil | El backend se intercepta con respuestas sintéticas. [Reporte y capturas](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167251662/artifacts/16220498510); retención limitada. |
 | Alquiler, multidisfraz, pagos, devolución, PDF y gráficos | Hay pruebas unitarias/SQL parciales en los paquetes | Regresión de navegador extremo a extremo pendiente; no afirmar operaciones integradas. |
 | Dashboard, asistente y capturas solicitadas | Pendiente | No hay evidencia visual completa hasta ejecutar y revisar las capturas. |
+
+Posteriormente [48168139524](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48168139524), commit `6671fb5`, aprobó 6 casos E2E con API simulada, incluido abrir dashboard y asistente en escritorio y móvil. [Reporte y capturas](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48168139524/artifacts/16219554268). Abrir el asistente no demuestra crear un contrato; las capturas necesitan revisión visual humana. La primera ampliación [48167686939](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48167686939) falló al devolver el simulador una lista en lugar del objeto de métricas esperado; su traza queda disponible en esa ejecución.
 
 El primer intento E2E [48166096413](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48166096413) falló al instalar Chromium: `ubuntu-latest` resolvió a Ubuntu 26.04, no soportado por Playwright 1.57.0. Se fijó Ubuntu 24.04 y se instaló el runner de pruebas en un directorio temporal independiente para no actualizar el árbol de dependencias de la aplicación. La prueba se ejecuta con red aislada y loopback, respuestas sintéticas y sin credenciales productivas. Antes de afirmar que funciona, revisar el job y sus artefactos del commit exacto.
 

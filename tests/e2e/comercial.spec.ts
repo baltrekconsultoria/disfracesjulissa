@@ -12,6 +12,7 @@ async function mockBackend(page: Page, role = 'admin') {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (url.pathname.includes('/auth/v1/token')) return route.fulfill({ headers, body: JSON.stringify(session) });
     if (url.pathname.endsWith('/auth/v1/user')) return route.fulfill({ headers, body: JSON.stringify(user) });
+    if (url.pathname.endsWith('/functions/v1/dashboard-metrics')) return route.fulfill({ headers, body: JSON.stringify({range:{from:'2026-01-01',to:'2026-01-02'},usuarios_activos:{hoy:1,semana:1,mes:1},ultimo_ingreso:[],actividad_por_usuario:[],top_usuarios:[],actividad_por_modulo:[],volumen:{altas:0,bajas:0,movimientos:0,alquileres:0,devoluciones:0,ordenes_lavanderia:0,ordenes_taller:0},hoy:{altas:0,bajas:0,movimientos:0},serie_actividad:[],serie_altas:[],serie_bajas:[],serie_movimientos:[]}) });
     if (url.pathname.endsWith('/user_roles')) return route.fulfill({ headers, body: JSON.stringify({ role }) });
     if (url.pathname.endsWith('/profiles')) return route.fulfill({ headers, body: JSON.stringify({ id: user.id, dni: '00000000', nombre_completo: 'Usuario QA', activo: true }) });
     return route.fulfill({ headers, body: '[]' });

@@ -22,7 +22,7 @@ export default function ClientesComercial() {
     let request=supabase.from('clientes').select('id,nombre,dni,activo').order('nombre').limit(100);
     if(submitted) request=request.ilike('nombre',`%${submitted.replace(/[%_\\]/g,'')}%`);
     if(estado!=='todos') request=request.eq('activo',estado==='activos');
-    void request.then(({data,error})=>{if(!active)return;if(error)setError(error.message);else setClientes(data??[]);setLoading(false)});
+    void request.then(({data,error})=>{if(!active)return;if(error)setError(error.message);else setClientes(data??[])}).catch(()=>{if(active)setError('No se pudo consultar los clientes')}).finally(()=>{if(active)setLoading(false)});
     return ()=>{active=false};
   },[submitted,estado]);
   useEffect(()=>{if(!selected)return;let active=true;setDetailLoading(true);setDetailError('');setFecha(null);setContratos([]);setAlquileres([]);setMetricas(null);setInput('');

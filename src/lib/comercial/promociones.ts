@@ -38,3 +38,10 @@ export function combinar(descuentos: number[], acumulables: boolean[]): number {
   if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Importe excesivo');
   return Number(total);
 }
+
+/** QA rule building block only; usedYears must come from authoritative storage. */
+export function cumpleanosElegible(mes: number, hoy: string, usedYears: readonly number[]): boolean {
+  if (!Number.isInteger(mes) || mes < 1 || mes > 12 || !fecha(hoy) ||
+      usedYears.some(y => !Number.isInteger(y) || y < 1)) throw new Error('Datos inválidos');
+  return Number(hoy.slice(5,7)) === mes && !usedYears.includes(Number(hoy.slice(0,4)));
+}

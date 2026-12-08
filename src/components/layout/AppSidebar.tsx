@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import type { ModuleKey } from "@/lib/constants";
+import { mostrarComercialQa } from "@/lib/comercial/qaFlag";
 
 interface NavItem {
   icon: typeof Package;
@@ -27,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },
   { icon: ListChecks, label: "Catálogos", href: "/catalogos", disabled: false, adminOnly: true },
   { icon: FileText, label: "Alquileres", href: "/alquileres", disabled: false, module: "alquileres" },
+  ...(mostrarComercialQa ? [{ icon: Users, label: "Clientes y promociones", href: "/comercial-qa", disabled: false, adminOnly: true }] : []),
   { icon: Inbox, label: "Prereservas Kommo", href: "/alquileres/prereservas", disabled: false, module: "alquileres" },
   { icon: ArrowLeftRight, label: "Traslados", href: "/traslados", disabled: false, module: "traslados" },
   { icon: PackageCheck, label: "Transferencias", href: "/transferencias", disabled: false, module: "transferencias" },

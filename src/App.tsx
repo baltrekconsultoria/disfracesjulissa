@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import Login from "./pages/Login";
+import { mostrarComercialQa } from "./lib/comercial/qaFlag";
 
 const Index = lazy(() => import("./pages/Index"));
 const Usabilidad = lazy(() => import("./pages/Usabilidad"));
@@ -25,6 +26,7 @@ const Transferencias = lazy(() => import("./pages/Transferencias"));
 const KommoTest = lazy(() => import("./pages/KommoTest"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ContratoPublico = lazy(() => import("./pages/ContratoPublico"));
+const ComercialQa = lazy(() => import("./pages/ComercialQa"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -71,6 +73,7 @@ const App = () => (
             <Route path="/traslados" element={<ProtectedRoute requiredModule="traslados"><Traslados /></ProtectedRoute>} />
             <Route path="/transferencias" element={<ProtectedRoute requiredModule="transferencias"><Transferencias /></ProtectedRoute>} />
             <Route path="/kommo-test" element={<ProtectedRoute><KommoTest /></ProtectedRoute>} />
+            {mostrarComercialQa && <Route path="/comercial-qa" element={<ProtectedRoute requireAdmin><ComercialQa /></ProtectedRoute>} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

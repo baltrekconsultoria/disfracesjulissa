@@ -127,3 +127,15 @@ if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer did not
 "${psql[@]}" < scripts/qa/segmentos-concurrente-before.sql
 wait "$writer_pid"
 "${psql[@]}" < scripts/qa/segmentos-concurrente-after.sql
+"${psql[@]}" < scripts/qa/consentimiento-v1.sql
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000111','QA CONSENT CONCURRENTE')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/consentimiento-concurrente-a.sql &
+consent_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_consent_v1' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$consent_pid" || true; echo 'Consent writer did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/consentimiento-concurrente-b.sql
+wait "$consent_pid"

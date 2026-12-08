@@ -40,12 +40,8 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.cliente_consentimiento_comercial) THEN RAISE EXCEPTION 'Unauthorized consent read'; END IF;
 END $$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-INSERT INTO public.cliente_cumpleanos(cliente_id,dia,mes,actualizado_por)
-VALUES ('00000000-0000-4000-8000-000000000013',29,2,'00000000-0000-4000-8000-000000000001')
-ON CONFLICT (cliente_id) DO UPDATE SET dia=excluded.dia,mes=excluded.mes,actualizado_por=excluded.actualizado_por;
-INSERT INTO public.cliente_cumpleanos(cliente_id,dia,mes,actualizado_por)
-VALUES ('00000000-0000-4000-8000-000000000013',29,2,'00000000-0000-4000-8000-000000000001')
-ON CONFLICT (cliente_id) DO UPDATE SET dia=excluded.dia,mes=excluded.mes,actualizado_por=excluded.actualizado_por;
+SELECT public.guardar_cumpleanos_revision('00000000-0000-4000-8000-000000000013',29,2,NULL);
+SELECT public.guardar_cumpleanos_revision('00000000-0000-4000-8000-000000000013',29,2,1);
 INSERT INTO public.cliente_consentimiento_comercial(id,cliente_id,estado,version,origen,registrado_por) VALUES
 ('00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000013','aceptado','qa-v1','manual-qa','00000000-0000-4000-8000-000000000001'),
 ('00000000-0000-4000-8000-000000000015','00000000-0000-4000-8000-000000000013','revocado','qa-v1','manual-qa','00000000-0000-4000-8000-000000000001');
@@ -57,12 +53,14 @@ DO $$ BEGIN
 END $$;
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND dia=29 AND mes=2) <> 1 THEN RAISE EXCEPTION 'Repeat update failed'; END IF;
- DECLARE v integer; n integer; BEGIN
+ DECLARE v integer; r jsonb; BEGIN
   SELECT revision INTO v FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000013';
-  UPDATE public.cliente_cumpleanos SET dia=28,actualizado_por=auth.uid() WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND revision=v;
-  GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'First writer failed'; END IF;
-  UPDATE public.cliente_cumpleanos SET dia=27,actualizado_por=auth.uid() WHERE cliente_id='00000000-0000-4000-8000-000000000013' AND revision=v;
-  GET DIAGNOSTICS n=ROW_COUNT; IF n<>0 THEN RAISE EXCEPTION 'Stale writer overwrote'; END IF;
+  r:=public.guardar_cumpleanos_revision('00000000-0000-4000-8000-000000000013',28,2,v);
+  IF NOT (r->>'ok')::boolean THEN RAISE EXCEPTION 'First writer failed'; END IF;
+  r:=public.guardar_cumpleanos_revision('00000000-0000-4000-8000-000000000013',27,2,v);
+  IF (r->>'ok')::boolean THEN RAISE EXCEPTION 'Stale writer overwrote'; END IF;
+  BEGIN UPDATE public.cliente_cumpleanos SET dia=27 WHERE cliente_id='00000000-0000-4000-8000-000000000013'; RAISE EXCEPTION 'Direct mutation accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  END;
  IF (SELECT count(*) FROM public.cliente_consentimiento_comercial WHERE cliente_id='00000000-0000-4000-8000-000000000013') <> 2 THEN RAISE EXCEPTION 'Consent audit failed'; END IF;
  BEGIN

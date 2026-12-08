@@ -18,6 +18,14 @@ Las migraciones aquí son propuestas, nunca instrucciones para volver a ejecutar
 
 El lock QA reparado es necesario para `npm ci`; cambia el grafo respecto a main. Inventario previo: [qa-dependencias-0b1](https://github.com/baltrekconsultoria/disfracesjulissa/blob/chore/qa-ci-comercial/docs/qa-dependencias-0b1.md). Requieren regresión explícita React Router DOM 6→7, Recharts 2→3, Supabase JS y jsPDF. Un build o Vitest aprobado no demuestra compatibilidad con Lovable. Ninguna versión se degrada aquí. La ruta y las RPC comerciales exigen administrador en correspondencia con los permisos implementados en cumpleaños y métricas; no hay flag de acceso Baltrek. Los usuarios autorizados pueden acceder inmediatamente al desplegar, incluso antes del correo administrativo.
 
+La visualización convierte a `number` los importes entregados como `numeric`; debe revisarse la precisión para los importes máximos posibles y sus casos límite antes de aprobar datos financieros. La cifra de pagos es informativa y no sustituye conciliación contable.
+
+## Evidencia y alcance
+
+La primera ejecución [48175826448](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48175826448) falló en `npm ci` por un lock truncado durante la transferencia; se sustituyó por el blob exacto probado del PR #11. En [48176193848](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48176193848) build, unitarias, Edge y ambos replays SQL aprobaron, pero falló un caso de navegador por navegación concurrente del login. La ejecución [48176718823](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48176718823) reveló que el usuario sin rol admin del fixture no tenía permiso de inventario para completar el login; se corrigió ese permiso sintético sin conceder acceso comercial. Consultar los cinco jobs del commit de revisión actual para el estado final.
+
+Las pruebas comunes de cumpleaños, métricas y concurrencia se ejecutan en ambas variantes. La comprobación del esquema candidato y el borrado sin tabla opcional ocurren antes de instalar un fixture de tabla heredada; las pruebas restantes de compatibilidad emplean esa tabla sintética. Las pruebas E2E usan API y login simulados; PostgreSQL es desechable. Las regresiones integradas de alquileres multidisfraz, pagos, devoluciones, PDF y gráficos, y la paridad con Lovable siguen pendientes.
+
 ## Integración futura con Lovable — no ejecutar todavía
 
 1. Identificar mediante el responsable qué rama/commit sincroniza Lovable y la versión publicada; no está confirmado desde GitHub. Verificar si una actualización del repositorio dispara sincronización o publicación automática antes de fusionar cualquier cosa.

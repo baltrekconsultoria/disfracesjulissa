@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { consultarCumpleanos, guardarCumpleanos } from '@/lib/comercial/clienteComercial';
 
-type Cliente = { id: string; nombre: string; dni: string | null; activo: boolean };
+type Cliente = { id: string; nombre: string; activo: boolean };
 type Contrato = { numero_contrato: string; created_at: string };
 type Alquiler = { id: string; numero_contrato: string; estado: string };
 type Fecha = Awaited<ReturnType<typeof consultarCumpleanos>>;
@@ -19,10 +19,10 @@ export default function ClientesComercial() {
   const [error,setError]=useState(''); const [detailError,setDetailError]=useState('');
   const [contratos,setContratos]=useState<Contrato[]>([]); const [alquileres,setAlquileres]=useState<Alquiler[]>([]); const [metricas,setMetricas]=useState<Metrica|null>(null); const [generation,setGeneration]=useState(0);
   useEffect(()=>{ let active=true; setLoading(true); setError('');
-    let request=supabase.from('clientes').select('id,nombre,dni,activo').order('nombre').limit(100);
+    let request=supabase.from('clientes').select('id,nombre,activo').order('nombre').limit(100);
     if(submitted) request=request.ilike('nombre',`%${submitted.replace(/[%_\\]/g,'')}%`);
     if(estado!=='todos') request=request.eq('activo',estado==='activos');
-    void request.then(({data,error})=>{if(!active)return;if(error)setError(error.message);else setClientes(data??[])}).catch(()=>{if(active)setError('No se pudo consultar los clientes')}).finally(()=>{if(active)setLoading(false)});
+    void (async()=>{try{const {data,error}=await request;if(!active)return;if(error)setError(error.message);else setClientes(data??[])}catch{if(active)setError('No se pudo consultar los clientes')}finally{if(active)setLoading(false)}})();
     return ()=>{active=false};
   },[submitted,estado]);
   useEffect(()=>{if(!selected)return;let active=true;setDetailLoading(true);setDetailError('');setFecha(null);setContratos([]);setAlquileres([]);setMetricas(null);setInput('');

@@ -14,4 +14,4 @@ for _ in $(seq 1 100); do
   sleep .2
 done
 curl --noproxy '*' -fsS http://127.0.0.1:4173/ >/dev/null
-./node_modules/.bin/playwright test --config scripts/qa/playwright.config.ts
+"$PLAYWRIGHT_RUNNER" test --config scripts/qa/playwright.config.ts

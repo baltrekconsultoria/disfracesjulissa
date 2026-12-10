@@ -39,3 +39,6 @@ verify_jwt = true
 [functions.contrato-publico]
 verify_jwt = false
 
+
+[functions.kommo-cumpleanos-prueba]
+verify_jwt = true

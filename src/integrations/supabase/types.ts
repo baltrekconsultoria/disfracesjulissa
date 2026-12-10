@@ -655,6 +655,85 @@ export type Database = {
           },
         ]
       }
+      cumpleanos_solicitudes: {
+        Row: {
+          bot_iniciado_at: string | null
+          bot_iniciado_por: string | null
+          cerrado_at: string | null
+          cerrado_por: string | null
+          cliente_id: string
+          creado_por: string
+          created_at: string
+          estado: string
+          id: string
+          kommo_contact_id: number
+          kommo_lead_id: number
+          numero_contrato: string | null
+          respuesta_dia: number | null
+          respuesta_mes: number | null
+          respuesta_texto: string | null
+          resultado: NonNullable<Json>
+          updated_at: string
+          vence_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bot_iniciado_at?: string | null
+          bot_iniciado_por?: string | null
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          cliente_id: string
+          creado_por: string
+          created_at?: string
+          estado?: string
+          id?: string
+          kommo_contact_id: number
+          kommo_lead_id: number
+          numero_contrato?: string | null
+          respuesta_dia?: number | null
+          respuesta_mes?: number | null
+          respuesta_texto?: string | null
+          resultado?: NonNullable<Json>
+          updated_at?: string
+          vence_at: string
+        }
+        Update: {
+          bot_iniciado_at?: string | null
+          bot_iniciado_por?: string | null
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          cliente_id?: string
+          creado_por?: string
+          created_at?: string
+          estado?: string
+          id?: string
+          kommo_contact_id?: number
+          kommo_lead_id?: number
+          numero_contrato?: string | null
+          respuesta_dia?: number | null
+          respuesta_mes?: number | null
+          respuesta_texto?: string | null
+          resultado?: NonNullable<Json>
+          updated_at?: string
+          vence_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cumpleanos_solicitudes_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cumpleanos_solicitudes_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       devolucion_inspeccion_rectificaciones: {
         Row: {
           created_at: string
@@ -2500,6 +2579,34 @@ export type Database = {
           _nombre: string
           _numero_contrato: string
           _telefono: string
+        }
+        Returns: Json
+      }
+      cumpleanos_solicitud_consumir: {
+        Args: { p_actor: string; p_dia: number; p_id: string; p_mes: number }
+        Returns: Json
+      }
+      cumpleanos_solicitud_crear: {
+        Args: {
+          p_actor: string
+          p_cliente: string
+          p_contacto: number
+          p_contrato: string
+          p_lead: number
+          p_vigencia_horas: number
+        }
+        Returns: Json
+      }
+      cumpleanos_solicitud_transicion: {
+        Args: {
+          p_actor: string
+          p_desde: string[]
+          p_dia: number
+          p_hacia: string
+          p_id: string
+          p_mes: number
+          p_respuesta: string
+          p_resultado: Json
         }
         Returns: Json
       }

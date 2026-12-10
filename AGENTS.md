@@ -24,3 +24,6 @@
 
 ## Clasificación comercial
 - La categoría se calcula al vuelo con `clasificacion_comercial_clientes` sobre `_contratos_validos_comerciales` (la misma base que `metricas_comerciales_2a`); reglas en `_categoria_comercial`; marcas solo vía `marcar_clasificacion_cliente` (historial append-only). Por qué: una sola definición de contrato válido, sin categorías guardadas ni cron.
+
+## Cumpleaños por Kommo (Comercial V3)
+- La captura usa solo los campos de Lead 3914877/3914879/3914881 y el bot 209417 vía `kommo-cumpleanos-prueba`; toda respuesta es candidata y se guarda solo con `cumpleanos_solicitud_consumir` (service_role, atómica, nunca sobrescribe); un Lead con bot lanzado no se reutiliza. Por qué: la correlación general no está acreditada y una ejecución antigua no debe etiquetar una solicitud nueva.

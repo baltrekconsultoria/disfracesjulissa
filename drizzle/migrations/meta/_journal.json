@@ -127,6 +127,20 @@
       "when": 1796930733215,
       "tag": "0017_comercial_v2_clasificacion",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796933976539,
+      "tag": "0018_comercial_v3_solicitudes_cumpleanos",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796934079434,
+      "tag": "0019_cumpleanos_transicion_traza",
+      "breakpoints": true
     }
   ]
 }

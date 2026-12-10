@@ -26,6 +26,7 @@ const KommoTest = lazy(() => import("./pages/KommoTest"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ContratoPublico = lazy(() => import("./pages/ContratoPublico"));
 const ClientesComercial = lazy(() => import("./pages/ClientesComercial"));
+const CumpleanosPrueba = lazy(() => import("./pages/CumpleanosPrueba"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -73,6 +74,7 @@ const App = () => (
             <Route path="/transferencias" element={<ProtectedRoute requiredModule="transferencias"><Transferencias /></ProtectedRoute>} />
             <Route path="/kommo-test" element={<ProtectedRoute><KommoTest /></ProtectedRoute>} />
             <Route path="/clientes-comercial" element={<ProtectedRoute requireAdmin><ClientesComercial /></ProtectedRoute>} />
+            <Route path="/cumpleanos-prueba" element={<ProtectedRoute requireAdmin><CumpleanosPrueba /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

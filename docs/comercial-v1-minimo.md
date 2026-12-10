@@ -14,6 +14,18 @@ No se incorporan `admin_gestionar_cliente`, cambios a `admin-delete-cliente`, tr
 
 La protección duradera de envíos reclamados y resultados externos inciertos queda como paquete separado: identidad estable, estados y correlación conservados, reconciliación manual de resultado incierto, idempotencia y coordinación con la versión vigente del trabajador. No se determina aquí una nueva política de retención; no se deben reintentar efectos inciertos de forma automática.
 
+### Auditoría de dependencias y alcance
+
+En [Actions 48595269096](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48595269096), `npm audit --omit=dev` informó 15 entradas: una crítica, ocho altas y seis moderadas; el árbol completo informó 33. Son paquetes marcados por el registro, no 33 vulnerabilidades distintas ni prueba de explotación. El informe completo se conserva como artefacto de esa ejecución.
+
+* `cross-spawn` 7.0.6, transitiva, crítica: inyección al lanzar comandos o archivos por lotes en Windows según [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m); el lock la incluye a través de herramientas de procesos, y no se ha demostrado que esa ruta se ejecute en el navegador publicado. Mitigar actualizando selectivamente la cadena afectada y verificando construcción en Windows; no pasar entradas no confiables a procesos.
+* `dompurify` 3.3.1, transitiva, alta: avisos de evasión de sanitización y XSS bajo configuraciones y entradas específicas; comprobar si jsPDF u otra dependencia incluye y usa las rutas afectadas en el bundle real. Evitar HTML no confiable en esas rutas y evaluar actualización compatible.
+* `zod` 3.25.76, directa, alta: posible agotamiento de memoria con colecciones sobredimensionadas según [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Las importaciones directas encontradas en `src` son de pruebas; no se ha descartado uso transitivo. La corrección sugerida por npm implica versión mayor: verificar límites y compatibilidad antes de cambiarla.
+* `postcss` 8.5.6, alta: los avisos incluyen lectura de mapas o contenido CSS preparado por un atacante; es relevante para el proceso de construcción si acepta fuentes no confiables. Actualizar selectivamente y repetir build y revisión de mapas. `minimatch`, `brace-expansion`, `glob`, `nanoid` y `source-map-js` presentan avisos altos principalmente de agotamiento de recursos o procesamiento de patrones; su alcance concreto requiere rastrear los módulos efectivamente incluidos y sus entradas.
+* Las seis entradas moderadas restantes incluyen `fflate` y la cadena de exportación Excel. Procesar únicamente archivos autorizados y revisar límites de tamaño mientras se valida una actualización; no se ha demostrado explotación en el flujo comercial.
+
+El lock reparado conserva React Router DOM 7.18.7, Recharts 3.11.3, Supabase JS 2.120.0 y jsPDF 4.2.1, frente a las versiones 7.18.0, 3.9.0, 2.108.2 y 4.2.1 reportadas en Lovable. El lock original de main no permite `npm ci`; restaurarlo no es una reducción viable sin repararlo. No se han evaluado pins anteriores ni demostrado que sean seguros: preferir correcciones enfocadas y repetir instalación, auditoría, build y las cinco pruebas antes de adoptar cambios. La exposición real del bundle y los avisos siguen pendientes de revisión de seguridad.
+
 ## Integración posterior, sólo con autorización
 
 1. Con revisión técnica favorable y autorización, fusionar el PR mínimo a `main` y confirmar que Lovable sincronizó el commit correcto.

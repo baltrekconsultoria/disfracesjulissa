@@ -162,6 +162,7 @@ export type Database = {
           cliente_id: string
           contrato_generado_at: string | null
           created_at: string
+          descuento: number | null
           detalles: string | null
           disfraz_id: string
           estado: Database["public"]["Enums"]["alquiler_estado"]
@@ -184,12 +185,14 @@ export type Database = {
           garantia_titular_nombre: string | null
           garantia_titular_relacion: string | null
           id: string
+          importe_original: number | null
           kommo_lead_id: number | null
           medio_pago: string | null
           monto: number | null
           motivo_anulacion: string | null
           notas: string | null
           numero_contrato: string
+          promocion_uso_id: string | null
           recoge_doc_numero: string | null
           recoge_doc_tipo: string | null
           recoge_nombre: string | null
@@ -212,6 +215,7 @@ export type Database = {
           cliente_id: string
           contrato_generado_at?: string | null
           created_at?: string
+          descuento?: number | null
           detalles?: string | null
           disfraz_id: string
           estado?: Database["public"]["Enums"]["alquiler_estado"]
@@ -234,12 +238,14 @@ export type Database = {
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string
+          importe_original?: number | null
           kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
           motivo_anulacion?: string | null
           notas?: string | null
           numero_contrato?: string
+          promocion_uso_id?: string | null
           recoge_doc_numero?: string | null
           recoge_doc_tipo?: string | null
           recoge_nombre?: string | null
@@ -261,6 +267,7 @@ export type Database = {
           cliente_id?: string
           contrato_generado_at?: string | null
           created_at?: string
+          descuento?: number | null
           detalles?: string | null
           disfraz_id?: string
           estado?: Database["public"]["Enums"]["alquiler_estado"]
@@ -283,12 +290,14 @@ export type Database = {
           garantia_titular_nombre?: string | null
           garantia_titular_relacion?: string | null
           id?: string
+          importe_original?: number | null
           kommo_lead_id?: number | null
           medio_pago?: string | null
           monto?: number | null
           motivo_anulacion?: string | null
           notas?: string | null
           numero_contrato?: string
+          promocion_uso_id?: string | null
           recoge_doc_numero?: string | null
           recoge_doc_tipo?: string | null
           recoge_nombre?: string | null
@@ -341,6 +350,13 @@ export type Database = {
             columns: ["disfraz_id"]
             isOneToOne: false
             referencedRelation: "disfraces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alquileres_promocion_uso_id_fkey"
+            columns: ["promocion_uso_id"]
+            isOneToOne: false
+            referencedRelation: "promocion_usos"
             referencedColumns: ["id"]
           },
           {
@@ -600,6 +616,31 @@ export type Database = {
             referencedColumns: ["numero_contrato"]
           },
         ]
+      }
+      contrato_creaciones: {
+        Row: {
+          clave: string
+          creado_por: string
+          created_at: string
+          numero_contrato: string
+          resultado: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          creado_por: string
+          created_at?: string
+          numero_contrato: string
+          resultado: NonNullable<Json>
+        }
+        Update: {
+          clave?: string
+          creado_por?: string
+          created_at?: string
+          numero_contrato?: string
+          resultado?: NonNullable<Json>
+        }
+        Relationships: []
       }
       contratos: {
         Row: {
@@ -2680,6 +2721,19 @@ export type Database = {
         }
         Returns: string
       }
+      _clasificacion_comercial_base: {
+        Args: { p_fecha: string; p_ids?: string[] }
+        Returns: {
+          alertas: string[]
+          categoria: string
+          cliente_id: string
+          contratos_12m: number
+          contratos_total: number
+          motivos_revision: string[]
+          ultima_operacion: string
+          volumen_confirmado: boolean
+        }[]
+      }
       _contratos_validos_comerciales: {
         Args: { p_fecha: string }
         Returns: {
@@ -2690,6 +2744,18 @@ export type Database = {
         }[]
       }
       _factor_ajuste: { Args: { _dir: string; _pct: number }; Returns: number }
+      _promocion_motivo: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["promociones"]["Row"],
+            Database["public"]["Tables"]["promociones"]["ComputedFields"]
+          >
+          p_categoria: string
+          p_cliente: string
+          p_hoy: string
+        }
+        Returns: string
+      }
       aplicar_ajuste_precio: {
         Args: {
           _cat_vest?: string[]
@@ -2753,6 +2819,10 @@ export type Database = {
         }
         Returns: Json
       }
+      crear_contrato_transaccional: {
+        Args: { p_clave: string; p_payload: Json; p_promocion?: Json }
+        Returns: Json
+      }
       cumpleanos_solicitud_consumir: {
         Args: { p_actor: string; p_dia: number; p_id: string; p_mes: number }
         Returns: Json
@@ -2786,6 +2856,10 @@ export type Database = {
         Returns: Json
       }
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
+      eliminar_cliente_definitivo: {
+        Args: { p_cliente: string }
+        Returns: Json
+      }
       finalizar_kommo_devolucion_scheduler_run: {
         Args: {
           p_detalle?: Json

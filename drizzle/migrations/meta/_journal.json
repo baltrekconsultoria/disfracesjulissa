@@ -155,6 +155,27 @@
       "when": 1796945314440,
       "tag": "0021_comercial_v4_promociones",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796947021349,
+      "tag": "0022_comercial_v4_01_clasificacion_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796947080964,
+      "tag": "0023_comercial_v4_02_contrato_transaccional",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796947121596,
+      "tag": "0024_comercial_v4_03_correcciones_y_borrado",
+      "breakpoints": true
     }
   ]
 }

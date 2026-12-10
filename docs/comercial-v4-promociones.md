@@ -130,3 +130,16 @@ Defecto corregido: un alta o edición directa de `alquileres` podía guardar `de
 Decisiones abiertas: (1) las fechas de recojo/devolución siguen editables en contratos con beneficio; la elegibilidad usa la fecha de creación del contrato, no la del alquiler; Baltrek debe confirmar esa regla. (2) Al volver al registro anterior, "Generar contrato" reenvía `total`; si alguien lo cambia en un contrato con beneficio, el servidor lo rechaza (no se pierde nada, pero el operador ve un error). (3) Borrado definitivo sin conectar al botón hasta aprobar la conservación de datos.
 
 GO/NO-GO: A (migraciones) GO técnico tras autorización; B (funciones) no hay funciones nuevas que desplegar; C (activar registro) NO-GO hasta probar el asistente en pantalla con sesión real y decidir (1); D (publicar) GO solo con el interruptor apagado.
+
+## Despliegue controlado (10/12/2026)
+
+Autorizado: migraciones + publicación de la interfaz, registro transaccional apagado.
+
+- Base previa: 22 migraciones = archivos 0000–0021; `clasificacion_comercial_clientes` idéntica a 0017.
+- Aplicadas: `0022_comercial_v4_01_clasificacion_base`, `0023_comercial_v4_02_contrato_transaccional`, `0024_comercial_v4_03_correcciones_y_borrado`; contenido idéntico a `docs/comercial-v4/sql/01–03` de `26e9024`. Historial: 25.
+- Verificado tras aplicar: contratos (1013 filas) y pagos (655, S/ 59 526.68) con huellas idénticas antes/después (importes, a cuenta, garantía, estado, fechas); 0 filas con descuento; 0 promociones activas; 0 usos.
+- Clasificación: cuerpo de `_clasificacion_comercial_base` idéntico al de 0017 sin la comprobación de rol; la pública sigue exigiendo admin.
+- Permisos: `_clasificacion_comercial_base` y `_promocion_motivo` sin ejecución para anon/authenticated (denegado comprobado); `crear_contrato_transaccional` y `eliminar_cliente_definitivo` solo authenticated (verifican personal activo/admin dentro); `contrato_creaciones` con RLS sin políticas.
+- Disparadores presentes: protección de contratos con beneficio (incluye `DESCUENTO_SIN_BENEFICIO`), titular, anulación retenida, 4 bloqueos de borrado.
+- App: `CREACION_TRANSACCIONAL_HABILITADA = false`; el asistente usa el flujo actual y muestra «Las promociones todavía no pueden aplicarse a contratos». Borrado definitivo sin botón. Sin funciones nuevas que desplegar.
+- Pendiente: validación visual de Baltrek con sesión de administrador; regla de fechas y elegibilidad.

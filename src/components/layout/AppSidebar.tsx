@@ -27,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: Users, label: "Usuarios", href: "/usuarios", disabled: false, module: "usuarios" },
   { icon: ListChecks, label: "Catálogos", href: "/catalogos", disabled: false, adminOnly: true },
   { icon: FileText, label: "Alquileres", href: "/alquileres", disabled: false, module: "alquileres" },
+  { icon: Users, label: "Clientes y promociones", href: "/clientes-comercial", disabled: false, adminOnly: true },
   { icon: Inbox, label: "Prereservas Kommo", href: "/alquileres/prereservas", disabled: false, module: "alquileres" },
   { icon: ArrowLeftRight, label: "Traslados", href: "/traslados", disabled: false, module: "traslados" },
   { icon: PackageCheck, label: "Transferencias", href: "/transferencias", disabled: false, module: "transferencias" },

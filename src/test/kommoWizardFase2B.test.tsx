@@ -72,6 +72,7 @@ describe('Fase 2B wizard integration with local mocks', () => {
     const dates = document.querySelectorAll('input[type="date"]');
     fireEvent.change(dates[0], { target: { value: '2026-10-26' } }); fireEvent.change(dates[1], { target: { value: '2026-10-27' } });
     fireEvent.click(screen.getByRole('combobox')); fireEvent.click(await screen.findByRole('option', { name: 'EFECTIVO' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Sede Breña/ }));
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Confirmé nombre y DNI con el documento del cliente' }));
@@ -146,6 +147,7 @@ async function completeFinalAction(){
  const dates=document.querySelectorAll('input[type="date"]');
  fireEvent.change(dates[0],{target:{value:'2026-10-26'}});fireEvent.change(dates[1],{target:{value:'2026-10-27'}});
  fireEvent.click(screen.getByRole('combobox'));fireEvent.click(await screen.findByRole('option',{name:'EFECTIVO'}));
+ fireEvent.click(screen.getByRole('radio',{name:/Sede Breña/}));
  fireEvent.click(screen.getByRole('button',{name:'Siguiente'}));
  fireEvent.click(screen.getByRole('checkbox',{name:'Confirmé nombre y DNI con el documento del cliente'}));
  await waitFor(()=>expect(screen.getByRole('checkbox',{name:'Confirmé nombre y DNI con el documento del cliente'})).toBeChecked());

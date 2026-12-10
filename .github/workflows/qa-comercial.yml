@@ -39,6 +39,8 @@ jobs:
           npm audit --omit=dev --json --registry=https://registry.npmjs.org/ > qa-npm-audit-production.json || true
           node -e 'const a=require("./qa-npm-audit.json"); if(!a.metadata?.vulnerabilities || !a.vulnerabilities) { console.error("Auditoría sin respuesta válida"); process.exit(1) } console.log(JSON.stringify(a.metadata.vulnerabilities)); console.log(JSON.stringify(Object.entries(a.vulnerabilities).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,via:v.via,fixAvailable:v.fixAvailable}))))'
           node -e 'const a=require("./qa-npm-audit-production.json"); if(!a.metadata?.vulnerabilities || !a.vulnerabilities) process.exit(1); console.log("PRODUCTION_ONLY",JSON.stringify(a.metadata.vulnerabilities),JSON.stringify(Object.entries(a.vulnerabilities).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,via:v.via,fixAvailable:v.fixAvailable}))))'
+      - name: Proponer actualización selectiva sin alterar el lock evaluado
+        run: bash scripts/qa/proponer-lock-seguridad.sh
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v4
@@ -47,6 +49,9 @@ jobs:
           path: |
             qa-npm-audit.json
             qa-npm-audit-production.json
+            audit-after.json
+            audit-after-production.json
+            qa-npm-explain.txt
           if-no-files-found: warn
           retention-days: 7
       - name: Build without network

@@ -13,7 +13,7 @@ CREATE TABLE public.categorias_test (cliente_id uuid PRIMARY KEY, categoria text
 CREATE FUNCTION public._clasificacion_comercial_base(p_fecha date, p_ids uuid[]) RETURNS TABLE(cliente_id uuid, categoria text)
   LANGUAGE sql STABLE AS $$ SELECT c.id, coalesce(t.categoria,'regular') FROM public.clientes c LEFT JOIN public.categorias_test t ON t.cliente_id=c.id WHERE c.id = ANY(p_ids) $$;
 CREATE TABLE public.disfraces (id uuid PRIMARY KEY, sku text);
-CREATE TABLE public.contratos (numero_contrato text PRIMARY KEY, cliente_id uuid NOT NULL REFERENCES public.clientes(id));
+CREATE TABLE public.contratos (numero_contrato text PRIMARY KEY, cliente_id uuid NOT NULL REFERENCES public.clientes(id), created_at timestamptz NOT NULL DEFAULT now(), cliente_nombre_snapshot text);
 CREATE SEQUENCE public.contrato_seq;
 CREATE TABLE public.alquileres (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text NOT NULL DEFAULT lpad(nextval('public.contrato_seq')::text, 6, '0'),
@@ -32,5 +32,9 @@ ALTER TABLE public.alquileres ADD FOREIGN KEY (numero_contrato) REFERENCES publi
 CREATE TABLE public.alquiler_pagos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text NOT NULL REFERENCES public.contratos(numero_contrato), monto numeric NOT NULL, medio_pago text, nota text, registrado_por uuid, anulado_at timestamptz);
 CREATE TABLE public.traslados (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), disfraz_id uuid, alquiler_id uuid, almacen_origen_id uuid, almacen_destino_id uuid, fecha_limite timestamptz, prioridad public.orden_prioridad, motivo text, solicitado_por uuid);
 CREATE TABLE public.movimientos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), disfraz_id uuid, tipo text, motivo text, user_id uuid NOT NULL);
-CREATE TABLE public.kommo_envios (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text);
+CREATE TABLE public.kommo_envios (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text, cliente_id uuid, estado text NOT NULL DEFAULT 'enviado_kommo');
+CREATE TABLE public.cumpleanos_solicitudes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), cliente_id uuid REFERENCES public.clientes(id));
+CREATE TABLE public.cliente_clasificacion_marcas (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), cliente_id uuid REFERENCES public.clientes(id));
+CREATE TABLE public.kommo_devolucion_outbox (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text, estado text);
+CREATE TABLE public.kommo_prereservas (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), cliente_id uuid REFERENCES public.clientes(id));
 CREATE TABLE public.contrato_correcciones (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), numero_contrato text);

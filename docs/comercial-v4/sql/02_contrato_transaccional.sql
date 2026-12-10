@@ -57,6 +57,7 @@ DECLARE
   _tr uuid; _res jsonb;
 BEGIN
   IF _uid IS NULL OR NOT public.is_active_staff(_uid) THEN RAISE EXCEPTION 'No autorizado' USING ERRCODE = '42501'; END IF;
+  PERFORM set_config('app.v4_rpc', 'on', true);
   IF p_clave IS NULL OR jsonb_typeof(_items) <> 'array' OR jsonb_array_length(_items) = 0 THEN
     RAISE EXCEPTION 'Debes incluir al menos un disfraz' USING ERRCODE = '22023'; END IF;
   IF _orig < 0 OR _acuenta < 0 THEN RAISE EXCEPTION 'Importes inválidos' USING ERRCODE = '22023'; END IF;
@@ -64,7 +65,7 @@ BEGIN
   -- Idempotencia: reintentos con la misma clave devuelven el mismo contrato sin crear nada.
   PERFORM pg_advisory_xact_lock(hashtextextended('contrato:' || p_clave::text, 0));
   SELECT resultado INTO _prev FROM public.contrato_creaciones WHERE clave = p_clave;
-  IF _prev IS NOT NULL THEN RETURN _prev || jsonb_build_object('repetido', true); END IF;
+  IF _prev IS NOT NULL THEN PERFORM set_config('app.v4_rpc', 'off', true); RETURN _prev || jsonb_build_object('repetido', true); END IF;
 
   -- Cliente activo y bloqueado frente a un borrado concurrente hasta el COMMIT.
   PERFORM 1 FROM public.clientes WHERE id = (p_payload->>'cliente_id')::uuid AND activo FOR SHARE;
@@ -136,6 +137,7 @@ BEGIN
 
   _res := jsonb_build_object('numero_contrato', _num, 'ids', to_jsonb(_ids), 'importe_original', _orig, 'descuento', _desc, 'total', _total, 'promocion_uso_id', _uso);
   INSERT INTO public.contrato_creaciones (clave, numero_contrato, creado_por, resultado) VALUES (p_clave, _num, _uid, _res);
+  PERFORM set_config('app.v4_rpc', 'off', true);  -- la excepción de protección dura solo esta llamada
   RETURN _res;
 END $$;
 REVOKE ALL ON FUNCTION public.crear_contrato_transaccional(uuid, jsonb, jsonb) FROM PUBLIC, anon;

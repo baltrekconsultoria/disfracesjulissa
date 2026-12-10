@@ -1649,3 +1649,9 @@ export async function buildContratoBlobByNumero(
   if (!doc) return null;
   return { blob: doc.output("blob"), rows };
 }
+
+/** Construye el PDF del contrato en memoria (sin descargar ni enviar). Lo usa la verificación con datos sintéticos. */
+export async function construirContratoPdfBlob(c: ContractData): Promise<Blob> {
+  const doc = await buildContratoDocSingle(c);
+  return doc.output("blob");
+}

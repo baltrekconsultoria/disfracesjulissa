@@ -76,3 +76,45 @@
 - Ventana residual: un beneficio creado entre el chequeo previo y los borrados de la función de borrado; los triggers detienen el primer borrado del contrato afectado, pero filas de otros contratos borradas antes no se recuperan. Solución definitiva: mover el borrado definitivo a una única transacción SQL.
 - `cliente_cumpleanos`/`cumpleanos_solicitudes` siguen con CASCADE (previo, no modificado).
 - PR #12 no se fusionó ni se usó.
+
+---
+
+# Etapa 3 — Cierre técnico (sin aplicar en producción)
+
+## Compatibilidad con producción (consultas de solo lectura, 10/12/2026)
+- `clasificacion_comercial_clientes`: cuerpo remoto **idéntico** a 0017 (md5 sin espacios `0027f7fc…` en ambos); SECURITY INVOKER. El archivo 01 aplica sin diferencias.
+- `alquileres`: solo `total`/`a_cuenta` numéricos; `importe_original`, `descuento`, `promocion_uso_id` **no existen** (pendiente de 02). `numero_contrato` usa `lpad(nextval('contrato_seq'),6,'0')`, igual que la RPC.
+- Funciones remotas: existen `corregir_identidad_contrato` (solo snapshots de identidad) y `cancelar_alquiler_contrato`; no existen `crear_contrato_transaccional`, `_clasificacion_comercial_base` ni `eliminar_cliente_definitivo`.
+- Triggers remotos en alquileres: asegurar/sellar identidad, auditoría, disponibilidad, sincronía con disfraz; en pagos: `trg_alquiler_pagos_sync`. La RPC inserta por la tabla, así que todos siguen actuando.
+- Migraciones: 22 aplicadas = 22 archivos en `drizzle/migrations` (0000–0021). Pendientes: solo los tres archivos de `docs/comercial-v4/sql`.
+- `kommo_devolucion_outbox.estado` en curso: `pendiente|procesando|verificacion_pendiente` (usado por el borrado).
+
+## Integración financiera
+`total` guarda el **neto**, así que pagos posteriores, pagos parciales, anulación de pagos, saldo, historial, ficha comercial, indicadores y `metricas_comerciales_2a` (que toma el total una vez por contrato) usan el importe final sin cambios de código. La garantía es una columna aparte, nunca descontada. Los contratos históricos tienen `importe_original/descuento = NULL` y se comportan exactamente igual. Las consultas del PDF/Kommo usan `select("*")`, así que leerán las columnas nuevas al aplicarse 02.
+
+## Correcciones contractuales (03)
+Con beneficio aplicado se bloquea (mensaje `CONTRATO_CON_BENEFICIO`, que indica anular y crear un contrato nuevo): cambiar total/importe/descuento, cliente, titular, disfraz o añadir disfraces. Siguen permitidos: corrección de identidad, estados, firmas, fechas, garantía y pagos. El beneficio nunca se recalcula ni se libera.
+
+## Borrado definitivo (03)
+`eliminar_cliente_definitivo` hace todo en una transacción, bloquea al cliente con `FOR UPDATE` (espera a cualquier creación con beneficio en curso) y **rechaza sin borrar nada** si hay: alquileres en curso, beneficios, cumpleaños, solicitudes de cumpleaños, marcas de clasificación, envíos Kommo o devoluciones Kommo en curso. No usa CASCADE ni cambia retención. Paso independiente pendiente: que `admin-delete-cliente` llame a esta función con el token del administrador (hoy usa pasos sucesivos + el rechazo previo ya desplegado).
+
+## Pruebas
+- `bash scripts/v4-pg-test/run.sh`: **42 comprobaciones** (las 23 anteriores + 19 nuevas) y **2 carreras reales** (dos operadores con el mismo beneficio; borrado mientras se consume un beneficio → el borrado espera y se rechaza, nada se pierde). Incluye la definición real de contrato válido de 0017 para las métricas.
+- PDF sintético (`scripts/v4-pg-test/pdf_sintetico.py`, en el navegador con el generador real): `evidencias/pdf-con-descuento.png` (TOTAL S/ 120.00, «S/ 133.33 − DSCTO S/ 13.33», pagado 50, saldo 70, garantía S/ 100) y `evidencias/pdf-sin-descuento.png` (igual que antes). El documento de Kommo usa el mismo bloque de importes.
+- Vitest completo sin regresiones.
+
+## Procedimiento de despliegue (requiere autorización)
+**Previo**: ninguna promoción activa; `CREACION_TRANSACCIONAL_HABILITADA=false`; volver a comprobar el md5 de clasificación; respaldo/exportación de `alquileres`, `alquiler_pagos`, `promocion_usos`.
+1. Migración con `01_clasificacion_base.sql`. Verificar que la ficha comercial y la clasificación muestran los mismos conteos.
+2. Migración con `02_contrato_transaccional.sql`. Verificar: las columnas nuevas son NULL en todos los históricos; la función existe; `select count(*) from contrato_creaciones` = 0.
+3. Migración con `03_correcciones_y_borrado.sql`.
+4. Edge: `admin-delete-cliente` → llamar a `eliminar_cliente_definitivo` (tarea independiente) y desplegar.
+5. Frontend: `CREACION_TRANSACCIONAL_HABILITADA=true`; publicar.
+**Posterior**: crear un contrato QA sin promoción (idéntico al actual), luego el checklist de QA.
+**Recuperación**: volver el interruptor a false y publicar (el asistente vuelve al flujo histórico; las columnas nuevas son inertes). Las migraciones son aditivas; para revertir funciones/triggers, una migración nueva que haga `DROP TRIGGER`/`DROP FUNCTION` de lo creado en 02/03 y restaure la clasificación de 0017. Nunca borrar `promocion_usos`.
+
+## Riesgos residuales
+- Hasta el paso 4, el borrado sigue siendo por pasos (protegido por el rechazo previo y los triggers de 02).
+- Los operadores no ven la clasificación en el asistente; la valida el servidor.
+- Rechazar el borrado de clientes con cumpleaños o marcas es más estricto que hoy; si se quiere permitir, requiere una política de retención aprobada.
+- `cliente_cumpleanos`/`cumpleanos_solicitudes` mantienen su CASCADE histórico (no modificado).

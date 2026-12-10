@@ -100,12 +100,6 @@ export type Database = {
           },
         ]
       }
-      cliente_cumpleanos: {
-        Row: { cliente_id: string; dia: number; mes: number; revision: number; actualizado_at: string; actualizado_por: string }
-        Insert: { cliente_id: string; dia: number; mes: number; revision?: number; actualizado_at?: string; actualizado_por: string }
-        Update: { dia?: number; mes?: number; actualizado_por?: string }
-        Relationships: []
-      }
       alquiler_pagos: {
         Row: {
           anulado_at: string | null
@@ -2325,8 +2319,6 @@ export type Database = {
       }
     }
     Functions: {
-      guardar_cumpleanos_revision: { Args: { p_cliente: string; p_dia: number; p_mes: number; p_revision: number | null }; Returns: Json }
-      metricas_comerciales_2a: { Args: { p_cliente: string; p_fecha: string }; Returns: { contratos_validos: number; primera_operacion: string | null; ultima_operacion: string | null; dias_desde_ultima: number | null; frecuencia_anual: number; importe_contractual: string | null; importe_pagado: string; contratos_con_importe_incierto: number }[] }
       _ajuste_precio_coincide: {
         Args: {
           _cat: string

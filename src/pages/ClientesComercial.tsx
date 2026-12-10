@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CATEGORIAS, CATEGORIA_LABEL, MOTIVO_LABEL, ALERTA_LABEL, explicarCategoria, contarPorCategoria, fetchClasificacion, fetchMarcas, marcarCliente, type AccionMarca, type Categoria } from '@/lib/comercial/clasificacion';
 import { Textarea } from '@/components/ui/textarea';
+import PromocionesAdmin from '@/components/comercial/PromocionesAdmin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type Cliente = { id: string; nombre: string; activo: boolean; dni: string | null; telefono: string | null; email: string | null; direccion: string | null };
@@ -221,5 +222,6 @@ export default function ClientesComercial() {
         </div>}
       </section>
     </CardContent></Card>}
+  <PromocionesAdmin />
   </div></AppLayout>;
 }

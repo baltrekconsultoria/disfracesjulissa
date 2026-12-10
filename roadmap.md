@@ -80,3 +80,8 @@
 - [x] Mantener `lead_reutilizado` y documentar el NO-GO; no se implementó una excepción que haría ambigua la correlación UUID.
 - [x] Ejecutar las 14 pruebas existentes de parseo/correlación y comprobar que la solicitud previa sigue cancelada e íntegra.
 - [x] Documentar el resultado sin publicar, sin lanzar el Salesbot y sin enviar mensajes; no había corrección de QA elegible para publicación.
+
+## Comercial V4 — Promociones
+- [x] Etapa 1: auditoría, tablas, motor, sección admin, pruebas (docs/comercial-v4-promociones.md)
+- [ ] Integración con contratos (RPC atómica, columnas de descuento, PDF) — espera autorización
+- [ ] Aprobación de reglas comerciales y política de anulación

@@ -148,6 +148,13 @@
       "when": 1796940354022,
       "tag": "0020_comercial_v3_automatizacion_cumpleanos",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796945314440,
+      "tag": "0021_comercial_v4_promociones",
+      "breakpoints": true
     }
   ]
 }

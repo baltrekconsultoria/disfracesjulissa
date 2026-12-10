@@ -1827,6 +1827,151 @@ export type Database = {
           },
         ]
       }
+      promocion_usos: {
+        Row: {
+          aplicado_por: string
+          cliente_id: string
+          condiciones: NonNullable<Json>
+          created_at: string
+          descuento: number
+          estado: string
+          estado_at: string | null
+          estado_motivo: string | null
+          estado_por: string | null
+          id: string
+          importe_original: number
+          numero_contrato: string | null
+          periodo: string
+          promocion_id: string
+          promocion_version: number
+        }
+        ComputedFields: never
+        Insert: {
+          aplicado_por: string
+          cliente_id: string
+          condiciones: NonNullable<Json>
+          created_at?: string
+          descuento: number
+          estado?: string
+          estado_at?: string | null
+          estado_motivo?: string | null
+          estado_por?: string | null
+          id?: string
+          importe_original: number
+          numero_contrato?: string | null
+          periodo: string
+          promocion_id: string
+          promocion_version: number
+        }
+        Update: {
+          aplicado_por?: string
+          cliente_id?: string
+          condiciones?: NonNullable<Json>
+          created_at?: string
+          descuento?: number
+          estado?: string
+          estado_at?: string | null
+          estado_motivo?: string | null
+          estado_por?: string | null
+          id?: string
+          importe_original?: number
+          numero_contrato?: string | null
+          periodo?: string
+          promocion_id?: string
+          promocion_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promocion_usos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "promocion_usos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "promocion_usos_numero_contrato_fkey"
+            columns: ["numero_contrato"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["numero_contrato"]
+          },
+          {
+            foreignKeyName: "promocion_usos_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      promociones: {
+        Row: {
+          activo: boolean
+          created_at: string
+          created_by: string | null
+          descripcion: string | null
+          descuento_tipo: string
+          descuento_valor: number
+          id: string
+          limite_por_cliente: number
+          nombre: string
+          periodo_limite: string
+          segmentos: string[]
+          tipo: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+          vigencia_fin: string | null
+          vigencia_inicio: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          descripcion?: string | null
+          descuento_tipo: string
+          descuento_valor: number
+          id?: string
+          limite_por_cliente?: number
+          nombre: string
+          periodo_limite?: string
+          segmentos?: string[]
+          tipo: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+          vigencia_fin?: string | null
+          vigencia_inicio?: string | null
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          created_by?: string | null
+          descripcion?: string | null
+          descuento_tipo?: string
+          descuento_valor?: number
+          id?: string
+          limite_por_cliente?: number
+          nombre?: string
+          periodo_limite?: string
+          segmentos?: string[]
+          tipo?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+          vigencia_fin?: string | null
+          vigencia_inicio?: string | null
+        }
+        Relationships: []
+      }
       qrcodes: {
         Row: {
           assigned_at: string | null

@@ -42,3 +42,6 @@ verify_jwt = false
 
 [functions.kommo-cumpleanos-prueba]
 verify_jwt = true
+
+[functions.kommo-cumpleanos-auto]
+verify_jwt = false

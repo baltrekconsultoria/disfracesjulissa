@@ -1,5 +1,10 @@
 # Roadmap — FASE 2F-5A (completada)
 
+## Comercial V3 — automatización cumpleaños
+- [x] Documentar QA integral 10/12/2026 y flujo automático (apagado).
+- [ ] QA controlado del flujo automático: espera autorización y configuración con contactos Baltrek.
+- [ ] Plantilla aprobada de WhatsApp para conversaciones fuera de la ventana de 24 h: decisión de Baltrek.
+
 ## FASE 2F-5G.1D
 - [x] Verificar alcance accesible de Git Sync: conexión/rama/estado externos no consultables por el agente; referencias internas no prueban conexión.
 - [x] Preparar procedimiento de copia externa y pruebas solo mocks sin red, sin implementar ni repetir caracterizaciones.

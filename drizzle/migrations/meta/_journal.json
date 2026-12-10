@@ -141,6 +141,13 @@
       "when": 1796934079434,
       "tag": "0019_cumpleanos_transicion_traza",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796940354022,
+      "tag": "0020_comercial_v3_automatizacion_cumpleanos",
+      "breakpoints": true
     }
   ]
 }

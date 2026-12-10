@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { parseCumpleanos } from './cumpleanos';
 
 export async function consultarCumpleanos(clienteId: string) {
-  const { data, error } = await supabase.from('cliente_cumpleanos').select('dia,mes,revision,actualizado_at').eq('cliente_id', clienteId).maybeSingle();
+  const { data, error } = await supabase.from('cliente_cumpleanos').select('dia,mes,revision,actualizado_at,origen').eq('cliente_id', clienteId).maybeSingle();
   if (error) throw error;
   return data;
 }

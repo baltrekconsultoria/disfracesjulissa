@@ -23,6 +23,7 @@ function Dato({ label, value }: { label: string; value?: string | null }) { retu
 function Indicador({ label, value, hint }: { label: string; value: string | number; hint?: string }) { return <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-lg font-semibold">{value}</p>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>; }
 type Contrato = { numero_contrato: string; created_at: string };
 type Alquiler = { id: string; numero_contrato: string; estado: string };
+const ORIGEN_CUMPLE: Record<string, string> = { manual: 'Manual', whatsapp: 'Capturado mediante WhatsApp', corregido: 'Corregido por un administrador' };
 type Fecha = Awaited<ReturnType<typeof consultarCumpleanos>>;
 type Metrica = { contratos_validos: number; primera_operacion: string | null; ultima_operacion: string | null; dias_desde_ultima: number | null; frecuencia_anual: number; importe_contractual: string | null; importe_pagado: string; contratos_con_importe_incierto: number };
 type Campo = 'nombre' | 'dni' | 'telefono';
@@ -178,6 +179,7 @@ export default function ClientesComercial() {
           <Dato label="Nombre" value={selected.nombre}/><Dato label={DOC_CLIENTE_LABEL} value={selected.dni}/><Dato label="Teléfono" value={selected.telefono}/><Dato label="Correo electrónico" value={selected.email}/><Dato label="Dirección" value={selected.direccion}/>
           <div><dt className="text-xs text-muted-foreground">Estado</dt><dd><Badge variant={selected.activo ? 'default' : 'secondary'}>{selected.activo ? 'Activo' : 'Archivado'}</Badge></dd></div>
           <Dato label="Cumpleaños (DD/MM)" value={detailLoading ? 'Cargando…' : fecha ? `${String(fecha.dia).padStart(2, '0')}/${String(fecha.mes).padStart(2, '0')}` : null}/>
+          {fecha && <Dato label="Origen del cumpleaños" value={ORIGEN_CUMPLE[fecha.origen] ?? fecha.origen}/>}
         </dl>
         {detailError && <p role="alert" className="text-sm text-destructive">{detailError}</p>}
         {!detailLoading && <div className="flex flex-wrap items-end gap-2"><div><label className="block text-xs text-muted-foreground" htmlFor="cumple-input">Registrar o cambiar cumpleaños</label><Input id="cumple-input" className="w-32" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/></div><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button></div>}

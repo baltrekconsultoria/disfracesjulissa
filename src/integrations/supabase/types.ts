@@ -458,7 +458,9 @@ export type Database = {
           cliente_id: string
           dia: number
           mes: number
+          origen: string
           revision: number
+          solicitud_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -467,7 +469,9 @@ export type Database = {
           cliente_id: string
           dia: number
           mes: number
+          origen?: string
           revision?: number
+          solicitud_id?: string | null
         }
         Update: {
           actualizado_at?: string
@@ -475,7 +479,9 @@ export type Database = {
           cliente_id?: string
           dia?: number
           mes?: number
+          origen?: string
           revision?: number
+          solicitud_id?: string | null
         }
         Relationships: [
           {
@@ -490,6 +496,13 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: true
             referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_cumpleanos_solicitud_id_fkey"
+            columns: ["solicitud_id"]
+            isOneToOne: false
+            referencedRelation: "cumpleanos_solicitudes"
             referencedColumns: ["id"]
           },
         ]
@@ -669,6 +682,8 @@ export type Database = {
           kommo_contact_id: number
           kommo_lead_id: number
           numero_contrato: string | null
+          origen: string
+          outbox_id: string | null
           respuesta_dia: number | null
           respuesta_mes: number | null
           respuesta_texto: string | null
@@ -690,6 +705,8 @@ export type Database = {
           kommo_contact_id: number
           kommo_lead_id: number
           numero_contrato?: string | null
+          origen?: string
+          outbox_id?: string | null
           respuesta_dia?: number | null
           respuesta_mes?: number | null
           respuesta_texto?: string | null
@@ -710,6 +727,8 @@ export type Database = {
           kommo_contact_id?: number
           kommo_lead_id?: number
           numero_contrato?: string | null
+          origen?: string
+          outbox_id?: string | null
           respuesta_dia?: number | null
           respuesta_mes?: number | null
           respuesta_texto?: string | null
@@ -730,6 +749,13 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cumpleanos_solicitudes_outbox_id_fkey"
+            columns: ["outbox_id"]
+            isOneToOne: false
+            referencedRelation: "kommo_devolucion_outbox"
             referencedColumns: ["id"]
           },
         ]
@@ -2595,6 +2621,10 @@ export type Database = {
           p_lead: number
           p_vigencia_horas: number
         }
+        Returns: Json
+      }
+      cumpleanos_solicitud_desde_devolucion: {
+        Args: { p_actor: string; p_outbox: string; p_vigencia_horas: number }
         Returns: Json
       }
       cumpleanos_solicitud_transicion: {

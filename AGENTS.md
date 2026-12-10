@@ -27,3 +27,4 @@
 
 ## Cumpleaños por Kommo (Comercial V3)
 - La captura usa solo los campos de Lead 3914877/3914879/3914881 y el bot 209417 vía `kommo-cumpleanos-prueba`; toda respuesta es candidata y se guarda solo con `cumpleanos_solicitud_consumir` (service_role, atómica, nunca sobrescribe); un Lead con bot lanzado no se reutiliza. Por qué: la correlación general no está acreditada y una ejecución antigua no debe etiquetar una solicitud nueva.
+- La captura automática post-devolución (`kommo-cumpleanos-auto`) reutiliza `_shared/cumpleanos-captura.ts`, la cola `kommo_devolucion_outbox` y las RPC atómicas; control `kommo_cumpleanos_automatica` fail-closed con lista QA obligatoria; registro sin admin solo con garantías además del UUID. Por qué: sin canal duplicado ni activación general implícita.

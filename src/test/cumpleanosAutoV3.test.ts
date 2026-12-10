@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+const { parseCumpleAuto, destinatarioCoincide, registroAutomaticoPermitido } = await import("../../supabase/functions/_shared/cumpleanos-auto.ts");
+
+const ACTOR = "11111111-1111-4111-8111-111111111111";
+const base = { habilitado: true, inicio_at: "2026-12-10T00:00:00Z", actor_id: ACTOR, contactos_qa: [77698459] };
+const ahora = new Date("2026-12-11T00:00:00Z");
+const g = (o: any = {}) => ({ habilitado: true, correlacionOk: true, identidadOk: true, destinatarioOk: true, respuesta1: "15/08", respuesta2: "15/08", ...o });
+
+describe("Comercial V3 · control automático (fail-closed)", () => {
+  it("sin configuración está apagado", () => expect(parseCumpleAuto(null, ahora).activo).toBe(false));
+  it("habilitado=false está apagado", () => expect(parseCumpleAuto({ ...base, habilitado: false }, ahora).activo).toBe(false));
+  it("sin lista de contactos QA no se activa (nunca clientes reales en general)", () => expect(parseCumpleAuto({ ...base, contactos_qa: [] }, ahora).activo).toBe(false));
+  it("corte futuro no se activa", () => expect(parseCumpleAuto({ ...base, inicio_at: "2027-01-01T00:00:00Z" }, ahora).activo).toBe(false));
+  it("registro automático apagado por defecto", () => expect(parseCumpleAuto(base, ahora)).toMatchObject({ activo: true, registroAutomatico: false, vigenciaHoras: 48 }));
+});
+
+describe("Comercial V3 · destinatario", () => {
+  it("mismo celular en formatos distintos coincide", () => expect(destinatarioCoincide("916533047", "+51 916 533 047")).toBe(true));
+  it("celular distinto no coincide", () => expect(destinatarioCoincide("916533047", "+51987987654")).toBe(false));
+  it("sin teléfono en Kommo no coincide", () => expect(destinatarioCoincide("916533047", null)).toBe(false));
+});
+
+describe("Comercial V3 · registro sin intervención", () => {
+  it("todas las garantías: se registra", () => expect(registroAutomaticoPermitido(g())).toBe(true));
+  it("el UUID solo no basta: destinatario distinto va a revisión", () => expect(registroAutomaticoPermitido(g({ destinatarioOk: false }))).toBe(false));
+  it("respuesta editada entre lecturas va a revisión", () => expect(registroAutomaticoPermitido(g({ respuesta2: "16/08" }))).toBe(false));
+  it("sin habilitación expresa va a revisión", () => expect(registroAutomaticoPermitido(g({ habilitado: false }))).toBe(false));
+});

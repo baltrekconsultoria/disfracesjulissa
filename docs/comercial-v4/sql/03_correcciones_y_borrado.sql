@@ -6,6 +6,13 @@ CREATE OR REPLACE FUNCTION public.fn_proteger_contrato_con_beneficio() RETURNS t
 DECLARE _num text := CASE WHEN TG_OP = 'DELETE' THEN OLD.numero_contrato ELSE NEW.numero_contrato END;
 BEGIN
   IF current_setting('app.v4_rpc', true) = 'on' THEN RETURN COALESCE(NEW, OLD); END IF;
+  -- Los campos de beneficio solo los escribe crear_contrato_transaccional: sin ella no hay descuento sin uso consumido.
+  IF TG_OP = 'INSERT' AND (NEW.importe_original IS NOT NULL OR NEW.descuento IS NOT NULL OR NEW.promocion_uso_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'DESCUENTO_SIN_BENEFICIO: el descuento solo se registra con la promoción consumida.' USING ERRCODE = 'P0001';
+  END IF;
+  IF TG_OP = 'UPDATE' AND (NEW.importe_original, NEW.descuento, NEW.promocion_uso_id) IS DISTINCT FROM (OLD.importe_original, OLD.descuento, OLD.promocion_uso_id) THEN
+    RAISE EXCEPTION 'DESCUENTO_SIN_BENEFICIO: el descuento solo se registra con la promoción consumida.' USING ERRCODE = 'P0001';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.promocion_usos u WHERE u.numero_contrato = _num AND u.estado <> 'restituido') THEN RETURN COALESCE(NEW, OLD); END IF;
   IF TG_OP = 'INSERT' THEN
     RAISE EXCEPTION 'CONTRATO_CON_BENEFICIO: no se pueden añadir disfraces al contrato % porque tiene una promoción aplicada. Anule el contrato y cree uno nuevo.', _num USING ERRCODE = 'P0001';

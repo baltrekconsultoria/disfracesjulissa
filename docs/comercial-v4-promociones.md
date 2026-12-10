@@ -118,3 +118,15 @@ Con beneficio aplicado se bloquea (mensaje `CONTRATO_CON_BENEFICIO`, que indica 
 - Los operadores no ven la clasificación en el asistente; la valida el servidor.
 - Rechazar el borrado de clientes con cumpleaños o marcas es más estricto que hoy; si se quiere permitir, requiere una política de retención aprobada.
 - `cliente_cumpleanos`/`cumpleanos_solicitudes` mantienen su CASCADE histórico (no modificado).
+
+## Revisión final previa al despliegue (10/12/2026)
+
+Versión candidata: `2ff60be` + corrección de esta revisión (incluye `f10589f`, `f318a81`, `2ff60be`).
+
+Migraciones pendientes (en este orden, cada una depende de la anterior): `docs/comercial-v4/sql/01_clasificacion_base.sql` → `02_contrato_transaccional.sql` (necesita `_clasificacion_comercial_base` de 01) → `03_correcciones_y_borrado.sql` (necesita columnas y `promocion_usos` de 02).
+
+Defecto corregido: un alta o edición directa de `alquileres` podía guardar `descuento`/`importe_original`/`promocion_uso_id` sin consumir beneficio. 03 ahora lo rechaza (`DESCUENTO_SIN_BENEFICIO`) fuera de `crear_contrato_transaccional`. Arnés aislado: 44 comprobaciones + 2 carreras OK.
+
+Decisiones abiertas: (1) las fechas de recojo/devolución siguen editables en contratos con beneficio; la elegibilidad usa la fecha de creación del contrato, no la del alquiler; Baltrek debe confirmar esa regla. (2) Al volver al registro anterior, "Generar contrato" reenvía `total`; si alguien lo cambia en un contrato con beneficio, el servidor lo rechaza (no se pierde nada, pero el operador ve un error). (3) Borrado definitivo sin conectar al botón hasta aprobar la conservación de datos.
+
+GO/NO-GO: A (migraciones) GO técnico tras autorización; B (funciones) no hay funciones nuevas que desplegar; C (activar registro) NO-GO hasta probar el asistente en pantalla con sesión real y decidir (1); D (publicar) GO solo con el interruptor apagado.

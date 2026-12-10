@@ -56,3 +56,10 @@ DO $$ DECLARE r jsonb; BEGIN
  PERFORM public.t_ok(public.t_err($q$SELECT public.eliminar_cliente_definitivo('c0000000-0000-0000-0000-0000000000e3')$q$) LIKE '%foreign key%', 'fallo en el último paso del borrado');
  PERFORM public.t_ok(EXISTS(SELECT 1 FROM public.alquiler_pagos WHERE numero_contrato=r->>'numero_contrato') AND EXISTS(SELECT 1 FROM public.alquileres WHERE numero_contrato=r->>'numero_contrato'), 'rollback del borrado: pagos y alquileres intactos');
 END $$;
+-- Ninguna vía directa registra descuento sin consumir beneficio.
+DO $$ DECLARE r jsonb; BEGIN
+ INSERT INTO public.clientes VALUES ('c0000000-0000-0000-0000-0000000000e4','CLIENTE DIRECTO');
+ PERFORM public.t_ok(public.t_err($q$INSERT INTO public.alquileres (numero_contrato, disfraz_id, cliente_id, user_id, total, importe_original, descuento) VALUES ('900001','d0000000-0000-0000-0000-000000000032','c0000000-0000-0000-0000-0000000000e4','00000000-0000-0000-0000-0000000000a2',80,100,20)$q$) LIKE 'DESCUENTO_SIN_BENEFICIO%', 'insertar descuento directo bloqueado');
+ r := public.crear_contrato_transaccional(gen_random_uuid(), public.t_payload('d0000000-0000-0000-0000-000000000033', 60, 'c0000000-0000-0000-0000-0000000000e4', 0), NULL);
+ PERFORM public.t_ok(public.t_err(format('UPDATE public.alquileres SET descuento=10, importe_original=70 WHERE numero_contrato=%L', r->>'numero_contrato')) LIKE 'DESCUENTO_SIN_BENEFICIO%', 'añadir descuento a contrato sin beneficio bloqueado');
+END $$;

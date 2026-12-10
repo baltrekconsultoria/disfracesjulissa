@@ -21,3 +21,6 @@
 ## Importación de inventario
 - La carga masiva por Excel valida en el navegador (`src/lib/importarInventario.ts`) y crea solo vía la RPC `importar_disfraces`, que revalida y es todo-o-nada; nunca edita disfraces existentes. Por qué: evitar lotes a medias y no tocar inventario actual.
 - Completar ubicación/piezas en grupo solo vía RPC `completar_disfraces_masivo` (disfraces «nuevo» sin actividad, sin registrar movimientos). Por qué: no alterar inventario levantado ni bloquear el deshacer de la importación.
+
+## Clasificación comercial
+- La categoría se calcula al vuelo con `clasificacion_comercial_clientes` sobre `_contratos_validos_comerciales` (la misma base que `metricas_comerciales_2a`); reglas en `_categoria_comercial`; marcas solo vía `marcar_clasificacion_cliente` (historial append-only). Por qué: una sola definición de contrato válido, sin categorías guardadas ni cron.

@@ -10,6 +10,9 @@ import { normalizarDoc, DOC_CLIENTE_LABEL } from '@/lib/cliente';
 import { variantesTelefonoBusqueda } from '@/lib/telefono';
 import { fmtFechaCalendario } from '@/lib/fechas';
 import { Badge } from '@/components/ui/badge';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CATEGORIAS, CATEGORIA_LABEL, MOTIVO_LABEL, ALERTA_LABEL, explicarCategoria, contarPorCategoria, fetchClasificacion, fetchMarcas, marcarCliente, type AccionMarca, type Categoria } from '@/lib/comercial/clasificacion';
+import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type Cliente = { id: string; nombre: string; activo: boolean; dni: string | null; telefono: string | null; email: string | null; direccion: string | null };
@@ -29,7 +32,17 @@ function Paginacion({ pagina, hayMas, alCambiar, disabled = false }: { pagina: n
   return <div className="flex items-center gap-2"><Button type="button" variant="outline" disabled={disabled || pagina === 0} onClick={() => alCambiar(pagina - 1)}>Anterior</Button><span>Página {pagina + 1}</span><Button type="button" variant="outline" disabled={disabled || !hayMas} onClick={() => alCambiar(pagina + 1)}>Siguiente</Button></div>;
 }
 
+const ACCION_LABEL: Record<string, string> = { excluir: 'Excluido de la clasificación', revertir_exclusion: 'Exclusión revertida', confirmar_volumen: 'Volumen atípico confirmado', revertir_volumen: 'Confirmación de volumen revertida' };
+
 export default function ClientesComercial() {
+  const qc = useQueryClient();
+  const clasifQ = useQuery({ queryKey: ['clasificacion-comercial'], queryFn: fetchClasificacion, staleTime: 60_000 });
+  const clasifMap = new Map((clasifQ.data ?? []).map(r => [r.cliente_id, r]));
+  const conteos = contarPorCategoria(clasifQ.data ?? []);
+  const [categoria, setCategoria] = useState<Categoria | 'todas'>('todas');
+  const [marcaMotivo, setMarcaMotivo] = useState('');
+  const [marcaError, setMarcaError] = useState('');
+  const [marcando, setMarcando] = useState(false);
   const [query, setQuery] = useState('');
   const [campo, setCampo] = useState<Campo>('nombre');
   const [filtro, setFiltro] = useState<{ campo: Campo; valor: string }>({ campo: 'nombre', valor: '' });
@@ -66,9 +79,27 @@ export default function ClientesComercial() {
     else if (filtro.valor && filtro.campo === 'dni') request = request.eq('dni', normalizarDoc(filtro.valor));
     else if (filtro.valor && filtro.campo === 'telefono') { const v = variantesTelefonoBusqueda(filtro.valor); request = request.in('telefono', v.length ? v : ['__sin_resultado__']); }
     if (estado !== 'todos') request = request.eq('activo', estado === 'activos');
+    if (categoria !== 'todas') {
+      if (!clasifQ.data) { setLoading(!clasifQ.isError); return () => { active = false; }; }
+      const ids = clasifQ.data.filter(r => r.categoria === categoria).map(r => r.cliente_id);
+      void (async () => { try {
+        let rows: Cliente[];
+        if (!filtro.valor) {
+          const slice = ids.slice(clientPage * PAGE_SIZE, clientPage * PAGE_SIZE + PAGE_SIZE + 1);
+          const { data, error: err } = slice.length ? await supabase.from('clientes').select(CLIENTE_COLS).in('id', slice).order('nombre').order('id') : { data: [], error: null };
+          if (err) throw err; rows = (data ?? []) as Cliente[];
+          if (!active) return; setClientes(rows.slice(0, PAGE_SIZE)); setMoreClients(ids.length > (clientPage + 1) * PAGE_SIZE);
+        } else {
+          const { data, error: err } = await request.range(0, 999);
+          if (err) throw err; const set = new Set(ids); rows = ((data ?? []) as Cliente[]).filter(c => set.has(c.id));
+          if (!active) return; setClientes(rows.slice(clientPage * PAGE_SIZE, clientPage * PAGE_SIZE + PAGE_SIZE)); setMoreClients(rows.length > (clientPage + 1) * PAGE_SIZE);
+        }
+      } catch { if (active) setError('No se pudo consultar los clientes.'); } finally { if (active) setLoading(false); } })();
+      return () => { active = false; };
+    }
     void (async () => { try { const { data, error: err } = await request; if (!active) return; if (err) throw err; setClientes(((data ?? []) as Cliente[]).slice(0, PAGE_SIZE)); setMoreClients((data ?? []).length > PAGE_SIZE); } catch { if (active) setError('No se pudo consultar los clientes.'); } finally { if (active) setLoading(false); } })();
     return () => { active = false; };
-  }, [filtro, estado, clientPage]);
+  }, [filtro, estado, clientPage, categoria, clasifQ.data]);
 
   useEffect(() => {
     if (!selected) return;
@@ -101,6 +132,16 @@ export default function ClientesComercial() {
     setContractPage(0); setRentalPage(0); setSelected(cliente);
   }
 
+  const marcasQ = useQuery({ queryKey: ['marcas-clasificacion', selected?.id], queryFn: () => fetchMarcas(selected!.id), enabled: !!selected });
+  async function marcar(accion: AccionMarca) {
+    if (!selected || marcando) return;
+    setMarcando(true); setMarcaError('');
+    try { await marcarCliente(selected.id, accion, marcaMotivo); setMarcaMotivo(''); await Promise.all([qc.invalidateQueries({ queryKey: ['clasificacion-comercial'] }), qc.invalidateQueries({ queryKey: ['marcas-clasificacion', selected.id] })]); }
+    catch (e) { setMarcaError(e instanceof Error ? e.message : 'No se pudo registrar.'); }
+    finally { setMarcando(false); }
+  }
+  const sel = selected ? clasifMap.get(selected.id) : undefined;
+
   async function save() {
     if (!selected || savingRef.current) return;
     const clienteId = selected.id;
@@ -112,14 +153,23 @@ export default function ClientesComercial() {
 
   return <AppLayout><div className="space-y-5">
     <header><h1 className="text-2xl font-semibold">Clientes y promociones</h1><p className="text-sm text-muted-foreground">Consulta comercial de clientes</p></header>
+    <section aria-label="Clasificación de la cartera activa" className="space-y-2">
+      <div className="flex items-baseline justify-between"><h2 className="font-semibold">Clasificación de la cartera activa</h2>{clasifQ.data && <span className="text-xs text-muted-foreground">{Object.values(conteos).reduce((a, b) => a + b, 0)} clientes activos · ventana de 12 meses</span>}</div>
+      {clasifQ.isError && <p role="alert" className="text-sm text-destructive">No se pudo calcular la clasificación.</p>}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {CATEGORIAS.map(c => <button key={c} type="button" aria-pressed={categoria === c} onClick={() => { setClientPage(0); setCategoria(categoria === c ? 'todas' : c); }} className={`rounded-lg border p-3 text-left transition-colors ${categoria === c ? 'border-primary bg-primary/10' : 'bg-card hover:bg-muted'}`}><p className="text-xs text-muted-foreground">{CATEGORIA_LABEL[c]}</p><p className="text-xl font-semibold">{clasifQ.isLoading ? '…' : conteos[c]}</p></button>)}
+      </div>
+    </section>
     <Card><CardHeader><CardTitle>Clientes</CardTitle></CardHeader><CardContent className="space-y-3">
       <form onSubmit={e => { e.preventDefault(); if (!savingRef.current) { setClientPage(0); setFiltro({ campo, valor: query.trim() }); } }} className="flex flex-wrap gap-2">
         <label htmlFor="buscar-campo" className="sr-only">Buscar por</label><select id="buscar-campo" className="rounded border p-2" value={campo} disabled={saving} onChange={e => setCampo(e.target.value as Campo)}><option value="nombre">Nombre</option><option value="dni">{DOC_CLIENTE_LABEL}</option><option value="telefono">Teléfono</option></select>
         <label htmlFor="cliente-buscar" className="sr-only">Buscar cliente</label><Input id="cliente-buscar" value={query} disabled={saving} onChange={e => setQuery(e.target.value)} placeholder="Buscar cliente"/><Button type="submit" disabled={saving}>Buscar</Button>
       </form>
       <label htmlFor="cliente-estado">Estado</label><select id="cliente-estado" className="rounded border p-2" value={estado} disabled={saving} onChange={e => { setClientPage(0); setEstado(e.target.value); }}><option value="todos">Todos</option><option value="activos">Activos</option><option value="archivados">Archivados</option></select>
+      <label htmlFor="cliente-categoria" className="ml-3">Clasificación</label><select id="cliente-categoria" className="rounded border p-2" value={categoria} disabled={saving} onChange={e => { setClientPage(0); setCategoria(e.target.value as Categoria | 'todas'); }}><option value="todas">Todas</option>{CATEGORIAS.map(c => <option key={c} value={c}>{CATEGORIA_LABEL[c]}</option>)}</select>
       {loading && <p>Cargando clientes…</p>}{error && <p role="alert">{error}</p>}{!loading && !error && clientes.length === 0 && <p>No se encontraron clientes.</p>}
-      <div className="flex flex-wrap gap-2">{clientes.map(c => <Button key={c.id} disabled={saving} variant={selected?.id === c.id ? 'default' : 'outline'} onClick={() => selectCliente(c)}>{c.nombre}{c.activo ? '' : ' · archivado'}</Button>)}</div>
+      <div className="flex flex-wrap gap-2">{clientes.map(c => <Button key={c.id} disabled={saving} variant={selected?.id === c.id ? 'default' : 'outline'} onClick={() => selectCliente(c)}>{c.nombre}{c.activo ? '' : ' · archivado'}{clasifMap.get(c.id) && <Badge variant="secondary" className="ml-2">{CATEGORIA_LABEL[clasifMap.get(c.id)!.categoria]}</Badge>}</Button>)}</div>
+      {categoria === 'pendiente_revision' && clientes.length > 0 && <ul className="space-y-1 text-sm">{clientes.map(c => <li key={c.id}><span className="font-medium">{c.nombre}:</span> {(clasifMap.get(c.id)?.motivos_revision ?? []).map(m => MOTIVO_LABEL[m] ?? m).join('; ')}</li>)}</ul>}
       <Paginacion pagina={clientPage} hayMas={moreClients} alCambiar={setClientPage} disabled={saving || loading}/>
     </CardContent></Card>
     {selected && <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0"><CardTitle>Ficha: {selected.nombre}</CardTitle><Button variant="outline" size="sm" disabled={saving} onClick={() => setGeneration(x => x + 1)}>Actualizar ficha</Button></CardHeader><CardContent className="space-y-6">
@@ -131,6 +181,25 @@ export default function ClientesComercial() {
         </dl>
         {detailError && <p role="alert" className="text-sm text-destructive">{detailError}</p>}
         {!detailLoading && <div className="flex flex-wrap items-end gap-2"><div><label className="block text-xs text-muted-foreground" htmlFor="cumple-input">Registrar o cambiar cumpleaños</label><Input id="cumple-input" className="w-32" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/></div><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button></div>}
+      </section>
+      <section className="space-y-3"><h2 className="font-semibold">Clasificación comercial</h2>
+        {!sel ? <p className="text-muted-foreground">{clasifQ.isLoading ? 'Calculando…' : 'Sin clasificación.'}</p> : <>
+          <div className="flex flex-wrap items-center gap-3"><Badge className="text-sm">{CATEGORIA_LABEL[sel.categoria]}</Badge><span className="text-sm">{sel.contratos_12m} contrato(s) válido(s) en los últimos 12 meses</span></div>
+          <p className="text-sm text-muted-foreground">{explicarCategoria(sel)}</p>
+          {sel.alertas.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Alertas de calidad de datos">{sel.alertas.map(a => <Badge key={a} variant="outline" className="border-amber-500 text-amber-700">{ALERTA_LABEL[a] ?? a}</Badge>)}</div>}
+          <div className="space-y-2 rounded-lg border p-3"><p className="text-sm font-medium">Gestión administrativa</p>
+            <label htmlFor="marca-motivo" className="block text-xs text-muted-foreground">Motivo (obligatorio)</label>
+            <Textarea id="marca-motivo" value={marcaMotivo} disabled={marcando} onChange={e => setMarcaMotivo(e.target.value)} rows={2} placeholder="Explique la decisión"/>
+            {marcaError && <p role="alert" className="text-sm text-destructive">{marcaError}</p>}
+            <div className="flex flex-wrap gap-2">
+              {sel.categoria === 'excluido' ? <Button variant="outline" size="sm" disabled={marcando} onClick={() => marcar('revertir_exclusion')}>Revertir exclusión</Button> : <Button variant="outline" size="sm" disabled={marcando} onClick={() => marcar('excluir')}>Excluir de la clasificación</Button>}
+              {sel.motivos_revision.includes('volumen_atipico') && <Button variant="outline" size="sm" disabled={marcando} onClick={() => marcar('confirmar_volumen')}>Confirmar cliente legítimo (volumen)</Button>}
+              {sel.volumen_confirmado && <Button variant="outline" size="sm" disabled={marcando} onClick={() => marcar('revertir_volumen')}>Revertir confirmación de volumen</Button>}
+            </div>
+            <p className="text-xs text-muted-foreground">Confirmar el volumen no resuelve documentos repetidos ni inconsistencias de identidad. No modifica contratos.</p>
+            {(marcasQ.data ?? []).length > 0 && <ul className="space-y-1 text-xs">{marcasQ.data!.map(m => <li key={m.id}>{fechaLima(m.created_at)} · {ACCION_LABEL[m.accion] ?? m.accion} · {m.motivo}</li>)}</ul>}
+          </div>
+        </>}
       </section>
       <section className="space-y-3"><h2 className="font-semibold">Indicadores comerciales</h2>
         {detailLoading ? <p>Cargando indicadores…</p> : metricas ? <><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -149,7 +218,6 @@ export default function ClientesComercial() {
           <div className="space-y-2"><h3 className="text-sm font-medium">Alquileres</h3>{alquileres.length === 0 ? <p className="text-muted-foreground">Sin alquileres visibles.</p> : <div className="overflow-x-auto rounded border"><Table><TableHeader><TableRow><TableHead>N° contrato</TableHead><TableHead>Estado</TableHead></TableRow></TableHeader><TableBody>{alquileres.map(a => <TableRow key={a.id}><TableCell>{a.numero_contrato}</TableCell><TableCell className="capitalize">{a.estado.replace(/_/g, ' ')}</TableCell></TableRow>)}</TableBody></Table></div>}<Paginacion pagina={rentalPage} hayMas={moreRentals} alCambiar={setRentalPage} disabled={saving}/></div>
         </div>}
       </section>
-      <p className="text-sm text-muted-foreground">La clasificación y las promociones requieren reglas aprobadas.</p>
     </CardContent></Card>}
   </div></AppLayout>;
 }

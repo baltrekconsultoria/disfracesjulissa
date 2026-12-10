@@ -408,6 +408,49 @@ export type Database = {
         }
         Relationships: []
       }
+      cliente_clasificacion_marcas: {
+        Row: {
+          accion: string
+          cliente_id: string
+          created_at: string
+          id: string
+          motivo: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          cliente_id: string
+          created_at?: string
+          id?: string
+          motivo: string
+          user_id: string
+        }
+        Update: {
+          accion?: string
+          cliente_id?: string
+          created_at?: string
+          id?: string
+          motivo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_clasificacion_marcas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_clasificacion_marcas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cliente_cumpleanos: {
         Row: {
           actualizado_at: string
@@ -2375,6 +2418,27 @@ export type Database = {
         }
         Returns: boolean
       }
+      _categoria_comercial: {
+        Args: {
+          p_12m: number
+          p_activo: boolean
+          p_excluido: boolean
+          p_fecha: string
+          p_pendiente: boolean
+          p_total: number
+          p_ultima: string
+        }
+        Returns: string
+      }
+      _contratos_validos_comerciales: {
+        Args: { p_fecha: string }
+        Returns: {
+          cliente_id: string
+          fecha: string
+          numero_contrato: string
+          total: number
+        }[]
+      }
       _factor_ajuste: { Args: { _dir: string; _pct: number }; Returns: number }
       aplicar_ajuste_precio: {
         Args: {
@@ -2400,6 +2464,19 @@ export type Database = {
           kommo_lead_id: number
           numero_contrato: string
           recepcion_final_at: string
+        }[]
+      }
+      clasificacion_comercial_clientes: {
+        Args: { p_fecha: string; p_ids?: string[] }
+        Returns: {
+          alertas: string[]
+          categoria: string
+          cliente_id: string
+          contratos_12m: number
+          contratos_total: number
+          motivos_revision: string[]
+          ultima_operacion: string
+          volumen_confirmado: boolean
         }[]
       }
       completar_disfraces_masivo: {
@@ -2488,6 +2565,10 @@ export type Database = {
           p_nombre: string
           p_telefono: string
         }
+        Returns: Json
+      }
+      marcar_clasificacion_cliente: {
+        Args: { p_accion: string; p_cliente: string; p_motivo: string }
         Returns: Json
       }
       metricas_comerciales_2a: {

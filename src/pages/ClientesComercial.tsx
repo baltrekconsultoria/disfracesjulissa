@@ -6,8 +6,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { consultarCumpleanos, guardarCumpleanos } from '@/lib/comercial/clienteComercial';
 import { formatSoles } from '@/lib/comercial/moneda';
+import { normalizarDoc, DOC_CLIENTE_LABEL } from '@/lib/cliente';
+import { variantesTelefonoBusqueda } from '@/lib/telefono';
+import { fmtFechaCalendario } from '@/lib/fechas';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-type Cliente = { id: string; nombre: string; activo: boolean };
+type Cliente = { id: string; nombre: string; activo: boolean; dni: string | null; telefono: string | null; email: string | null; direccion: string | null };
+const CLIENTE_COLS = 'id,nombre,activo,dni,telefono,email,direccion';
+const SIN = 'Sin registrar';
+const fechaLima = (v?: string | null) => v ? new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v)) : SIN;
+function Dato({ label, value }: { label: string; value?: string | null }) { return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className={`break-words font-medium ${value ? '' : 'text-muted-foreground italic font-normal'}`}>{value || SIN}</dd></div>; }
+function Indicador({ label, value, hint }: { label: string; value: string | number; hint?: string }) { return <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-lg font-semibold">{value}</p>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>; }
 type Contrato = { numero_contrato: string; created_at: string };
 type Alquiler = { id: string; numero_contrato: string; estado: string };
 type Fecha = Awaited<ReturnType<typeof consultarCumpleanos>>;
@@ -51,12 +61,12 @@ export default function ClientesComercial() {
   useEffect(() => {
     let active = true;
     setLoading(true); setError(''); setClientes([]); setMoreClients(false);
-    let request = supabase.from('clientes').select('id,nombre,activo').order('nombre').order('id').range(clientPage * PAGE_SIZE, clientPage * PAGE_SIZE + PAGE_SIZE);
+    let request = supabase.from('clientes').select(CLIENTE_COLS).order('nombre').order('id').range(clientPage * PAGE_SIZE, clientPage * PAGE_SIZE + PAGE_SIZE);
     if (filtro.valor && filtro.campo === 'nombre') request = request.ilike('nombre', `%${filtro.valor.replace(/[%_\\]/g, '')}%`);
-    else if (filtro.valor && filtro.campo === 'dni') request = request.eq('dni', filtro.valor);
-    else if (filtro.valor && filtro.campo === 'telefono') request = request.eq('telefono', filtro.valor);
+    else if (filtro.valor && filtro.campo === 'dni') request = request.eq('dni', normalizarDoc(filtro.valor));
+    else if (filtro.valor && filtro.campo === 'telefono') { const v = variantesTelefonoBusqueda(filtro.valor); request = request.in('telefono', v.length ? v : ['__sin_resultado__']); }
     if (estado !== 'todos') request = request.eq('activo', estado === 'activos');
-    void (async () => { try { const { data, error: err } = await request; if (!active) return; if (err) throw err; setClientes((data ?? []).slice(0, PAGE_SIZE)); setMoreClients((data ?? []).length > PAGE_SIZE); } catch { if (active) setError('No se pudo consultar los clientes.'); } finally { if (active) setLoading(false); } })();
+    void (async () => { try { const { data, error: err } = await request; if (!active) return; if (err) throw err; setClientes(((data ?? []) as Cliente[]).slice(0, PAGE_SIZE)); setMoreClients((data ?? []).length > PAGE_SIZE); } catch { if (active) setError('No se pudo consultar los clientes.'); } finally { if (active) setLoading(false); } })();
     return () => { active = false; };
   }, [filtro, estado, clientPage]);
 
@@ -104,7 +114,7 @@ export default function ClientesComercial() {
     <header><h1 className="text-2xl font-semibold">Clientes y promociones</h1><p className="text-sm text-muted-foreground">Consulta comercial de clientes</p></header>
     <Card><CardHeader><CardTitle>Clientes</CardTitle></CardHeader><CardContent className="space-y-3">
       <form onSubmit={e => { e.preventDefault(); if (!savingRef.current) { setClientPage(0); setFiltro({ campo, valor: query.trim() }); } }} className="flex flex-wrap gap-2">
-        <label htmlFor="buscar-campo" className="sr-only">Buscar por</label><select id="buscar-campo" className="rounded border p-2" value={campo} disabled={saving} onChange={e => setCampo(e.target.value as Campo)}><option value="nombre">Nombre</option><option value="dni">Documento exacto</option><option value="telefono">Teléfono exacto</option></select>
+        <label htmlFor="buscar-campo" className="sr-only">Buscar por</label><select id="buscar-campo" className="rounded border p-2" value={campo} disabled={saving} onChange={e => setCampo(e.target.value as Campo)}><option value="nombre">Nombre</option><option value="dni">{DOC_CLIENTE_LABEL}</option><option value="telefono">Teléfono</option></select>
         <label htmlFor="cliente-buscar" className="sr-only">Buscar cliente</label><Input id="cliente-buscar" value={query} disabled={saving} onChange={e => setQuery(e.target.value)} placeholder="Buscar cliente"/><Button type="submit" disabled={saving}>Buscar</Button>
       </form>
       <label htmlFor="cliente-estado">Estado</label><select id="cliente-estado" className="rounded border p-2" value={estado} disabled={saving} onChange={e => { setClientPage(0); setEstado(e.target.value); }}><option value="todos">Todos</option><option value="activos">Activos</option><option value="archivados">Archivados</option></select>
@@ -112,15 +122,33 @@ export default function ClientesComercial() {
       <div className="flex flex-wrap gap-2">{clientes.map(c => <Button key={c.id} disabled={saving} variant={selected?.id === c.id ? 'default' : 'outline'} onClick={() => selectCliente(c)}>{c.nombre}{c.activo ? '' : ' · archivado'}</Button>)}</div>
       <Paginacion pagina={clientPage} hayMas={moreClients} alCambiar={setClientPage} disabled={saving || loading}/>
     </CardContent></Card>
-    {selected && <Card><CardHeader><CardTitle>Ficha: {selected.nombre}</CardTitle></CardHeader><CardContent className="space-y-4">
-      {detailLoading ? <p>Cargando ficha…</p> : <>
-        {detailError && <p role="alert">{detailError}</p>}<Button variant="outline" disabled={saving} onClick={() => setGeneration(x => x + 1)}>Actualizar ficha</Button>
-        <p>Cumpleaños: {fecha ? `${String(fecha.dia).padStart(2, '0')}/${String(fecha.mes).padStart(2, '0')}` : 'Sin registrar'}</p>
-        <label className="block" htmlFor="cumple-input">Cumpleaños DD/MM</label><Input id="cumple-input" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button>
-        {metricas && <section><h2 className="font-semibold">Métricas comerciales</h2><p>Contratos válidos: {metricas.contratos_validos} · Primera operación: {metricas.primera_operacion ?? '—'} · Última operación: {metricas.ultima_operacion ?? '—'}</p><p>Días desde la última: {metricas.dias_desde_ultima ?? '—'} · Frecuencia anual: {metricas.frecuencia_anual}</p><p>Importe contractual: {formatSoles(metricas.importe_contractual)} · Pagado: {formatSoles(metricas.importe_pagado)}</p>{metricas.contratos_con_importe_incierto > 0 && <p>Hay contratos con importes inconsistentes.</p>}</section>}
-      </>}
-      {historyLoading && <p>Cargando historial…</p>}{historyError && <p role="alert">{historyError}</p>}
-      {!historyLoading && !historyError && <><section><h2 className="font-semibold">Historial de contratos</h2>{contratos.length === 0 ? <p>Sin contratos visibles.</p> : contratos.map(c => <p key={c.numero_contrato}>{c.numero_contrato} · {c.created_at.slice(0, 10)}</p>)}<Paginacion pagina={contractPage} hayMas={moreContracts} alCambiar={setContractPage} disabled={saving}/></section><section><h2 className="font-semibold">Alquileres</h2>{alquileres.length === 0 ? <p>Sin alquileres visibles.</p> : alquileres.map(a => <p key={a.id}>{a.numero_contrato} · {a.estado}</p>)}<Paginacion pagina={rentalPage} hayMas={moreRentals} alCambiar={setRentalPage} disabled={saving}/></section></>}
+    {selected && <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0"><CardTitle>Ficha: {selected.nombre}</CardTitle><Button variant="outline" size="sm" disabled={saving} onClick={() => setGeneration(x => x + 1)}>Actualizar ficha</Button></CardHeader><CardContent className="space-y-6">
+      <section className="space-y-3"><h2 className="font-semibold">Datos generales del cliente</h2>
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Dato label="Nombre" value={selected.nombre}/><Dato label={DOC_CLIENTE_LABEL} value={selected.dni}/><Dato label="Teléfono" value={selected.telefono}/><Dato label="Correo electrónico" value={selected.email}/><Dato label="Dirección" value={selected.direccion}/>
+          <div><dt className="text-xs text-muted-foreground">Estado</dt><dd><Badge variant={selected.activo ? 'default' : 'secondary'}>{selected.activo ? 'Activo' : 'Archivado'}</Badge></dd></div>
+          <Dato label="Cumpleaños (DD/MM)" value={detailLoading ? 'Cargando…' : fecha ? `${String(fecha.dia).padStart(2, '0')}/${String(fecha.mes).padStart(2, '0')}` : null}/>
+        </dl>
+        {detailError && <p role="alert" className="text-sm text-destructive">{detailError}</p>}
+        {!detailLoading && <div className="flex flex-wrap items-end gap-2"><div><label className="block text-xs text-muted-foreground" htmlFor="cumple-input">Registrar o cambiar cumpleaños</label><Input id="cumple-input" className="w-32" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/></div><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button></div>}
+      </section>
+      <section className="space-y-3"><h2 className="font-semibold">Indicadores comerciales</h2>
+        {detailLoading ? <p>Cargando indicadores…</p> : metricas ? <><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Indicador label="Contratos registrados" value={metricas.contratos_validos} hint="Cantidad real"/>
+          <Indicador label="Frecuencia anual estimada" value={metricas.frecuencia_anual} hint="Contratos por año (estimado)"/>
+          <Indicador label="Primera operación" value={fmtFechaCalendario(metricas.primera_operacion, SIN)}/>
+          <Indicador label="Última operación" value={fmtFechaCalendario(metricas.ultima_operacion, SIN)} hint={metricas.dias_desde_ultima != null ? `Hace ${metricas.dias_desde_ultima} días` : undefined}/>
+          <Indicador label="Importe de contratos" value={formatSoles(metricas.importe_contractual)}/>
+          <Indicador label="Importe pagado" value={formatSoles(metricas.importe_pagado)}/>
+        </div>{metricas.contratos_con_importe_incierto > 0 && <p className="text-sm text-muted-foreground">Hay {metricas.contratos_con_importe_incierto} contrato(s) con importes inconsistentes.</p>}</> : <p className="text-muted-foreground">Sin indicadores.</p>}
+      </section>
+      <section className="space-y-3"><h2 className="font-semibold">Historial</h2>
+        {historyLoading && <p>Cargando historial…</p>}{historyError && <p role="alert">{historyError}</p>}
+        {!historyLoading && !historyError && <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2"><h3 className="text-sm font-medium">Contratos</h3>{contratos.length === 0 ? <p className="text-muted-foreground">Sin contratos visibles.</p> : <div className="overflow-x-auto rounded border"><Table><TableHeader><TableRow><TableHead>N° contrato</TableHead><TableHead>Fecha</TableHead></TableRow></TableHeader><TableBody>{contratos.map(c => <TableRow key={c.numero_contrato}><TableCell>{c.numero_contrato}</TableCell><TableCell>{fechaLima(c.created_at)}</TableCell></TableRow>)}</TableBody></Table></div>}<Paginacion pagina={contractPage} hayMas={moreContracts} alCambiar={setContractPage} disabled={saving}/></div>
+          <div className="space-y-2"><h3 className="text-sm font-medium">Alquileres</h3>{alquileres.length === 0 ? <p className="text-muted-foreground">Sin alquileres visibles.</p> : <div className="overflow-x-auto rounded border"><Table><TableHeader><TableRow><TableHead>N° contrato</TableHead><TableHead>Estado</TableHead></TableRow></TableHeader><TableBody>{alquileres.map(a => <TableRow key={a.id}><TableCell>{a.numero_contrato}</TableCell><TableCell className="capitalize">{a.estado.replace(/_/g, ' ')}</TableCell></TableRow>)}</TableBody></Table></div>}<Paginacion pagina={rentalPage} hayMas={moreRentals} alCambiar={setRentalPage} disabled={saving}/></div>
+        </div>}
+      </section>
       <p className="text-sm text-muted-foreground">La clasificación y las promociones requieren reglas aprobadas.</p>
     </CardContent></Card>}
   </div></AppLayout>;

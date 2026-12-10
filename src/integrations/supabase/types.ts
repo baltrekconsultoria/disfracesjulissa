@@ -2326,7 +2326,7 @@ export type Database = {
     }
     Functions: {
       guardar_cumpleanos_revision: { Args: { p_cliente: string; p_dia: number; p_mes: number; p_revision: number | null }; Returns: Json }
-      metricas_comerciales_2a: { Args: { p_cliente: string; p_fecha: string }; Returns: { contratos_validos: number; primera_operacion: string | null; ultima_operacion: string | null; dias_desde_ultima: number | null; frecuencia_anual: number; importe_contractual: number | null; importe_pagado: number; contratos_con_importe_incierto: number }[] }
+      metricas_comerciales_2a: { Args: { p_cliente: string; p_fecha: string }; Returns: { contratos_validos: number; primera_operacion: string | null; ultima_operacion: string | null; dias_desde_ultima: number | null; frecuencia_anual: number; importe_contractual: string | null; importe_pagado: string; contratos_con_importe_incierto: number }[] }
       _ajuste_precio_coincide: {
         Args: {
           _cat: string

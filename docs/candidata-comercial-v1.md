@@ -18,7 +18,21 @@ Las migraciones aquí son propuestas, nunca instrucciones para volver a ejecutar
 
 El lock QA reparado es necesario para `npm ci`; cambia el grafo respecto a main. Inventario previo: [qa-dependencias-0b1](https://github.com/baltrekconsultoria/disfracesjulissa/blob/chore/qa-ci-comercial/docs/qa-dependencias-0b1.md). Requieren regresión explícita React Router DOM 6→7, Recharts 2→3, Supabase JS y jsPDF. Un build o Vitest aprobado no demuestra compatibilidad con Lovable. No se realizó una degradación dirigida de esas cuatro dependencias; el inventario detalla los cambios transitivos. La ruta y las RPC comerciales exigen administrador en correspondencia con los permisos implementados en cumpleaños y métricas; no hay flag de acceso Baltrek. Los usuarios autorizados pueden acceder inmediatamente al desplegar, incluso antes del correo administrativo.
 
-La visualización convierte a `number` los importes entregados como `numeric`; debe revisarse la precisión para los importes máximos posibles y sus casos límite antes de aprobar datos financieros. La cifra de pagos es informativa y no sustituye conciliación contable.
+La RPC mantiene los cálculos en `numeric` y entrega importes como texto decimal; la interfaz valida y formatea sin convertirlos a coma flotante. Deben aprobarse las pruebas del commit exacto y reconciliarse los importes con operaciones reales controladas. La cifra de pagos es informativa y no sustituye conciliación contable.
+
+## Auditoría reportada el 10/12/2026
+
+Información comunicada por el solicitante como resultado de una auditoría de sólo lectura de Lovable, no verificada directamente por esta ejecución: publicación `79b53b78ae24cba687a3a5cb576dd370a4cb7008` del 04/12/2026 16:53:02 UTC; backend `tnaivhxvihivwlwwzcyv`; rama local `main`, conexión Git activa aún pendiente; tablas `clientes`, `contratos`, `alquileres`, `alquiler_pagos` y `kommo_envios` con RLS; sin `cliente_cumpleanos`, `cliente_consentimiento_comercial`, `admin_gestionar_cliente`, `guardar_cumpleanos_revision` ni `metricas_comerciales_2a`; función local de borrado por operaciones sucesivas, versión desplegada no confirmada; cron `kommo-retry-queue` activo cada 15 minutos, inbound automático y devoluciones deshabilitados; sincronización Git sin aplicación automática de migraciones, funciones o publicación. Estos hechos se atribuyen a la auditoría y deben contrastarse en el proyecto antes de liberar. El respaldo recuperable sigue sin acreditarse.
+
+Comprobado en GitHub el 10/12/2026: `main` avanzó a `3da008fa0ea849e38f90c029d31826a407095ba2`; frente a la base `79b53b7` añade un commit sobre `src/integrations/supabase/previewAuthStorage.ts`. Verificar el resultado de los checks de PR contra el `main` vigente, la compatibilidad de sesión y la rama efectivamente sincronizada; el commit Git no demuestra lo publicado.
+
+La auditoría reporta React Router DOM 7.18.0, Recharts 3.9.0, Supabase JS 2.108.2 y jsPDF 4.2.1 en Lovable. El lock candidato fija 7.18.7, 3.11.3, 2.120.0 y 4.2.1, respectivamente. Son versiones instaladas reportadas, no una comparación de producción completa. Se conserva el lock reproducible sin una degradación no evaluada; validar navegación, gráficos, sesión y PDF en el paquete exacto.
+
+## Decisión de borrado y liberación
+
+`cliente_cumpleanos` usa `ON DELETE CASCADE` y no crea una FK restrictiva de consentimiento. Sin embargo, el código anterior de `admin-delete-cliente` borra pagos, envíos, correcciones, alquileres y contratos mediante peticiones sucesivas; un fallo posterior puede dejar datos parciales. La versión realmente desplegada no está verificada y el cron de envíos se reporta activo. Por tanto, **no se considera demostrado el desacoplamiento seguro**: se conserva la RPC transaccional y su bloqueo, sin modificar retención ni desactivar el borrado. Se añade prueba sintética de rollback y `CASCADE`; queda pendiente la revisión independiente de relaciones, concurrencia y contención respecto del backend real.
+
+**NO-GO provisional** hasta disponer de resultados aprobados del commit exacto, confirmar rama sincronizada y esquema vigente, validar respaldo recuperable, evaluar el bloqueo frente al cron, completar la regresión integrada proporcional y obtener revisión independiente. Una aprobación QA no es autorización de despliegue ni validación operativa.
 
 ## Evidencia y alcance
 

@@ -15,11 +15,12 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 DO $$ DECLARE x record; BEGIN
  SELECT * INTO x FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000041','2026-01-02');
- IF x.contratos_validos<>1 OR x.importe_contractual<>100 OR x.importe_pagado<>50 OR x.dias_desde_ultima<>1 THEN RAISE EXCEPTION 'Multidisfraz/pagos/fecha incorrecto: %',row_to_json(x); END IF;
+ IF pg_typeof(x.importe_pagado)::text <> 'text' OR pg_typeof(x.importe_contractual)::text <> 'text' THEN RAISE EXCEPTION 'Importes no enviados como texto exacto'; END IF;
+ IF x.contratos_validos<>1 OR x.importe_contractual::numeric<>100 OR x.importe_pagado::numeric<>50 OR x.dias_desde_ultima<>1 THEN RAISE EXCEPTION 'Multidisfraz/pagos/fecha incorrecto: %',row_to_json(x); END IF;
  SELECT * INTO x FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000041','2026-01-10');
- IF x.contratos_validos<>1 OR x.importe_contractual<>100 THEN RAISE EXCEPTION 'Anulación incorrecta'; END IF;
+ IF x.contratos_validos<>1 OR x.importe_contractual::numeric<>100 THEN RAISE EXCEPTION 'Anulación incorrecta'; END IF;
  SELECT * INTO x FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000042','2026-01-10');
- IF x.contratos_validos<>0 OR x.ultima_operacion IS NOT NULL OR x.importe_pagado<>0 THEN RAISE EXCEPTION 'Cliente sin operaciones incorrecto'; END IF;
+ IF x.contratos_validos<>0 OR x.ultima_operacion IS NOT NULL OR x.importe_pagado::numeric<>0 THEN RAISE EXCEPTION 'Cliente sin operaciones incorrecto'; END IF;
 END $$;
 RESET ROLE;
 -- Divergent totals must never be silently summed or treated as a known amount.
@@ -27,14 +28,14 @@ UPDATE public.alquileres SET total=100.01 WHERE disfraz_id='00000000-0000-4000-8
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE x record; BEGIN
  SELECT * INTO x FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000041','2026-01-10');
- IF x.importe_contractual IS NOT NULL OR x.contratos_con_importe_incierto<>1 OR x.importe_pagado<>50 THEN RAISE EXCEPTION 'Total incierto o pago anulado incorrecto'; END IF;
+ IF x.importe_contractual::numeric IS NOT NULL OR x.contratos_con_importe_incierto<>1 OR x.importe_pagado::numeric<>50 THEN RAISE EXCEPTION 'Total incierto o pago anulado incorrecto'; END IF;
 END $$;
 RESET ROLE;
 UPDATE public.alquileres SET estado='anulado' WHERE disfraz_id='00000000-0000-4000-8000-000000000052';
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE x record; BEGIN
  SELECT * INTO x FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000041','2026-01-10');
- IF x.contratos_validos<>0 OR x.importe_pagado<>0 THEN RAISE EXCEPTION 'Estado mixto contado'; END IF;
+ IF x.contratos_validos<>0 OR x.importe_pagado::numeric<>0 THEN RAISE EXCEPTION 'Estado mixto contado'; END IF;
 END $$;
 -- EXPLAIN of the actual RPC at a small volume, then a larger synthetic workload.
 EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.metricas_comerciales_2a('00000000-0000-4000-8000-000000000041','2026-12-31');

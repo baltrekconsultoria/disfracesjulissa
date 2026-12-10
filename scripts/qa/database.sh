@@ -95,6 +95,7 @@ fi
 echo "QA $variant: cumpleaños, eliminación y rollback"
 "${psql[@]}" < scripts/qa/cumpleanos-1a.sql
 "${psql[@]}" < scripts/qa/cliente-borrado.sql
+"${psql[@]}" < scripts/qa/borrado-cumpleanos-cascade.sql
 echo "QA $variant: concurrencia de cumpleaños y eliminación"
 "${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
 # Two database sessions: wait until writer A has updated and is sleeping while

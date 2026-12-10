@@ -1,8 +1,8 @@
 -- Provisional metrics, no segmentation decisions or materialized customer data.
 CREATE FUNCTION public.metricas_comerciales_2a(p_cliente uuid, p_fecha date)
 RETURNS TABLE(contratos_validos bigint, primera_operacion date, ultima_operacion date,
- dias_desde_ultima integer, frecuencia_anual numeric, importe_contractual numeric,
- importe_pagado numeric, contratos_con_importe_incierto bigint)
+ dias_desde_ultima integer, frecuencia_anual numeric, importe_contractual text,
+ importe_pagado text, contratos_con_importe_incierto bigint)
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=public AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'admin'::public.app_role) THEN
@@ -28,7 +28,7 @@ BEGIN
    FROM por_contrato c LEFT JOIN pagos p USING(numero_contrato)
  ) SELECT n,primera,ultima,CASE WHEN ultima IS NULL THEN NULL ELSE p_fecha-ultima END,
    CASE WHEN primera IS NULL THEN 0::numeric ELSE round(n::numeric*365.25/greatest(1,p_fecha-primera+1),2) END,
-   CASE WHEN inciertos>0 THEN NULL ELSE coalesce(total,0) END,coalesce(pagado,0),inciertos FROM agg;
+   CASE WHEN inciertos>0 THEN NULL ELSE coalesce(total,0)::text END,coalesce(pagado,0)::text,inciertos FROM agg;
 END $$;
 REVOKE ALL ON FUNCTION public.metricas_comerciales_2a(uuid,date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.metricas_comerciales_2a(uuid,date) TO authenticated;

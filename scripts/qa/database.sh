@@ -166,6 +166,7 @@ fi
 # The actual delete RPC retains its table lock until transaction commit. Test
 # an unrelated customer's send with a separate session, without external I/O.
 "${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000121','QA CONTENCION BORRAR'),('00000000-0000-4000-8000-000000000122','QA CONTENCION OTRO')"
+"${psql[@]}" -c "INSERT INTO public.kommo_envios(numero_contrato,tipo,cliente_id) VALUES ('QA-CONTENCION-UPDATE','ACEPTADO','00000000-0000-4000-8000-000000000122')"
 docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-borrado-a.sql &
 holder=$!
 ready=false
@@ -182,7 +183,29 @@ for _ in $(seq 1 30); do
   sleep 0.1
 done
 if [[ "$ready" != true ]]; then wait "$holder" || true; wait "$waiter" || true; echo 'Expected lock contention not observed' >&2; exit 1; fi
-"${psql[@]}" -c "SELECT a.application_name, a.wait_event_type, a.wait_event, clock_timestamp()-a.xact_start AS transaction_age, l.mode, l.granted, pg_blocking_pids(a.pid) AS blocking_pids FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.application_name IN ('qa_contencion_delete','qa_contencion_envio') AND l.relation='public.kommo_envios'::regclass ORDER BY a.application_name,l.granted;"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/contencion-update-c.sql &
+updater=$!
+ready=false
+for _ in $(seq 1 30); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_contencion_update' AND wait_event_type='Lock'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$holder" || true; wait "$waiter" || true; wait "$updater" || true; echo 'Expected update contention not observed' >&2; exit 1; fi
+"${psql[@]}" -c "SELECT a.application_name, a.wait_event_type, a.wait_event, clock_timestamp()-a.xact_start AS transaction_age, l.mode, l.granted, pg_blocking_pids(a.pid) AS blocking_pids FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.application_name IN ('qa_contencion_delete','qa_contencion_envio','qa_contencion_update') AND l.relation='public.kommo_envios'::regclass ORDER BY a.application_name,l.granted;"
 wait "$holder"
 wait "$waiter"
-"${psql[@]}" -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000121') OR NOT EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000122') OR (SELECT count(*) FROM public.kommo_envios WHERE numero_contrato IN ('QA-CONTENCION-AJENA','QA-CONTENCION-AJENA-2','QA-CONTENCION-AJENA-3')) <> 3 THEN RAISE EXCEPTION 'Integridad de contención falló'; END IF; END \$\$;"
+wait "$updater"
+"${psql[@]}" -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000121') OR NOT EXISTS(SELECT 1 FROM public.clientes WHERE id='00000000-0000-4000-8000-000000000122') OR (SELECT count(*) FROM public.kommo_envios WHERE numero_contrato IN ('QA-CONTENCION-AJENA','QA-CONTENCION-AJENA-2','QA-CONTENCION-AJENA-3')) <> 3 OR NOT EXISTS(SELECT 1 FROM public.kommo_envios WHERE numero_contrato='QA-CONTENCION-UPDATE' AND estado='error') THEN RAISE EXCEPTION 'Integridad de contención falló'; END IF; END \$\$;"
+
+echo 'Diagnóstico: eliminación durante un envío simulado fuera de transacción; no se realiza E/S externa'
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000123','QA ENVIO EN CURSO'); INSERT INTO public.contratos(numero_contrato,cliente_id,cliente_nombre_snapshot) VALUES ('QA-ENVIO-EN-CURSO','00000000-0000-4000-8000-000000000123','QA'); INSERT INTO public.kommo_envios(numero_contrato,tipo,cliente_id) VALUES ('QA-ENVIO-EN-CURSO','ACEPTADO','00000000-0000-4000-8000-000000000123');"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/envio-en-curso-worker.sql &
+worker=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_envio_en_curso' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$worker" || true; echo 'Worker did not reach simulated external operation' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/envio-en-curso-delete.sql
+wait "$worker"

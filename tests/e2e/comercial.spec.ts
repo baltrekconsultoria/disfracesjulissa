@@ -39,6 +39,7 @@ test('paginación, búsqueda por documento y bloqueo al guardar',async({page})=>
  await page.getByLabel('Buscar por').selectOption('telefono');await page.getByLabel('Buscar cliente').fill('+51000000000');
  await Promise.all([page.waitForResponse(r=>new URL(r.url()).searchParams.get('telefono')==='eq.+51000000000'),page.getByRole('button',{name:'Buscar',exact:true}).click()]);
  await page.getByRole('button',{name:'Cliente ficticio QA'}).click();await expect(page.getByText('Cumpleaños: Sin registrar')).toBeVisible();
+ await page.getByRole('button',{name:'Cliente ficticio QA'}).click();await expect(page.getByText('Cumpleaños: Sin registrar')).toBeVisible();
  const contracts=page.locator('section').filter({has:page.getByRole('heading',{name:'Historial de contratos'})});
  const rentals=page.locator('section').filter({has:page.getByRole('heading',{name:'Alquileres',exact:true})});
  await contracts.getByRole('button',{name:'Siguiente'}).click();await expect(contracts.getByText('QA-25', {exact:false})).toBeVisible();

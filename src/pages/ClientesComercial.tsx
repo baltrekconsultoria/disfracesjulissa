@@ -84,7 +84,7 @@ export default function ClientesComercial() {
   }, [selected, contractPage, rentalPage, generation]);
 
   function selectCliente(cliente: Cliente) {
-    if (savingRef.current) return;
+    if (savingRef.current || selectedId.current === cliente.id) return;
     selectedId.current = cliente.id;
     setDetailLoading(true); setHistoryLoading(true); setFecha(null); setMetricas(null);
     setContratos([]); setAlquileres([]); setDetailError(''); setHistoryError('');

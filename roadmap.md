@@ -83,5 +83,6 @@
 
 ## Comercial V4 — Promociones
 - [x] Etapa 1: auditoría, tablas, motor, sección admin, pruebas (docs/comercial-v4-promociones.md)
-- [ ] Integración con contratos (RPC atómica, columnas de descuento, PDF) — espera autorización
+- [x] Integración con contratos desarrollada y probada en PostgreSQL aislado (docs/comercial-v4-promociones.md, etapa 2)
+- [ ] Aplicar SQL 01/02 en remoto y activar la creación transaccional — espera autorización específica
 - [ ] Aprobación de reglas comerciales y política de anulación

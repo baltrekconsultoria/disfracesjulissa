@@ -69,6 +69,17 @@ Deno.serve(async (req) => {
       return json({ success: true, modo: "archive" }, 200);
     }
 
+    // Comercial V4: un cliente con beneficios comerciales registrados no se borra definitivamente.
+    // Se comprueba ANTES de cualquier borrado para no dejar eliminaciones parciales.
+    const { count: beneficios, error: benErr } = await admin
+      .from("promocion_usos")
+      .select("id", { count: "exact", head: true })
+      .eq("cliente_id", cliente_id);
+    if (benErr) return json({ error: benErr.message }, 500);
+    if ((beneficios ?? 0) > 0) {
+      return json({ error: "No se puede eliminar: el cliente tiene beneficios comerciales registrados. Archívelo en su lugar." }, 409);
+    }
+
     // Modo hard: bloquear si hay alquileres en curso
     const { data: alquileres, error: alqErr } = await admin
       .from("alquileres")

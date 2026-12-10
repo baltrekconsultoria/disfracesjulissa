@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { CREACION_TRANSACCIONAL_HABILITADA, mensajeRechazoPromocion, type PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
 import { toast } from "sonner";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 import { esElegibleRecibi, trasladoPendiente } from "@/lib/recibi";
@@ -380,6 +381,9 @@ export interface AlquilerGrupoInsert {
   notas?: string | null;
   /** Lead YA EXISTENTE de Kommo al que debe vincularse TODO el contrato (opcional). */
   kommo_lead_id?: number | null;
+  /** Comercial V4: clave de idempotencia y promoción elegida (solo con creación transaccional). */
+  clave?: string;
+  promocion?: PromocionSeleccionada | null;
 }
 
 /**
@@ -416,6 +420,20 @@ export function useCreateAlquilerGrupo() {
   return useMutation({
     mutationFn: async (payload: AlquilerGrupoInsert) => {
       if (!payload.items.length) throw new Error("Debes incluir al menos un disfraz");
+      if (payload.promocion && !CREACION_TRANSACCIONAL_HABILITADA) throw new Error("Las promociones aún no están habilitadas en contratos");
+      if (CREACION_TRANSACCIONAL_HABILITADA) {
+        // Una sola transacción en el servidor: filas, traslados, movimientos, pago inicial y beneficio.
+        const { items, clave, promocion, ...resto } = payload;
+        const { data, error } = await (supabase.rpc as any)("crear_contrato_transaccional", {
+          p_clave: clave ?? crypto.randomUUID(),
+          p_payload: { ...buildGrupoCommon(resto as AlquilerGrupoInsert), items },
+          p_promocion: promocion ? { id: promocion.id, version: promocion.version, importe_original: promocion.importe_original, descuento: promocion.descuento } : null,
+        });
+        if (error) throw new Error(mensajeRechazoPromocion(error) ?? error.message);
+        const { data: rows, error: rowsErr } = await supabase.from("alquileres").select("*").in("id", data.ids);
+        if (rowsErr) throw rowsErr;
+        return { numero_contrato: data.numero_contrato as string, rows: (rows ?? []) as Alquiler[], failures: [] as { disfraz_id: string; error: string }[], importe_original: data.importe_original as number, descuento: data.descuento as number };
+      }
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth.user?.id ?? null;
 
@@ -516,7 +534,7 @@ export function useCreateAlquilerGrupo() {
         }
       }
 
-      return { numero_contrato: numeroContrato, rows: created as Alquiler[], failures };
+      return { numero_contrato: numeroContrato, rows: created as Alquiler[], failures, importe_original: null as number | null, descuento: null as number | null };
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["alquileres"] });

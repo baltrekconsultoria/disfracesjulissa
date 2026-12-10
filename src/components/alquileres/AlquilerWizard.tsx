@@ -19,6 +19,8 @@ import { EMPRESA } from "@/lib/constants";
 
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
+import PromocionContratoPanel from "@/components/comercial/PromocionContratoPanel";
+import type { PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
 import { useCreateAlquilerGrupo, useGenerarContrato, useFirmarRecibi, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -99,6 +101,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   const { data: ubicaciones = [] } = useUbicaciones();
   const { valor: bufferDias } = useParametroNumero("traslado_buffer_dias", 1);
   const createGrupo = useCreateAlquilerGrupo();
+  const [promocion, setPromocion] = useState<PromocionSeleccionada | null>(null);
+  const claveCreacion = useRef<string>(crypto.randomUUID());
   const generarContrato = useGenerarContrato();
   const firmarRecibi = useFirmarRecibi();
 
@@ -668,6 +672,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
     try {
       const res = await createGrupo.mutateAsync({
+        clave: claveCreacion.current,
+        promocion,
         items,
         cliente_id: cliente.id,
         almacen_destino_id: almacenOperativoId,
@@ -718,7 +724,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           disfraz_id: d.id,
           fecha_recoge: fechaRecogeIso,
           fecha_devuelve: fechaDevuelveIso,
-          total, a_cuenta: aCuenta,
+          total: res.descuento ? total - res.descuento : total, a_cuenta: aCuenta,
+          importe_original: res.importe_original, descuento: res.descuento,
           garantia: null,
           garantia_tipo: null,
           garantia_doc: null,
@@ -1365,6 +1372,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   Pagó todo (contrato CANCELADO)
                 </label>
               </div>
+              {!isFinalize && <PromocionContratoPanel clienteId={cliente?.id ?? null} importe={total} aCuenta={aCuenta} seleccion={promocion} onChange={setPromocion} />}
               <div className="sm:col-span-2">
                 <Label>Medio de pago *</Label>
                 <Select value={form.medio_pago} onValueChange={(v) => setForm({ ...form, medio_pago: v })}>

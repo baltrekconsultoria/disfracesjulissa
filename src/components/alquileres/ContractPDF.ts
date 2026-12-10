@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { montosContrato } from "@/lib/comercial/contratoTransaccional";
 import QRCode from "qrcode";
 import { EMPRESA, textoSede } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
@@ -553,7 +554,10 @@ function drawMontosRow(
   garantiaTipo?: string|null,
   garantiaDoc?: string|null,
   medioPago?: string|null,
+  importeOriginal?: number|null,
+  descuento?: number|null,
 ) {
+  const montos = montosContrato(total, importeOriginal, descuento);
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   // bodyH se ajusta más alto cuando hay 2 garantías para evitar texto pegado
@@ -603,7 +607,9 @@ function drawMontosRow(
   const isMulti = garantiaLines.length > 1;
 
   const cols: Array<{ label: string; value: string; valueLine2?: string; multi?: typeof garantiaLines }> = [
-    { label: "TOTAL", value: money(total) },
+    montos.conDescuento
+      ? { label: "TOTAL", value: money(total), valueLine2: `${money(montos.original)} - DSCTO ${money(montos.descuento)}` }
+      : { label: "TOTAL", value: money(total) },
     { label: "PAGADO", value: money(aCuenta) },
     { label: "SALDO", value: money(Math.max(0, (total ?? 0) - (aCuenta ?? 0))) },
     isMulti
@@ -1115,6 +1121,9 @@ export interface ContractData {
   piezas: string[];
   total?: number|null;
   a_cuenta?: number|null;
+  /** Comercial V4: importes guardados en el contrato (no se recalculan al imprimir). */
+  importe_original?: number|null;
+  descuento?: number|null;
   /** Pagos vigentes del contrato (para el detalle y el sello CANCELADO). */
   pagos?: PagoPDF[];
   /** Estado del alquiler: si es "anulado" el sello del PDF lo refleja. */
@@ -1156,7 +1165,7 @@ async function buildContratoDocSingle(c: ContractData, gap = 3): Promise<jsPDF> 
   y += gap;
   y = drawDetallesBox(doc, y, c.piezas, jacket, c.detalles, gap < 3);
   y += gap;
-  y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago);
+  y = drawMontosRow(doc, y, c.total, c.a_cuenta, c.garantia_monto, c.garantia_tipo, c.garantia_doc, c.medio_pago, c.importe_original, c.descuento);
   y = drawPagosLinea(doc, y, c.pagos ?? []);
   y = drawSedeLinea(doc, y, c.sede_recojo);
   y += gap;
@@ -1218,6 +1227,8 @@ export interface AlquilerForPDF {
   fecha_devuelve?: string|null;
   total?: number|null;
   a_cuenta?: number|null;
+  importe_original?: number|null;
+  descuento?: number|null;
   estado?: string|null;
   garantia?: number|null;
   garantia_tipo?: string|null;
@@ -1279,6 +1290,8 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     piezas,
     total: a.total ?? null,
     a_cuenta: a.a_cuenta ?? null,
+    importe_original: a.importe_original ?? null,
+    descuento: a.descuento ?? null,
     estado_alquiler: a.estado ?? null,
     actividad: a.actividad ?? null,
     detalles: a.detalles ?? null,
@@ -1540,7 +1553,7 @@ async function buildContratoDocMulti(
       y += gap;
     }
 
-    y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago);
+    y = drawMontosRow(doc, y, c0.total, c0.a_cuenta, c0.garantia_monto, c0.garantia_tipo, c0.garantia_doc, c0.medio_pago, c0.importe_original, c0.descuento);
     y = drawPagosLinea(doc, y, c0.pagos ?? []);
     y = drawSedeLinea(doc, y, c0.sede_recojo);
     y += gap;

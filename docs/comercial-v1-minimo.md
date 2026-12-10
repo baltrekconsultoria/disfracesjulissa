@@ -10,7 +10,7 @@ No se incorporan `admin_gestionar_cliente`, cambios a `admin-delete-cliente`, tr
 
 ## Decisión y QA
 
-**Pendiente:** revisar los cinco jobs y sus artefactos en el commit exacto; revisar auditoría de vulnerabilidades y las pruebas comparativas. La aprobación de CI no valida la paridad con Lovable Cloud ni constituye autorización de despliegue. `npm audit` consulta únicamente el registro público, sin secretos ni conexiones a servicios productivos; el informe se adjunta como artefacto y las vulnerabilidades no se ocultan en el log.
+**Pendiente:** revisar los cinco jobs y sus artefactos en el commit exacto; clasificar la auditoría de vulnerabilidades. En [Actions 48594664967](https://github.com/baltrekconsultoria/disfracesjulissa/actions/runs/48594664967) el replay comparativo completó los casos de borrado antes y después y el primer análisis npm encontró 33 entradas: 3 críticas, 15 altas, 14 moderadas y 1 baja. Las cifras no distinguen aún si afectan al runtime. La aprobación de CI no valida la paridad con Lovable Cloud ni constituye autorización de despliegue. `npm audit` consulta únicamente el registro público, sin secretos ni conexiones a servicios productivos; el informe se adjunta como artefacto y las vulnerabilidades no se ocultan en el log.
 
 La protección duradera de envíos reclamados y resultados externos inciertos queda como paquete separado: identidad estable, estados y correlación conservados, reconciliación manual de resultado incierto, idempotencia y coordinación con la versión vigente del trabajador. No se determina aquí una nueva política de retención; no se deben reintentar efectos inciertos de forma automática.
 

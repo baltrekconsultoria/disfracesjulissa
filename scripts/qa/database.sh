@@ -100,3 +100,17 @@ done
 if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer A did not acquire lock' >&2; exit 1; fi
 "${psql[@]}" < scripts/qa/cumpleanos-concurrencia-b.sql
 wait "$writer_pid"
+
+echo 'Carrera entre borrado del cliente y alta de cumpleaños'
+"${psql[@]}" -c "INSERT INTO public.clientes(id,nombre) VALUES ('00000000-0000-4000-8000-000000000134','QA CARRERA MINIMO')"
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/cumpleanos-borrado-a.sql &
+delete_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_cumple_borrado' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$delete_pid" || true; echo 'Delete did not reach expected state' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/cumpleanos-borrado-b.sql
+wait "$delete_pid"
+"${psql[@]}" -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM public.cliente_cumpleanos WHERE cliente_id='00000000-0000-4000-8000-000000000134') THEN RAISE EXCEPTION 'Cumpleaños huérfano'; END IF; END \$\$"

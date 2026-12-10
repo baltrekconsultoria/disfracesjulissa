@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Always creates its own disposable container. Never accepts a database URL.
+set -Eeuo pipefail
+mode="${1:-empty}"
+[[ "$mode" == empty || "$mode" == historical-fixture ]] || exit 2
+variant="${2:-candidate}"
+[[ "$variant" == candidate ]] || exit 2
+# Fail closed if an experimental identifier leaks back into production migrations.
+if grep -R -n -E --include='*.sql' 'consentimiento_comercial_eventos|consentimiento_comercial_secuencia|registrar_consentimiento_qa|consultar_consentimiento_qa' supabase/migrations; then
+  echo 'Experimental consent object found in production migrations' >&2; exit 1
+fi
+name="dj-qa-${GITHUB_RUN_ID:-local}-$$"
+image='supabase/postgres:15.8.1.085'
+cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+docker pull "$image"
+docker run -d --name "$name" --network none \
+  -e POSTGRES_PASSWORD=synthetic-local-only -e POSTGRES_DB=postgres \
+  "$image" postgres -c shared_preload_libraries=pg_cron,pg_net \
+  -c cron.database_name=postgres -c cron.launch_active_jobs=off >/dev/null
+test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$name")" = 0
+for _ in $(seq 1 120); do
+  # pg_isready alone can catch the temporary initialization server, which is
+  # stopped and restarted by the image entrypoint after bootstrap.
+  if docker logs "$name" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null && \
+     docker exec "$name" pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+docker logs "$name" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null
+docker exec "$name" pg_isready -U postgres -d postgres
+psql=(docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres)
+test "$("${psql[@]}" -Atc "show cron.launch_active_jobs")" = off
+for file in supabase/migrations/*.sql; do
+  if [[ "$mode" == historical-fixture && "$file" == *20261207231553_comercial_cumpleanos_1a.sql ]]; then
+    echo 'Comparación: borrado original antes de migraciones comerciales'
+    "${psql[@]}" < scripts/qa/borrado-original-comparativo.sql
+  fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql ]]; then
+    echo 'Seeding one synthetic inventory record required by historical setval migration'
+    "${psql[@]}" < scripts/qa/historical-fixture.sql
+  fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260601024006_bf8b75d9-d566-4da9-8390-1af75e49bf44.sql ]]; then
+    echo 'Adding minimal Storage compatibility shim; this is not a Storage integration test'
+    "${psql[@]}" < scripts/qa/storage-shim.sql
+  fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260603012416_ea71da06-1c39-4799-b53f-bb5dcbb1de13.sql ]]; then
+    echo 'Adding minimal Realtime schema shim; no Realtime service is running'
+    "${psql[@]}" < scripts/qa/realtime-shim.sql
+  fi
+  if [[ "$mode" == historical-fixture && "$file" == *20260819140823_dea754a4-dfc9-40a8-82bd-0627dea182dc.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == a71ea099e722f7e367088e6a11e9c97608a4174bc1c1316e63a52f2d024d7010 ]] || exit 1
+    echo 'Preinstalling pg_cron in its required schema with job execution disabled'
+    "${psql[@]}" -c 'CREATE EXTENSION IF NOT EXISTS pg_cron;'
+    test "$("${psql[@]}" -Atc 'show cron.launch_active_jobs')" = off
+    echo 'Applying preceding DDL only; person-independent scheduler registration is omitted in QA'
+    awk '/^DO \$\$/ {exit} {print}' "$file" | "${psql[@]}"
+    test "$("${psql[@]}" -Atc 'select count(*) from cron.job')" = 0
+    continue
+  fi
+  # These historical files contain person-specific statements. Never execute
+  # them against QA data. Pin source hashes so future changes fail closed.
+  if [[ "$file" == *20260324211741_b146916d-aeb4-482d-8ea5-2b6bc69dcf39.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == 2398252df6772cda1a501df1011202e16b281a427c1acaa95753fbba25be98d2 ]] || exit 1
+    [[ "$mode" == historical-fixture ]] || { echo 'Personal-data migration blocked in empty mode'; exit 1; }
+    echo 'Applying synthetic substitute for person-specific data migration (not exact replay)'
+    "${psql[@]}" < scripts/qa/synthetic-user.sql
+    continue
+  fi
+  if [[ "$file" == *20260528142501_8dfffff5-b23e-4f05-a880-9e226287318d.sql ]]; then
+    [[ "$(sha256sum "$file" | cut -d' ' -f1)" == 06d26833a5de3a7c1680de08f950527bb28b72c64b787386d2405a9b4b1c4b3b ]] || exit 1
+    [[ "$mode" == historical-fixture ]] || { echo 'Personal-data migration blocked in empty mode'; exit 1; }
+    echo 'Applying schema/policies while excluding the person-specific UPDATE (not exact replay)'
+    sed -e '/^--/d' -e '/^UPDATE public\.profiles SET exclude_from_metrics = true WHERE dni = /d' "$file" | "${psql[@]}"
+    continue
+  fi
+  echo "Applying $file"
+  "${psql[@]}" < "$file" || { echo "Migration failed: $file" >&2; exit 1; }
+  if [[ "$mode" == historical-fixture && "$file" == *20260217183927_71b04fc7-0d8b-4064-9ae3-33f00ecbed1b.sql ]]; then
+    "${psql[@]}" -c "DELETE FROM public.disfraces WHERE sku='DJ-000001' AND nombre='QA INVENTARIO FICTICIO';"
+  fi
+done
+echo 'Replay adaptado terminado; pruebas de candidata mínima'
+"${psql[@]}" < scripts/qa/schema-checks.sql
+"${psql[@]}" < scripts/qa/rls-checks.sql
+"${psql[@]}" < scripts/qa/auth-shim.sql
+"${psql[@]}" < supabase/tests/devoluciones_kommo_outbox.sql
+"${psql[@]}" < scripts/qa/cumpleanos-minimo.sql
+echo 'Comparación: borrado original después de migraciones comerciales'
+"${psql[@]}" < scripts/qa/borrado-original-comparativo.sql
+"${psql[@]}" < scripts/qa/segmentos-2a.sql
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-setup.sql
+docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < scripts/qa/cumpleanos-concurrencia-a.sql &
+writer_pid=$!
+ready=false
+for _ in $(seq 1 100); do
+  if [[ "$("${psql[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa_cumpleanos_a' AND wait_event='PgSleep'")" == 1 ]]; then ready=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then wait "$writer_pid" || true; echo 'Writer A did not acquire lock' >&2; exit 1; fi
+"${psql[@]}" < scripts/qa/cumpleanos-concurrencia-b.sql
+wait "$writer_pid"

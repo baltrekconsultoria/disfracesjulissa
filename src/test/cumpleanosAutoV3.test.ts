@@ -4,7 +4,7 @@ const { parseCumpleAuto, destinatarioCoincide, registroAutomaticoPermitido } = a
 const ACTOR = "11111111-1111-4111-8111-111111111111";
 const base = { habilitado: true, inicio_at: "2026-12-10T00:00:00Z", actor_id: ACTOR, contactos_qa: [77698459] };
 const ahora = new Date("2026-12-11T00:00:00Z");
-const g = (o: any = {}) => ({ habilitado: true, correlacionOk: true, identidadOk: true, destinatarioOk: true, respuesta1: "15/08", respuesta2: "15/08", ...o });
+const g = (o: any = {}) => ({ procedenciaVerificada: true, habilitado: true, correlacionOk: true, identidadOk: true, destinatarioOk: true, respuesta1: "15/08", respuesta2: "15/08", ...o });
 
 describe("Comercial V3 · control automático (fail-closed)", () => {
   it("sin configuración está apagado", () => expect(parseCumpleAuto(null, ahora).activo).toBe(false));
@@ -24,6 +24,11 @@ describe("Comercial V3 · registro sin intervención", () => {
   it("todas las garantías: se registra", () => expect(registroAutomaticoPermitido(g())).toBe(true));
   it("el UUID solo no basta: destinatario distinto va a revisión", () => expect(registroAutomaticoPermitido(g({ destinatarioOk: false }))).toBe(false));
   it("respuesta editada entre lecturas va a revisión", () => expect(registroAutomaticoPermitido(g({ respuesta2: "16/08" }))).toBe(false));
+  it("sin procedencia verificable del mensaje va a revisión", () => expect(registroAutomaticoPermitido(g({ procedenciaVerificada: false }))).toBe(false));
+  it("hoy Kommo no permite verificar procedencia: registro automático deshabilitado", async () => {
+    const m = await import("../../supabase/functions/_shared/cumpleanos-auto.ts");
+    expect(m.PROCEDENCIA_MENSAJE_VERIFICABLE).toBe(false);
+  });
   it("sin habilitación expresa va a revisión", () => expect(registroAutomaticoPermitido(g({ habilitado: false }))).toBe(false));
 });
 

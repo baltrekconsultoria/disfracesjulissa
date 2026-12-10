@@ -175,3 +175,42 @@ Mantener `send_external_message` (`recipient.type: main_contact`, `way_of_commun
 - **OMITIR:** «Entendido, no te preocupes. Esperamos verte pronto en Disfraces Julissa. 🎭✨».
 - **Cualquier otra respuesta:** «Gracias. No pudimos reconocer la fecha; un asesor la revisará. 🎭». Sin reintentos automáticos.
 La validación definitiva (p. ej. 31/04, 29/02) sigue en Lovable; el bot solo distingue la forma. Ningún mensaje dice «registrado».
+
+## Cierre técnico 10/12/2026 (QA funcional pospuesto)
+
+### Implementado
+- Registro sin intervención **deshabilitado en código** (`PROCEDENCIA_MENSAJE_VERIFICABLE=false`): toda fecha válida queda `respuesta_candidata` y la confirma un administrador en /cumpleanos-prueba. Dos lecturas iguales del campo temporal ya no cuentan como prueba de procedencia.
+- `destinoRespuestaAuto`: mapeo único respuesta → estado (fecha → candidata, OMITIR → omitida, vencida → vencida, terminal → rechazada, resto → espera).
+- Se mantienen: corte explícito (sin históricas), lista QA, revalidación de alcance antes del lanzamiento, cola que salta omitibles, `lead_reutilizado`, lanzamiento incierto sin relanzar, consumo atómico sin sobrescritura.
+
+### Comprobado por simulación (datos sintéticos, `src/test/cumpleanos*V3.test.ts`, 51 pruebas)
+29/02, 31/04, 13/13, OMITIR, vacía, duplicada, vencida/tardía, edición entre lecturas y posterior a la candidata, UUID incorrecto, acuse anterior, contacto/ficha inconsistente, destinatario distinto, histórica antes del corte, cumpleaños previo de admin, idempotencia por devolución, control fuera de rango.
+Concurrencia: garantizada en base de datos (verificado por lectura): índices únicos parciales de una abierta por cliente y por Lead, único por `outbox_id`, advisory locks en `cumpleanos_solicitud_crear` y transiciones CAS (`p_desde`); dos ejecuciones simultáneas no pueden lanzar dos veces ni consumir dos veces.
+
+### Limitaciones de Kommo
+- `GET /api/v4/events` (`incoming_chat_message`) solo devuelve `id`, `origin` y `talk_id` del mensaje: sin texto, sin autor verificable y sin marca de edición. El texto exige la API de Chats con el secreto del canal (no disponible). **No es posible detectar mensajes editados**; alternativa segura: revisión administrativa de toda candidata.
+- No se puede consultar si hay una ejecución de Salesbot activa (motivo de `lead_reutilizado`).
+
+### Mensajes de agradecimiento del Salesbot
+Compatibles si el bot solo reconoce formato: DD/MM (agradecer sin decir «registrado»), OMITIR, y «no reconocido» sin reintentos. La validez real (31/04, 29/02) la decide Lovable. Comprobación sin contratos: en /cumpleanos-prueba con la ficha QA y un Lead QA nuevo, responder `15/08`, `OMITIR` y `hola` en tres Leads distintos y verificar el mensaje recibido y el estado (candidata / omitida / rechazada). JSON definitivo: pendiente de acreditar por Baltrek; conservar `send_external_message` y campos 3914877/3914879/3914881.
+
+### Fuera de la ventana de 24 h — plantilla (propuesta, no creada)
+- Texto: «Hola {{1}}, gracias por confiar en Disfraces Julissa 🎭. ¿Nos compartes el día y mes de tu cumpleaños (DD/MM) para tenerte presente? Si prefieres no hacerlo, responde OMITIR.»
+- Categoría a solicitar: **Marketing** (Meta suele reclasificar como marketing la captura de datos para fidelización; no presentarla como Utility).
+- Procedimiento: Kommo → Ajustes → Canales → WhatsApp → Plantillas → crear, idioma es, variable {{1}} = nombre; enviar a Meta; esperar estado «Aprobada».
+- Salesbot: si la ventana está cerrada, paso «enviar plantilla» con la plantilla aprobada; luego el mismo flujo de captura.
+- Errores: plantilla no aprobada/rechazada o cliente sin consentimiento promocional → no enviar, solicitud `cancelada` con motivo; nunca reintento automático.
+
+### Riesgos pendientes
+Procedencia del mensaje no verificable; JSON del Salesbot sin acreditar; plantilla sin aprobar; borrado definitivo de cliente elimina su historial.
+
+### Activación (cuando se autorice)
+1. Corte `inicio_at` = momento de activación. 2. Lista QA de contactos Baltrek. 3. `registro_automatico` sin efecto mientras la procedencia no sea verificable. 4. Sin cron hasta certificar el QA funcional. 5. Apagado: `habilitado=false` y comprobar `activo:false`.
+
+### Checklist del QA funcional pospuesto
+- [ ] Contrato y Lead QA nuevos de la ficha QA; devolución tras el corte.
+- [ ] Solo esa devolución en `etapa_confirmada` desde T0.
+- [ ] `bot_lanzado`, mensaje recibido en el teléfono autorizado.
+- [ ] Fecha → candidata → confirmación admin → «Capturado mediante WhatsApp».
+- [ ] OMITIR, 31/04, sin respuesta hasta vencer, cliente con cumpleaños previo.
+- [ ] Apagado final verificado.

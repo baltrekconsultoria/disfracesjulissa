@@ -30,12 +30,27 @@ export function destinatarioCoincide(telefonoFicha: string | null | undefined, t
 }
 
 /**
- * Registro sin intervención administrativa: además del UUID/acuse (que nunca basta solo), exige
- * habilitación expresa, identidad y destinatario coincidentes y la misma respuesta en dos lecturas
- * separadas (descarta una edición en curso). Si falta cualquier garantía queda para revisión.
+ * Procedencia del mensaje: la API REST de Kommo (GET /api/v4/events, incoming_chat_message) solo expone
+ * id de mensaje, origen y talk_id, sin texto ni marca de edición; el texto solo está en la API de Chats,
+ * que exige el secreto del canal (no disponible). Por tanto la procedencia NO es verificable y el
+ * registro sin intervención queda deshabilitado en código: toda fecha válida va a revisión administrativa.
  */
-export function registroAutomaticoPermitido(g: { habilitado: boolean; correlacionOk: boolean; identidadOk: boolean; destinatarioOk: boolean; respuesta1: string | null; respuesta2: string | null }): boolean {
-  return g.habilitado && g.correlacionOk && g.identidadOk && g.destinatarioOk && !!g.respuesta1 && g.respuesta1 === g.respuesta2;
+export const PROCEDENCIA_MENSAJE_VERIFICABLE = false;
+
+/**
+ * Registro sin intervención administrativa: exige procedencia verificada del mensaje entrante (hoy
+ * imposible), habilitación expresa, correlación UUID/acuse, identidad y destinatario. Dos lecturas
+ * iguales del campo temporal NO prueban procedencia; solo descartan una edición en curso.
+ */
+export function registroAutomaticoPermitido(g: { habilitado: boolean; procedenciaVerificada: boolean; correlacionOk: boolean; identidadOk: boolean; destinatarioOk: boolean; respuesta1: string | null; respuesta2: string | null }): boolean {
+  return g.procedenciaVerificada && g.habilitado && g.correlacionOk && g.identidadOk && g.destinatarioOk && !!g.respuesta1 && g.respuesta1 === g.respuesta2;
+}
+
+/** Estado final de una solicitud automática según la evaluación de la respuesta (nunca «confirmada»). */
+export function destinoRespuestaAuto(ev: { ok: true; tipo: 'fecha' | 'omitir' } | { ok: false; code: string; terminal: boolean }): 'respuesta_candidata' | 'omitida' | 'vencida' | 'rechazada' | null {
+  if (ev.ok) return ev.tipo === 'omitir' ? 'omitida' : 'respuesta_candidata';
+  if (!ev.terminal) return null;
+  return ev.code === 'vencida' ? 'vencida' : 'rechazada';
 }
 
 /**

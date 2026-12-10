@@ -2,7 +2,8 @@
 
 ## Comercial V3 — automatización cumpleaños
 - [x] Documentar QA integral 10/12/2026 y flujo automático (apagado).
-- [ ] QA controlado del flujo automático: espera autorización y configuración con contactos Baltrek.
+- [x] Cierre técnico simulado: registro automático deshabilitado por procedencia no verificable; 51 pruebas.
+- [ ] QA funcional con contrato/devolución: pospuesto por Baltrek.
 - [ ] Plantilla aprobada de WhatsApp para conversaciones fuera de la ventana de 24 h: decisión de Baltrek.
 
 ## FASE 2F-5G.1D

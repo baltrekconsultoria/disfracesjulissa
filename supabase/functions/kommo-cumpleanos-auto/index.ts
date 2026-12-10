@@ -8,7 +8,7 @@ import { isAdminRequest } from '../_shared/authorize.ts';
 import { customFieldByCode, getContact, getKommoConfig, getLeadWithContacts, KommoError } from '../_shared/kommo.ts';
 import { logBoot } from '../_shared/build-info.ts';
 import { CUMPLE_BOT_ID, evaluarRespuesta, lanzarSalesbot, prepararCamposLead, snapshotLead, type SolicitudRow } from '../_shared/cumpleanos-captura.ts';
-import { alcanceQAVigente, CLAVE_CUMPLE_AUTO, CODIGOS_DEVOLUCION_OMITIBLE, destinatarioCoincide, parseCumpleAuto, registroAutomaticoPermitido } from '../_shared/cumpleanos-auto.ts';
+import { alcanceQAVigente, CLAVE_CUMPLE_AUTO, CODIGOS_DEVOLUCION_OMITIBLE, destinatarioCoincide, parseCumpleAuto, registroAutomaticoPermitido, PROCEDENCIA_MENSAJE_VERIFICABLE } from '../_shared/cumpleanos-auto.ts';
 
 logBoot('kommo-cumpleanos-auto');
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
         if (r.ok && c.registroAutomatico) {
           const snap2 = snapshotLead(await getLeadWithContacts(cfg, s.kommo_lead_id));
           const telKommo = customFieldByCode(await getContact(cfg, s.kommo_contact_id), 'PHONE');
-          const permitido = registroAutomaticoPermitido({ habilitado: true, correlacionOk: snap2.solicitud === s.id && snap2.acuse === s.id, identidadOk: snap2.contactoPrincipal === s.kommo_contact_id && contactoFicha === s.kommo_contact_id, destinatarioOk: destinatarioCoincide(f?.telefono, telKommo), respuesta1: snap1.respuesta, respuesta2: snap2.respuesta });
+          const permitido = registroAutomaticoPermitido({ procedenciaVerificada: PROCEDENCIA_MENSAJE_VERIFICABLE, habilitado: true, correlacionOk: snap2.solicitud === s.id && snap2.acuse === s.id, identidadOk: snap2.contactoPrincipal === s.kommo_contact_id && contactoFicha === s.kommo_contact_id, destinatarioOk: destinatarioCoincide(f?.telefono, telKommo), respuesta1: snap1.respuesta, respuesta2: snap2.respuesta });
           if (permitido) {
             const { data: rc } = await db.rpc('cumpleanos_solicitud_consumir', { p_id: s.id, p_actor: actor, p_dia: ev.dia, p_mes: ev.mes });
             out.respuesta = rc?.ok ? 'registrada' : rc?.code ?? 'consumo_fallido';

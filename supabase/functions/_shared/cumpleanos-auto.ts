@@ -37,3 +37,18 @@ export function destinatarioCoincide(telefonoFicha: string | null | undefined, t
 export function registroAutomaticoPermitido(g: { habilitado: boolean; correlacionOk: boolean; identidadOk: boolean; destinatarioOk: boolean; respuesta1: string | null; respuesta2: string | null }): boolean {
   return g.habilitado && g.correlacionOk && g.identidadOk && g.destinatarioOk && !!g.respuesta1 && g.respuesta1 === g.respuesta2;
 }
+
+/**
+ * Revalidación del alcance QA inmediatamente antes de lanzar el Salesbot: el control se relee y debe
+ * seguir activo, incluir el contacto y no haber movido el corte por encima de la devolución.
+ */
+export function alcanceQAVigente(raw: unknown, contacto: number, recepcionAt: string, now = new Date()): boolean {
+  const c = parseCumpleAuto(raw, now);
+  return c.activo && c.contactosQA.includes(contacto) && Date.parse(recepcionAt) >= Date.parse(c.inicioAt);
+}
+
+/** Códigos por los que una devolución concreta no genera solicitud: se salta y la cola sigue avanzando. */
+export const CODIGOS_DEVOLUCION_OMITIBLE = new Set([
+  'ya_generada', 'devolucion_no_confirmada', 'contrato_anulado', 'lead_contrato_ambiguo', 'cliente_sin_contacto_kommo',
+  'cumpleanos_existente', 'no_encontrada',
+]);

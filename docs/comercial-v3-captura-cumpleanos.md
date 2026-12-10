@@ -135,3 +135,43 @@ Borrado de clientes: las nuevas relaciones usan `ON DELETE SET NULL` (no agravan
 5. Repetir con OMITIR, 31/04, sin responder hasta vencer y con un cliente que ya tiene cumpleaños (no debe crear solicitud).
 6. Opcional, con autorización aparte: `registro_automatico: true` y repetir el paso 4 sin confirmación manual.
 7. Al terminar, `habilitado: false`.
+
+## QA controlado desde Alquileres y Contratos — procedimiento exacto (preparado 10/12/2026, sin ejecutar)
+
+Ajustes técnicos aplicados (función sigue APAGADA, sin cron):
+- **Revalidación del alcance QA antes del lanzamiento:** tras preparar el Lead se relee `kommo_cumpleanos_automatica`; si se apagó, el contacto salió de `contactos_qa` o el corte quedó después de la devolución ⇒ `cancelada` (`alcance_qa_revocado`) sin lanzar el bot.
+- **Progreso de la cola:** una devolución que no puede generar solicitud por un motivo propio (`cumpleanos_existente`, `ya_generada`, `contrato_anulado`, `lead_contrato_ambiguo`, `cliente_sin_contacto_kommo`…) se salta y se informa en `omitidas`; ya no bloquea a las siguientes. Errores de base de datos siguen deteniendo la ejecución.
+
+### 1. Condiciones de los datos de prueba
+- **Cliente:** ficha QA activa (p. ej. ALEXIS CASAS QA BALTREK, contacto 77698459), **sin cumpleaños**, sin solicitud abierta, teléfono de la ficha = teléfono del contacto en Kommo (E.164).
+- **Contrato:** **nuevo**, solo para QA (la cola admite una devolución por número de contrato), no anulado, todas sus prendas con el mismo `kommo_lead_id`.
+- **Lead:** **nunca usado** en solicitudes (63358519 queda bloqueado), único Lead del contrato, contacto principal = 77698459, en una etapa de origen autorizada por `kommo_devolucion_automatica.source_stage_ids`, conversación de WhatsApp abierta (ventana 24 h).
+
+### 2. Que solo la devolución QA llegue a `etapa_confirmada`
+1. Comprobar que no hay devoluciones reales en curso; anotar la hora `T0` (ISO con zona).
+2. Fijar `kommo_devolucion_automatica.cutoff = T0` (las 24 pendientes históricas tienen recepción ≤ 07/12 y quedan fuera) y `habilitado: true`; **`kommo_devolucion_scheduler` sigue en `habilitado: false`** (el cron `kommo-retry-queue` no procesa devoluciones).
+3. Registrar en Alquileres la recepción final con inspección del contrato QA.
+4. Consulta previa: `select id,numero_contrato,estado from kommo_devolucion_outbox where recepcion_final_at >= T0` ⇒ **exactamente una fila, la QA**. Si aparece otra, detenerse.
+5. Invocar manualmente `kommo-process-devoluciones` como administrador **una vez**; repetir la consulta: la fila QA en `etapa_confirmada`.
+   ⚠ Este paso mueve el Lead a la etapa de devolución y marca la casilla de agradecimiento: si Kommo tiene un disparador de agradecimiento, llegará ese mensaje además del de cumpleaños.
+6. Volver a `kommo_devolucion_automatica.habilitado: false`.
+
+### 3. Procesamiento manual de `kommo-cumpleanos-auto`
+1. Guardar el control: `{ "habilitado": true, "inicio_at": T0, "actor_id": <admin>, "contactos_qa": [77698459], "registro_automatico": false, "vigencia_horas": 48 }`.
+2. Invocar la función como administrador (POST): esperado `nueva: "bot_lanzado"`. Verificar WhatsApp en A19145.
+3. Responder `DD/MM`; invocar de nuevo: `respuesta: "candidata"` (nunca `registrada`, porque `registro_automatico=false`).
+4. En `/cumpleanos-prueba` revisar y **Confirmar** la solicitud.
+5. Casos adicionales (cada uno con contrato y Lead nuevos): `OMITIR` ⇒ `omitida`; `31/04` ⇒ `rechazada`; sin respuesta ⇒ `vencida`; cliente con cumpleaños ⇒ aparece en `omitidas` con `cumpleanos_existente`.
+
+### 4. Comprobar el origen
+En **Clientes comercial**, buscar el documento de la ficha QA y abrir la ficha: el cumpleaños muestra el origen **«Capturado mediante WhatsApp»** (`cliente_cumpleanos.origen = whatsapp`, con `solicitud_id`).
+
+### 5. Desactivación al terminar
+`kommo_cumpleanos_automatica` ⇒ `{"habilitado": false}`; confirmar `kommo_devolucion_automatica.habilitado=false` y scheduler `false`; invocar la función: debe responder `activo:false`; cancelar en `/cumpleanos-prueba` cualquier solicitud QA abierta. Historial intacto.
+
+### Agradecimiento del Salesbot 209417 (propuesta, no aplicada)
+Mantener `send_external_message` (`recipient.type: main_contact`, `way_of_communication: last_active`, `channels: []`). Tras guardar la respuesta y el acuse, ramificar:
+- **Fecha con forma DD/MM válida (1–31 / 1–12):** «¡Muchas gracias por compartirlo con nosotros! 🥳 Esperamos verte pronto en Disfraces Julissa. 🎭✨». No afirma registro: Lovable confirma después.
+- **OMITIR:** «Entendido, no te preocupes. Esperamos verte pronto en Disfraces Julissa. 🎭✨».
+- **Cualquier otra respuesta:** «Gracias. No pudimos reconocer la fecha; un asesor la revisará. 🎭». Sin reintentos automáticos.
+La validación definitiva (p. ej. 31/04, 29/02) sigue en Lovable; el bot solo distingue la forma. Ningún mensaje dice «registrado».

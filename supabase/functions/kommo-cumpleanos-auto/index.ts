@@ -8,7 +8,7 @@ import { isAdminRequest } from '../_shared/authorize.ts';
 import { customFieldByCode, getContact, getKommoConfig, getLeadWithContacts, KommoError } from '../_shared/kommo.ts';
 import { logBoot } from '../_shared/build-info.ts';
 import { CUMPLE_BOT_ID, evaluarRespuesta, lanzarSalesbot, prepararCamposLead, snapshotLead, type SolicitudRow } from '../_shared/cumpleanos-captura.ts';
-import { CLAVE_CUMPLE_AUTO, destinatarioCoincide, parseCumpleAuto, registroAutomaticoPermitido } from '../_shared/cumpleanos-auto.ts';
+import { alcanceQAVigente, CLAVE_CUMPLE_AUTO, CODIGOS_DEVOLUCION_OMITIBLE, destinatarioCoincide, parseCumpleAuto, registroAutomaticoPermitido } from '../_shared/cumpleanos-auto.ts';
 
 logBoot('kommo-cumpleanos-auto');
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -71,13 +71,14 @@ Deno.serve(async (req) => {
     // 3) Nuevas solicitudes: una devolución confirmada posterior al corte, de un contacto QA, sin solicitud previa.
     const ya = await db.from('cumpleanos_solicitudes').select('outbox_id').not('outbox_id', 'is', null);
     const usados = new Set((ya.data ?? []).map((x: any) => x.outbox_id));
-    const cand = await db.from('kommo_devolucion_outbox').select('id,numero_contrato,kommo_lead_id').eq('estado', 'etapa_confirmada').gte('recepcion_final_at', c.inicioAt).order('recepcion_final_at').limit(50);
+    const cand = await db.from('kommo_devolucion_outbox').select('id,numero_contrato,kommo_lead_id,recepcion_final_at').eq('estado', 'etapa_confirmada').gte('recepcion_final_at', c.inicioAt).order('recepcion_final_at').limit(50);
     for (const o of cand.data ?? []) {
       if (usados.has(o.id)) continue;
       const ct = await db.from('contratos').select('cliente_id').eq('numero_contrato', o.numero_contrato).maybeSingle();
       const f0 = ct.data ? await ficha(ct.data.cliente_id) : null;
       if (!f0?.kommo_contact_id || !c.contactosQA.includes(Number(f0.kommo_contact_id))) continue; // fuera de QA: ni se toca
       const { data: cr, error } = await db.rpc('cumpleanos_solicitud_desde_devolucion', { p_outbox: o.id, p_actor: actor, p_vigencia_horas: c.vigenciaHoras });
+      if (!error && cr && !cr.ok && CODIGOS_DEVOLUCION_OMITIBLE.has(String(cr.code))) { ((out.omitidas ??= []) as unknown[]).push({ outbox: o.id, code: cr.code }); continue; } // no bloquea la cola
       if (error || !cr?.ok) { out.nueva = error ? 'creacion_fallida' : cr?.code; break; }
       const id = cr.id as string, lead = Number(cr.kommo_lead_id), contacto = Number(cr.kommo_contact_id);
       const lead0 = snapshotLead(await getLeadWithContacts(cfg, lead));
@@ -87,6 +88,9 @@ Deno.serve(async (req) => {
       try { await prepararCamposLead(cfg, lead, id); } catch { await tr(id, ['preparada'], 'cancelada', { code: 'preparacion_fallida', auto: true }); out.nueva = 'preparacion_fallida'; break; }
       const snap = snapshotLead(await getLeadWithContacts(cfg, lead));
       if (snap.solicitud !== id || snap.respuesta !== null || snap.acuse !== null || snap.contactoPrincipal !== contacto) { await tr(id, ['preparada'], 'cancelada', { code: 'preparacion_no_verificada', auto: true }); out.nueva = 'preparacion_no_verificada'; break; }
+      // Revalidación del alcance QA justo antes del lanzamiento (el control pudo apagarse o cambiar durante la ejecución).
+      const cfg2 = await db.from('app_internal_config').select('value').eq('key', CLAVE_CUMPLE_AUTO).maybeSingle();
+      if (cfg2.error || contacto !== Number(f0.kommo_contact_id) || !alcanceQAVigente(cfg2.data?.value ?? null, contacto, o.recepcion_final_at)) { await tr(id, ['preparada'], 'cancelada', { code: 'alcance_qa_revocado', auto: true }); out.nueva = 'alcance_qa_revocado'; break; }
       const fence = await tr(id, ['preparada'], 'bot_iniciado', { autorizacion: { auto: true, at: new Date().toISOString() } });
       if (!fence.ok) { out.nueva = fence.code; break; }
       try {

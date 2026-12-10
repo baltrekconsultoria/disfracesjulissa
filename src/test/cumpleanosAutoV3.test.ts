@@ -26,3 +26,12 @@ describe("Comercial V3 · registro sin intervención", () => {
   it("respuesta editada entre lecturas va a revisión", () => expect(registroAutomaticoPermitido(g({ respuesta2: "16/08" }))).toBe(false));
   it("sin habilitación expresa va a revisión", () => expect(registroAutomaticoPermitido(g({ habilitado: false }))).toBe(false));
 });
+
+describe("Comercial V3 · revalidación del alcance QA antes de lanzar", async () => {
+  const { alcanceQAVigente } = await import("../../supabase/functions/_shared/cumpleanos-auto.ts");
+  const rec = "2026-12-10T12:00:00Z";
+  it("control vigente con el contacto en la lista permite lanzar", () => expect(alcanceQAVigente(base, 77698459, rec, ahora)).toBe(true));
+  it("control apagado entre la creación y el lanzamiento bloquea", () => expect(alcanceQAVigente({ ...base, habilitado: false }, 77698459, rec, ahora)).toBe(false));
+  it("contacto retirado de la lista QA bloquea", () => expect(alcanceQAVigente({ ...base, contactos_qa: [1] }, 77698459, rec, ahora)).toBe(false));
+  it("corte movido después de la devolución bloquea", () => expect(alcanceQAVigente({ ...base, inicio_at: "2026-12-10T18:00:00Z" }, 77698459, rec, ahora)).toBe(false));
+});

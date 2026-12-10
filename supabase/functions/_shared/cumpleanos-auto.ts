@@ -48,7 +48,7 @@ export function registroAutomaticoPermitido(g: { habilitado: boolean; procedenci
 
 /** Estado final de una solicitud automática según la evaluación de la respuesta (nunca «confirmada»). */
 export function destinoRespuestaAuto(ev: { ok: true; tipo: 'fecha' | 'omitir' } | { ok: false; code: string; terminal: boolean }): 'respuesta_candidata' | 'omitida' | 'vencida' | 'rechazada' | null {
-  if (ev.ok) return ev.tipo === 'omitir' ? 'omitida' : 'respuesta_candidata';
+  if ('tipo' in ev) return ev.tipo === 'omitir' ? 'omitida' : 'respuesta_candidata';
   if (!ev.terminal) return null;
   return ev.code === 'vencida' ? 'vencida' : 'rechazada';
 }

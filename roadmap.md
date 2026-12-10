@@ -68,3 +68,9 @@
 - [x] Cliente a7d450ed-85cd-4182-935f-062f936c2a55, CE texto exacto con ceros y teléfono E.164; identidad única.
 - [x] Prerreserva 3165c1b0-6929-4926-b09b-2fb38462429a asociada, requiere_revision por dirección/recoge/devuelve/SKU; visible en UI autenticada.
 - [x] Sin contratos/envíos del Lead ni otros eventos tocados; Lead remoto y cron intactos. No se inició 2F-5G: automatización continua no autorizada ni certificada.
+
+## Comercial V3 — reutilización controlada del Lead QA 63358519
+- [x] Determinar si Kommo permite verificar de forma fiable que no existe una ejecución anterior activa del Salesbot 209417: no la expone; lanzamiento y parada son tareas asíncronas sin acuse de finalización.
+- [x] Mantener `lead_reutilizado` y documentar el NO-GO; no se implementó una excepción que haría ambigua la correlación UUID.
+- [x] Ejecutar las 14 pruebas existentes de parseo/correlación y comprobar que la solicitud previa sigue cancelada e íntegra.
+- [x] Documentar el resultado sin publicar, sin lanzar el Salesbot y sin enviar mensajes; no había corrección de QA elegible para publicación.

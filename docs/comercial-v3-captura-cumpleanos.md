@@ -18,6 +18,18 @@ Estado: **implementado, sin ejecutar**. Sin cron, sin disparadores, sin envíos.
 
 Límite conocido: si Kommo permitiera dos ejecuciones simultáneas del mismo bot en un Lead, el punto 5 lo evita solo para ejecuciones lanzadas por Lovable. Por eso la captura automática general **no está acreditada** y no se activa.
 
+## Reutilización del Lead QA 63358519 — NO-GO (10/12/2026)
+Se evaluó una excepción exclusiva para este Lead, el contacto 77698459 y el cliente ALEXIS CASAS QA BALTREK. **No se implementó**, porque no puede acreditarse que una ejecución anterior del Salesbot haya terminado:
+
+- `GET /api/v4/bots/209417` solo expone configuración (`settings.active`), no ejecuciones en curso.
+- La API pública documenta [lanzamiento](https://developers.kommo.com/reference/launch-a-salesbot) y [parada](https://developers.kommo.com/reference/stop-salesbot) mediante tareas asíncronas con respuesta 202, pero no ofrece una consulta de ejecuciones activas ni un acuse que certifique que la parada terminó.
+- Cancelar la solicitud local, limpiar los campos o esperar un tiempo no prueba que el flujo anterior haya terminado. Una ejecución antigua podría copiar el UUID nuevo al acuse o escribir una respuesta, haciendo ambigua la correlación.
+- Detener el bot antes de reutilizar tampoco resuelve la garantía: el 202 confirma la creación de la tarea de parada, no su finalización.
+
+Por tanto, `cumpleanos_solicitud_crear` conserva el bloqueo `lead_reutilizado` para cualquier Lead con `bot_iniciado_at`, incluido este Lead de QA. La solicitud anterior permanece cancelada e íntegra; no se eliminaron registros, se modificaron funciones, se lanzó el Salesbot ni se publicó una corrección. La alternativa segura sigue siendo un Lead nuevo de QA vinculado al mismo contacto.
+
+Pruebas de regresión ejecutadas: `src/test/cumpleanosCapturaV3.test.ts`, **14/14 correctas**.
+
 ## JSON del Salesbot (formato nativo, revisar en el editor antes de usar)
 ```json
 [

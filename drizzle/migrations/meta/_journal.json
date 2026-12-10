@@ -92,6 +92,34 @@
       "when": 1796401361152,
       "tag": "0012_importacion_piezas_y_completar",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796924242754,
+      "tag": "0013_comercial_cumpleanos_1a",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796924256409,
+      "tag": "0014_asegurar_cumpleanos_1a",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796924283231,
+      "tag": "0015_metricas_comerciales_integracion",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796924300523,
+      "tag": "0016_cumpleanos_revision_obligatoria",
+      "breakpoints": true
     }
   ]
 }

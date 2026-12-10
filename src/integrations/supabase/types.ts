@@ -408,6 +408,49 @@ export type Database = {
         }
         Relationships: []
       }
+      cliente_cumpleanos: {
+        Row: {
+          actualizado_at: string
+          actualizado_por: string
+          cliente_id: string
+          dia: number
+          mes: number
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_at?: string
+          actualizado_por: string
+          cliente_id: string
+          dia: number
+          mes: number
+          revision?: number
+        }
+        Update: {
+          actualizado_at?: string
+          actualizado_por?: string
+          cliente_id?: string
+          dia?: number
+          mes?: number
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_cumpleanos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: true
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_cumpleanos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: true
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           acepta_datos_personales: boolean
@@ -2408,6 +2451,15 @@ export type Database = {
           module: string
         }[]
       }
+      guardar_cumpleanos_revision: {
+        Args: {
+          p_cliente: string
+          p_dia: number
+          p_mes: number
+          p_revision: number
+        }
+        Returns: Json
+      }
       has_permission: {
         Args: { _action: string; _module: string; _user_id: string }
         Returns: boolean
@@ -2437,6 +2489,19 @@ export type Database = {
           p_telefono: string
         }
         Returns: Json
+      }
+      metricas_comerciales_2a: {
+        Args: { p_cliente: string; p_fecha: string }
+        Returns: {
+          contratos_con_importe_incierto: number
+          contratos_validos: number
+          dias_desde_ultima: number
+          frecuencia_anual: number
+          importe_contractual: string
+          importe_pagado: string
+          primera_operacion: string
+          ultima_operacion: string
+        }[]
       }
       motivo_bloqueo_baja: { Args: { _id: string }; Returns: string }
       previsualizar_ajuste_precio: {

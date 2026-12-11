@@ -78,3 +78,24 @@ Aplicada: `0026` (almacenamiento y consentimiento). Pendientes, en este orden:
 Procedimiento: (a) línea base de huellas (clientes, contratos, alquileres, pagos, cumpleaños, promociones, consentimientos, cron); (b) arnés aislado `scripts/v5-pg-test/run.sh` en verde; (c) aplicar 0027 y 0028 con el archivo idéntico byte a byte; (d) verificar huellas, RLS, que `campanas_envio_habilitado` no existe y que no hay cron nuevo; (e) desplegar la función manual solo con autorización; (f) QA con un contacto (sección 5); (g) apagar el interruptor al terminar.
 
 Pruebas de esta etapa: PostgreSQL aislado 78 comprobaciones (incluye 10 de BAJA), Deno 15 (6 nuevas).
+
+## 10. Despliegue controlado (11/12/2026, desde 722579b)
+- **Línea base = después** (MD5 por fila): clientes 475 `6d65a432…`, contratos 822 `185f8a85…`, alquileres 1013 `284a4a85…`, pagos 655 `418677ea…`, cumpleaños 3 `b859a7af…`, promociones 1 `5d077cc1…`, consentimientos 0, config 4 claves `596f97d4…` (sin `campanas_*`), cron 1 `893a3670…`. Campaña existente: 1, archivada (QA de persistencia), compatible con el nuevo CHECK.
+- Arnés aislado en verde antes de aplicar. Aplicadas byte a byte: `0027_comercial_v5_02_campanas_ejecucion` (SHA-256 `b51b4cad…8fff7`) y `0028_comercial_v5_03_baja_consentimiento` (`912bfa28…c0cf`).
+- Verificado: RLS activa en `campana_aprobaciones` (1 política admin), `campana_destinatarios` y `consentimiento_bajas_v5` (0 políticas, sin grants a anon/authenticated); `reclamar/confirmar/registrar_resultado_v5` y `revocar_por_baja_v5` sin EXECUTE para authenticated/anon. 0 filas nuevas; `campanas_envio_habilitado` no existe; cron sin cambios.
+- Función desplegada `kommo-campana-manual` (sin cron): exige sesión, admin + personal activo, `confirmo_destinatario`, alcance privado `campanas_qa_alcance` = `{"campana_id","kommo_contact_id","expira_at"}` (exactamente esas claves, vigencia ≤48 h; ausente/inválido ⇒ cerrado), audiencia de la revisión vigente con **un único** destinatario no excluido igual al contacto, y estado `pendiente`. Reclama 1 con SKIP LOCKED; dos llamadas simultáneas no pueden reclamar la misma fila y una fila aceptada/incierta nunca se reclama de nuevo (`YA_PROCESADO`). Llamada sin sesión → 401 comprobado. El interruptor de código `ENVIO_CAMPANAS_HABILITADO` sigue en `false`.
+- **BAJA:** la recepción existente de Kommo (`kommo-inbound`) solo recibe cambios de etapa de Leads, no mensajes; y `GET /api/v4/events` no da texto ni remitente verificable (limitación V3). Por tanto **no se automatiza** la revocación. Procedimiento: el operador que ve «BAJA» en el chat de Kommo abre la ficha del cliente → Consentimiento promocional → «Registrar revocación», con evidencia «RESPUESTA BAJA EN CHAT KOMMO <fecha/hora>, CONVERSACIÓN <id>». La cola revalida el consentimiento antes de cada envío. `revocar_por_baja_v5` queda instalada para cuando exista una fuente de mensajes acreditada.
+- Pruebas: Vitest 1012/1012, PostgreSQL aislado 78/78, Deno conector 16/16.
+
+### Bloqueo antes del primer envío
+La app aún **no tiene botones** para: pasar la campaña a revisión, preparar la audiencia, aprobar con la plantilla, programar/ejecutar y llamar a `kommo-campana-manual`. Esas RPC exigen una sesión de administrador, por lo que no pueden ejecutarse desde el agente. Se necesita autorizar esa pantalla (o una vía equivalente) antes del QA.
+
+### Pasos exactos del QA (cuando se autorice)
+1. Con autorización de Kevin: en su ficha (72696484), registrar otorgamiento al +51964611716, origen «AUTORIZACIÓN QA BALTREK», evidencia con fecha, texto versión `dj_fidelizacion_clientes_v1`.
+2. Crear campaña «QA V5 KEVIN» sin promoción, plantilla `DJ_FIDELIZACION_CLIENTES_V1`; pasar a revisión.
+3. Preparar audiencia solo con Kevin; comprobar 1 habilitado y 0 excluidos ajenos.
+4. Aprobar con plantilla 145739 y su huella; agente crea `campanas_qa_alcance` (campaña + 76347399 + vigencia 2 h) y `campanas_envio_habilitado='true'`; publicar el código con `ENVIO_CAMPANAS_HABILITADO=true`; programar y pasar a ejecución; un administrador llama una vez a `kommo-campana-manual`.
+5. Resultado esperado: `solicitud_aceptada` (nunca «entregada»); confirmar recepción en el WhatsApp de Kevin y en la conversación de Kommo.
+6. Kevin responde BAJA.
+7. Operador registra la revocación (procedimiento BAJA); una segunda llamada debe devolver `YA_PROCESADO` y una nueva campaña debe excluirlo con motivo `revocado`.
+8. Borrar `campanas_envio_habilitado` y `campanas_qa_alcance`, volver el interruptor de código a `false`, finalizar y archivar la campaña QA.

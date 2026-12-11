@@ -190,6 +190,20 @@
       "when": 1797005153657,
       "tag": "0026_comercial_v5_campanas_consentimiento",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797017428091,
+      "tag": "0027_comercial_v5_02_campanas_ejecucion",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797017438254,
+      "tag": "0028_comercial_v5_03_baja_consentimiento",
+      "breakpoints": true
     }
   ]
 }

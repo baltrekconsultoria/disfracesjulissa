@@ -424,6 +424,60 @@ export type Database = {
         }
         Relationships: []
       }
+      campana_aprobaciones: {
+        Row: {
+          aprobado_por: string
+          audiencia_huella: string
+          campana_id: string
+          campana_revision: number
+          contenido_huella: string
+          created_at: string
+          destinatarios: number
+          id: string
+          plantilla_huella: string
+          plantilla_id: number
+          promocion_id: string | null
+          promocion_version: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          aprobado_por?: string
+          audiencia_huella: string
+          campana_id: string
+          campana_revision: number
+          contenido_huella: string
+          created_at?: string
+          destinatarios: number
+          id?: string
+          plantilla_huella: string
+          plantilla_id: number
+          promocion_id?: string | null
+          promocion_version?: number | null
+        }
+        Update: {
+          aprobado_por?: string
+          audiencia_huella?: string
+          campana_id?: string
+          campana_revision?: number
+          contenido_huella?: string
+          created_at?: string
+          destinatarios?: number
+          id?: string
+          plantilla_huella?: string
+          plantilla_id?: number
+          promocion_id?: string | null
+          promocion_version?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_aprobaciones_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: false
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campana_cambios: {
         Row: {
           antes: Json | null
@@ -460,6 +514,106 @@ export type Database = {
           },
         ]
       }
+      campana_destinatarios: {
+        Row: {
+          aprobacion_id: string | null
+          campana_id: string
+          campana_revision: number
+          claim_token: string | null
+          cliente_id: string
+          consentimiento_id: string | null
+          created_at: string
+          estado: string
+          id: string
+          idempotencia: string
+          intentos: number
+          kommo_contact_id: number | null
+          motivo: string | null
+          reclamado_at: string | null
+          resultado: NonNullable<Json>
+          solicitado_at: string | null
+          telefono: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aprobacion_id?: string | null
+          campana_id: string
+          campana_revision: number
+          claim_token?: string | null
+          cliente_id: string
+          consentimiento_id?: string | null
+          created_at?: string
+          estado: string
+          id?: string
+          idempotencia: string
+          intentos?: number
+          kommo_contact_id?: number | null
+          motivo?: string | null
+          reclamado_at?: string | null
+          resultado?: NonNullable<Json>
+          solicitado_at?: string | null
+          telefono?: string | null
+          updated_at?: string
+        }
+        Update: {
+          aprobacion_id?: string | null
+          campana_id?: string
+          campana_revision?: number
+          claim_token?: string | null
+          cliente_id?: string
+          consentimiento_id?: string | null
+          created_at?: string
+          estado?: string
+          id?: string
+          idempotencia?: string
+          intentos?: number
+          kommo_contact_id?: number | null
+          motivo?: string | null
+          reclamado_at?: string | null
+          resultado?: NonNullable<Json>
+          solicitado_at?: string | null
+          telefono?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_destinatarios_aprobacion_id_fkey"
+            columns: ["aprobacion_id"]
+            isOneToOne: false
+            referencedRelation: "campana_aprobaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_destinatarios_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: false
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_destinatarios_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_destinatarios_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_destinatarios_consentimiento_id_fkey"
+            columns: ["consentimiento_id"]
+            isOneToOne: false
+            referencedRelation: "consentimientos_promocionales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campanas: {
         Row: {
           contenido: NonNullable<Json>
@@ -467,6 +621,7 @@ export type Database = {
           created_by: string
           estado: string
           id: string
+          programada_para: string | null
           promocion_id: string | null
           revision: number
           updated_at: string
@@ -479,6 +634,7 @@ export type Database = {
           created_by?: string
           estado?: string
           id?: string
+          programada_para?: string | null
           promocion_id?: string | null
           revision?: number
           updated_at?: string
@@ -490,6 +646,7 @@ export type Database = {
           created_by?: string
           estado?: string
           id?: string
+          programada_para?: string | null
           promocion_id?: string | null
           revision?: number
           updated_at?: string
@@ -656,6 +813,37 @@ export type Database = {
           notas?: string | null
           telefono?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      consentimiento_bajas_v5: {
+        Row: {
+          created_at: string
+          kommo_contact_id: number | null
+          mensaje_id: string
+          recibido_at: string
+          resultado: string
+          revocados: number
+          telefono: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          kommo_contact_id?: number | null
+          mensaje_id: string
+          recibido_at: string
+          resultado?: string
+          revocados?: number
+          telefono: string
+        }
+        Update: {
+          created_at?: string
+          kommo_contact_id?: number | null
+          mensaje_id?: string
+          recibido_at?: string
+          resultado?: string
+          revocados?: number
+          telefono?: string
         }
         Relationships: []
       }
@@ -2901,7 +3089,28 @@ export type Database = {
         }
         Returns: string
       }
+      _v5_aprobacion_vigente: { Args: { p_id: string }; Returns: string }
+      _v5_envio_habilitado: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       _v5_exigir_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      _v5_huella_audiencia: {
+        Args: { p_campana: string; p_revision: number }
+        Returns: string
+      }
+      _v5_huella_contenido: { Args: { p: Json }; Returns: string }
+      _v5_motivo_destinatario: {
+        Args: {
+          p_cliente: string
+          p_consentimiento: string
+          p_contacto: number
+          p_segmentos: string[]
+          p_telefono: string
+        }
+        Returns: string
+      }
+      _v5_segmentos: { Args: { p: Json }; Returns: string[] }
       _v5_validar_contenido: { Args: { p: Json }; Returns: undefined }
       aplicar_ajuste_precio: {
         Args: {
@@ -2914,6 +3123,34 @@ export type Database = {
           _temporadas?: string[]
         }
         Returns: Json
+      }
+      aprobar_campana_v5: {
+        Args: {
+          p_id: string
+          p_plantilla_huella: string
+          p_plantilla_id: number
+          p_revision: number
+        }
+        Returns: {
+          aprobado_por: string
+          audiencia_huella: string
+          campana_id: string
+          campana_revision: number
+          contenido_huella: string
+          created_at: string
+          destinatarios: number
+          id: string
+          plantilla_huella: string
+          plantilla_id: number
+          promocion_id: string | null
+          promocion_version: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campana_aprobaciones"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       cancelar_alquiler_contrato: {
         Args: { _motivo: string; _numero_contrato: string }
@@ -2945,6 +3182,10 @@ export type Database = {
       completar_disfraces_masivo: {
         Args: { _ids: string[]; _piezas: string[]; _ubicacion_id: string }
         Returns: Json
+      }
+      confirmar_antes_de_envio_v5: {
+        Args: { p_dest: string; p_token: string }
+        Returns: boolean
       }
       convert_kommo_prereserva: {
         Args: { p_prereserva_id: string; p_user_id: string }
@@ -3058,6 +3299,7 @@ export type Database = {
           created_by: string
           estado: string
           id: string
+          programada_para: string | null
           promocion_id: string | null
           revision: number
           updated_at: string
@@ -3094,6 +3336,13 @@ export type Database = {
         Args: { _archivo: string; _filas: Json }
         Returns: Json
       }
+      indicadores_campana_v5: {
+        Args: { p_id: string }
+        Returns: {
+          estado: string
+          total: number
+        }[]
+      }
       iniciar_kommo_devolucion_scheduler_run: {
         Args: { p_owner: string }
         Returns: Json
@@ -3117,6 +3366,7 @@ export type Database = {
           created_by: string
           estado: string
           id: string
+          programada_para: string | null
           promocion_id: string | null
           revision: number
           updated_at: string
@@ -3171,6 +3421,10 @@ export type Database = {
         }[]
       }
       motivo_bloqueo_baja: { Args: { _id: string }; Returns: string }
+      preparar_destinatarios_v5: {
+        Args: { p_clientes: string[]; p_id: string; p_revision: number }
+        Returns: number
+      }
       previsualizar_ajuste_precio: {
         Args: {
           _cat_vest?: string[]
@@ -3181,6 +3435,35 @@ export type Database = {
           _temporadas?: string[]
         }
         Returns: Json
+      }
+      reclamar_destinatarios_v5: {
+        Args: { p_campana: string; p_limite: number }
+        Returns: {
+          aprobacion_id: string | null
+          campana_id: string
+          campana_revision: number
+          claim_token: string | null
+          cliente_id: string
+          consentimiento_id: string | null
+          created_at: string
+          estado: string
+          id: string
+          idempotencia: string
+          intentos: number
+          kommo_contact_id: number | null
+          motivo: string | null
+          reclamado_at: string | null
+          resultado: NonNullable<Json>
+          solicitado_at: string | null
+          telefono: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "campana_destinatarios"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       rectificar_devolucion_inspeccion: {
         Args: { p_detalle: Json; p_inspeccion_id: string; p_motivo: string }
@@ -3236,17 +3519,64 @@ export type Database = {
         }
         Returns: Json
       }
+      registrar_resultado_v5: {
+        Args: {
+          p_dest: string
+          p_detalle: Json
+          p_estado: string
+          p_token: string
+        }
+        Returns: boolean
+      }
       rescatar_eventos_inbound_colgados: {
         Args: { p_minutos?: number }
         Returns: number
       }
       revertir_ajuste_precio: { Args: { _ajuste_id: string }; Returns: Json }
       revertir_importacion: { Args: { _id: string }; Returns: Json }
+      revocar_por_baja_v5: {
+        Args: {
+          p_contacto: number
+          p_mensaje_id: string
+          p_recibido_at: string
+          p_telefono: string
+        }
+        Returns: {
+          resultado: string
+          revocados: number
+        }[]
+      }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       taxonomia_usage_count: {
         Args: { _parent: string; _tipo: string; _valor: string }
         Returns: number
+      }
+      transicion_campana_v5: {
+        Args: {
+          p_estado: string
+          p_id: string
+          p_programada?: string
+          p_revision: number
+        }
+        Returns: {
+          contenido: NonNullable<Json>
+          created_at: string
+          created_by: string
+          estado: string
+          id: string
+          programada_para: string | null
+          promocion_id: string | null
+          revision: number
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campanas"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

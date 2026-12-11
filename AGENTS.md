@@ -1,7 +1,9 @@
 # AGENTS.md — reglas técnicas
 
 ## Campaigns (Commercial V5)
-- Keep campaign drafts in component session memory and audience simulation in pure modules; never add outbound calls or production persistence before authorization. Why: V5 has no approved production migration or sending channel.
+- Keep commercial tabs mounted and derive the active tab from the URL, defaulting to classification. Why: switching tabs must preserve selected clients, filters and unsaved forms.
+- Keep V5 persistence behind ALMACEN_CAMPANAS_HABILITADO until its prepared SQL is authorized and verified; use administrative RPCs with revision checks and append-only campaign/consent history. Why: no unapproved production writes or silent concurrent overwrites.
+- Build current real campaign potential from the administrative V2 RPC plus paginated birthday reads, never marketing opt-in from fixtures or contract consent. Why: commercial matches and authorized recipients are different populations.
 - Reuse V2 classification and V4 eligibility; synthetic fixtures never certify real identity or consent, and real audience remains blocked without independently evidenced promotional consent. Why: contracts, birthdays and chat history are not marketing opt-in.
 
 ## Integración Kommo / WhatsApp

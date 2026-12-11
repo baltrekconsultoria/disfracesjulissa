@@ -1,5 +1,12 @@
 # Roadmap — FASE 2F-5A (completada)
 
+## Comercial V5 — mejora UX, segmentación y almacenamiento preparado
+- [x] Tres pestañas conservando cliente, filtros y formularios.
+- [x] Segmentar cartera real con V2 y cumpleaños, separando potencial y autorización.
+- [x] Preparar SQL y conexión de campañas/consentimiento sin aplicar en producción.
+- [x] Pruebas de interfaz y reglas: 995/995; SQL preparado: 26 comprobaciones en PostgreSQL aislado; compilación OK y documentación.
+- [ ] Aplicar almacenamiento y certificar recuperación tras cerrar sesión: espera autorización productiva.
+
 ## Comercial V5 — campañas en simulación
 - [x] Desactivar promoción QA exacta sin usos; conservar su historial y condiciones.
 - [x] Restaurar cumpleaños de ALEXIS CASAS a 05/10 tras confirmación del titular; 10/12 fue exclusivamente QA y la corrección quedó auditada (revisión 3).

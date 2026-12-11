@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import AppLayout from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CATEGORIAS, CATEGORIA_LABEL, MOTIVO_LABEL, ALERTA_LABEL, explicarCategoria, contarPorCategoria, fetchClasificacion, fetchMarcas, marcarCliente, type AccionMarca, type Categoria } from '@/lib/comercial/clasificacion';
 import { Textarea } from '@/components/ui/textarea';
 import PromocionesAdmin from '@/components/comercial/PromocionesAdmin';
+import ConsentimientoPromocional from '@/components/comercial/ConsentimientoPromocional';
 import CampanasAdmin from '@/components/comercial/CampanasAdmin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -39,6 +42,8 @@ const ACCION_LABEL: Record<string, string> = { excluir: 'Excluido de la clasific
 
 export default function ClientesComercial() {
   const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab = ['promociones', 'campanas'].includes(params.get('pestana') ?? '') ? params.get('pestana')! : 'clasificacion';
   const clasifQ = useQuery({ queryKey: ['clasificacion-comercial'], queryFn: fetchClasificacion, staleTime: 60_000 });
   const clasifMap = new Map((clasifQ.data ?? []).map(r => [r.cliente_id, r]));
   const conteos = contarPorCategoria(clasifQ.data ?? []);
@@ -156,7 +161,13 @@ export default function ClientesComercial() {
 
   return <AppLayout><div className="space-y-5">
     <header><h1 className="text-2xl font-semibold">Clientes y promociones</h1><p className="text-sm text-muted-foreground">Consulta comercial de clientes</p></header>
-    <CampanasAdmin />
+    <Tabs value={tab} onValueChange={value => setParams(prev => { const next = new URLSearchParams(prev); next.set('pestana', value); return next; }, { replace: true })}>
+      <TabsList aria-label="Secciones comerciales" className="h-auto w-full justify-start overflow-x-auto">
+        <TabsTrigger value="clasificacion">Clasificación de cartera</TabsTrigger>
+        <TabsTrigger value="promociones">Promociones</TabsTrigger>
+        <TabsTrigger value="campanas">Campañas</TabsTrigger>
+      </TabsList>
+      <TabsContent value="clasificacion" forceMount className={`space-y-5 ${tab !== 'clasificacion' ? 'hidden' : ''}`}>
     <section aria-label="Clasificación de la cartera activa" className="space-y-2">
       <div className="flex items-baseline justify-between"><h2 className="font-semibold">Clasificación de la cartera activa</h2>{clasifQ.data && <span className="text-xs text-muted-foreground">{Object.values(conteos).reduce((a, b) => a + b, 0)} clientes activos · ventana de 12 meses</span>}</div>
       {clasifQ.isError && <p role="alert" className="text-sm text-destructive">No se pudo calcular la clasificación.</p>}
@@ -187,6 +198,7 @@ export default function ClientesComercial() {
         {detailError && <p role="alert" className="text-sm text-destructive">{detailError}</p>}
         {!detailLoading && <div className="flex flex-wrap items-end gap-2"><div><label className="block text-xs text-muted-foreground" htmlFor="cumple-input">Registrar o cambiar cumpleaños</label><Input id="cumple-input" className="w-32" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/></div><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button></div>}
       </section>
+      <ConsentimientoPromocional key={selected.id} clienteId={selected.id} />
       <section className="space-y-3"><h2 className="font-semibold">Clasificación comercial</h2>
         {!sel ? <p className="text-muted-foreground">{clasifQ.isLoading ? 'Calculando…' : 'Sin clasificación.'}</p> : <>
           <div className="flex flex-wrap items-center gap-3"><Badge className="text-sm">{CATEGORIA_LABEL[sel.categoria]}</Badge><span className="text-sm">{sel.contratos_12m} contrato(s) válido(s) en los últimos 12 meses</span></div>
@@ -224,6 +236,9 @@ export default function ClientesComercial() {
         </div>}
       </section>
     </CardContent></Card>}
-  <PromocionesAdmin />
+      </TabsContent>
+      <TabsContent value="promociones" forceMount className={tab !== 'promociones' ? 'hidden' : ''}><PromocionesAdmin /></TabsContent>
+      <TabsContent value="campanas" forceMount className={tab !== 'campanas' ? 'hidden' : ''}><CampanasAdmin /></TabsContent>
+    </Tabs>
   </div></AppLayout>;
 }

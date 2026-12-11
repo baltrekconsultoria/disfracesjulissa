@@ -3220,6 +3220,7 @@ export type Database = {
         Args: { p_campana: string; p_contacto: number }
         Returns: undefined
       }
+      _v5_mismo_telefono: { Args: { a: string; b: string }; Returns: boolean }
       _v5_motivo_destinatario: {
         Args: {
           p_cliente: string
@@ -3241,6 +3242,7 @@ export type Database = {
         }
         Returns: string
       }
+      _v5_normalizar_telefono: { Args: { p_valor: string }; Returns: string }
       _v5_revocar_baja: {
         Args: {
           p_actor: string

@@ -1,5 +1,5 @@
 SET test.uid='00000000-0000-0000-0000-000000000001';
-INSERT INTO public.clientes(id,activo,telefono,kommo_contact_id) SELECT ('b0000000-0000-0000-0000-0000000000'||lpad(g::text,2,'0'))::uuid,true,'+5193000000'||g,2000+g FROM generate_series(10,29) g;
+INSERT INTO public.clientes(id,activo,telefono,kommo_contact_id) SELECT ('b0000000-0000-0000-0000-0000000000'||lpad(g::text,2,'0'))::uuid,true,'+519300000'||g,2000+g FROM generate_series(10,29) g;
 INSERT INTO public.t_categoria SELECT id,'vip' FROM public.clientes WHERE id::text LIKE 'b%';
 SELECT public.registrar_consentimiento_v5(id,NULL,'otorgado',telefono,'FORMULARIO','EVIDENCIA SINTETICA','V1',now()-interval '1 hour') FROM public.clientes WHERE id::text LIKE 'b%';
 SELECT public.guardar_campana_v5('40000000-0000-0000-0000-000000000001',public.t_draft(),NULL);

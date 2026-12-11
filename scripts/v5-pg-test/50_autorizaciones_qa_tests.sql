@@ -1,11 +1,11 @@
 -- Autorizaciones QA separadas. Datos 100% sintéticos; PostgreSQL efímero, sin red.
 SET test.uid='00000000-0000-0000-0000-000000000001';
 INSERT INTO public.clientes(id,activo,telefono,kommo_contact_id) VALUES
- ('f1000000-0000-0000-0000-000000000001',true,'+51944400001',9001),
+ ('f1000000-0000-0000-0000-000000000001',true,'944400001',9001),
  ('f1000000-0000-0000-0000-000000000002',true,'+51944400002',9002),
  ('f1000000-0000-0000-0000-000000000003',true,'+51944400003',9003),
  ('f1000000-0000-0000-0000-000000000005',true,'+51944400005',9005),
- ('f1000000-0000-0000-0000-000000000006',true,'+51944400006',9006);
+ ('f1000000-0000-0000-0000-000000000006',true,'944400006',9006);
 INSERT INTO public.t_categoria SELECT id,'vip' FROM public.clientes WHERE id::text LIKE 'f1%';
 SELECT public.registrar_consentimiento_v5('f1000000-0000-0000-0000-000000000002',NULL,'otorgado','+51944400002','FORMULARIO','CONSENTIMIENTO COMERCIAL PREVIO','V1',now()-interval '1 hour');
 
@@ -21,8 +21,7 @@ SET test.uid='00000000-0000-0000-0000-000000000001';
 SELECT public.t_reject($q$ SELECT public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','EVIDENCIA QA',now(),now()+interval '49 hours') $q$,'QA over 48 hours rejected');
 
 -- Otorgamiento sin ningún consentimiento comercial; alcance privado exacto.
--- Caracterización del defecto de 0029: un teléfono histórico equivalente se rechaza.
--- No certifica una corrección SQL: cambiar este caso a éxito solo al autorizarla.
+-- Las identidades distintas siguen rechazadas tras la corrección.
 DO $$
 DECLARE caso record; codigo text;
 BEGIN
@@ -38,13 +37,6 @@ BEGIN
   END;
   PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD',caso.descripcion||' devuelve QA_IDENTIDAD exacto');
  END LOOP;
- UPDATE public.clientes SET telefono='944400001' WHERE id='f1000000-0000-0000-0000-000000000001';
- codigo:=NULL;
- BEGIN
-  PERFORM public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','EVIDENCIA QA',now(),now()+interval '1 hour');
- EXCEPTION WHEN OTHERS THEN codigo:=SQLERRM;
- END;
- PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD','0029 rejects equivalent historical phone (known defect)');
  UPDATE public.clientes SET telefono='+51944400001',activo=false WHERE id='f1000000-0000-0000-0000-000000000001';
  codigo:=NULL;
  BEGIN
@@ -52,7 +44,7 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN codigo:=SQLERRM;
  END;
  PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD','archived client returns QA_IDENTIDAD');
- UPDATE public.clientes SET activo=true WHERE id='f1000000-0000-0000-0000-000000000001';
+ UPDATE public.clientes SET activo=true,telefono='944400001' WHERE id='f1000000-0000-0000-0000-000000000001';
  PERFORM public.t_assert(NOT EXISTS(SELECT 1 FROM public.campana_qa_autorizaciones WHERE campana_id='60000000-0000-0000-0000-000000000001'),'identity rejection creates no QA authorization');
 END $$;
 SELECT public.t_assert((SELECT estado='vigente' AND otorgado_por='00000000-0000-0000-0000-000000000001' FROM public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','AUTORIZACION QA SINTETICA',now()-interval '1 minute',now()+interval '2 hours')),'QA granted without commercial consent');

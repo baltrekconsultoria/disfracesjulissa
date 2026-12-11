@@ -43,7 +43,7 @@ describe('V5 autorización QA separada', () => {
   });
   it('explica el rechazo de identidad sin reintentar ni alterar contacto o teléfono', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'QA_IDENTIDAD' } });
-    await expect(crearRegistroAutorizacionQA(rpc, true)('41872a92-8369-403a-9fee-2b21cfae66b6', qa)).rejects.toThrow(/No se registró la autorización QA:.*teléfono histórico/);
+    await expect(crearRegistroAutorizacionQA(rpc, true)('41872a92-8369-403a-9fee-2b21cfae66b6', qa)).rejects.toThrow(/No se registró la autorización QA:.*formatos equivalentes/);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('registrar_autorizacion_qa_v5', expect.objectContaining({ p_cliente: '41872a92-8369-403a-9fee-2b21cfae66b6', p_contacto: 76347399, p_telefono: '+51964611716' }));
   });

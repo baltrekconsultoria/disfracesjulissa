@@ -48,7 +48,7 @@ async function llamar(rpc: Rpc, habilitado: boolean, name: string, args: Record<
   const { data, error } = await rpc(name, args);
   if (error) {
     if (name === 'registrar_autorizacion_qa_v5' && error.message === 'QA_IDENTIDAD') {
-      throw new Error('No se registró la autorización QA: la ficha debe estar activa y su contacto Kommo y teléfono guardados deben coincidir con los indicados. Un teléfono histórico sin prefijo internacional también puede provocar este bloqueo. Solicite una revisión de la identidad y del formato del teléfono; no cambie la vinculación solo para continuar.');
+      throw new Error('No se registró la autorización QA: la ficha debe estar activa y su contacto Kommo y teléfono guardados deben coincidir con los indicados. Se aceptan formatos equivalentes de un mismo número válido. Solicite una revisión de la identidad y del teléfono; no cambie la vinculación solo para continuar.');
     }
     throw new Error(error.message);
   }

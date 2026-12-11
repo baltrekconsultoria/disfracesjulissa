@@ -211,6 +211,13 @@
       "when": 1797021775755,
       "tag": "0029_comercial_v5_04_autorizaciones_qa",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797023564464,
+      "tag": "0030_comercial_v5_05_normalizacion_telefonos",
+      "breakpoints": true
     }
   ]
 }

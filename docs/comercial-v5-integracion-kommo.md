@@ -230,3 +230,52 @@ No basta cambiar la línea de registro: revisar conjuntamente `_v5_motivo_qa`, p
 Regresión requerida para esa corrección: éxito para 9/51/051/+51 del mismo móvil peruano; extranjero E.164 válido sin reinterpretación; rechazo para distinto contacto/número, NULL, inválido, archivado e inexistente; duplicados en formatos mixtos; preparación y confirmación sin falso cambio de teléfono; cambio real bloqueado; BAJA de todo el número; consumo único y no reintento tras incertidumbre. Pasar el caso histórico de caracterización a éxito solo con la corrección autorizada y probar todas las etapas con PostgreSQL efímero.
 
 Estado final leído: 0 autorizaciones QA, consentimientos, destinatarios y aprobaciones; sin `campanas_envio_habilitado` ni `campanas_qa_alcance`. No se aplicaron migraciones, publicaron cambios, modificó Kommo, registraron autorizaciones ni activaron interruptores. V3 y registro transaccional V4 no se tocaron.
+
+## 15. Corrección autorizada de normalización V5 (11/12/2026)
+
+### Regla y alcance comprobado
+Dos representaciones válidas del mismo teléfono deben identificar al mismo destinatario en TODO V5; ningún vacío, inválido, contacto diferente, cliente archivado, número compartido, cambio real de número, revisión incorrecta o autorización vencida debe pasar por equivalencia de formato.
+
+| Lugar leído y verificado | Resultado |
+|---|---|
+| `telefono.ts`, `campanas.ts`, `campanasCartera.ts` | Ya normalizan identidad y duplicados. Conservados. Los formularios siguen exigiendo introducir E.164 validado. |
+| `ConsentimientoPromocional.tsx`, `autorizacionQa.ts`, `consentimientoPromocional.ts` | Separación QA/comercial conservada; mensaje de identidad actualizado sin cambiar payload ni reintentar. |
+| `CampanasAdmin.tsx`, `CampanaCicloPanel.tsx`, `campanasCiclo.ts` | Preparación y aprobación usan las RPC; programación/ejecución/envío QA continúan apagados. |
+| `registrar_autorizacion_qa_v5`, `_v5_motivo_qa` | Comparación canónica en registro, snapshots, duplicados y BAJA; resto de identidad, revisión, vigencia, alcance y consumo intacto. |
+| `registrar_consentimiento_v5`, `_v5_motivo_destinatario` | Comparación canónica del teléfono actual y de la evidencia; no convierte QA en consentimiento. |
+| `preparar_destinatarios_v5`, `_v5_huella_audiencia` | Nuevos destinatarios guardan E.164; huella canónica. Índice nuevo protege unicidad canónica sin modificar el índice anterior ni filas. |
+| `reclamar_destinatarios_v5`, `confirmar_antes_de_envio_v5` | Duplicados canónicos al reclamar; confirmación reutiliza motivos corregidos. No se modifica el fencing, SKIP LOCKED, consumo único ni incertidumbre. |
+| `_v5_revocar_baja`, `revocar_por_baja_v5`, `registrar_baja_administrativa_v5` | Núcleo compara todos los formatos válidos, almacena nuevas BAJA canónicas y conserva idempotencia/historial. Wrappers intactos. |
+| `kommo-campana-manual`, `campana-procesar-manual.ts`, `campana-kommo.ts` | Leídos: no tienen comparación alternativa de teléfonos; usan identidad de la cola y confirmación SQL antes de Kommo. No requieren cambios ni redespliegue. No invocados. |
+
+### Implementación y compatibilidad
+No existe una función normalizadora SQL previa en producción. Los helpers privados `_v5_normalizar_telefono`/`_v5_mismo_telefono` trasladan exclusivamente a V5 la política peruana y los planes de numeración de **libphonenumber-js/min 1.13.15**, ya instalada. La fuente reproducible es `scripts/v5-pg-test/generar-normalizacion.mjs`. Fuera de Perú se requiere prefijo internacional explícito y coincidencia con patrón/longitud/tipo del plan instalado; no se adivinan prefijos nacionales extranjeros ni se extraen dígitos de textos. Se aceptan espacios y separadores telefónicos, rechazando vacíos, texto, extensiones y formatos no concluyentes.
+
+Historial Drizzle consistente: 30 entradas antes de aplicar. Las ocho funciones V5 preexistentes coinciden por MD5 de `prosrc` con los SQL 02/04 preparados. La cola estaba vacía, por lo que el índice canónico no tiene colisiones históricas. No se reescribe 0029 ni ningún teléfono de cliente.
+
+Aplicada **exclusivamente 0030**, `comercial_v5_05_normalizacion_telefonos`, desde `05_normalizacion_telefonos.sql`. SHA-256 preparado e instalado idéntico: `fd5e3834bdbb3b3deac66bdf4ff4a2bee795eb671f92e4061078f33106d4cd25`. Los diez cuerpos instalados coinciden por MD5 con la fuente probada; índice nuevo verificado.
+
+### Pruebas
+- **206 comprobaciones PostgreSQL aisladas**: equivalencia nacional/internacional en ambos sentidos, 9/51/051/+51, separadores, 13 planes internacionales, distintos, inválidos, vacíos/NULL, contacto incorrecto, archivado, revisión/vigencia, compartidos mixtos, cambio de formato y número, huellas, índice único, consentimiento, BAJA e idempotencia.
+- Flujo completo QA con teléfono nacional: autorización → preparación → aprobación → reclamo → confirmación/consumo; concurrencia conserva exactamente una confirmación y ninguna repetición tras resultado incierto o 429. Cero llamadas externas en el arnés.
+- **1053/1053 pruebas de aplicación**; compilación automática OK. Las fixtures de concurrencia tenían móviles peruanos de diez dígitos: se corrigieron a nueve sin cambiar las aserciones de concurrencia ni relajar validaciones. El historial inmutable se conserva en todas las pruebas.
+- Navegador con sesión administrativa: solo Kevin coincide con VIP + octubre; mensaje administrativo visible ante HTTP 400 interceptado ANTES de Cloud. No se registró QA real. Evidencia `/tmp/browser/v5-normalizacion/mensaje.png`.
+
+### Integridad posterior (conteos y MD5 antes = después)
+| Datos | Filas | Huella |
+|---|---:|---|
+| Clientes | 475 | `b3db76579461b6a135c9cf81ce38fabf` |
+| Contratos | 822 | `82491cf77af0318cb8da4df0bbd5e14d` |
+| Alquileres | 1013 | `5a5d11a50a07813702ba155c67169097` |
+| Pagos | 655 | `4349ab920eb720c8626300f3fb56e1d4` |
+| Campañas | 2 | `bdd86667e53cfb6991eaa93e908a9fe6` |
+| Promociones | 1 | `16cab171580abc125c7dc58fe169b49a` |
+| Configuración interna | 4 | `c49e01d45fdc339b3e4940b8780ced62` |
+| Cron | 1 | `9bb9ba2cf7c244df4221d596a58085ed` |
+
+QA, consentimientos, destinatarios, aprobaciones y BAJA: **0 antes y después**. Kevin conserva `964611716`, activo, Contact ID 76347399; su campaña no se modifica. Las tres tablas privadas mantienen RLS, cero políticas y cero SELECT para anon/authenticated. Helpers/reclamo/confirmación solo servicio; registro/preparación mantienen las RPC administrativas existentes. Una lectura directa del helper con el rol restringido se rechaza, como corresponde; no se concedieron privilegios para probarlo. La equivalencia se ejercita en PostgreSQL aislado con el mismo código cuya huella instalada se verificó; no se ejecuta registro productivo de prueba.
+
+### Repetición desde interfaz
+Después de publicar, recargar la aplicación, buscar **72696484** y abrir **Autorización exclusiva de QA** (no Consentimiento promocional). Seleccionar **QA V5 KEVIN, versión 1**, Contact ID **76347399**, teléfono **+51964611716**, evidencia real y fechas vigentes con zona horaria (máximo 48 h). El teléfono histórico equivalente ya no debe producir QA_IDENTIDAD. Si aparece otro rechazo, detenerse y revisar su causa; no cambiar la vinculación ni reintentar a ciegas. Registrar sigue siendo una acción del administrador; no se realiza durante este despliegue.
+
+No se enviaron mensajes, lanzaron Salesbots, modificó Kommo, registraron autorizaciones/consentimientos, activaron campañas/interruptores/cron, crearon contratos/Leads ni modificó V3/V4/promociones. No se necesita redesplegar Edge Functions: todos los cambios operativos de comparación son SQL.

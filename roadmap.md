@@ -2,7 +2,8 @@
 - [x] Confirmar por lectura identidad local/remota, teléfono histórico y único candidato de la campaña.
 - [x] Explicación administrativa del rechazo preparada sin cambiar las validaciones ni la vinculación.
 - [x] Pruebas: 1053/1053 de aplicación, 133 comprobaciones SQL aisladas y mensaje HTTP 400 interceptado en pantalla; diagnóstico y propuesta documentados.
-- [ ] Corrección SQL de normalización: requiere autorización posterior; no aplicar migraciones ni publicar durante el diagnóstico.
+- [x] Corrección SQL 0030 aplicada: normalización coherente V5, 206 comprobaciones SQL/1053 pruebas, integridad intacta y mensaje administrativo verificado sin registro.
+- [ ] Publicar la corrección autorizada y documentar su versión confirmada.
 
 ## Comercial V5 — recursos Kommo vinculados (sin envíos)
 - [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.

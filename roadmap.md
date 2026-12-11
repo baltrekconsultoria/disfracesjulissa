@@ -3,7 +3,7 @@
 - [x] Migraciones 0027/0028 aplicadas y función manual `kommo-campana-manual` desplegada (envíos apagados).
 - [x] Pantalla de revisión/audiencia/aprobación en d49b20f; ejecución general y envío QA siguen deshabilitados.
 - [x] Cierre técnico QA separado del consentimiento comercial: 127 comprobaciones aisladas, 1051 pruebas y revisión visual.
-- [x] Migración 0029 aplicada y registro QA separado habilitado en 82248df; publicación solicitada, sin autorizaciones, consentimientos ni destinatarios creados.
+- [x] Migración 0029 aplicada y registro QA separado habilitado en 82248df; publicación confirmada a las 20:46:50 UTC, sin autorizaciones, consentimientos ni destinatarios creados.
 - [ ] Autorización QA de Kevin RB (no registrada) e interruptores solo durante una ventana QA autorizada posteriormente.
 - [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
 
@@ -19,7 +19,7 @@
 - [x] Habilitar almacenamiento administrativo y distinguir consentimiento/exclusiones sin envíos.
 - [x] Pruebas completas y QA administrativo de solo lectura; persistencia con datos sintéticos fuera de producción.
 - [x] Documentar y guardar versión administrativa eeacb18; publicación solicitada y estado consultado.
-- [ ] Confirmación pública de 82248df: publicación solicitada; la última lectura aún registra eeacb18 aunque la web responde HTTP 200.
+- [x] Confirmación pública de 82248df: published_at 2026-12-11T20:46:50.529821Z, SHA completo coincidente y web HTTP 200.
 
 ## Comercial V5 — mejora UX, segmentación y almacenamiento preparado
 - [x] Tres pestañas conservando cliente, filtros y formularios.

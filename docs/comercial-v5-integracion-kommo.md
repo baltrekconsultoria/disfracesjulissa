@@ -151,7 +151,7 @@ Secuencia propuesta tras autorización expresa:
 
 ## 13. Despliegue controlado de 0029 e interfaz administrativa (11/12/2026)
 
-**Versión de aplicación:** `82248df`, que incluye `eec226e` y la interfaz `d49b20f`. Publicación solicitada para `https://disfracesjulissa.lovable.app`; el despliegue queda sujeto a confirmación del publicador.
+**Versión de aplicación publicada:** `82248dfa4745b8b261b748e01e4cf62d7659f8e7` (`82248df`), que incluye `eec226e` y la interfaz `d49b20f`. El publicador confirmó `published_at=2026-12-11T20:46:50.529821Z` y `published_commit_sha=82248dfa4745b8b261b748e01e4cf62d7659f8e7` para `https://disfracesjulissa.lovable.app`; la URL respondió HTTP 200. Los commits documentales posteriores no requieren otra publicación.
 
 ### Compatibilidad y aplicación
 - Antes de aplicar: tabla QA, sus cuatro RPC administrativas y las columnas nuevas estaban ausentes; historial Drizzle consistente; 0 consentimientos, aprobaciones, destinatarios y bajas. La campaña archivada existente era compatible.

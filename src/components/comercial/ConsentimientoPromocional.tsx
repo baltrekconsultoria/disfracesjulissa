@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { ALMACEN_CAMPANAS_HABILITADO } from '@/lib/comercial/campanasAlmacen';
-import { consultarConsentimientos, registrarConsentimiento, type RegistroConsentimiento } from '@/lib/comercial/consentimientoPromocional';
+import { consultarConsentimientos, registrarConsentimiento, esAutorizacionQA, ORIGEN_QA, TEXTO_QA, type RegistroConsentimiento } from '@/lib/comercial/consentimientoPromocional';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 export default function ConsentimientoPromocional({ clienteId }: { clienteId: string }) {
@@ -34,13 +34,14 @@ export default function ConsentimientoPromocional({ clienteId }: { clienteId: st
       <label className="text-sm">Versión del texto autorizado<Input disabled={historial.isLoading || guardando || historial.isError} value={form.texto_version} onChange={e => editar({ texto_version:e.target.value.toUpperCase() })}/></label>
       <label className="text-sm">Fecha y hora con zona (ISO 8601)<Input disabled={historial.isLoading || guardando || historial.isError} value={form.ocurrido_at} onChange={e => editar({ ocurrido_at:e.target.value })} placeholder="AAAA-MM-DDTHH:mm:ss-05:00"/></label>
     </div>
+    <div className="space-y-1 rounded border border-dashed p-2 text-sm"><Button type="button" variant="outline" size="sm" disabled={guardando || historial.isLoading || historial.isError} onClick={() => editar({ estado:'otorgado', origen:ORIGEN_QA, texto_version:TEXTO_QA })}>Preparar autorización limitada a una prueba</Button><p className="text-xs text-muted-foreground">Identifica el registro como autorización de prueba única. No es un consentimiento comercial: debe revocarse al terminar la prueba, y solo el contacto QA autorizado puede recibir el envío controlado.</p></div>
     <Button disabled={!ALMACEN_CAMPANAS_HABILITADO || guardando || historial.isLoading || historial.isError} onClick={guardar}>Registrar consentimiento con evidencia</Button>
     {mensaje && <p role="status" className="text-sm">{mensaje}</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {historial.isError && <p role="alert" className="text-destructive">No se pudo consultar el historial. No equivale a ausencia de consentimiento.</p>}
     {historial.isLoading && <p>Cargando historial de consentimiento…</p>}
     {!historial.isLoading && !historial.isError && historial.data?.length === 0 && <p className="text-sm">Sin consentimiento promocional registrado.</p>}
-    {historial.data?.map(c => <div key={c.id} className="space-y-1 border-t pt-2 text-sm"><p>Revisión {c.revision} · {c.estado} · {c.ocurrido_at} · {c.origen}</p><p className="break-words">Evidencia: {c.evidencia} · Texto: {c.texto_version}</p><p className="break-all">Usuario responsable: {c.registrado_por} · Registrado: {c.created_at}</p></div>)}
-    <p className="text-xs text-muted-foreground">Registrar evidencia no acredita identidad en Kommo ni habilita envíos. La revocación prevalece.</p>
+    {historial.data?.map(c => <div key={c.id} className="space-y-1 border-t pt-2 text-sm"><p>Revisión {c.revision} · {c.estado} · {c.ocurrido_at} · {c.origen}{esAutorizacionQA(c) && ' · SOLO PRUEBA, NO CONSENTIMIENTO COMERCIAL'}</p><p className="break-words">Evidencia: {c.evidencia} · Texto: {c.texto_version}</p><p className="break-all">Usuario responsable: {c.registrado_por} · Registrado: {c.created_at}</p></div>)}
+    <p className="text-xs text-muted-foreground">Registrar evidencia no acredita identidad en Kommo ni habilita envíos. La revocación prevalece. Un número compartido por varias fichas nunca recibe envíos. Las respuestas BAJA en Kommo se revisan y se registran aquí como revocación; no hay revocación automática.</p>
   </section>;
 }

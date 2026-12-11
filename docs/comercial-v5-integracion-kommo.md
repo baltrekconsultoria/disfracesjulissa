@@ -99,3 +99,18 @@ La app aún **no tiene botones** para: pasar la campaña a revisión, preparar l
 6. Kevin responde BAJA.
 7. Operador registra la revocación (procedimiento BAJA); una segunda llamada debe devolver `YA_PROCESADO` y una nueva campaña debe excluirlo con motivo `revocado`.
 8. Borrar `campanas_envio_habilitado` y `campanas_qa_alcance`, volver el interruptor de código a `false`, finalizar y archivar la campaña QA.
+
+## 11. Interfaz administrativa de ciclo y QA (sin migraciones)
+
+- «Gestionar» en Campañas abre `CampanaCicloPanel`: estado, versión, plantilla 145739, promoción, aprobación de la versión vigente, audiencia (cumplen filtros, consentimientos, preparados, excluidos, motivos) e indicadores por estado de destinatario.
+- Acciones según estado (`src/lib/comercial/campanasCiclo.ts`, espejo de `transicion_campana_v5`/`guardar_campana_v5`; el servidor vuelve a decidir): pasar a revisión, volver a borrador, preparar audiencia (`preparar_destinatarios_v5` con los IDs que cumplen filtros; el servidor revalida y excluye), aprobar (`aprobar_campana_v5` con plantilla 145739 y SHA-256 del texto aprobado), pausar, cancelar, archivar. Editar fuera de borrador devuelve a borrador e invalida aprobación y audiencia.
+- `EJECUCION_GENERAL_UI_HABILITADA = false` (programar/ejecutar/reanudar) y `ENVIO_QA_UI_HABILITADO = false` (botón «Envío controlado QA»). El navegador nunca escribe cola, interruptores ni `campanas_qa_alcance`.
+- Envío QA: diálogo con resumen + casilla de confirmación; llamada única por campaña (doble clic comparte la solicitud); error de red ⇒ «incierto», sin reintento; 202 ⇒ «aceptada por Kommo», nunca entrega.
+- Ficha: «Preparar autorización limitada a una prueba» (origen `AUTORIZACION QA PRUEBA UNICA`, texto `QA-PRUEBA-UNICA`), marcada en el historial como solo prueba. **Limitación**: el servidor la guarda como `otorgado`; distinguirla de un consentimiento comercial requeriría una migración (no aplicada). Debe revocarse al terminar la prueba. Números compartidos nunca reciben envíos. BAJA sigue siendo revisión administrativa.
+
+### Procedimiento exacto del primer QA (requiere autorización posterior)
+1. Admin: ficha de Kevin RB (72696484) → autorización limitada a una prueba, teléfono +51964611716, evidencia de la autorización de Baltrek.
+2. Crear campaña con segmentos/meses que incluyan a Kevin; Gestionar → Pasar a revisión → Preparar audiencia; verificar exactamente 1 destinatario pendiente (si hay más, editar filtros: la función exige exclusividad).
+3. Aprobar campaña.
+4. (Autorización) Cambiar a `true` ambos flags de UI, crear `campanas_qa_alcance` (campaña, 76347399, ≤48 h) y `campanas_envio_habilitado`; programar y ejecutar.
+5. Envío controlado QA → confirmar → registrar resultado. Apagar interruptores, cancelar/finalizar campaña, revocar la autorización de prueba.

@@ -1,9 +1,10 @@
 import { supabase } from '@/integrations/supabase/client';
 import { validarBorrador, type Campana } from './campanas';
+import type { EstadoFlujo } from './campanasEjecucion';
 
 // Administrative storage authorized and verified; no execution or sending adapter.
 export const ALMACEN_CAMPANAS_HABILITADO = true;
-export type CampanaGuardada = { id: string; contenido: Campana; estado: 'borrador' | 'cancelada' | 'archivada'; revision: number; updated_at: string; created_at?: string; created_by?: string; updated_by?: string };
+export type CampanaGuardada = { id: string; contenido: Campana; estado: EstadoFlujo; revision: number; updated_at: string; created_at?: string; created_by?: string; updated_by?: string };
 type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 export function crearAlmacenCampanas(rpc: Rpc, habilitado: boolean) {
   async function llamar(name: string, args?: Record<string, unknown>) {

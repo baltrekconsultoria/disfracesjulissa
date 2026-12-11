@@ -5,7 +5,7 @@ import { ALMACEN_CAMPANAS_HABILITADO } from './campanasAlmacen';
 import type { Consentimiento } from './consentimientoPromocional';
 import { normalizarTelefonoE164 } from '@/lib/telefono';
 
-export type ResumenCartera = { activos: number; coinciden: number; excluidos: number; potenciales: number; sinConsentimiento: number; conConsentimiento: number; habilitados: number; motivos: Record<string, number> };
+export type ResumenCartera = { activos: number; coinciden: number; excluidos: number; potenciales: number; sinConsentimiento: number; conConsentimiento: number; habilitados: number; motivos: Record<string, number>; potencialesIds?: string[] };
 /** Administrative, read-only V2 projection. No promotional opt-in or CRM identity is inferred. */
 export const MOTIVOS_CARTERA: Record<string,string> = {
   fuera_segmento: 'Fuera de los segmentos seleccionados', cumpleanos_ausente: 'Sin cumpleaños registrado para el filtro de mes',
@@ -30,14 +30,14 @@ export function segmentarCartera(
   const counts = new Map<string,number>();
   activos.forEach(c => { const phone=phones.get(c.cliente_id); if (phone) counts.set(phone,(counts.get(phone) ?? 0)+1); });
   const motivos: Record<string,number> = {}; const motivo = (m: string) => { motivos[m]=(motivos[m] ?? 0)+1; };
-  let coinciden=0, excluidos=0, potenciales=0, conConsentimiento=0;
+  let coinciden=0, excluidos=0, potenciales=0, conConsentimiento=0; const potencialesIds: string[] = [];
   activos.forEach(r => {
     if (filtros.segmentos.length && !filtros.segmentos.includes(r.categoria)) { motivo('fuera_segmento'); return; }
     if (filtros.meses.length && !filtros.meses.includes(meses.get(r.cliente_id) ?? 0)) { motivo(meses.has(r.cliente_id) ? 'fuera_mes' : 'cumpleanos_ausente'); return; }
     coinciden++;
     if (r.categoria==='excluido') { excluidos++; motivo('marca_exclusion'); return; }
     if (r.categoria==='pendiente_revision') { excluidos++; motivo('pendiente_revision'); (r.motivos_revision ?? []).forEach(motivo); return; }
-    potenciales++;
+    potenciales++; potencialesIds.push(r.cliente_id);
     const c = latest.get(r.cliente_id); const phone = phones.get(r.cliente_id);
     if (!c) motivo('consentimiento_ausente');
     else if (c.estado==='revocado') motivo('consentimiento_revocado');
@@ -48,7 +48,7 @@ export function segmentarCartera(
     else conConsentimiento++;
     motivo('envio_no_disponible');
   });
-  return { activos: activos.length, coinciden, excluidos, potenciales, sinConsentimiento: potenciales-conConsentimiento, conConsentimiento, habilitados: 0, motivos };
+  return { activos: activos.length, coinciden, excluidos, potenciales, sinConsentimiento: potenciales-conConsentimiento, conConsentimiento, habilitados: 0, motivos, potencialesIds };
 }
 export async function consultarCartera() {
   const clasificacion = await fetchClasificacion(); // RPC enforces administrator access.

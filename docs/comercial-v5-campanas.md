@@ -6,7 +6,7 @@ Preparado el 11/12/2026 UTC (10/12 en Lima). No se publican cambios, aplican mig
 ## Limpieza QA autorizada
 - Promoción identificada inequívocamente por nombre CUMPLEAÑOS, tipo cumpleaños, 10%, v1, vigencia 10/12–31/12/2026. Única promoción existente; cero usos de cualquier estado.
 - Antes: activa, v1, 0 usos. Después: inactiva, v1, 0 usos, mismas fechas/condiciones. Actualización condicionada por ID y todos esos valores y ausencia de usos; lectura posterior confirmó el resultado. No se borró promoción ni historial.
-- Cumpleaños de ALEXIS CASAS: antes y después 10/12, revisión 2, origen manual. Se consultó historial por identidad y claves de cumpleaños; no se encontró evidencia del valor previo 05/10. No se restaura por inferencia. Pendiente confirmación del titular de 05/10 y del carácter exclusivamente QA del cambio.
+- Cumpleaños de ALEXIS CASAS: inicialmente se preservó 10/12, revisión 2, origen manual, porque no había evidencia del valor previo. El titular confirmó después que su fecha real es **05/10** y que 10/12 fue exclusivamente temporal de QA. Se aplicó una única corrección condicionada por cliente, documento, estado activo, fecha 10/12, revisión 2 y origen manual. Lectura posterior: **05/10, revisión 3, origen manual**. Se añadió `audit_log` con antes/después y motivo; no se modificaron solicitudes, otros clientes ni el origen.
 - Kevin, fichas QA, solicitudes, clientes restantes, contratos y pagos: no modificados.
 
 ## Auditoría focalizada (lecturas reales)
@@ -67,4 +67,4 @@ Pruebas `src/test/campanasV5.test.ts`: categorías, cumpleaños 05/10 y 29/02, f
 
 Resultado: **42/42 pruebas V5**, 60/60 con las suites focalizadas V4 y **970/970 en las 76 suites existentes**. Compilación automática `build OK`. Verificación con sesión administrativa en `/clientes-comercial`: 2 elegibles iniciales, 1 con VIP+diciembre, conservar/reabrir borrador, 475 clientes reales con 0 habilitados, recarga sin borradores persistidos, 0 escrituras de tablas y 0 errores de ejecución. Campañas y su formulario no desbordan a 390 px; la página completa conserva un desborde ajeno a Campañas, no corregido fuera de alcance. Verificados también 1104×822 px y capturas de los resultados.
 
-No se certifican envío, persistencia compartida ni concurrencia remota. Requieren autorización adicional y evidencia Kommo; cumpleaños previo espera confirmación del titular. El commit de esta entrega contiene únicamente código de simulación, pruebas y documentación; no publicación.
+No se certifican envío, persistencia compartida ni concurrencia remota. Requieren autorización adicional y evidencia Kommo. La limpieza QA quedó cerrada con la promoción inactiva y el cumpleaños real restaurado y auditado. El commit de esta entrega contiene únicamente código de simulación, pruebas y documentación; no publicación.

@@ -1,8 +1,8 @@
 # Roadmap — FASE 2F-5A (completada)
 
 ## Comercial V5 — campañas en simulación
-- [x] Desactivar promoción QA exacta sin usos; cumpleaños temporal auditado y preservado por falta de evidencia.
-- [ ] Restaurar cumpleaños de ALEXIS CASAS: espera confirmación del titular de 05/10 y del cambio exclusivamente QA.
+- [x] Desactivar promoción QA exacta sin usos; conservar su historial y condiciones.
+- [x] Restaurar cumpleaños de ALEXIS CASAS a 05/10 tras confirmación del titular; 10/12 fue exclusivamente QA y la corrección quedó auditada (revisión 3).
 - [x] Auditoría de consentimiento, clasificación, promociones y capacidades Kommo.
 - [x] Sección administrativa de borradores y audiencia sintética sin persistencia productiva.
 - [x] Motor seguro: 42 pruebas V5, suite 970/970 y flujo interactivo admin con 0 escrituras.

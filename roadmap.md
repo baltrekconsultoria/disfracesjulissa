@@ -1,3 +1,7 @@
+## Comercial V5 — integración Kommo (preparada, sin envíos)
+- [x] Auditoría Kommo de solo lectura, modelo, SQL `02` (69 comprobaciones aisladas), adaptador (9 Deno), suite 1012/1012.
+- [ ] Espera: plantilla WABA promocional aprobada, Salesbot de campaña, autorización de migración `02`, función manual e interruptor.
+
 # Roadmap — tareas actuales
 
 ## Comercial V5 — despliegue controlado

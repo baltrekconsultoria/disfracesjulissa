@@ -5,7 +5,8 @@
 - [x] Aplicar migración autorizada sin datos de prueba; verificar esquema e históricos.
 - [x] Habilitar almacenamiento administrativo y distinguir consentimiento/exclusiones sin envíos.
 - [x] Pruebas completas y QA administrativo de solo lectura; persistencia con datos sintéticos fuera de producción.
-- [ ] Documentar y guardar versión; solicitar publicación y verificar estado publicado.
+- [x] Documentar y guardar versión administrativa eeacb18; publicación solicitada y estado consultado.
+- [ ] Confirmación pública de eeacb18: espera finalización del despliegue programado; la última lectura aún muestra la versión anterior.
 
 ## Comercial V5 — mejora UX, segmentación y almacenamiento preparado
 - [x] Tres pestañas conservando cliente, filtros y formularios.

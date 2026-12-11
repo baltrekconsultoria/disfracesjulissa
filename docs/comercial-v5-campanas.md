@@ -146,3 +146,10 @@ Revalidación posterior al QA: las seis huellas siguen iguales. Campañas, cambi
 
 ### Riesgos pendientes
 Integración de emisión/selección exacta/correlación Kommo es otro incremento y permanece bloqueada. Evidencia requiere verificación administrativa real, reglas de conservación y autenticidad externa antes de habilitar ejecución. El consentimiento acreditado aquí no autoriza envíos mientras no se revaliden identidad, promoción y canal. No se ejecutaron migraciones adicionales, backfill ni pruebas productivas de escritura.
+
+
+### Acta de publicación y revisión final
+- Versión administrativa guardada: **`eeacb18`** (incluye la migración 0026). Publicación solicitada para `https://disfracesjulissa.lovable.app`; la herramienta confirmó programación, **no finalización**. La última lectura de publicación aún mostraba `b9bf742` y fecha anterior; no se afirma que `eeacb18` estuviera visible públicamente con ese dato.
+- Este cierre documental posterior no cambia código, migración o datos; no representa otra versión funcional distinta de `eeacb18`.
+- El linter general de base emite avisos sobre funciones SECURITY DEFINER ejecutables por authenticated, incluidas las cuatro RPC V5. Es intencional: cada una exige `_v5_exigir_admin()` (rol admin + personal activo) dentro del handler, search_path fijo y EXECUTE revocado a anon. Las pruebas aisladas verifican denegación a operadores; RPC anónima real denegada. No se eliminan esos controles para silenciar avisos. El linter también informa avisos de otras funciones/objetos que esta migración no modifica; revisión profunda de código no realizada.
+- La confirmación de finalización pública depende del despliegue programado; no se presume de la solicitud. La prueba de escritura/recuperación productiva continúa pendiente de autorización de datos QA, no de la habilitación del almacenamiento.

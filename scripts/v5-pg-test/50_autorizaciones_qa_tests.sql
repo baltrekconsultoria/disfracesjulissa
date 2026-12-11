@@ -21,6 +21,40 @@ SET test.uid='00000000-0000-0000-0000-000000000001';
 SELECT public.t_reject($q$ SELECT public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','EVIDENCIA QA',now(),now()+interval '49 hours') $q$,'QA over 48 hours rejected');
 
 -- Otorgamiento sin ningún consentimiento comercial; alcance privado exacto.
+-- Caracterización del defecto de 0029: un teléfono histórico equivalente se rechaza.
+-- No certifica una corrección SQL: cambiar este caso a éxito solo al autorizarla.
+DO $$
+DECLARE caso record; codigo text;
+BEGIN
+ FOR caso IN SELECT * FROM (VALUES
+  ('f1000000-0000-0000-0000-000000000099'::uuid,9001::bigint,'+51944400001'::text,'cliente inexistente'),
+  ('f1000000-0000-0000-0000-000000000001'::uuid,9999::bigint,'+51944400001'::text,'contacto distinto'),
+  ('f1000000-0000-0000-0000-000000000001'::uuid,9001::bigint,'+51944499999'::text,'numero realmente distinto')
+ ) AS v(cliente,contacto,telefono,descripcion) LOOP
+  codigo:=NULL;
+  BEGIN
+   PERFORM public.registrar_autorizacion_qa_v5(caso.cliente,'60000000-0000-0000-0000-000000000001',1,caso.contacto,caso.telefono,'EVIDENCIA QA',now(),now()+interval '1 hour');
+  EXCEPTION WHEN OTHERS THEN codigo:=SQLERRM;
+  END;
+  PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD',caso.descripcion||' devuelve QA_IDENTIDAD exacto');
+ END LOOP;
+ UPDATE public.clientes SET telefono='944400001' WHERE id='f1000000-0000-0000-0000-000000000001';
+ codigo:=NULL;
+ BEGIN
+  PERFORM public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','EVIDENCIA QA',now(),now()+interval '1 hour');
+ EXCEPTION WHEN OTHERS THEN codigo:=SQLERRM;
+ END;
+ PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD','0029 rejects equivalent historical phone (known defect)');
+ UPDATE public.clientes SET telefono='+51944400001',activo=false WHERE id='f1000000-0000-0000-0000-000000000001';
+ codigo:=NULL;
+ BEGIN
+  PERFORM public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','EVIDENCIA QA',now(),now()+interval '1 hour');
+ EXCEPTION WHEN OTHERS THEN codigo:=SQLERRM;
+ END;
+ PERFORM public.t_assert(codigo IS NOT DISTINCT FROM 'QA_IDENTIDAD','archived client returns QA_IDENTIDAD');
+ UPDATE public.clientes SET activo=true WHERE id='f1000000-0000-0000-0000-000000000001';
+ PERFORM public.t_assert(NOT EXISTS(SELECT 1 FROM public.campana_qa_autorizaciones WHERE campana_id='60000000-0000-0000-0000-000000000001'),'identity rejection creates no QA authorization');
+END $$;
 SELECT public.t_assert((SELECT estado='vigente' AND otorgado_por='00000000-0000-0000-0000-000000000001' FROM public.registrar_autorizacion_qa_v5('f1000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001',1,9001,'+51944400001','AUTORIZACION QA SINTETICA',now()-interval '1 minute',now()+interval '2 hours')),'QA granted without commercial consent');
 SELECT public.t_assert((SELECT count(*)=0 FROM public.consentimientos_promocionales WHERE cliente_id='f1000000-0000-0000-0000-000000000001'),'QA creates no commercial consent');
 SELECT public.t_assert((SELECT count(*)=1 FROM public.consentimientos_promocionales WHERE cliente_id='f1000000-0000-0000-0000-000000000002' AND estado='otorgado'),'preexisting commercial consent preserved');

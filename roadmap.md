@@ -1,3 +1,9 @@
+## Comercial V5 — diagnóstico QA_IDENTIDAD
+- [x] Confirmar por lectura identidad local/remota, teléfono histórico y único candidato de la campaña.
+- [x] Explicación administrativa del rechazo preparada sin cambiar las validaciones ni la vinculación.
+- [x] Pruebas: 1053/1053 de aplicación, 133 comprobaciones SQL aisladas y mensaje HTTP 400 interceptado en pantalla; diagnóstico y propuesta documentados.
+- [ ] Corrección SQL de normalización: requiere autorización posterior; no aplicar migraciones ni publicar durante el diagnóstico.
+
 ## Comercial V5 — recursos Kommo vinculados (sin envíos)
 - [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.
 - [x] Migraciones 0027/0028 aplicadas y función manual `kommo-campana-manual` desplegada (envíos apagados).

@@ -195,3 +195,38 @@ Consentimientos, autorizaciones QA, destinatarios, aprobaciones y bajas permanec
 5. **Ventana técnica separada:** solicitar autorización expresa para habilitar temporalmente ejecución y envío. En esa intervención se activarán las dos barreras de envío y los controles de interfaz, y se publicará esa versión temporal; no basta con aprobar la campaña.
 6. **Única solicitud:** ya en la ventana autorizada, Gestionar → Programar → Ejecutar → Envío controlado QA → marcar la confirmación del destinatario → «Solicitar envío» **una sola vez**. El resultado esperado es «solicitud aceptada», nunca «entregada». Un error de red o resultado incierto no se reintenta y exige conciliación.
 7. **Cierre:** comprobar manualmente WhatsApp/Kommo; apagar inmediatamente las barreras temporales. Si la QA quedó vigente, revocarla desde la ficha; si se consumió, conservar ese cierre. Finalizar/archivar la campaña. Si Kevin responde BAJA, registrarla en «BAJA verificada administrativamente» con conversación, fecha y evidencia.
+
+## 14. Diagnóstico QA_IDENTIDAD (11/12/2026, sin cambios productivos)
+
+### Condición exacta y causa confirmada
+La función instalada `registrar_autorizacion_qa_v5` coincide con 0029 y rechaza cuando no encuentra el cliente, está archivado, su Contact ID difiere o su teléfono **literal** difiere del indicado:
+```sql
+IF NOT FOUND OR NOT c.activo
+ OR c.kommo_contact_id IS DISTINCT FROM p_contacto
+ OR c.telefono IS DISTINCT FROM p_telefono
+THEN RAISE EXCEPTION 'QA_IDENTIDAD'; END IF;
+```
+Cliente `41872a92-8369-403a-9fee-2b21cfae66b6`, KEVIN RAMOS BONIFACIO, DNI 72696484, activo, Contact ID 76347399. Guarda `964611716`; se indicó `+51964611716`. El Contact ID coincide y ambos teléfonos normalizan a **+51964611716** con la función vigente `normalizarTelefonoE164`. La única condición falsa de identidad en este caso es la igualdad literal del teléfono. Es un defecto de compatibilidad con datos históricos, no una vinculación faltante ni un número realmente diferente.
+
+Kommo, solo GET: contacto 76347399, nombre «Kevin RB», teléfono +51964611716. El Lead 63347479 se llama «Contrato N° 000462 — KEVIN RAMOS BONIFACIO» y relaciona ese contacto como principal. El contacto leído **no expone un campo de documento**: no se afirma una verificación independiente del DNI en Kommo. No hay otra ficha activa con ese contacto o las variantes peruanas de ese teléfono.
+
+### Campaña y fechas
+`QA V5 KEVIN`, ID `3f2629f3-02ff-409a-9580-865785a4929c`, revisión 1, borrador, segmentos `[vip]`, meses `[10]`, sin promoción. Consulta administrativa real desde la aplicación: **solo Kevin** cumple los filtros, VIP con 9 contratos válidos y cumpleaños local 08/10. No se modifica el cumpleaños ni se infiere una fecha nueva de la respuesta histórica del bot.
+
+Otorgamiento 2026-12-11T15:50:00-05:00; vencimiento 2026-12-12T23:59:00-05:00: **32 horas y 9 minutos**, dentro de 48 horas. La prueba con reloj fijo a las 20:57 UTC confirma que no son la causa del rechazo.
+
+### Brecha de pruebas y cambio acotado
+Las fixtures SQL de registro usaban teléfonos E.164 ya coincidentes. El caso de cambio de teléfono probaba un número realmente distinto después de registrar QA, no un formato histórico equivalente al registrar. Las pruebas del adaptador usan RPC simuladas y no ejecutan esa comparación SQL. Además, sus fechas fijas dependían del reloj real y vencieron durante esta revisión: ahora se congela el reloj en cada prueba.
+
+Se sustituye únicamente el error `QA_IDENTIDAD` del registro por una explicación administrativa en el adaptador, manteniendo el código servidor y el rechazo. No se transforma el payload, reintenta ni cambia la vinculación. Verificado en pantalla con HTTP 400 interceptado **antes de Cloud**, sin registrar QA.
+
+Pruebas: **1053/1053** de aplicación y **133 comprobaciones SQL aisladas**. Los seis nuevos casos SQL caracterizan: inexistente, contacto distinto, número distinto, formato histórico equivalente, archivado y ausencia de autorización tras el rechazo. El caso histórico reproduce el defecto vigente; **no certifica una corrección de normalización**. Compilación OK.
+
+### Corrección mínima propuesta, pendiente de autorización
+No editar 0029 aplicada ni normalizar masivamente clientes. Una migración correctiva posterior debe comparar la representación canónica validada del teléfono guardado con el teléfono E.164 indicado, sin modificar `clientes`, Contact ID, documentos ni historial. Mantener rechazos por cliente inexistente/archivado, Contact ID ausente/distinto, teléfono inválido o realmente distinto.
+
+No basta cambiar la línea de registro: revisar conjuntamente `_v5_motivo_qa`, preparación de destinatarios (guardar teléfono canónico), reclamo/confirmación y detección de números compartidos. Las rutas comerciales `_v5_motivo_destinatario`/registro de consentimiento comparten la suposición literal y deben conservar coherencia sin convertir QA en consentimiento. BAJA e idempotencia deben seguir operando sobre el mismo número canónico; dos representaciones del mismo número nunca pueden eludir la exclusión por duplicado. Reutilizar la política vigente, con validación fail-closed, no recortar prefijos extranjeros ni aplicar coincidencias parciales.
+
+Regresión requerida para esa corrección: éxito para 9/51/051/+51 del mismo móvil peruano; extranjero E.164 válido sin reinterpretación; rechazo para distinto contacto/número, NULL, inválido, archivado e inexistente; duplicados en formatos mixtos; preparación y confirmación sin falso cambio de teléfono; cambio real bloqueado; BAJA de todo el número; consumo único y no reintento tras incertidumbre. Pasar el caso histórico de caracterización a éxito solo con la corrección autorizada y probar todas las etapas con PostgreSQL efímero.
+
+Estado final leído: 0 autorizaciones QA, consentimientos, destinatarios y aprobaciones; sin `campanas_envio_habilitado` ni `campanas_qa_alcance`. No se aplicaron migraciones, publicaron cambios, modificó Kommo, registraron autorizaciones ni activaron interruptores. V3 y registro transaccional V4 no se tocaron.

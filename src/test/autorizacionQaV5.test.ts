@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTORIZACION_QA_HABILITADA, crearBajaAdministrativa, crearRegistroAutorizacionQA, crearRevocacionQA, validarAutorizacionQA, validarBajaAdministrativa } from '@/lib/comercial/autorizacionQa';
 
 const ahora = new Date('2026-12-11T20:00:00Z');
 const qa = { campana_id: '60000000-0000-0000-0000-000000000001', campana_revision: 3, kommo_contact_id: 76347399, telefono: '+51964611716', evidencia: 'AUTORIZACION BALTREK', otorgado_at: '2026-12-11T19:00:00Z', expira_at: '2026-12-11T21:00:00Z' };
 const baja = { mensaje_id: 'CONVERSACION-A1-MENSAJE-1', telefono: '+51964611716', kommo_contact_id: 76347399, recibido_at: '2026-12-11T19:30:00Z', evidencia: 'RESPUESTA BAJA VERIFICADA EN CHAT' };
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(ahora); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('V5 autorización QA separada', () => {
   it('se habilita tras 0029 y conserva el bloqueo cuando el adaptador está apagado', async () => {
@@ -37,6 +40,15 @@ describe('V5 autorización QA separada', () => {
   it('propaga errores sin afirmar que la autorización existe', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'QA_BAJA_VIGENTE' } });
     await expect(crearRegistroAutorizacionQA(rpc, true)('cliente', qa)).rejects.toThrow('QA_BAJA_VIGENTE');
+  });
+  it('explica el rechazo de identidad sin reintentar ni alterar contacto o teléfono', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'QA_IDENTIDAD' } });
+    await expect(crearRegistroAutorizacionQA(rpc, true)('41872a92-8369-403a-9fee-2b21cfae66b6', qa)).rejects.toThrow(/No se registró la autorización QA:.*teléfono histórico/);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('registrar_autorizacion_qa_v5', expect.objectContaining({ p_cliente: '41872a92-8369-403a-9fee-2b21cfae66b6', p_contacto: 76347399, p_telefono: '+51964611716' }));
+  });
+  it('acepta las fechas con zona del incidente: 32 horas y 9 minutos, no más de 48', () => {
+    expect(validarAutorizacionQA({ ...qa, otorgado_at: '2026-12-11T15:50:00-05:00', expira_at: '2026-12-12T23:59:00-05:00' }, new Date('2026-12-11T20:57:00Z'))).toBeNull();
   });
 });
 

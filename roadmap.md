@@ -1,8 +1,10 @@
 ## Comercial V5 — recursos Kommo vinculados (sin envíos)
 - [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.
 - [x] Migraciones 0027/0028 aplicadas y función manual `kommo-campana-manual` desplegada (envíos apagados).
-- [ ] Pantalla de revisión/audiencia/aprobación/procesamiento manual (bloqueo del primer envío; requiere autorización).
-- [ ] Consentimiento QA de Kevin RB (espera su autorización) e interruptores solo durante la ventana QA.
+- [x] Pantalla de revisión/audiencia/aprobación en d49b20f; ejecución general y envío QA siguen deshabilitados.
+- [x] Cierre técnico QA separado del consentimiento comercial: SQL 0029 preparado, 127 comprobaciones aisladas, 1051 pruebas y revisión visual; no aplicado ni publicado.
+- [ ] Aplicar 0029, habilitar el registro QA separado y publicar conjuntamente: espera autorización tras informe GO/NO-GO.
+- [ ] Autorización QA de Kevin RB (no registrada) e interruptores solo durante una ventana QA autorizada posteriormente.
 - [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
 
 ## Comercial V5 — integración Kommo (preparada, sin envíos)

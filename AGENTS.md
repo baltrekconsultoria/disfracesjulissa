@@ -8,6 +8,7 @@
 
 - Campaign Kommo IDs live only in `supabase/functions/_shared/campana-config.ts` (bot 209475, template 145739, source 31554) and BAJA revocation only via service-role `revocar_por_baja_v5`, idempotent per message. Why: one verified source of IDs; opt-out must never grant consent.
 - Campaign execution (prepared in `docs/comercial-v5/sql/02_campanas_ejecucion.sql`): approval bound to revision+content+audience+template+promotion version; private queue claimed only by service_role with SKIP LOCKED, revalidated before the external call made outside any transaction; HTTP 202 is `solicitud_aceptada`, uncertain is never auto-retried; Kommo Salesbot on the contact with an approved WABA template is the only sender. Why: Kommo exposes no delivery status and accepted messages cannot be recalled.
+- QA authorizations live outside commercial consent, bind client+contact+phone+campaign+revision, expire within 48h and are consumed immediately before the sole external attempt; BAJA revokes commercial and QA grants for the whole number. Why: a test must never become promotional opt-in or permit another attempt after an uncertain outcome.
 
 ## Integración Kommo / WhatsApp
 - Kommo (Salesbot o plantilla aprobada) es el ÚNICO emisor de WhatsApp; Lovable nunca envía mensajes. Por qué: un solo canal auditable y sin duplicados.

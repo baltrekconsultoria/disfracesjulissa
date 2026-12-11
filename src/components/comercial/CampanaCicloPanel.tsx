@@ -85,7 +85,7 @@ export default function CampanaCicloPanel({ campana, esAdmin, onEditar, onCerrar
     <AlertDialog open={qaAbierto} onOpenChange={(o) => !ocupado && setQaAbierto(o)}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>Envío controlado QA</AlertDialogTitle><AlertDialogDescription asChild><div className="space-y-2 text-sm">
         <p>Se pedirá a Kommo un único mensaje con la plantilla {QA_KOMMO.plantillaNombre} al contacto QA autorizado ({QA_KOMMO.contacto}) de la campaña «{c.nombre}», versión {campana.revision}.</p>
-        <p>Solo se procesa si existe una autorización QA vigente (máximo 48 horas), la audiencia tiene exactamente ese destinatario y su consentimiento sigue vigente. Un resultado incierto no se reintenta.</p>
+        <p>Solo se procesa si existe una autorización QA separada y vigente (máximo 48 horas), vinculada a esta versión, contacto y teléfono, y la audiencia tiene exactamente ese destinatario. La única confirmación consume la autorización incluso si el resultado es incierto; no se reintenta.</p>
         {qaResultado && <p role="status" className="font-medium">{qaResultado.mensaje}</p>}
       </div></AlertDialogDescription></AlertDialogHeader>
       {!qaResultado && <label className="flex items-center gap-2 text-sm"><Checkbox checked={qaConfirmo} onCheckedChange={(v) => setQaConfirmo(v === true)}/>Confirmo que el destinatario es el contacto QA autorizado</label>}

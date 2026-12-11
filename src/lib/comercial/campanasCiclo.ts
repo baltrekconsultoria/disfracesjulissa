@@ -32,7 +32,7 @@ export function accionesDisponibles(estado: EstadoFlujo, c: Contexto): AccionUI[
     const no = (motivo: string) => ({ ...a, habilitada: false, motivo });
     if (accion === 'preparar' && c.audienciaPreparada) return no('La audiencia de esta versión ya está preparada.');
     if (accion === 'aprobar' && !c.audienciaPreparada) return no('Primero prepare la audiencia de esta versión.');
-    if (accion === 'aprobar' && c.pendientes === 0) return no('No hay destinatarios habilitados: sin consentimiento acreditado o todos excluidos.');
+    if (accion === 'aprobar' && c.pendientes === 0) return no('No hay destinatarios habilitados: falta consentimiento comercial o autorización QA exclusiva, o todos están excluidos.');
     if ((accion === 'programar' || accion === 'ejecutar' || accion === 'reanudar') && !c.aprobacionVigente) return no('La aprobación no existe o quedó invalidada por un cambio.');
     if (accion === 'programar' || accion === 'ejecutar' || accion === 'reanudar') return EJECUCION_GENERAL_UI_HABILITADA ? a : no(BLOQUEO_GENERAL);
     if (accion === 'envio_qa' && !ENVIO_QA_UI_HABILITADO) return no('El envío controlado QA está deshabilitado hasta una autorización posterior.');
@@ -46,7 +46,7 @@ const BLOQUEOS: Record<string, string> = {
   NO_ADMIN: 'Solo un administrador activo puede ejecutar el envío QA.', QA_NO_AUTORIZADO: 'No existe una autorización QA vigente para esta campaña y este contacto, o venció.',
   AUDIENCIA_ILEGIBLE: 'No se pudo leer la audiencia; no se envió nada.', AUDIENCIA_NO_EXCLUSIVA: 'La audiencia debe tener exactamente un destinatario: el contacto QA autorizado.',
   YA_PROCESADO: 'Este destinatario ya fue procesado. No se reintenta.', SIN_DESTINATARIO: 'No hay destinatario disponible: envíos apagados, campaña no en ejecución o aprobación invalidada.',
-  DESTINATARIO_FUERA_DE_QA: 'El destinatario reservado no es el autorizado; se bloqueó sin envío.', BLOQUEADO_ANTES_DE_ENVIO: 'La revalidación previa al envío lo bloqueó (consentimiento, teléfono, estado o aprobación).',
+  DESTINATARIO_FUERA_DE_QA: 'El destinatario reservado no es el autorizado; se bloqueó sin envío.', BLOQUEADO_ANTES_DE_ENVIO: 'La revalidación previa al envío lo bloqueó (autorización comercial o QA, teléfono, estado o aprobación).',
   NO_AUTENTICADO: 'La sesión expiró. Inicie sesión de nuevo.', DATOS_INVALIDOS: 'Solicitud inválida.', ENVIO_UI_DESHABILITADO: 'El envío controlado QA está deshabilitado.',
 };
 export function interpretarRespuestaQA(r: { estado?: string; codigo?: string } | null): ResultadoQA {

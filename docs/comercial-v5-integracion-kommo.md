@@ -114,3 +114,37 @@ La app aún **no tiene botones** para: pasar la campaña a revisión, preparar l
 3. Aprobar campaña.
 4. (Autorización) Cambiar a `true` ambos flags de UI, crear `campanas_qa_alcance` (campaña, 76347399, ≤48 h) y `campanas_envio_habilitado`; programar y ejecutar.
 5. Envío controlado QA → confirmar → registrar resultado. Apagar interruptores, cancelar/finalizar campaña, revocar la autorización de prueba.
+
+## 12. Cierre técnico: autorización QA separada (PREPARADO, NO APLICADO)
+
+Esta sección sustituye el antiguo marcador de consentimiento descrito en las secciones 5, 8, 10 y 11. **No se registró la autorización de Kevin ni ningún otro dato.**
+
+### Modelo y reglas
+- Migración propuesta **0029**, contenido exacto en `docs/comercial-v5/sql/04_autorizaciones_qa.sql`. Nueva tabla privada `campana_qa_autorizaciones`, sin acceso directo de `anon`/`authenticated`; el historial se consulta mediante RPC de administrador activo.
+- Cada autorización liga cliente, contacto Kommo, teléfono E.164, campaña+revisión, evidencia, responsable, otorgamiento y vencimiento ≤48 h. No inserta, reemplaza ni modifica `consentimientos_promocionales`.
+- `registrar_autorizacion_qa_v5` comprueba identidad actual, número/contacto no compartidos, ausencia de BAJA, audiencia aún no preparada y una única QA activa. También crea/actualiza el alcance privado `campanas_qa_alcance`; no toca el interruptor de envío.
+- Una campaña+revisión con QA solo admite ese destinatario. La cola guarda `qa_autorizacion_id` y `consentimiento_id=NULL`; `_v5_motivo_destinatario` comercial nunca acepta QA como consentimiento.
+- Vencimiento calculado por `expira_at`, sin cron. Cambio de campaña, revisión, contacto o teléfono bloquea. Revocación administrativa cierra la autorización y su alcance.
+- `confirmar_antes_de_envio_v5` bloquea fila y QA, revalida y marca `consumida` **inmediatamente antes** de la única llamada externa. Una segunda confirmación devuelve falso. Aceptado, error, 429 o incierto no reabren la QA; un resultado incierto nunca se reintenta.
+- La huella de audiencia incorpora el vínculo QA. Esto invalida aprobaciones antiguas por seguridad; producción tiene **0 aprobaciones y 0 destinatarios**, por lo que no hay aprobaciones existentes afectadas.
+
+### BAJA administrativa
+`registrar_baja_administrativa_v5` exige administrador, referencia única, teléfono, fecha no futura y evidencia. Revoca el último consentimiento otorgado de **todas** las fichas con ese número y todas las QA vigentes del número, con historial e idempotencia. También impide otorgar nuevas QA a ese número. La lectura del mensaje sigue siendo manual: no se automatiza inbound ni se modifica Kommo. La RPC service_role previa conserva su contrato y usa el mismo núcleo.
+
+### Interfaz preparada
+La ficha separa «Consentimiento promocional», «Autorización exclusiva de QA», su historial (`vigente/vencida/consumida/revocada`) y «BAJA verificada administrativamente». `AUTORIZACION_QA_HABILITADA=false` hasta instalar 0029: formularios e historial nuevos no llaman a las RPC ni registran nada. La programación, ejecución general y envío QA siguen apagados (`EJECUCION_GENERAL_UI_HABILITADA=false`, `ENVIO_QA_UI_HABILITADA=false`, `ENVIO_CAMPANAS_HABILITADO=false`).
+
+### Verificación y producción
+- Producción, solo lectura: **0 consentimientos comerciales**, **0 registros con marcadores QA**, tabla QA inexistente, 0 aprobaciones y 0 destinatarios. No hay nada que reclasificar ni backfill.
+- PostgreSQL 16 efímero: **127 comprobaciones PASS**, incluidos QA sin consentimiento, exclusión comercial, vencimiento, consumo único, incierto/429 sin reintento, cambio de versión/teléfono, revocación, dos sesiones concurrentes, preservación de consentimientos, permisos, BAJA compartida y ausencia de HTTP/cron.
+- Aplicación: **1051/1051** pruebas en 82 archivos; conector Edge: suite completa en verde. Compilación automática: build OK.
+- Revisión visual con sesión administrativa: ficha real de ALEXIS CASAS, tres secciones visibles, botones QA/BAJA deshabilitados, sin errores de pantalla ni RPC de modificación. No se abrió ni ejecutó un envío.
+
+### Informe GO/NO-GO y despliegue conjunto
+**GO técnico** para solicitar autorización de instalación y publicación conjunta con la interfaz de `d49b20f`. **NO-GO para registrar Kevin, enviar mensajes o activar ejecución**: requieren autorizaciones y ventana QA separadas; la compatibilidad real del Salesbot sobre contacto sigue pendiente del primer envío autorizado.
+
+Secuencia propuesta tras autorización expresa:
+1. Repetir arnés y línea base; aplicar **0029** byte a byte desde `04_autorizaciones_qa.sql` (SHA-256 `4ce3cfd2ac8c25464ea0697ef8a3bdaf6c5e8a4afe5e8d34544234dff247c761`).
+2. Verificar huellas históricas, RLS/grants, 0 filas nuevas, ausencia de `campanas_envio_habilitado` y cron sin cambios.
+3. Cambiar `AUTORIZACION_QA_HABILITADA` a `true`, ejecutar suite y publicar conjuntamente esta corrección y `d49b20f`. No requiere redesplegar `kommo-campana-manual`: consume las RPC actualizadas.
+4. Repetir revisión visual y comprobar que envíos/ejecución siguen apagados. La autorización de Kevin, la activación temporal de interruptores y el envío quedan para una autorización posterior específica.

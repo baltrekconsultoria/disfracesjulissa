@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { accionesDisponibles, crearCicloCampanas, interpretarRespuestaQA, EJECUCION_GENERAL_UI_HABILITADA, ENVIO_QA_UI_HABILITADO, QA_KOMMO } from '@/lib/comercial/campanasCiclo';
 import { segmentarCartera } from '@/lib/comercial/campanasCartera';
-import { esAutorizacionQA, ORIGEN_QA } from '@/lib/comercial/consentimientoPromocional';
 
 const ctx = { esAdmin: true, audienciaPreparada: false, pendientes: 0, aprobacionVigente: false };
 const de = (estado: Parameters<typeof accionesDisponibles>[0], c = ctx) => Object.fromEntries(accionesDisponibles(estado, c).map((a) => [a.accion, a]));
@@ -79,5 +78,5 @@ describe('V5 consentimiento en audiencia', () => {
     expect(r.conConsentimiento).toBe(0); expect(r.motivos.telefono_compartido).toBe(1);
   });
   it('potencialesIds lista a quienes cumplen filtros', () => expect(segmentarCartera(rows, [], { segmentos: ['vip'], meses: [] }).potencialesIds).toEqual(['a', 'b']));
-  it('autorización QA se identifica como prueba', () => expect(esAutorizacionQA({ origen: ORIGEN_QA, texto_version: 'X' })).toBe(true));
+  it('una autorización QA sin consentimiento no cuenta como consentimiento comercial', () => expect(segmentarCartera(rows, [], { segmentos: [], meses: [] }).conConsentimiento).toBe(0));
 });

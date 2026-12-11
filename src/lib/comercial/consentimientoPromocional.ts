@@ -27,8 +27,3 @@ export async function consultarConsentimientos(cliente: string) {
   if (error) throw error;
   return data as Consentimiento[];
 }
-
-// Test-only authorization marker. Stored as 'otorgado' (server has no separate type); must be revoked after the test.
-export const ORIGEN_QA = 'AUTORIZACION QA PRUEBA UNICA';
-export const TEXTO_QA = 'QA-PRUEBA-UNICA';
-export const esAutorizacionQA = (c: Pick<Consentimiento,'origen'|'texto_version'>) => c.origen === ORIGEN_QA || c.texto_version === TEXTO_QA;

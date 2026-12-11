@@ -1,8 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { normalizarTelefonoE164 } from '@/lib/telefono';
 
-// Se activa únicamente junto con la migración 04. La interfaz queda visible, pero no registra nada antes.
-export const AUTORIZACION_QA_HABILITADA = false;
+// Habilitado tras aplicar 0029; los interruptores de ejecución y envío permanecen independientes y apagados.
+export const AUTORIZACION_QA_HABILITADA = true;
 const ISO_ZONA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 export type EstadoQA = 'vigente' | 'vencida' | 'consumida' | 'revocada';

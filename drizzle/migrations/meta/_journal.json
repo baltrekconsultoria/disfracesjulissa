@@ -204,6 +204,13 @@
       "when": 1797017438254,
       "tag": "0028_comercial_v5_03_baja_consentimiento",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797021775755,
+      "tag": "0029_comercial_v5_04_autorizaciones_qa",
+      "breakpoints": true
     }
   ]
 }

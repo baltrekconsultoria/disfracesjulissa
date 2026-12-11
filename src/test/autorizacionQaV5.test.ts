@@ -6,8 +6,8 @@ const qa = { campana_id: '60000000-0000-0000-0000-000000000001', campana_revisio
 const baja = { mensaje_id: 'CONVERSACION-A1-MENSAJE-1', telefono: '+51964611716', kommo_contact_id: 76347399, recibido_at: '2026-12-11T19:30:00Z', evidencia: 'RESPUESTA BAJA VERIFICADA EN CHAT' };
 
 describe('V5 autorización QA separada', () => {
-  it('permanece deshabilitada hasta instalar la migración', async () => {
-    const rpc = vi.fn(); expect(AUTORIZACION_QA_HABILITADA).toBe(false);
+  it('se habilita tras 0029 y conserva el bloqueo cuando el adaptador está apagado', async () => {
+    const rpc = vi.fn(); expect(AUTORIZACION_QA_HABILITADA).toBe(true);
     await expect(crearRegistroAutorizacionQA(rpc, false)('cliente', qa)).rejects.toThrow('No se registró nada'); expect(rpc).not.toHaveBeenCalled();
   });
   it('valida identidad, evidencia y vigencia máxima de 48 horas', () => {

@@ -529,6 +529,7 @@ export type Database = {
           intentos: number
           kommo_contact_id: number | null
           motivo: string | null
+          qa_autorizacion_id: string | null
           reclamado_at: string | null
           resultado: NonNullable<Json>
           solicitado_at: string | null
@@ -550,6 +551,7 @@ export type Database = {
           intentos?: number
           kommo_contact_id?: number | null
           motivo?: string | null
+          qa_autorizacion_id?: string | null
           reclamado_at?: string | null
           resultado?: NonNullable<Json>
           solicitado_at?: string | null
@@ -570,6 +572,7 @@ export type Database = {
           intentos?: number
           kommo_contact_id?: number | null
           motivo?: string | null
+          qa_autorizacion_id?: string | null
           reclamado_at?: string | null
           resultado?: NonNullable<Json>
           solicitado_at?: string | null
@@ -610,6 +613,106 @@ export type Database = {
             columns: ["consentimiento_id"]
             isOneToOne: false
             referencedRelation: "consentimientos_promocionales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_destinatarios_qa_autorizacion_id_fkey"
+            columns: ["qa_autorizacion_id"]
+            isOneToOne: false
+            referencedRelation: "campana_qa_autorizaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campana_qa_autorizaciones: {
+        Row: {
+          campana_id: string
+          campana_revision: number
+          cliente_id: string
+          consumido_at: string | null
+          created_at: string
+          destinatario_id: string | null
+          estado: string
+          evidencia: string
+          expira_at: string
+          id: string
+          kommo_contact_id: number
+          motivo_revocacion: string | null
+          otorgado_at: string
+          otorgado_por: string
+          resultado: string | null
+          revocado_at: string | null
+          revocado_por: string | null
+          telefono: string
+        }
+        ComputedFields: never
+        Insert: {
+          campana_id: string
+          campana_revision: number
+          cliente_id: string
+          consumido_at?: string | null
+          created_at?: string
+          destinatario_id?: string | null
+          estado?: string
+          evidencia: string
+          expira_at: string
+          id?: string
+          kommo_contact_id: number
+          motivo_revocacion?: string | null
+          otorgado_at: string
+          otorgado_por: string
+          resultado?: string | null
+          revocado_at?: string | null
+          revocado_por?: string | null
+          telefono: string
+        }
+        Update: {
+          campana_id?: string
+          campana_revision?: number
+          cliente_id?: string
+          consumido_at?: string | null
+          created_at?: string
+          destinatario_id?: string | null
+          estado?: string
+          evidencia?: string
+          expira_at?: string
+          id?: string
+          kommo_contact_id?: number
+          motivo_revocacion?: string | null
+          otorgado_at?: string
+          otorgado_por?: string
+          resultado?: string | null
+          revocado_at?: string | null
+          revocado_por?: string | null
+          telefono?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_qa_autorizaciones_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: false
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_autorizaciones_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_autorizaciones_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_autorizaciones_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "campana_destinatarios"
             referencedColumns: ["id"]
           },
         ]
@@ -819,9 +922,13 @@ export type Database = {
       consentimiento_bajas_v5: {
         Row: {
           created_at: string
+          evidencia: string | null
           kommo_contact_id: number | null
           mensaje_id: string
+          origen: string
+          qa_revocadas: number
           recibido_at: string
+          registrado_por: string | null
           resultado: string
           revocados: number
           telefono: string
@@ -829,18 +936,26 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          evidencia?: string | null
           kommo_contact_id?: number | null
           mensaje_id: string
+          origen?: string
+          qa_revocadas?: number
           recibido_at: string
+          registrado_por?: string | null
           resultado?: string
           revocados?: number
           telefono: string
         }
         Update: {
           created_at?: string
+          evidencia?: string | null
           kommo_contact_id?: number | null
           mensaje_id?: string
+          origen?: string
+          qa_revocadas?: number
           recibido_at?: string
+          registrado_por?: string | null
           resultado?: string
           revocados?: number
           telefono?: string
@@ -3089,6 +3204,7 @@ export type Database = {
         }
         Returns: string
       }
+      _v5_alcance_qa_valido: { Args: { p_qa: string }; Returns: boolean }
       _v5_aprobacion_vigente: { Args: { p_id: string }; Returns: string }
       _v5_envio_habilitado: {
         Args: Record<PropertyKey, never>
@@ -3100,6 +3216,10 @@ export type Database = {
         Returns: string
       }
       _v5_huella_contenido: { Args: { p: Json }; Returns: string }
+      _v5_limpiar_alcance_qa: {
+        Args: { p_campana: string; p_contacto: number }
+        Returns: undefined
+      }
       _v5_motivo_destinatario: {
         Args: {
           p_cliente: string
@@ -3109,6 +3229,33 @@ export type Database = {
           p_telefono: string
         }
         Returns: string
+      }
+      _v5_motivo_qa: {
+        Args: {
+          p_campana: string
+          p_cliente: string
+          p_contacto: number
+          p_qa: string
+          p_revision: number
+          p_telefono: string
+        }
+        Returns: string
+      }
+      _v5_revocar_baja: {
+        Args: {
+          p_actor: string
+          p_contacto: number
+          p_evidencia: string
+          p_mensaje_id: string
+          p_origen: string
+          p_recibido_at: string
+          p_telefono: string
+        }
+        Returns: {
+          qa_revocadas: number
+          resultado: string
+          revocados: number
+        }[]
       }
       _v5_segmentos: { Args: { p: Json }; Returns: string[] }
       _v5_validar_contenido: { Args: { p: Json }; Returns: undefined }
@@ -3358,6 +3505,30 @@ export type Database = {
         }
         Returns: Json
       }
+      listar_autorizaciones_qa_v5: {
+        Args: { p_cliente: string }
+        Returns: {
+          campana_id: string
+          campana_revision: number
+          cliente_id: string
+          consumido_at: string
+          created_at: string
+          destinatario_id: string
+          estado: string
+          estado_actual: string
+          evidencia: string
+          expira_at: string
+          id: string
+          kommo_contact_id: number
+          motivo_revocacion: string
+          otorgado_at: string
+          otorgado_por: string
+          resultado: string
+          revocado_at: string
+          revocado_por: string
+          telefono: string
+        }[]
+      }
       listar_campanas_v5: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3452,6 +3623,7 @@ export type Database = {
           intentos: number
           kommo_contact_id: number | null
           motivo: string | null
+          qa_autorizacion_id: string | null
           reclamado_at: string | null
           resultado: NonNullable<Json>
           solicitado_at: string | null
@@ -3472,6 +3644,58 @@ export type Database = {
       recuperar_claims_devolucion: {
         Args: { p_before: string }
         Returns: number
+      }
+      registrar_autorizacion_qa_v5: {
+        Args: {
+          p_campana: string
+          p_cliente: string
+          p_contacto: number
+          p_evidencia: string
+          p_expira: string
+          p_otorgado: string
+          p_revision: number
+          p_telefono: string
+        }
+        Returns: {
+          campana_id: string
+          campana_revision: number
+          cliente_id: string
+          consumido_at: string | null
+          created_at: string
+          destinatario_id: string | null
+          estado: string
+          evidencia: string
+          expira_at: string
+          id: string
+          kommo_contact_id: number
+          motivo_revocacion: string | null
+          otorgado_at: string
+          otorgado_por: string
+          resultado: string | null
+          revocado_at: string | null
+          revocado_por: string | null
+          telefono: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campana_qa_autorizaciones"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      registrar_baja_administrativa_v5: {
+        Args: {
+          p_contacto: number
+          p_evidencia: string
+          p_mensaje_id: string
+          p_recibido_at: string
+          p_telefono: string
+        }
+        Returns: {
+          qa_revocadas: number
+          resultado: string
+          revocados: number
+        }[]
       }
       registrar_consentimiento_v5: {
         Args: {
@@ -3534,6 +3758,35 @@ export type Database = {
       }
       revertir_ajuste_precio: { Args: { _ajuste_id: string }; Returns: Json }
       revertir_importacion: { Args: { _id: string }; Returns: Json }
+      revocar_autorizacion_qa_v5: {
+        Args: { p_evidencia: string; p_id: string }
+        Returns: {
+          campana_id: string
+          campana_revision: number
+          cliente_id: string
+          consumido_at: string | null
+          created_at: string
+          destinatario_id: string | null
+          estado: string
+          evidencia: string
+          expira_at: string
+          id: string
+          kommo_contact_id: number
+          motivo_revocacion: string | null
+          otorgado_at: string
+          otorgado_por: string
+          resultado: string | null
+          revocado_at: string | null
+          revocado_por: string | null
+          telefono: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campana_qa_autorizaciones"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       revocar_por_baja_v5: {
         Args: {
           p_contacto: number

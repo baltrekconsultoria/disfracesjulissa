@@ -2,14 +2,14 @@
 - [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.
 - [x] Migraciones 0027/0028 aplicadas y función manual `kommo-campana-manual` desplegada (envíos apagados).
 - [x] Pantalla de revisión/audiencia/aprobación en d49b20f; ejecución general y envío QA siguen deshabilitados.
-- [x] Cierre técnico QA separado del consentimiento comercial: SQL 0029 preparado, 127 comprobaciones aisladas, 1051 pruebas y revisión visual; no aplicado ni publicado.
-- [ ] Aplicar 0029, habilitar el registro QA separado y publicar conjuntamente: espera autorización tras informe GO/NO-GO.
+- [x] Cierre técnico QA separado del consentimiento comercial: 127 comprobaciones aisladas, 1051 pruebas y revisión visual.
+- [x] Migración 0029 aplicada y registro QA separado habilitado en 82248df; publicación solicitada, sin autorizaciones, consentimientos ni destinatarios creados.
 - [ ] Autorización QA de Kevin RB (no registrada) e interruptores solo durante una ventana QA autorizada posteriormente.
 - [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
 
 ## Comercial V5 — integración Kommo (preparada, sin envíos)
 - [x] Auditoría Kommo de solo lectura, modelo, SQL `02` (69 comprobaciones aisladas), adaptador (9 Deno), suite 1012/1012.
-- [ ] Espera: plantilla WABA promocional aprobada, Salesbot de campaña, autorización de migración `02`, función manual e interruptor.
+- [x] Plantilla WABA promocional, Salesbot, migraciones y función manual instalados; interruptores de ejecución/envío apagados.
 
 # Roadmap — tareas actuales
 
@@ -19,7 +19,7 @@
 - [x] Habilitar almacenamiento administrativo y distinguir consentimiento/exclusiones sin envíos.
 - [x] Pruebas completas y QA administrativo de solo lectura; persistencia con datos sintéticos fuera de producción.
 - [x] Documentar y guardar versión administrativa eeacb18; publicación solicitada y estado consultado.
-- [ ] Confirmación pública de eeacb18: espera finalización del despliegue programado; la última lectura aún muestra la versión anterior.
+- [ ] Confirmación pública de 82248df: publicación solicitada; la última lectura aún registra eeacb18 aunque la web responde HTTP 200.
 
 ## Comercial V5 — mejora UX, segmentación y almacenamiento preparado
 - [x] Tres pestañas conservando cliente, filtros y formularios.

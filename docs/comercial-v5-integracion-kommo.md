@@ -1,6 +1,6 @@
-# Comercial V5 — Integración de campañas con Kommo/WhatsApp (preparada, sin envíos)
+# Comercial V5 — Integración de campañas con Kommo/WhatsApp
 
-Estado: **código y SQL preparados, NO aplicados ni desplegados**. Sin migración productiva, sin función desplegada, sin cron, sin mensajes, sin Leads ni etapas modificadas.
+Estado actual: **0026–0029 aplicadas; administración de campañas y autorizaciones QA separadas habilitada; ejecución y envíos apagados**. Sin cron nuevo, sin mensajes, sin Leads ni etapas modificadas. Las secciones históricas conservan el estado de cada etapa; la sección 13 sustituye los procedimientos QA anteriores.
 
 ## 1. Auditoría de Kommo (solo lectura, 11/12/2026)
 | Consulta | Resultado | Conclusión |
@@ -148,3 +148,50 @@ Secuencia propuesta tras autorización expresa:
 2. Verificar huellas históricas, RLS/grants, 0 filas nuevas, ausencia de `campanas_envio_habilitado` y cron sin cambios.
 3. Cambiar `AUTORIZACION_QA_HABILITADA` a `true`, ejecutar suite y publicar conjuntamente esta corrección y `d49b20f`. No requiere redesplegar `kommo-campana-manual`: consume las RPC actualizadas.
 4. Repetir revisión visual y comprobar que envíos/ejecución siguen apagados. La autorización de Kevin, la activación temporal de interruptores y el envío quedan para una autorización posterior específica.
+
+## 13. Despliegue controlado de 0029 e interfaz administrativa (11/12/2026)
+
+**Versión de aplicación:** `82248df`, que incluye `eec226e` y la interfaz `d49b20f`. Publicación solicitada para `https://disfracesjulissa.lovable.app`; el despliegue queda sujeto a confirmación del publicador.
+
+### Compatibilidad y aplicación
+- Antes de aplicar: tabla QA, sus cuatro RPC administrativas y las columnas nuevas estaban ausentes; historial Drizzle consistente; 0 consentimientos, aprobaciones, destinatarios y bajas. La campaña archivada existente era compatible.
+- Arnés PostgreSQL 16 aislado: **127 comprobaciones PASS**. SHA-256 del SQL preparado y del aplicado: `4ce3cfd2ac8c25464ea0697ef8a3bdaf6c5e8a4afe5e8d34544234dff247c761` (idénticos).
+- Se aplicó exclusivamente `0029_comercial_v5_04_autorizaciones_qa.sql`. No se aplicó ninguna otra migración.
+- `fad0289..eec226e` no cambia Edge Functions: **no fue necesario redesplegarlas**. La función manual instalada consume las RPC actualizadas; una llamada sin sesión válida respondió 401 `NO_AUTENTICADO`, sin procesar nada.
+
+### Integridad antes/después (conteo y MD5 de filas, idénticos)
+| Datos | Filas | Huella |
+|---|---:|---|
+| Clientes | 475 | `46ba4c7343baf33025e2282a83eb1769` |
+| Contratos | 822 | `a02ca29dde5c2f7cb97cfd9faf9ec8ea` |
+| Alquileres | 1013 | `a3f643c95bfd79c3d96b0a538876f8a8` |
+| Pagos | 655 | `a5abe08beada302f72e1fcb384cc573f` |
+| Cumpleaños | 3 | `c14e433fff25b38c7b21e468a6d28b28` |
+| Promociones | 1 | `3716adc2958db883bf1db7115be3c593` |
+| Campañas | 1 | `ab9960f284645c430a79808bc64d092d` |
+| Configuración interna | 4 | `97659ddf0d7f459713821e9ceb7191ee` |
+| Tareas programadas | 1 | `848e632213035193c291f3aa134d09b9` |
+
+Consentimientos, autorizaciones QA, destinatarios, aprobaciones y bajas permanecieron en **0**. No se crearon contratos, Leads, campañas, consentimientos, autorizaciones QA ni destinatarios.
+
+### Permisos y separación verificados en producción
+- `campana_qa_autorizaciones`: RLS activa, cero políticas y sin privilegios directos para `anon`/`authenticated`; historial solo mediante RPC administrativa. La cola y el historial de BAJA conservan el mismo cierre.
+- `registrar/listar/revocar_autorizacion_qa_v5` y `registrar_baja_administrativa_v5`: ejecutables por `authenticated`, pero `_v5_exigir_admin` exige administrador activo; `anon` no puede ejecutarlas.
+- `reclamar/confirmar/registrar_resultado_v5`, `revocar_por_baja_v5` y helpers QA: sin EXECUTE para `anon`/`authenticated`; servicio solamente.
+- Una QA crea destinatarios con `qa_autorizacion_id` y `consentimiento_id=NULL`; los antiguos marcadores QA se rechazan como consentimiento comercial. BAJA revoca ambos historiales por número sin crear consentimientos.
+
+### Interruptores y pruebas posteriores
+- `AUTORIZACION_QA_HABILITADA=true`: habilita únicamente registro/historial QA y BAJA administrativa.
+- `EJECUCION_GENERAL_UI_HABILITADA=false`, `ENVIO_QA_UI_HABILITADO=false`, `ENVIO_CAMPANAS_HABILITADO=false`, `CREACION_TRANSACCIONAL_HABILITADA=false`.
+- No existen `campanas_envio_habilitado` ni `campanas_qa_alcance`; no se añadió cron. La automatización de devoluciones sigue apagada y V3 no acredita procedencia automática. La promoción CUMPLEAÑOS permanece inactiva en versión 1.
+- Aplicación: **1051/1051 pruebas en 82 archivos**; compilación automática OK. Escaneo de seguridad básico actualizado sin hallazgos.
+- Revisión visual administrativa de solo lectura: ficha de Kevin con «Autorización exclusiva de QA», «NO ES CONSENTIMIENTO COMERCIAL» y «Sin autorizaciones QA registradas»; Campañas muestra «ENVÍOS DESHABILITADOS». Sin errores de pantalla ni llamadas de modificación (las RPC de consulta usan POST de solo lectura). No se pulsó registrar, aprobar, ejecutar ni enviar.
+
+### Primer QA desde la interfaz (requiere autorización posterior; no ejecutado)
+1. **Crear el borrador:** Clientes y promociones → Campañas → Nueva campaña. Nombre «QA V5 KEVIN», sin promoción y filtros comerciales que reduzcan «Cumplen los filtros» a **1**. Guardar borrador. Si no se puede aislar a Kevin, detenerse.
+2. **Registrar solo la autorización QA:** Clasificación de cartera → buscar documento **72696484** → ficha de Kevin → «Autorización exclusiva de QA». Seleccionar esa campaña/versión; contacto **76347399**; teléfono **+51964611716**; evidencia de la autorización de Baltrek; otorgamiento y vencimiento ISO 8601 con zona, máximo 48 h. Pulsar «Registrar autorización exclusiva de QA». **No usar «Consentimiento promocional» para esta prueba.**
+3. **Preparar:** Campañas → Gestionar → Pasar a revisión → Preparar audiencia. Debe quedar exactamente **1 destinatario pendiente**, vinculado a la QA, sin consentimiento comercial y sin ningún otro destinatario. Si el servidor informa `QA_AUDIENCIA_NO_EXCLUSIVA`, volver a borrador y corregir filtros; no continuar.
+4. **Aprobar:** pulsar «Aprobar campaña». Esto liga versión, audiencia y plantilla 145739, pero **no programa ni envía**. Aquí termina lo habilitado actualmente.
+5. **Ventana técnica separada:** solicitar autorización expresa para habilitar temporalmente ejecución y envío. En esa intervención se activarán las dos barreras de envío y los controles de interfaz, y se publicará esa versión temporal; no basta con aprobar la campaña.
+6. **Única solicitud:** ya en la ventana autorizada, Gestionar → Programar → Ejecutar → Envío controlado QA → marcar la confirmación del destinatario → «Solicitar envío» **una sola vez**. El resultado esperado es «solicitud aceptada», nunca «entregada». Un error de red o resultado incierto no se reintenta y exige conciliación.
+7. **Cierre:** comprobar manualmente WhatsApp/Kommo; apagar inmediatamente las barreras temporales. Si la QA quedó vigente, revocarla desde la ficha; si se consumió, conservar ese cierre. Finalizar/archivar la campaña. Si Kevin responde BAJA, registrarla en «BAJA verificada administrativamente» con conversación, fecha y evidencia.

@@ -2856,6 +2856,20 @@ export type Database = {
         Returns: Json
       }
       delete_taxonomia_safe: { Args: { _id: string }; Returns: Json }
+      elegibilidad_promociones_cliente: {
+        Args: { p_cliente: string; p_importe: number }
+        Returns: {
+          descuento: number
+          elegible: boolean
+          importe_original: number
+          motivo: string
+          nombre: string
+          promocion_id: string
+          tipo: string
+          total: number
+          version: number
+        }[]
+      }
       eliminar_cliente_definitivo: {
         Args: { p_cliente: string }
         Returns: Json

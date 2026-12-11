@@ -32,3 +32,4 @@
 ## Promociones (Comercial V4)
 - La elegibilidad y el descuento se calculan solo en `src/lib/comercial/promociones.ts`; la futura RPC de contrato debe replicar esas reglas y consumir el beneficio en la misma transacción. `promocion_usos` no se escribe desde el navegador. Por qué: evitar doble uso y cálculo solo en frontend.
 - Con promoción, el contrato se crea solo vía la RPC `crear_contrato_transaccional` (filas, pagos y beneficio en una transacción, idempotente por clave); el PDF imprime los importes guardados. Por qué: sin usos duplicados ni contratos a medias.
+- La elegibilidad que muestra el asistente sale solo de la RPC `elegibilidad_promociones_cliente` (mismas reglas que `crear_contrato_transaccional`, sin devolver la categoría); no se evalúa en el navegador. Por qué: el navegador no conoce la clasificación y mostraba «Segmento no elegible».

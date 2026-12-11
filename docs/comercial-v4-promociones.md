@@ -143,3 +143,13 @@ Autorizado: migraciones + publicación de la interfaz, registro transaccional ap
 - Disparadores presentes: protección de contratos con beneficio (incluye `DESCUENTO_SIN_BENEFICIO`), titular, anulación retenida, 4 bloqueos de borrado.
 - App: `CREACION_TRANSACCIONAL_HABILITADA = false`; el asistente usa el flujo actual y muestra «Las promociones todavía no pueden aplicarse a contratos». Borrado definitivo sin botón. Sin funciones nuevas que desplegar.
 - Pendiente: validación visual de Baltrek con sesión de administrador; regla de fechas y elegibilidad.
+
+## Corrección 11/12/2026 — Elegibilidad en el asistente
+
+**Defecto (QA visual productivo):** cliente ALEXIS CASAS (ocasional, cumpleaños 10/12), promoción CUMPLEAÑOS 10 % activa con segmentos guardados `vip, frecuente, regular, nuevo, ocasional, inactivo, sin_operaciones`, vigencia 10/12–31/12/2026. El asistente mostraba «Segmento no elegible».
+
+**Causa confirmada:** `PromocionContratoPanel.tsx` evaluaba en el navegador con `categoria: null`; con segmentos no vacíos, la regla `segmentos.length && !categoria` devuelve `segmento_no_elegible`. El servidor sí usaba la categoría real.
+
+**Corrección:** RPC de solo lectura `elegibilidad_promociones_cliente(p_cliente, p_importe)` (migración 0025, archivo `docs/comercial-v4/sql/04_elegibilidad_asistente.sql`): personal activo, misma fecha Lima, misma categoría (`_clasificacion_comercial_base`), mismo `_promocion_motivo` y mismo cálculo de descuento que `crear_contrato_transaccional`. Devuelve solo elegibilidad, motivo e importes; nunca la categoría. El asistente muestra el «Descuento potencial (no aplicado)» aparte del «Total del contrato», y un error de consulta se muestra como tal («No se pudo comprobar…»), nunca como ausencia de beneficios. El registro transaccional sigue apagado.
+
+**Pruebas:** arnés PostgreSQL aislado (`scripts/v4-pg-test/40_elegibilidad_tests.sql`): ocasional/VIP/excluido/pendiente de revisión con y sin segmentos, sin cumpleaños, sin efectos, paridad con el registro transaccional, rechazo sin personal activo; `src/test/elegibilidadAsistenteV4.test.ts`.

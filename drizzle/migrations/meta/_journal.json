@@ -176,6 +176,13 @@
       "when": 1796947121596,
       "tag": "0024_comercial_v4_03_correcciones_y_borrado",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796948128402,
+      "tag": "0025_comercial_v4_04_elegibilidad_asistente",
+      "breakpoints": true
     }
   ]
 }

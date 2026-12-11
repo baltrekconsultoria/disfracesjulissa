@@ -1,42 +1,50 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { evaluarPromociones, calcularDescuento, MOTIVO_PROMO_LABEL, type Promocion, type UsoPrevio } from '@/lib/comercial/promociones';
+import { MOTIVO_PROMO_LABEL } from '@/lib/comercial/promociones';
 import { CREACION_TRANSACCIONAL_HABILITADA, type PromocionSeleccionada } from '@/lib/comercial/contratoTransaccional';
+import { consultarElegibilidad, mejorPotencial } from '@/lib/comercial/elegibilidadAsistente';
 import { money, saldo } from '@/lib/pagos';
 
-/** Promociones del cliente en el asistente. No acumulables: una o ninguna. El servidor revalida al confirmar. */
+/**
+ * Promociones del cliente en el asistente. La elegibilidad la calcula el servidor con las mismas
+ * reglas del registro transaccional (sin exponer la clasificación). No acumulables: una o ninguna.
+ */
 export default function PromocionContratoPanel({ clienteId, importe, aCuenta, seleccion, onChange }: {
   clienteId: string | null; importe: number; aCuenta: number; seleccion: PromocionSeleccionada | null; onChange: (p: PromocionSeleccionada | null) => void;
 }) {
   const q = useQuery({
-    queryKey: ['promociones-cliente', clienteId], enabled: !!clienteId, staleTime: 30_000,
-    queryFn: async () => {
-      const [promos, cumple, usos] = await Promise.all([
-        supabase.from('promociones').select('*').eq('activo', true),
-        supabase.from('cliente_cumpleanos').select('dia,mes').eq('cliente_id', clienteId!).maybeSingle(),
-        supabase.from('promocion_usos').select('promocion_id,periodo,estado').eq('cliente_id', clienteId!),
-      ]);
-      return { promos: (promos.data ?? []) as unknown as Promocion[], cumple: cumple.data, usos: (usos.data ?? []) as UsoPrevio[] };
-    },
+    queryKey: ['promociones-elegibilidad', clienteId, importe], enabled: !!clienteId, staleTime: 30_000, retry: 1,
+    queryFn: () => consultarElegibilidad(clienteId!, importe),
   });
-  const evals = q.data ? evaluarPromociones(q.data.promos, { cumpleanos: q.data.cumple ?? null, categoria: null, usos: q.data.usos }, new Date()) : [];
-  // Si el importe cambia, la selección previa ya no corresponde: se quita y el usuario vuelve a elegir.
   useEffect(() => { if (seleccion && seleccion.importe_original !== importe) onChange(null); }, [importe, seleccion, onChange]);
-  if (!clienteId || !evals.length) return null;
+  if (!clienteId) return null;
+  if (q.isLoading) return <div className="sm:col-span-2 rounded-md border p-3 text-xs text-muted-foreground">Consultando promociones del cliente…</div>;
+  if (q.isError) return <div className="sm:col-span-2 rounded-md border border-destructive/50 bg-destructive/5 p-3 text-xs space-y-1">
+    <p className="font-medium text-destructive">No se pudo comprobar las promociones del cliente.</p>
+    <p>Esto no significa que el cliente no tenga cumpleaños ni beneficios. El contrato se registra sin descuento.</p>
+    <button type="button" className="underline" onClick={() => q.refetch()}>Reintentar</button>
+  </div>;
+  const evals = q.data ?? [];
+  if (!evals.length) return null;
   const totalFinal = seleccion ? seleccion.total : importe;
+  const potencial = !CREACION_TRANSACCIONAL_HABILITADA ? mejorPotencial(evals) : null;
   return <div className="sm:col-span-2 rounded-md border p-3 space-y-2">
     <p className="text-sm font-medium">Promociones del cliente</p>
-    {!CREACION_TRANSACCIONAL_HABILITADA && <p className="text-xs text-muted-foreground">Las promociones todavía no pueden aplicarse a contratos.</p>}
+    {!CREACION_TRANSACCIONAL_HABILITADA && <p className="text-xs text-muted-foreground">Las promociones todavía no pueden aplicarse a contratos. El descuento mostrado es solo informativo.</p>}
     <label className="flex items-center gap-2 text-sm"><input type="radio" checked={!seleccion} onChange={() => onChange(null)} />Sin promoción</label>
-    {evals.map(e => { const m = calcularDescuento(e.promocion, importe); return <label key={e.promocion.id} className={`flex items-center gap-2 text-sm ${e.elegible ? '' : 'text-muted-foreground'}`}>
-      <input type="radio" disabled={!e.elegible || !CREACION_TRANSACCIONAL_HABILITADA || importe <= 0} checked={seleccion?.id === e.promocion.id}
-        onChange={() => onChange({ id: e.promocion.id, version: e.promocion.version, importe_original: m.original, descuento: m.descuento, total: m.total })} />
-      {e.promocion.nombre} — {e.elegible ? `descuento ${money(m.descuento)}` : MOTIVO_PROMO_LABEL[e.motivo!]}
-    </label>; })}
+    {evals.map(e => <label key={e.promocion_id} className={`flex items-center gap-2 text-sm ${e.elegible ? '' : 'text-muted-foreground'}`}>
+      <input type="radio" disabled={!e.elegible || !CREACION_TRANSACCIONAL_HABILITADA || importe <= 0} checked={seleccion?.id === e.promocion_id}
+        onChange={() => onChange({ id: e.promocion_id, version: e.version, importe_original: e.importe_original, descuento: e.descuento, total: e.total })} />
+      {e.nombre} — {e.elegible ? `${CREACION_TRANSACCIONAL_HABILITADA ? 'descuento' : 'descuento potencial'} ${money(e.descuento)}` : (MOTIVO_PROMO_LABEL[e.motivo ?? ''] ?? e.motivo)}
+    </label>)}
+    {potencial && <div className="rounded border border-dashed p-2 text-xs grid grid-cols-2 gap-1">
+      <span className="col-span-2 font-medium">Descuento potencial (no aplicado)</span>
+      <span>{potencial.nombre}</span><span className="text-right">− {money(potencial.descuento)}</span>
+      <span>Total si se aplicara</span><span className="text-right">{money(potencial.total)}</span>
+    </div>}
     <div className="grid grid-cols-2 gap-1 text-xs"><span>Importe del alquiler</span><span className="text-right">{money(importe)}</span>
-      <span>Descuento</span><span className="text-right">{money(seleccion?.descuento ?? 0)}</span>
-      <span className="font-semibold">Total final</span><span className="text-right font-semibold">{money(totalFinal)}</span>
+      <span>Descuento aplicado</span><span className="text-right">{money(seleccion?.descuento ?? 0)}</span>
+      <span className="font-semibold">Total del contrato</span><span className="text-right font-semibold">{money(totalFinal)}</span>
       <span>Saldo pendiente</span><span className="text-right">{money(saldo(totalFinal, aCuenta > 0 ? [{ monto: aCuenta }] : []))}</span>
       <span className="col-span-2 text-muted-foreground">La garantía no recibe descuento. La elegibilidad se vuelve a comprobar al registrar.</span></div>
   </div>;

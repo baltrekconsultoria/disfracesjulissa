@@ -3,7 +3,7 @@ import { fetchClasificacion, type Clasificacion } from './clasificacion';
 import type { Campana } from './campanas';
 import { ALMACEN_CAMPANAS_HABILITADO } from './campanasAlmacen';
 import type { Consentimiento } from './consentimientoPromocional';
-import { normalizarTelefonoE164 } from '@/lib/telefono';
+import { normalizarTelefonoV5 as normalizarTelefonoE164 } from './telefonoV5';
 
 export type ResumenCartera = { activos: number; coinciden: number; excluidos: number; potenciales: number; sinConsentimiento: number; conConsentimiento: number; habilitados: number; motivos: Record<string, number>; potencialesIds?: string[] };
 /** Administrative, read-only V2 projection. No promotional opt-in or CRM identity is inferred. */

@@ -1,7 +1,7 @@
 // V5: pure simulation only. No network, persistence or outbound adapter.
 import type { Categoria } from './clasificacion';
 import { evaluarPromocion, type Promocion, type UsoPrevio } from './promociones';
-import { normalizarTelefonoE164 } from '@/lib/telefono';
+import { normalizarTelefonoV5 as normalizarTelefonoE164 } from './telefonoV5';
 import { parseCumpleanos } from './cumpleanos';
 
 export const ESTADOS_CAMPANA = ['borrador', 'aprobada', 'programada', 'en_ejecucion', 'pausada', 'completada', 'cancelada'] as const;

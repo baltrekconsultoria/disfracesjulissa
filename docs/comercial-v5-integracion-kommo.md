@@ -238,7 +238,7 @@ Dos representaciones válidas del mismo teléfono deben identificar al mismo des
 
 | Lugar leído y verificado | Resultado |
 |---|---|
-| `telefono.ts`, `campanas.ts`, `campanasCartera.ts` | Ya normalizan identidad y duplicados. Conservados. Los formularios siguen exigiendo introducir E.164 validado. |
+| `telefono.ts`, `campanas.ts`, `campanasCartera.ts` | Comparaciones canónicas; se añade `telefonoV5.ts` sobre la función existente para rechazar también texto mezclado con dígitos y prefijos extranjeros ambiguos. La función global no se modifica. Los formularios siguen exigiendo introducir E.164 validado. |
 | `ConsentimientoPromocional.tsx`, `autorizacionQa.ts`, `consentimientoPromocional.ts` | Separación QA/comercial conservada; mensaje de identidad actualizado sin cambiar payload ni reintentar. |
 | `CampanasAdmin.tsx`, `CampanaCicloPanel.tsx`, `campanasCiclo.ts` | Preparación y aprobación usan las RPC; programación/ejecución/envío QA continúan apagados. |
 | `registrar_autorizacion_qa_v5`, `_v5_motivo_qa` | Comparación canónica en registro, snapshots, duplicados y BAJA; resto de identidad, revisión, vigencia, alcance y consumo intacto. |
@@ -258,7 +258,7 @@ Aplicada **exclusivamente 0030**, `comercial_v5_05_normalizacion_telefonos`, des
 ### Pruebas
 - **206 comprobaciones PostgreSQL aisladas**: equivalencia nacional/internacional en ambos sentidos, 9/51/051/+51, separadores, 13 planes internacionales, distintos, inválidos, vacíos/NULL, contacto incorrecto, archivado, revisión/vigencia, compartidos mixtos, cambio de formato y número, huellas, índice único, consentimiento, BAJA e idempotencia.
 - Flujo completo QA con teléfono nacional: autorización → preparación → aprobación → reclamo → confirmación/consumo; concurrencia conserva exactamente una confirmación y ninguna repetición tras resultado incierto o 429. Cero llamadas externas en el arnés.
-- **1053/1053 pruebas de aplicación**; compilación automática OK. Las fixtures de concurrencia tenían móviles peruanos de diez dígitos: se corrigieron a nueve sin cambiar las aserciones de concurrencia ni relajar validaciones. El historial inmutable se conserva en todas las pruebas.
+- **1091/1091 pruebas de aplicación**; compilación automática OK. Se añaden 35 regresiones de paridad frontend/SQL y tres de resumen (histórico equivalente, texto inválido y número compartido mixto). Las fixtures de concurrencia tenían móviles peruanos de diez dígitos: se corrigieron a nueve sin cambiar las aserciones de concurrencia ni relajar validaciones. El historial inmutable se conserva en todas las pruebas.
 - Navegador con sesión administrativa: solo Kevin coincide con VIP + octubre; mensaje administrativo visible ante HTTP 400 interceptado ANTES de Cloud. No se registró QA real. Evidencia `/tmp/browser/v5-normalizacion/mensaje.png`.
 
 ### Integridad posterior (conteos y MD5 antes = después)

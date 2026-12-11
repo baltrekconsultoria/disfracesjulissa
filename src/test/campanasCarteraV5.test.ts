@@ -29,6 +29,9 @@ describe('Consentimiento y motivos sin ejecución V5', () => {
  it('rechaza fecha futura', () => expect(resumen([{ ...grant,ocurrido_at:'2099-01-01T10:00:00Z' }])).toMatchObject({ conConsentimiento:0,motivos:{ evidencia_incompleta:1 } }));
  it('rechaza teléfono cambiado', () => expect(resumen([grant],[{ id:'0',telefono:'+51922222222' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_no_coincide:1 } }));
  it('rechaza número compartido incluso por otro segmento', () => expect(resumen([grant],[...phone,{ id:'1',telefono:'+51911111111' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_compartido:1 } }));
+ it('acepta identidad histórica equivalente en el resumen', () => expect(resumen([grant],[{ id:'0',telefono:'911111111' }])).toMatchObject({ conConsentimiento:1,habilitados:0 }));
+ it('rechaza texto mezclado con dígitos en la ficha', () => expect(resumen([grant],[{ id:'0',telefono:'invalid911111111' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_invalido:1 } }));
+ it('detecta números compartidos en formatos históricos mixtos', () => expect(resumen([grant],[...phone,{ id:'1',telefono:'911 111 111' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_compartido:1 } }));
  it('detalla exclusión y cada causa de revisión del servidor', () => expect(segmentarCartera([{ cliente_id:'x',categoria:'excluido' },{ cliente_id:'y',categoria:'pendiente_revision',motivos_revision:['documento_duplicado','identidad_inconsistente'] }],[],{ segmentos:[],meses:[] })).toMatchObject({ excluidos:2,motivos:{ marca_exclusion:1,pendiente_revision:1,documento_duplicado:1,identidad_inconsistente:1 } }));
  it('mes seleccionado distingue cumpleaños ausente de fuera de mes', () => expect(segmentarCartera(rows,cumple,{ segmentos:['vip','frecuente','regular'],meses:[12] })).toMatchObject({ potenciales:1,motivos:{ fuera_mes:1,cumpleanos_ausente:1 } }));
 });

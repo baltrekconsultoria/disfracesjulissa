@@ -6,6 +6,7 @@
 - Build real potential from the administrative V2 RPC plus paginated birthdays; evaluate latest consent evidence against current non-shared phone, but keep execution at zero until an approved sender exists. Why: commercial matches, recorded consent and executable recipients are distinct.
 - Reuse V2 classification and V4 eligibility; synthetic fixtures never certify real identity or consent, and real audience remains blocked without independently evidenced promotional consent. Why: contracts, birthdays and chat history are not marketing opt-in.
 
+- Campaign Kommo IDs live only in `supabase/functions/_shared/campana-config.ts` (bot 209475, template 145739, source 31554) and BAJA revocation only via service-role `revocar_por_baja_v5`, idempotent per message. Why: one verified source of IDs; opt-out must never grant consent.
 - Campaign execution (prepared in `docs/comercial-v5/sql/02_campanas_ejecucion.sql`): approval bound to revision+content+audience+template+promotion version; private queue claimed only by service_role with SKIP LOCKED, revalidated before the external call made outside any transaction; HTTP 202 is `solicitud_aceptada`, uncertain is never auto-retried; Kommo Salesbot on the contact with an approved WABA template is the only sender. Why: Kommo exposes no delivery status and accepted messages cannot be recalled.
 
 ## Integración Kommo / WhatsApp

@@ -6,6 +6,7 @@ if [ "$(id -u)" = 0 ]; then
  STAGE=$(mktemp -d /tmp/v5-src-XXXXXX); chmod 755 "$STAGE"
  cp "$ROOT/docs/comercial-v5/sql/01_campanas_consentimiento.sql" "$STAGE/schema.sql"
  cp "$ROOT/docs/comercial-v5/sql/02_campanas_ejecucion.sql" "$STAGE/schema2.sql"
+ cp "$ROOT/docs/comercial-v5/sql/03_baja_consentimiento.sql" "$STAGE/schema3.sql"
  cp "$ROOT/scripts/v5-pg-test/"*.sql "$STAGE/"
  cp "$0" "$STAGE/run.sh"; chmod -R a+rX "$STAGE"; chmod 777 "$STAGE"
  set +e
@@ -17,7 +18,7 @@ initdb -D "$D/data" -U postgres >/dev/null
 pg_ctl -D "$D/data" -o "-k $D -p 55435 -c listen_addresses=''" -l "$D/log" start >/dev/null
 trap 'pg_ctl -D "$D/data" stop -m fast >/dev/null; rm -rf "$D"' EXIT
 export PGHOST="$D" PGPORT=55435 PGUSER=postgres PGDATABASE=postgres PGPASSWORD= PGSSLMODE=disable
-for f in 00_stub.sql schema.sql 10_tests.sql 15_stub_ejecucion.sql schema2.sql 20_ejecucion_tests.sql 30_concurrencia.sql; do echo "Loading $f (isolated)"; psql -X -q -v ON_ERROR_STOP=1 -f "$V5_STAGE/$f"; done
+for f in 00_stub.sql schema.sql 10_tests.sql 15_stub_ejecucion.sql schema2.sql 20_ejecucion_tests.sql 30_concurrencia.sql schema3.sql 40_baja_tests.sql; do echo "Loading $f (isolated)"; psql -X -q -v ON_ERROR_STOP=1 -f "$V5_STAGE/$f"; done
 
 # New database session confirms data is persisted, not held by the first session.
 psql -X -q -v ON_ERROR_STOP=1 -c "SET test.uid='00000000-0000-0000-0000-000000000001'; SELECT public.t_assert((SELECT count(*)=2 FROM public.listar_campanas_v5() WHERE id::text LIKE '2%'),'campaigns recovered in a new session'); SELECT public.t_assert((SELECT count(*)=5 FROM public.campana_cambios WHERE campana_id::text LIKE '2%'),'audit recovered in new session'); SELECT public.t_assert((SELECT estado='revocado' FROM public.listar_consentimientos_v5('10000000-0000-0000-0000-000000000001') ORDER BY revision DESC LIMIT 1),'revocation recovered in new session');"

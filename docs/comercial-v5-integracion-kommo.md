@@ -48,3 +48,33 @@ Adaptador: `supabase/functions/_shared/campana-kommo.ts` (`ENVIO_CAMPANAS_HABILI
 3. Aprobar con la plantilla nueva; programar; activar el interruptor solo durante la ventana QA; procesar manualmente un lote de 1.
 4. Verificar en Kommo la recepción en el teléfono QA; en Lovable debe figurar «solicitud aceptada», nunca «entregada».
 5. Pausar/cancelar y comprobar que no se reclaman más; apagar el interruptor.
+
+## 6. Recursos reales de Kommo vinculados (lectura, 11/12/2026)
+| Recurso | Verificado por API | Valor |
+|---|---|---|
+| Salesbot «DJ - Campañas promocionales V5» | `GET /api/v4/bots` | **ID 209475**, `regular`, editor visual, `settings.active=true` |
+| Plantilla `dj_fidelizacion_clientes_v1` | `GET /chats/templates/145739?with=reviews` | **145739**, WABA, MARKETING, `es`, sin variables ni botones; review **approved** para la fuente **31554** |
+| Salesbot V3 «DJ - Captura de cumpleaños V3» | `GET /api/v4/bots/209417` | `settings.active=true`, editor de código |
+
+Vinculación: `supabase/functions/_shared/campana-config.ts` (`CAMPANA_SALESBOT_ID`, `CAMPANA_PLANTILLA_ID`, `CAMPANA_SOURCE_ID`, texto aprobado exacto). `validarPlantilla` acepta la respuesta real y bloquea cualquier edición del texto.
+
+**No verificable por API** (la API de bots solo devuelve id, nombre, tipo y `settings.active`; `?with=` se ignora y `/bots/{id}/triggers` da 404): pasos del bot, uso del handler, destinatario, plantilla interna, canal y disparadores — tampoco para el bot V3. Queda como evidencia la revisión visual de Baltrek (sin disparadores, 0 lanzamientos/sesiones). `active=true` en Kommo significa «habilitado para ser lanzado», no que tenga disparadores.
+
+Compatibilidad del lanzamiento: `POST /api/v2/salesbot/run` con `entity_type: 1` (contacto) es el formato documentado. El paso de envío debe ser la plantilla WABA sobre el contacto principal; Kommo no documenta formalmente el comportamiento de `send_message`/plantilla cuando la entidad es un contacto sin Lead ni conversación abierta. **Bloqueo:** se confirma solo con el primer envío QA a un contacto autorizado.
+
+## 7. Respuestas «BAJA» (preparado, no aplicado)
+- `_shared/campana-baja.ts`: `baja` solo para respuesta inequívoca (BAJA, DAR DE BAJA, STOP, NO MÁS…); una frase que menciona «baja» queda en `revision` para un administrador; nunca otorga consentimiento.
+- `docs/comercial-v5/sql/03_baja_consentimiento.sql`: RPC `revocar_por_baja_v5` solo `service_role`, idempotente por id de mensaje (`consentimiento_bajas_v5`), revoca el último consentimiento otorgado de **todo** cliente con ese número (número compartido incluido), origen `KOMMO_BAJA`. La cola V5 ya reevalúa el consentimiento justo antes de cada envío.
+- Pendiente: conectar en el procesador inbound (`kommo-process-inbound`) al recibir un mensaje entrante del contacto; requiere autorización aparte.
+
+## 8. Procesamiento manual de un único contacto QA
+`_shared/campana-procesar-manual.ts` (no invocado): exige administrador, lista QA privada con **exactamente un** contacto igual al solicitado (fail-closed), reclama lote 1, libera cualquier destinatario ajeno, confirma antes del envío, lanza el bot 209475 y registra. Contacto QA previsto: Kevin RB, contacto **76347399** (+51964611716), con consentimiento previo registrado con evidencia.
+
+## 9. Migraciones pendientes y procedimiento de despliegue
+Aplicada: `0026` (almacenamiento y consentimiento). Pendientes, en este orden:
+1. `0027_comercial_v5_02_campanas_ejecucion` ← `docs/comercial-v5/sql/02_campanas_ejecucion.sql`.
+2. `0028_comercial_v5_03_baja_consentimiento` ← `docs/comercial-v5/sql/03_baja_consentimiento.sql`.
+
+Procedimiento: (a) línea base de huellas (clientes, contratos, alquileres, pagos, cumpleaños, promociones, consentimientos, cron); (b) arnés aislado `scripts/v5-pg-test/run.sh` en verde; (c) aplicar 0027 y 0028 con el archivo idéntico byte a byte; (d) verificar huellas, RLS, que `campanas_envio_habilitado` no existe y que no hay cron nuevo; (e) desplegar la función manual solo con autorización; (f) QA con un contacto (sección 5); (g) apagar el interruptor al terminar.
+
+Pruebas de esta etapa: PostgreSQL aislado 78 comprobaciones (incluye 10 de BAJA), Deno 15 (6 nuevas).

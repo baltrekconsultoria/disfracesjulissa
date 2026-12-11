@@ -1,3 +1,8 @@
+## Comercial V5 — recursos Kommo vinculados (sin envíos)
+- [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.
+- [ ] Autorizar migraciones 0027/0028, función manual, consentimiento QA de Kevin RB e interruptor de envío.
+- [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
+
 ## Comercial V5 — integración Kommo (preparada, sin envíos)
 - [x] Auditoría Kommo de solo lectura, modelo, SQL `02` (69 comprobaciones aisladas), adaptador (9 Deno), suite 1012/1012.
 - [ ] Espera: plantilla WABA promocional aprobada, Salesbot de campaña, autorización de migración `02`, función manual e interruptor.

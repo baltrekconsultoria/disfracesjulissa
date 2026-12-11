@@ -3,7 +3,7 @@
 - [x] Explicación administrativa del rechazo preparada sin cambiar las validaciones ni la vinculación.
 - [x] Pruebas: 1053/1053 de aplicación, 133 comprobaciones SQL aisladas y mensaje HTTP 400 interceptado en pantalla; diagnóstico y propuesta documentados.
 - [x] Corrección SQL 0030 aplicada: normalización coherente V5, 206 comprobaciones SQL/1091 pruebas, integridad intacta y mensaje administrativo verificado sin registro.
-- [ ] Publicar la corrección autorizada y documentar su versión confirmada.
+- [x] Publicación final edf889f confirmada 11/12/2026 21:19:29 UTC; documentación y pruebas en GitHub.
 
 ## Comercial V5 — recursos Kommo vinculados (sin envíos)
 - [x] Salesbot 209475 y plantilla 145739 (aprobada fuente 31554) verificados y vinculados; BAJA y procesamiento manual preparados.

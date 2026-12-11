@@ -1,5 +1,9 @@
 # AGENTS.md — reglas técnicas
 
+## Campaigns (Commercial V5)
+- Keep campaign drafts in component session memory and audience simulation in pure modules; never add outbound calls or production persistence before authorization. Why: V5 has no approved production migration or sending channel.
+- Reuse V2 classification and V4 eligibility; synthetic fixtures never certify real identity or consent, and real audience remains blocked without independently evidenced promotional consent. Why: contracts, birthdays and chat history are not marketing opt-in.
+
 ## Integración Kommo / WhatsApp
 - Kommo (Salesbot o plantilla aprobada) es el ÚNICO emisor de WhatsApp; Lovable nunca envía mensajes. Por qué: un solo canal auditable y sin duplicados.
 - Subdirectories have their own AGENTS.md; read `supabase/functions/AGENTS.md` before changing Kommo/Edge code.

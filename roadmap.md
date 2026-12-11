@@ -1,5 +1,15 @@
 # Roadmap — FASE 2F-5A (completada)
 
+## Comercial V5 — campañas en simulación
+- [x] Desactivar promoción QA exacta sin usos; cumpleaños temporal auditado y preservado por falta de evidencia.
+- [ ] Restaurar cumpleaños de ALEXIS CASAS: espera confirmación del titular de 05/10 y del cambio exclusivamente QA.
+- [x] Auditoría de consentimiento, clasificación, promociones y capacidades Kommo.
+- [x] Sección administrativa de borradores y audiencia sintética sin persistencia productiva.
+- [x] Motor seguro: 42 pruebas V5, suite 970/970 y flujo interactivo admin con 0 escrituras.
+- [x] Modelo/arquitectura documentados y limitaciones; sin publicación ni migraciones V5.
+- [ ] Persistencia/audiencia real: requiere autorización de migraciones y evidencia de consentimiento promocional.
+- [ ] Ejecución futura: requiere canal/plantilla/destinatario y correlación de entrega acreditados en Kommo; no habilitada.
+
 ## Comercial V3 — automatización cumpleaños
 - [x] Documentar QA integral 10/12/2026 y flujo automático (apagado).
 - [x] Cierre técnico simulado: registro automático deshabilitado por procedencia no verificable; 51 pruebas.

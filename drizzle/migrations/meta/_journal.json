@@ -183,6 +183,13 @@
       "when": 1796948128402,
       "tag": "0025_comercial_v4_04_elegibilidad_asistente",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797005153657,
+      "tag": "0026_comercial_v5_campanas_consentimiento",
+      "breakpoints": true
     }
   ]
 }

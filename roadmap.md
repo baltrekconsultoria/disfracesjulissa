@@ -1,11 +1,19 @@
-# Roadmap — FASE 2F-5A (completada)
+# Roadmap — tareas actuales
+
+## Comercial V5 — despliegue controlado
+- [x] Prechecks de esquema, permisos, integridad y SQL aislado.
+- [x] Aplicar migración autorizada sin datos de prueba; verificar esquema e históricos.
+- [x] Habilitar almacenamiento administrativo y distinguir consentimiento/exclusiones sin envíos.
+- [x] Pruebas completas y QA administrativo de solo lectura; persistencia con datos sintéticos fuera de producción.
+- [ ] Documentar y guardar versión; solicitar publicación y verificar estado publicado.
 
 ## Comercial V5 — mejora UX, segmentación y almacenamiento preparado
 - [x] Tres pestañas conservando cliente, filtros y formularios.
 - [x] Segmentar cartera real con V2 y cumpleaños, separando potencial y autorización.
 - [x] Preparar SQL y conexión de campañas/consentimiento sin aplicar en producción.
 - [x] Pruebas de interfaz y reglas: 995/995; SQL preparado: 26 comprobaciones en PostgreSQL aislado; compilación OK y documentación.
-- [ ] Aplicar almacenamiento y certificar recuperación tras cerrar sesión: espera autorización productiva.
+- [x] Almacenamiento aplicado y habilitado; recuperación certificada en PostgreSQL aislado y UI interceptada.
+- [ ] Certificar guardado/recuperación tras cerrar sesión con registro productivo QA: requiere autorización separada para datos de prueba.
 
 ## Comercial V5 — campañas en simulación
 - [x] Desactivar promoción QA exacta sin usos; conservar su historial y condiciones.
@@ -14,7 +22,7 @@
 - [x] Sección administrativa de borradores y audiencia sintética sin persistencia productiva.
 - [x] Motor seguro: 42 pruebas V5, suite 970/970 y flujo interactivo admin con 0 escrituras.
 - [x] Modelo/arquitectura documentados y limitaciones; sin publicación ni migraciones V5.
-- [ ] Persistencia/audiencia real: requiere autorización de migraciones y evidencia de consentimiento promocional.
+- [x] Persistencia administrativa y segmentación real habilitadas sin ejecución.
 - [ ] Ejecución futura: requiere canal/plantilla/destinatario y correlación de entrega acreditados en Kommo; no habilitada.
 
 ## Comercial V3 — automatización cumpleaños

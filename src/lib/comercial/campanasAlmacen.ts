@@ -1,9 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { validarBorrador, type Campana } from './campanas';
 
-// Enable only after the prepared SQL is authorized, applied and independently verified.
-export const ALMACEN_CAMPANAS_HABILITADO = false;
-export type CampanaGuardada = { id: string; contenido: Campana; estado: 'borrador' | 'cancelada' | 'archivada'; revision: number; updated_at: string };
+// Administrative storage authorized and verified; no execution or sending adapter.
+export const ALMACEN_CAMPANAS_HABILITADO = true;
+export type CampanaGuardada = { id: string; contenido: Campana; estado: 'borrador' | 'cancelada' | 'archivada'; revision: number; updated_at: string; created_at?: string; created_by?: string; updated_by?: string };
 type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 export function crearAlmacenCampanas(rpc: Rpc, habilitado: boolean) {
   async function llamar(name: string, args?: Record<string, unknown>) {
@@ -21,6 +21,8 @@ export function crearAlmacenCampanas(rpc: Rpc, habilitado: boolean) {
     cambiarEstado: async (c: CampanaGuardada, estado: 'cancelada' | 'archivada') => await llamar('guardar_campana_v5', { p_id: c.id, p_contenido: c.contenido, p_revision: c.revision, p_estado: estado }) as CampanaGuardada,
   };
 }
-// Generated types remain untouched until the migration is applied.
-export const almacenCampanas = crearAlmacenCampanas((name, args) => (supabase.rpc as unknown as Rpc)(name, args), ALMACEN_CAMPANAS_HABILITADO);
+export const almacenCampanas = crearAlmacenCampanas((name, args) => {
+  if (name === 'listar_campanas_v5') return supabase.rpc('listar_campanas_v5');
+  return supabase.rpc('guardar_campana_v5', args as Parameters<typeof supabase.rpc<'guardar_campana_v5'>>[1]);
+}, ALMACEN_CAMPANAS_HABILITADO);
 export function duplicarCampana(c: Campana): Campana { return { ...structuredClone(c), id: crypto.randomUUID(), nombre: `${c.nombre} — COPIA`, estado: 'borrador' }; }

@@ -424,6 +424,87 @@ export type Database = {
         }
         Relationships: []
       }
+      campana_cambios: {
+        Row: {
+          antes: Json | null
+          campana_id: string
+          created_at: string
+          despues: NonNullable<Json>
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          antes?: Json | null
+          campana_id: string
+          created_at?: string
+          despues: NonNullable<Json>
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          antes?: Json | null
+          campana_id?: string
+          created_at?: string
+          despues?: NonNullable<Json>
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_cambios_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: false
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanas: {
+        Row: {
+          contenido: NonNullable<Json>
+          created_at: string
+          created_by: string
+          estado: string
+          id: string
+          promocion_id: string | null
+          revision: number
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          contenido: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          estado?: string
+          id?: string
+          promocion_id?: string | null
+          revision?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          contenido?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          estado?: string
+          id?: string
+          promocion_id?: string | null
+          revision?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanas_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cliente_clasificacion_marcas: {
         Row: {
           accion: string
@@ -577,6 +658,70 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      consentimientos_promocionales: {
+        Row: {
+          canal: string
+          cliente_id: string
+          created_at: string
+          estado: string
+          evidencia: string
+          finalidad: string
+          id: string
+          ocurrido_at: string
+          origen: string
+          registrado_por: string
+          revision: number
+          telefono: string
+          texto_version: string
+        }
+        ComputedFields: never
+        Insert: {
+          canal?: string
+          cliente_id: string
+          created_at?: string
+          estado: string
+          evidencia: string
+          finalidad?: string
+          id?: string
+          ocurrido_at: string
+          origen: string
+          registrado_por?: string
+          revision: number
+          telefono: string
+          texto_version: string
+        }
+        Update: {
+          canal?: string
+          cliente_id?: string
+          created_at?: string
+          estado?: string
+          evidencia?: string
+          finalidad?: string
+          id?: string
+          ocurrido_at?: string
+          origen?: string
+          registrado_por?: string
+          revision?: number
+          telefono?: string
+          texto_version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consentimientos_promocionales_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consentimientos_promocionales_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes_publico"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contrato_correcciones: {
         Row: {
@@ -2756,6 +2901,8 @@ export type Database = {
         }
         Returns: string
       }
+      _v5_exigir_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      _v5_validar_contenido: { Args: { p: Json }; Returns: undefined }
       aplicar_ajuste_precio: {
         Args: {
           _cat_vest?: string[]
@@ -2898,6 +3045,31 @@ export type Database = {
           module: string
         }[]
       }
+      guardar_campana_v5: {
+        Args: {
+          p_contenido: Json
+          p_estado?: string
+          p_id: string
+          p_revision: number
+        }
+        Returns: {
+          contenido: NonNullable<Json>
+          created_at: string
+          created_by: string
+          estado: string
+          id: string
+          promocion_id: string | null
+          revision: number
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campanas"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       guardar_cumpleanos_revision: {
         Args: {
           p_cliente: string
@@ -2937,6 +3109,50 @@ export type Database = {
         }
         Returns: Json
       }
+      listar_campanas_v5: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          contenido: NonNullable<Json>
+          created_at: string
+          created_by: string
+          estado: string
+          id: string
+          promocion_id: string | null
+          revision: number
+          updated_at: string
+          updated_by: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "campanas"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      listar_consentimientos_v5: {
+        Args: { p_cliente: string }
+        Returns: {
+          canal: string
+          cliente_id: string
+          created_at: string
+          estado: string
+          evidencia: string
+          finalidad: string
+          id: string
+          ocurrido_at: string
+          origen: string
+          registrado_por: string
+          revision: number
+          telefono: string
+          texto_version: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "consentimientos_promocionales"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       marcar_clasificacion_cliente: {
         Args: { p_accion: string; p_cliente: string; p_motivo: string }
         Returns: Json
@@ -2973,6 +3189,39 @@ export type Database = {
       recuperar_claims_devolucion: {
         Args: { p_before: string }
         Returns: number
+      }
+      registrar_consentimiento_v5: {
+        Args: {
+          p_cliente: string
+          p_estado: string
+          p_evidencia: string
+          p_ocurrido_at: string
+          p_origen: string
+          p_revision: number
+          p_telefono: string
+          p_texto_version: string
+        }
+        Returns: {
+          canal: string
+          cliente_id: string
+          created_at: string
+          estado: string
+          evidencia: string
+          finalidad: string
+          id: string
+          ocurrido_at: string
+          origen: string
+          registrado_por: string
+          revision: number
+          telefono: string
+          texto_version: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "consentimientos_promocionales"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       registrar_devolucion_con_inspeccion: {
         Args: {

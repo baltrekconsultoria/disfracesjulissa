@@ -2,8 +2,8 @@
 
 ## Campaigns (Commercial V5)
 - Keep commercial tabs mounted and derive the active tab from the URL, defaulting to classification. Why: switching tabs must preserve selected clients, filters and unsaved forms.
-- Keep V5 persistence behind ALMACEN_CAMPANAS_HABILITADO until its prepared SQL is authorized and verified; use administrative RPCs with revision checks and append-only campaign/consent history. Why: no unapproved production writes or silent concurrent overwrites.
-- Build current real campaign potential from the administrative V2 RPC plus paginated birthday reads, never marketing opt-in from fixtures or contract consent. Why: commercial matches and authorized recipients are different populations.
+- Use V5 administrative RPCs with captured revision checks and append-only campaign/consent history; storage activation never enables outbound execution. Why: prevent silent overwrites and coupling consent storage to sending.
+- Build real potential from the administrative V2 RPC plus paginated birthdays; evaluate latest consent evidence against current non-shared phone, but keep execution at zero until an approved sender exists. Why: commercial matches, recorded consent and executable recipients are distinct.
 - Reuse V2 classification and V4 eligibility; synthetic fixtures never certify real identity or consent, and real audience remains blocked without independently evidenced promotional consent. Why: contracts, birthdays and chat history are not marketing opt-in.
 
 ## Integración Kommo / WhatsApp

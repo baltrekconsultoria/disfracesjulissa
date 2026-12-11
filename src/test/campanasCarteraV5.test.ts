@@ -6,12 +6,29 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: mocks.from 
 const rows = ['vip','frecuente','regular','nuevo','ocasional','inactivo','sin_operaciones','excluido','pendiente_revision','archivado'].map((categoria,i) => ({ cliente_id: String(i), categoria })) as Parameters<typeof segmentarCartera>[0];
 const cumple = [{ cliente_id: '0', mes: 12 }, { cliente_id: '1', mes: 10 }, { cliente_id: '4', mes: 12 }];
 describe('Cartera administrativa V5', () => {
- it('separa total, coincidencias, exclusiones, potencial y autorización', () => expect(segmentarCartera(rows,cumple,{ segmentos: [], meses: [] })).toEqual({ activos: 9, coinciden: 9, excluidos: 2, potenciales: 7, sinConsentimiento: 7, habilitados: 0 }));
+ it('separa total, coincidencias, exclusiones, potencial y autorización', () => expect(segmentarCartera(rows,cumple,{ segmentos: [], meses: [] })).toMatchObject({ activos: 9, coinciden: 9, excluidos: 2, potenciales: 7, sinConsentimiento: 7, habilitados: 0 }));
  it.each(['vip','frecuente','regular','nuevo','ocasional','inactivo','sin_operaciones'] as const)('filtra %s sin requerir cumpleaños', categoria => expect(segmentarCartera(rows,[],{ segmentos: [categoria], meses: [] }).potenciales).toBe(1));
  it('filtra mes', () => expect(segmentarCartera(rows,cumple,{ segmentos: [], meses: [12] }).potenciales).toBe(2));
  it('combina categoría y mes', () => expect(segmentarCartera(rows,cumple,{ segmentos: ['vip','frecuente'], meses: [12] }).potenciales).toBe(1));
  it('no habilita excluidos o pendientes', () => expect(segmentarCartera(rows,cumple,{ segmentos: ['excluido','pendiente_revision'], meses: [] })).toMatchObject({ coinciden: 2, excluidos: 2, potenciales: 0, habilitados: 0 }));
  it('propaga error de V2 y no lee cumpleaños si no está autorizado', async () => { mocks.clasificacion.mockRejectedValueOnce(new Error('No autorizado')); await expect(consultarCartera()).rejects.toThrow('No autorizado'); expect(mocks.from).not.toHaveBeenCalled(); });
  it('propaga error de cumpleaños, no lo interpreta como ausente', async () => { mocks.clasificacion.mockResolvedValueOnce(rows); mocks.from.mockReturnValue({ select: () => ({ order: () => ({ range: async () => ({ data: null,error: new Error('Fallo cumpleaños') }) }) }) }); await expect(consultarCartera()).rejects.toThrow('Fallo cumpleaños'); });
- it('pagina cumpleaños sin truncar los 1000 primeros', async () => { mocks.clasificacion.mockResolvedValueOnce(rows); const range=vi.fn().mockResolvedValueOnce({ data: Array.from({ length: 1000 },(_,i) => ({ cliente_id: String(i),mes: 1 })),error: null }).mockResolvedValueOnce({ data: [{ cliente_id: '1000',mes: 12 }],error: null }); mocks.from.mockReturnValue({ select: () => ({ order: () => ({ range }) }) }); expect((await consultarCartera()).cumpleanos).toHaveLength(1001); expect(range).toHaveBeenLastCalledWith(1000,1999); });
+ it('pagina cumpleaños sin truncar los 1000 primeros', async () => { mocks.clasificacion.mockResolvedValueOnce(rows); const range=vi.fn().mockResolvedValue({ data:[],error:null }).mockResolvedValueOnce({ data: Array.from({ length: 1000 },(_,i) => ({ cliente_id: String(i),mes: 1 })),error: null }).mockResolvedValueOnce({ data: [{ cliente_id: '1000',mes: 12 }],error: null }); mocks.from.mockImplementation((table: string) => { const builder={ select:()=>builder,order:()=>builder,range:table === 'cliente_cumpleanos' ? range : vi.fn().mockResolvedValue({ data:[],error:null }) }; return builder; }); expect((await consultarCartera()).cumpleanos).toHaveLength(1001); expect(range).toHaveBeenNthCalledWith(2,1000,1999); });
+});
+
+
+describe('Consentimiento y motivos sin ejecución V5', () => {
+ const phone = [{ id:'0',telefono:'+51911111111' }];
+ const grant = { id:'e1',cliente_id:'0',revision:1,estado:'otorgado' as const,telefono:'+51911111111',origen:'FORMULARIO',evidencia:'EVIDENCIA',texto_version:'V1',ocurrido_at:'2026-12-10T10:00:00-05:00',created_at:'2026-12-10T15:00:00Z',registrado_por:'ADMIN' };
+ const filtros={ segmentos:['vip'] as const,meses:[] as number[] };
+ const resumen=(records: Parameters<typeof segmentarCartera>[3], phones=phone) => segmentarCartera(rows,cumple,{ ...filtros,segmentos:['vip'] },records,phones,new Date('2026-12-11T15:00:00Z'));
+ it('consentimiento con evidencia se cuenta, pero nunca habilita envío', () => expect(resumen([grant])).toMatchObject({ potenciales:1,conConsentimiento:1,sinConsentimiento:0,habilitados:0,motivos:{ envio_no_disponible:1 } }));
+ it('revocación prevalece sobre otorgamiento anterior independientemente del orden', () => expect(resumen([{ ...grant,id:'e2',revision:2,estado:'revocado' },grant])).toMatchObject({ conConsentimiento:0,motivos:{ consentimiento_revocado:1 } }));
+ it('no presume consentimiento ausente', () => expect(resumen([])).toMatchObject({ conConsentimiento:0,motivos:{ consentimiento_ausente:1 } }));
+ it('rechaza evidencia vacía aunque tenga estado otorgado', () => expect(resumen([{ ...grant,evidencia:'' }])).toMatchObject({ conConsentimiento:0,motivos:{ evidencia_incompleta:1 } }));
+ it('rechaza fecha futura', () => expect(resumen([{ ...grant,ocurrido_at:'2099-01-01T10:00:00Z' }])).toMatchObject({ conConsentimiento:0,motivos:{ evidencia_incompleta:1 } }));
+ it('rechaza teléfono cambiado', () => expect(resumen([grant],[{ id:'0',telefono:'+51922222222' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_no_coincide:1 } }));
+ it('rechaza número compartido incluso por otro segmento', () => expect(resumen([grant],[...phone,{ id:'1',telefono:'+51911111111' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_compartido:1 } }));
+ it('detalla exclusión y cada causa de revisión del servidor', () => expect(segmentarCartera([{ cliente_id:'x',categoria:'excluido' },{ cliente_id:'y',categoria:'pendiente_revision',motivos_revision:['documento_duplicado','identidad_inconsistente'] }],[],{ segmentos:[],meses:[] })).toMatchObject({ excluidos:2,motivos:{ marca_exclusion:1,pendiente_revision:1,documento_duplicado:1,identidad_inconsistente:1 } }));
+ it('mes seleccionado distingue cumpleaños ausente de fuera de mes', () => expect(segmentarCartera(rows,cumple,{ segmentos:['vip','frecuente','regular'],meses:[12] })).toMatchObject({ potenciales:1,motivos:{ fuera_mes:1,cumpleanos_ausente:1 } }));
 });

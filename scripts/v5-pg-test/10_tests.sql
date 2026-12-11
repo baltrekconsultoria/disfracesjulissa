@@ -29,6 +29,8 @@ SELECT public.registrar_consentimiento_v5('10000000-0000-0000-0000-000000000001'
 SELECT public.t_assert((SELECT estado='revocado' AND revision=2 FROM public.consentimientos_promocionales ORDER BY revision DESC LIMIT 1),'revocation is latest and preserves grant');
 SELECT public.t_reject($q$ UPDATE public.consentimientos_promocionales SET estado='otorgado' $q$,'consent immutable');
 SELECT public.t_reject($q$ DELETE FROM public.campana_cambios $q$,'audit immutable');
+-- Production default grants are broader; RLS must still deny every direct write.
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.campanas,public.campana_cambios,public.consentimientos_promocionales TO authenticated,anon;
 SET test.uid='00000000-0000-0000-0000-000000000002';
 SELECT public.t_reject('SELECT public.listar_campanas_v5()','operator RPC denied');
 SET ROLE authenticated;
@@ -42,3 +44,13 @@ SET test.uid='';
 SELECT public.t_reject('SELECT public.listar_campanas_v5()','anonymous denied');
 SELECT public.t_assert(NOT has_function_privilege('anon','public.listar_campanas_v5()','EXECUTE'),'anon has no execution grant');
 SELECT public.t_assert(NOT EXISTS(SELECT 1 FROM pg_proc WHERE proname LIKE '%v5%' AND (prosrc LIKE '%http_post%' OR prosrc LIKE '%cron.schedule%')),'no outbound/cron code');
+
+SET test.uid='00000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT public.t_assert((SELECT count(*)=2 FROM public.campanas),'active admin reads all states through RLS');
+SELECT public.t_reject($q$ INSERT INTO public.campanas(contenido) VALUES(public.t_draft()) $q$,'admin cannot bypass RPC with direct insert');
+WITH touched AS (UPDATE public.campanas SET estado='borrador' RETURNING id) SELECT public.t_assert((SELECT count(*)=0 FROM touched),'admin direct update affects zero rows under RLS');
+RESET ROLE;
+SET ROLE anon;
+SELECT public.t_assert((SELECT count(*)=0 FROM public.campanas),'anonymous table read reveals no campaigns despite default grants');
+RESET ROLE;

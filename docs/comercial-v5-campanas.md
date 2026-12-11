@@ -103,3 +103,46 @@ SQL ejecutable: `docs/comercial-v5/sql/01_campanas_consentimiento.sql`. Aplicar 
 2. Activar solo almacenamiento; certificar en producción guardar/editar/duplicar/cancelar/archivar y recuperación tras cerrar sesión, con revisión y auditoría. **La recuperación entre sesiones no está disponible ni comprobada hoy** porque la migración productiva está prohibida en esta entrega.
 3. Aprobar el procedimiento de acreditación y conservación de evidencia, y comprobar registro individual/revocación con evidencia real. No cargar consentimiento masivo ni usar cumpleaños, contratos o chat histórico.
 4. Audiencia autorizada requiere conexión posterior a consentimiento vigente y verificación independiente de identidad, teléfono, duplicados y V4. Los envíos permanecen bloqueados incluso si se habilita almacenamiento.
+
+
+## Despliegue controlado autorizado — 11/12/2026
+
+Referencia: `e4464dd`. Release **V5-PERSISTENCIA-20261211**; su commit contiene esta acta, la migración aplicada, tipos y código habilitado. La publicación de este release se solicita después de guardar su commit; el estado y SHA publicados se verifican mediante las herramientas de publicación, no se deducen de una respuesta HTTP de portada.
+
+### Prechecks y migración aplicada
+- Archivo preparado exacto: `docs/comercial-v5/sql/01_campanas_consentimiento.sql`. Nombre de migración: `comercial_v5_campanas_consentimiento`; aplicada como `drizzle/migrations/0026_comercial_v5_campanas_consentimiento.sql` mediante la herramienta autorizada. Comparación byte a byte idéntica. SHA-256: `94d54fa3f5816b3a9a10f83a0d90520fa77e4e5c2e60192ee4497a2048320b29`.
+- Antes: 0 tablas y 0 RPC V5; existen cliente/promoción con UUID, `has_role(uuid,app_role)` y `is_active_staff(uuid)` con roles separados/perfil activo. El SQL aislado pasó antes de aplicarse; solo crea objetos nuevos. Sin cambios sobre tablas históricas, envíos, cron o funciones V3/V4.
+- Después: tres tablas con RLS activada y una política SELECT por tabla para administradores activos, RPC administrativas SECURITY DEFINER con `search_path=public` y autorización de rol+personal activo; auxiliares sin EXECUTE para anon/authenticated, RPC públicas sin EXECUTE para anon. Triggers de auditoría e inmutabilidad activos.
+- **Nota de permisos reales:** los privilegios predeterminados de producción otorgan más privilegios de tabla a anon/authenticated que el GRANT mínimo del archivo. RLS sigue bloqueando todas las escrituras directas y toda lectura de no administradores; no hay políticas INSERT/UPDATE/DELETE. La prueba aislada reproduce esos grants amplios: INSERT directo rechazado, UPDATE directo afecta cero filas, anónimos no ven campañas. No se debilitó RLS ni se concedió acceso a operadores. No confundir grants de catálogo con acceso efectivo.
+- La revisión básica de seguridad posterior a la migración no encontró hallazgos. No es una auditoría profunda de código.
+
+### Integridad antes/después (lectura completa por huellas ordenadas)
+| Entidad | Filas | MD5 antes = después |
+|---|---:|---|
+| Clientes | 475 | b3db76579461b6a135c9cf81ce38fabf |
+| Contratos | 822 | b51e622bf6338dd5eedd6e6aa386d1ff |
+| Alquileres | 1013 | 5a5d11a50a07813702ba155c67169097 |
+| Pagos | 655 | 4349ab920eb720c8626300f3fb56e1d4 |
+| Cumpleaños | 3 | ad24eac82e7992ad46593d7399a948db |
+| Promociones | 1 | 16cab171580abc125c7dc58fe169b49a |
+
+Revalidación posterior al QA: las seis huellas siguen iguales. Campañas, cambios y consentimientos V5: **0 filas**. Promociones activas: 0. Cron conserva el único trabajo previo `kommo-retry-queue` con su configuración anterior; no se creó ni modificó cron V5. No se activó V3 ni el registro transaccional V4 (`false`). No se hicieron llamadas a Kommo ni se crearon contratos o consentimientos productivos.
+
+### Administración habilitada, no ejecución
+- `ALMACEN_CAMPANAS_HABILITADO = true` después de verificar migración y objetos. Crear, guardar, editar con revisión capturada al abrir, duplicar con UUID distinto, cancelar, archivar y listar desde servidor. Recuperación no depende de memoria de pantalla o navegador. Ver historial muestra revisiones, estados, fecha, usuario y snapshots antes/después (últimos 50, historial completo conservado en servidor).
+- Registro individual de consentimiento con fecha explícita y zona, origen, referencia de evidencia, versión del texto, teléfono y responsable. La edición captura revisión inicial y no pisa un registro concurrente. Revocación agrega otro evento; no elimina el consentimiento anterior. La ficha muestra historia con evidencia/usuario. No se asume opt-in de contratos, cumpleaños o conversación.
+- Cartera distingue coincidencias comerciales, exclusiones, potencial, consentimiento acreditado administrativamente y habilitados para ejecución **siempre cero**. Selecciona la revisión más reciente, revocación prevalece, evidencia/origen/versión/fecha/registrador son necesarios, teléfono debe seguir coincidiendo y no compartirse con otro cliente activo. El texto de evidencia sigue siendo una atestación administrativa, no un certificado externo ni verificación CRM.
+- Motivos separados: fuera de segmento, cumpleaños ausente/fuera de mes, exclusión administrativa, pendiente y motivos V2 (documento duplicado/identidad/volumen), consentimiento ausente/revocado/incompleto, teléfono inválido/distinto/compartido e integración no disponible. Los motivos pueden solaparse y no son una partición de todos los clientes. Ningún mes seleccionado = no exigir cumpleaños.
+- Las tres pestañas mantienen estados durante navegación; nuevas lecturas de consentimiento invalidan el resumen de cartera. Envíos/aprobación/programación continúan sin adaptador ni controles de activación. Promoción vinculada requiere V4 para futuras decisiones; no modifica importes ni consume beneficios.
+
+### Pruebas y límites de certificación
+- Suite completa: **1005/1005 pruebas, 79 archivos**; incluye reglas nuevas para evidencia, revocación, número actual/compartido, fechas, motivos y ejecución bloqueada.
+- PostgreSQL aislado: **33 comprobaciones** con el SQL exacto y baseline sintética. Crear/editar/duplicar/cancelar/archivar, auditoría, lectura en una nueva sesión PostgreSQL de campañas e historial, revocación persistida, RLS con grants amplios, rechazo a operadores/anon e inmutabilidad. No certifica carreras PostgreSQL entre escritores concurrentes ni todas las funciones ajenas a V5.
+- Navegador con sesión administrativa y lecturas reales: listar campañas vacías sin error, consultar consentimiento vacío, formularios habilitados, navegación y conservación de los tres formularios, filtros reales, móvil sin desborde propio y cero errores. RPC anónima real denegada (401). **Ninguna escritura productiva de QA**.
+- Audiencia real: 475 activos, 475 coincidencias sin filtros, 8 pendientes (7 documento duplicado, 1 volumen atípico sin confirmar), 467 potenciales, 0 consentimientos acreditados, 0 habilitados. VIP: 2 potenciales/0 habilitados. VIP+diciembre: 0, un VIP sin cumpleaños y otro fuera de diciembre.
+- UI con RPC interceptadas: creación, edición, recarga, duplicación, cancelación, archivo, historial y recuperación en contexto nuevo; todas las escrituras interceptadas, ninguna llegó a producción. Esto prueba la conexión UI, no una recuperación real de un borrador productivo después de cerrar sesión.
+- **Limitación deliberada:** no se ha guardado/recuperado ni revocado un registro de QA en producción porque el usuario lo prohibió sin autorización separada. El camino real de escritura queda ejercitado solo en PostgreSQL aislado y el camino UI mediante interceptación. Los administradores pueden usar los formularios para registros genuinos, con evidencia legítima; no crear registros ficticios para certificar.
+- Compilación automática de la versión final: build OK. Publicación solicitada para el release guardado después de estas verificaciones; la respuesta de programación no demuestra por sí sola disponibilidad pública.
+
+### Riesgos pendientes
+Integración de emisión/selección exacta/correlación Kommo es otro incremento y permanece bloqueada. Evidencia requiere verificación administrativa real, reglas de conservación y autenticidad externa antes de habilitar ejecución. El consentimiento acreditado aquí no autoriza envíos mientras no se revaliden identidad, promoción y canal. No se ejecutaron migraciones adicionales, backfill ni pruebas productivas de escritura.

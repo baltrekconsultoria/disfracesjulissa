@@ -43,3 +43,10 @@ describe('BAJA prevalece en la proyección', () => {
   expect(r).toMatchObject({excluidos:2,potenciales:0,conConsentimiento:0,motivos:{baja_verificada:2},potencialesIds:[]});
  });
 });
+
+it('cierra la previsualización si no puede consultar bajas', async () => {
+ mocks.clasificacion.mockResolvedValueOnce(rows);
+ mocks.from.mockImplementation(() => { const b={select:()=>b,order:()=>b,eq:()=>b,range:async()=>({data:[],error:null})}; return b; });
+ mocks.rpc.mockResolvedValueOnce({data:null,error:new Error('fallo sintético')});
+ await expect(consultarCartera()).rejects.toThrow('No se pudo consultar las bajas verificadas');
+});

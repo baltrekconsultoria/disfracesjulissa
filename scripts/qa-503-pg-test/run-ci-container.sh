@@ -67,4 +67,34 @@ q -f "$ROOT/scripts/qa-503-pg-test/40_baja_minima.sql"
 # Execute the actual function flow against the same isolated database, with Kommo alone simulated.
 q -c "SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'; UPDATE campanas SET estado='aprobada'; DELETE FROM app_internal_config WHERE key='campanas_envio_habilitado';"
 deno run --allow-env --allow-run --allow-read "$ROOT/scripts/qa-503-pg-test/integration.ts"
+# A BAJA and a subsequent QA registration contend on the existing singleton lock.
+# Poll the lock from independent sessions; no remote network, scheduler or real contact.
+q <<'SQL'
+SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+INSERT INTO public.clientes(id,nombre,activo,dni,telefono,kommo_contact_id)
+ VALUES ('b0000000-0000-4000-8000-000000000001','QA CARRERA',true,'QA-RACE','900000008',99000008);
+SELECT public.guardar_campana_v5('b0000000-0000-4000-8000-000000000002',jsonb_build_object('nombre','QA CARRERA','objetivo','QA','descripcion','','segmentos','[]'::jsonb,'meses','[]'::jsonb,'mensaje','','plantilla','','desde',current_date::text,'hasta',(current_date+1)::text,'programacion','','estado','borrador'),NULL);
+CREATE TABLE public.t_intentos_antes_baja AS SELECT id,intentos,estado FROM public.campana_destinatarios;
+SQL
+q <<'SQL' &
+BEGIN;
+SET LOCAL request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+SELECT public.registrar_baja_administrativa_v5('QA-CARRERA-BAJA','900000008',NULL,now(),'EVIDENCIA SINTETICA');
+SELECT pg_sleep(5);
+COMMIT;
+SQL
+BAJA_PID=$!
+LOCKED=0
+for _ in $(seq 1 40); do
+ if [ "$(q -t -c "SELECT pg_try_advisory_lock(hashtextextended('campana_qa_singleton',48))" | tr -d '[:space:]')" = f ]; then LOCKED=1; break; fi
+ sleep 0.1
+done
+test "$LOCKED" = 1
+q <<'SQL'
+SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+SELECT public.t_reject($q$SELECT public.registrar_autorizacion_qa_v5('b0000000-0000-4000-8000-000000000001','b0000000-0000-4000-8000-000000000002',1,99000008,'+51900000008','EVIDENCIA SINTETICA',now()-interval '1 minute',now()+interval '1 hour')$q$,'concurrent registration waits and rejects BAJA','QA_BAJA_VIGENTE');
+SELECT public.t_assert(NOT EXISTS(SELECT 1 FROM public.campana_qa_autorizaciones WHERE cliente_id='b0000000-0000-4000-8000-000000000001'),'no QA authorization created in race');
+SELECT public.t_assert(NOT EXISTS(SELECT 1 FROM public.campana_destinatarios d JOIN public.t_intentos_antes_baja a USING(id) WHERE (d.intentos,d.estado) IS DISTINCT FROM (a.intentos,a.estado)),'race leaves all attempts unchanged');
+SQL
+wait "$BAJA_PID"
 echo 'QA503 REAL SQL isolated suite OK' 

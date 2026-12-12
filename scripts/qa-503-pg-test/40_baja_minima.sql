@@ -5,8 +5,8 @@ INSERT INTO public.clientes(id,nombre,activo,dni,telefono,kommo_contact_id) VALU
  ('a0000000-0000-4000-8000-000000000001','QA SINTETICO 1',true,'QA-1','900000002',99000002),
  ('a0000000-0000-4000-8000-000000000002','QA SINTETICO 2',true,'QA-2','+51 900 000 002',99000003),
  ('a0000000-0000-4000-8000-000000000003','QA SIN CONSENTIMIENTO',true,'QA-3','900000003',99000004);
-SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000001',NULL,'otorgado','+51900000002','QA','EVIDENCIA SINTETICA','QA',now());
-SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000002',NULL,'otorgado','+51900000002','QA','EVIDENCIA SINTETICA','QA',now());
+SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000001',NULL,'otorgado','+51900000002','QA TEST','EVIDENCIA SINTETICA','QA',now());
+SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000002',NULL,'otorgado','+51900000002','QA TEST','EVIDENCIA SINTETICA','QA',now());
 SELECT public.t_assert((SELECT revocados=2 FROM public.registrar_baja_administrativa_v5('QA-EVENTO-COMPARTIDO','900 000 002',NULL,now(),'EVIDENCIA SINTETICA')),'BAJA revokes all shared consents');
 SELECT public.t_assert((SELECT count(*)=2 FROM public.consentimientos_promocionales WHERE cliente_id IN ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000002') AND estado='revocado'),'shared clients have separate revoked histories');
 SELECT public.t_assert((SELECT resultado='duplicado' FROM public.registrar_baja_administrativa_v5('QA-EVENTO-COMPARTIDO','+51900000002',NULL,now(),'EVIDENCIA SINTETICA')),'same event is idempotent');
@@ -14,7 +14,7 @@ SELECT public.t_assert((SELECT count(*)=1 FROM public.consentimiento_bajas_v5 WH
 SELECT public.t_reject($q$SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-COMPARTIDO','900000004',NULL,now(),'EVIDENCIA SINTETICA')$q$,'reference reused with different phone is rejected','BAJA_REFERENCIA_OTRO_TELEFONO');
 SELECT public.t_assert((SELECT resultado='sin_consentimiento' FROM public.registrar_baja_administrativa_v5('QA-EVENTO-SIN-CONSENTIMIENTO','900000003',NULL,now(),'EVIDENCIA SINTETICA')),'BAJA without prior consent');
 SELECT public.t_assert((SELECT count(*)=0 FROM public.consentimientos_promocionales WHERE cliente_id='a0000000-0000-4000-8000-000000000003'),'no fictional consent is created');
-SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000003',NULL,'otorgado','+51900000003','QA','EVIDENCIA SINTETICA','QA',now());
+SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000003',NULL,'otorgado','+51900000003','QA TEST','EVIDENCIA SINTETICA','QA',now());
 SELECT public.t_assert(public._v5_motivo_destinatario('a0000000-0000-4000-8000-000000000003',99000004,'+51900000003',NULL,ARRAY[]::text[])='baja','prior BAJA blocks even later consent');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 SELECT public.t_reject($q$SELECT public.registrar_baja_administrativa_v5('QA-UNAUTHORIZED','900000004',NULL,now(),'EVIDENCIA SINTETICA')$q$,'BAJA rejects non-admin');
@@ -28,4 +28,3 @@ UPDATE public.campana_qa_autorizaciones SET estado='consumida',consumido_at=now(
 SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-TRAS-INTENTO',(SELECT telefono FROM public.campana_qa_autorizaciones LIMIT 1),NULL,now(),'EVIDENCIA SINTETICA');
 SELECT public.t_assert((SELECT estado='consumida' FROM public.campana_qa_autorizaciones LIMIT 1),'previous consumed QA preserved');
 ROLLBACK;
-

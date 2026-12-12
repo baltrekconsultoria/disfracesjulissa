@@ -85,7 +85,7 @@ SELECT t_reset();
 SET request.jwt.claim.sub=''; SET ROLE service_role;
 SELECT iniciar_procesamiento_qa_v5((SELECT id FROM t_windows),'00000000-0000-0000-0000-000000000001','66666666-6666-6666-6666-666666666666');
 RESET ROLE;
-UPDATE campana_qa_ventanas SET abierta_at=clock_timestamp()-interval '31 minutes',expira_at=clock_timestamp()-interval '1 minute' WHERE id=(SELECT id FROM t_windows);
+UPDATE campana_qa_ventanas SET abierta_at=statement_timestamp()-interval '30 minutes',expira_at=statement_timestamp()-interval '1 minute' WHERE id=(SELECT id FROM t_windows);
 SET ROLE service_role;
 SELECT t_assert(consumir_procesamiento_qa_v5('66666666-6666-6666-6666-666666666666','00000000-0000-0000-0000-000000000001')->>'codigo'='VENTANA_CERRADA','expired window after entry cannot consume');
 RESET ROLE; SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';

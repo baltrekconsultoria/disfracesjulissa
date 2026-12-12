@@ -446,3 +446,12 @@ Navegador `/tmp/browser/qa-503-correctivo`: estado histórico revocado y fallo p
 5. Cualquier fallo queda bloqueado para revisión. Un consumo o resultado incierto jamás se restablece ni se reintenta. Cerrar la ventana si se cancela antes de consumir.
 
 Existe evidencia concluyente de que la solicitud anterior no lanzó Kommo (sección 18); por ello no hay una llamada anterior que pueda duplicarse al preparar una nueva prueba autorizada. Esto no promete entrega, no elimina la limitación de correlación Kommo y no es una garantía universal de ausencia de incidencias futuras.
+
+### Verificación final de la entrada y publicación
+La comprobación independiente `deno check` de `index.ts` detectó una unión opcional en el estado HTTP, fuera de los imports de la prueba de ventana. Se acotó el valor con una comprobación de tipo antes de construir la respuesta, sin modificar consumo/identidad o el registro de incidentes. El arnés ahora comprueba también la entrada real; `deno check`, 26 Deno y las 63 comprobaciones aisladas volvieron a pasar. Cambio **cf783ab**, sello final **cf783ab32812**, release `rc-2e-cf783ab32812-20261212T074153Z`.
+
+Primera publicación de la corrección confirmada por la plataforma: **2f74ecada77b1c28685a12672e2f82b9f95f0aa1**, 12/12/2026 **07:39:20.270046 UTC**. Solicitud HTTP del sitio con navegador/UA estándar: 200; la petición inicial de urllib sin UA de navegador fue rechazada 403 y no se usa como evidencia de disponibilidad de la aplicación. Se republica el cierre final de entrada/sello; no implica otra migración ni un intento QA.
+
+Sello final remitido de la función: source SHA-256 `90c892e571ed17b51b2eff50e5f414eabc995d4818ba5c9d986068199a16b6dd`. La llamada GET sin sesión retornó 401/NO_AUTENTICADO, como debe hacerlo. Una nueva sesión administrativa no estuvo disponible al final del turno: no se creó cuenta de prueba ni se cambió de identidad para obtenerla. La verificación administrativa real de recursos/UI de este cierre fue la anterior con sello 9e2a6a97a74e; el ajuste posterior solo acota el tipo del estado HTTP y actualiza el sello, y la entrada final se comprobó con Deno.
+
+Log real de arranque final confirmado **12/12/2026 07:42:18 UTC**: `commit=cf783ab32812`, `release=rc-2e-cf783ab32812-20261212T074153Z`. No hay una lectura administrativa nueva ni un lanzamiento detrás de esa comprobación: corresponde al GET sin sesión rechazado 401.

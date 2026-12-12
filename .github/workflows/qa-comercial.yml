@@ -98,7 +98,7 @@ jobs:
         run: deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts
 
   qa-database:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

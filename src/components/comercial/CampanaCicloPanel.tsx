@@ -33,7 +33,7 @@ export default function CampanaCicloPanel({ campana, esAdmin, onEditar, onCerrar
     if (e) throw e; return data;
   } });
   const cartera = useQuery({ queryKey: ['campanas-cartera-v2'], queryFn: consultarCartera, staleTime: 60_000, retry: false });
-  const resumen = cartera.data ? segmentarCartera(cartera.data.clasificacion, cartera.data.cumpleanos, c, cartera.data.consentimientos, cartera.data.telefonos) : null;
+  const resumen = cartera.data ? segmentarCartera(cartera.data.clasificacion, cartera.data.cumpleanos, c, cartera.data.consentimientos, cartera.data.telefonos, undefined, cartera.data.bajas) : null;
   const totales = indicadoresCampana(ind.data ?? []);
   const preparada = (ind.data ?? []).some((f) => f.total > 0);
   const aprobacionVigente = !!aprob.data && ['aprobada', 'programada', 'en_ejecucion', 'pausada'].includes(campana.estado);
@@ -74,7 +74,7 @@ export default function CampanaCicloPanel({ campana, esAdmin, onEditar, onCerrar
         <details className="text-sm"><summary>Motivos de exclusión</summary><ul className="mt-1 space-y-1">{Object.entries(resumen.motivos).filter(([m]) => m !== 'envio_no_disponible').map(([m, n]) => <li key={m}>{MOTIVOS_CARTERA[m] ?? m}: {n}</li>)}</ul></details></>}
     </div>
     <div className="space-y-2 border-t pt-3"><h4 className="text-sm font-medium">Resultados de envío</h4>
-      {lecturaFallida ? <p role="alert" className="text-sm text-destructive">No se pudieron consultar los resultados. No equivale a cero. <Button variant="link" onClick={refrescar}>Reintentar</Button></p> :
+      {ind.isLoading || aprob.isLoading ? <p className="text-sm">Consultando resultados…</p> : lecturaFallida ? <p role="alert" className="text-sm text-destructive">No se pudieron consultar los resultados. No equivale a cero. <Button variant="link" onClick={refrescar}>Reintentar</Button></p> :
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{ESTADOS_DESTINATARIO.filter((e) => e !== 'procesando' || totales.procesando > 0).map((e) => <div key={e}><p className="text-xs text-muted-foreground">{ETIQUETAS_DESTINATARIO[e]}</p><p className="text-xl font-semibold">{totales[e]}</p></div>)}</div>}
       <p className="text-xs text-muted-foreground">«Aceptada por Kommo» solo significa que Kommo recibió la solicitud. No hay evidencia de entrega disponible: Kommo no informa entrega ni lectura por mensaje, por eso las entregas acreditadas permanecen en 0.</p>
     </div>

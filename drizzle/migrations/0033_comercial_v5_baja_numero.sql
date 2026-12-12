@@ -57,3 +57,17 @@ BEGIN
  UPDATE public.consentimiento_bajas_v5 SET resultado=CASE WHEN n+qn>0 THEN 'revocado' ELSE 'sin_consentimiento' END,revocados=n,qa_revocadas=qn WHERE mensaje_id=btrim(p_mensaje_id);
  RETURN QUERY SELECT CASE WHEN n+qn>0 THEN 'revocado' ELSE 'sin_consentimiento' END,n,qn;
 END $$;
+
+-- Sólo IDs de clientes activos; la tabla de BAJA permanece privada.
+CREATE FUNCTION public.clientes_con_baja_v5() RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
+DECLARE ids uuid[];
+BEGIN
+ PERFORM public._v5_exigir_admin();
+ SELECT coalesce(array_agg(c.id ORDER BY c.id), ARRAY[]::uuid[]) INTO ids
+ FROM public.clientes c WHERE c.activo AND EXISTS
+  (SELECT 1 FROM public.consentimiento_bajas_v5 b WHERE public._v5_mismo_telefono(b.telefono,c.telefono));
+ RETURN ids;
+END $$;
+REVOKE ALL ON FUNCTION public.clientes_con_baja_v5() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.clientes_con_baja_v5() TO authenticated;

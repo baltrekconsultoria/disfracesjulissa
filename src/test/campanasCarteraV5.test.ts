@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { segmentarCartera, consultarCartera } from '@/lib/comercial/campanasCartera';
-const mocks = vi.hoisted(() => ({ clasificacion: vi.fn(), from: vi.fn() }));
+const mocks = vi.hoisted(() => ({ clasificacion: vi.fn(), from: vi.fn(), rpc: vi.fn().mockResolvedValue({ data: [], error: null }) }));
 vi.mock('@/lib/comercial/clasificacion', () => ({ fetchClasificacion: mocks.clasificacion }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: mocks.from } }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }));
 const rows = ['vip','frecuente','regular','nuevo','ocasional','inactivo','sin_operaciones','excluido','pendiente_revision','archivado'].map((categoria,i) => ({ cliente_id: String(i), categoria })) as Parameters<typeof segmentarCartera>[0];
 const cumple = [{ cliente_id: '0', mes: 12 }, { cliente_id: '1', mes: 10 }, { cliente_id: '4', mes: 12 }];
 describe('Cartera administrativa V5', () => {
@@ -34,4 +34,12 @@ describe('Consentimiento y motivos sin ejecución V5', () => {
  it('detecta números compartidos en formatos históricos mixtos', () => expect(resumen([grant],[...phone,{ id:'1',telefono:'911 111 111' }])).toMatchObject({ conConsentimiento:0,motivos:{ telefono_compartido:1 } }));
  it('detalla exclusión y cada causa de revisión del servidor', () => expect(segmentarCartera([{ cliente_id:'x',categoria:'excluido' },{ cliente_id:'y',categoria:'pendiente_revision',motivos_revision:['documento_duplicado','identidad_inconsistente'] }],[],{ segmentos:[],meses:[] })).toMatchObject({ excluidos:2,motivos:{ marca_exclusion:1,pendiente_revision:1,documento_duplicado:1,identidad_inconsistente:1 } }));
  it('mes seleccionado distingue cumpleaños ausente de fuera de mes', () => expect(segmentarCartera(rows,cumple,{ segmentos:['vip','frecuente','regular'],meses:[12] })).toMatchObject({ potenciales:1,motivos:{ fuera_mes:1,cumpleanos_ausente:1 } }));
+});
+
+describe('BAJA prevalece en la proyección', () => {
+ it('excluye fichas compartidas incluso ante otorgamiento posterior', () => {
+  const grant = { id:'e',cliente_id:'0',revision:2,estado:'otorgado' as const,telefono:'+51900000001',origen:'QA',evidencia:'EVIDENCIA',texto_version:'QA',ocurrido_at:'2026-12-10T00:00:00Z',created_at:'2026-12-10T00:00:00Z',registrado_por:'QA' };
+  const r=segmentarCartera([{cliente_id:'0',categoria:'vip'},{cliente_id:'1',categoria:'frecuente'}],[],{segmentos:[],meses:[]},[grant],[{id:'0',telefono:'900000001'},{id:'1',telefono:'+51 900 000 001'}],new Date('2026-12-11T00:00:00Z'),['0','1']);
+  expect(r).toMatchObject({excluidos:2,potenciales:0,conConsentimiento:0,motivos:{baja_verificada:2},potencialesIds:[]});
+ });
 });

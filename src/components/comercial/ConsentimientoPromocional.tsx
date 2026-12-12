@@ -81,7 +81,7 @@ export default function ConsentimientoPromocional({ clienteId }: { clienteId: st
   return <section aria-label="Consentimiento promocional" className="space-y-5 rounded-lg border p-3">
     <div className="space-y-3">
       <h2 className="font-semibold">Consentimiento promocional</h2>
-      <p className="text-sm text-muted-foreground">Registro comercial individual con evidencia e historial. Contratos, cumpleaños, conversaciones previas y autorizaciones QA no son consentimiento promocional.</p>
+      <p className="text-sm text-muted-foreground">Registro comercial individual con evidencia e historial. Contratos, cumpleaños, conversaciones previas y autorizaciones QA no son consentimiento promocional. Un nuevo otorgamiento no levanta automáticamente una BAJA verificada.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Acción de consentimiento<select disabled={bloqueoComercial} className="block w-full rounded border bg-background p-2" value={form.estado} onChange={e => editar({ estado: e.target.value as RegistroConsentimiento['estado'] })}><option value="otorgado">Registrar otorgamiento acreditado</option><option value="revocado">Registrar revocación</option></select></label>
         <label className="text-sm">Teléfono autorizado<Input disabled={bloqueoComercial} value={form.telefono} onChange={e => editar({ telefono: e.target.value })} placeholder="Formato internacional" /></label>

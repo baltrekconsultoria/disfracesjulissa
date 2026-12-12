@@ -35,7 +35,7 @@ export function validarAutorizacionQA(q: RegistroQA, ahora = new Date()) {
 }
 export function validarBajaAdministrativa(b: RegistroBaja, ahora = new Date()) {
   if (!b.mensaje_id.trim() || b.mensaje_id.trim().length > 200) return 'Indique una referencia única de BAJA de hasta 200 caracteres.';
-  if (!normalizarTelefonoE164(b.telefono) || normalizarTelefonoE164(b.telefono) !== b.telefono) return 'Indique el teléfono que respondió BAJA en formato internacional válido.';
+  if (!normalizarTelefonoE164(b.telefono)) return 'Indique un teléfono válido para la BAJA.';
   if (b.kommo_contact_id !== null && (!Number.isSafeInteger(b.kommo_contact_id) || b.kommo_contact_id < 1)) return 'El contacto Kommo debe ser válido o quedar vacío.';
   if (b.evidencia.trim().length < 5) return 'Describa la evidencia administrativa de BAJA.';
   if (!fechaValida(b.recibido_at) || new Date(b.recibido_at) > ahora) return 'La fecha de BAJA debe incluir zona horaria y no puede ser futura.';
@@ -73,7 +73,7 @@ export function crearBajaAdministrativa(rpc: Rpc, habilitado: boolean) {
   return async (b: RegistroBaja) => {
     const error = validarBajaAdministrativa(b); if (error) throw new Error(error);
     const data = await llamar(rpc, habilitado, 'registrar_baja_administrativa_v5', {
-      p_mensaje_id: b.mensaje_id.trim(), p_telefono: b.telefono, p_contacto: b.kommo_contact_id,
+      p_mensaje_id: b.mensaje_id.trim(), p_telefono: normalizarTelefonoE164(b.telefono), p_contacto: b.kommo_contact_id,
       p_recibido_at: b.recibido_at, p_evidencia: b.evidencia.trim(),
     });
     return (data as ResultadoBaja[])[0] ?? null;

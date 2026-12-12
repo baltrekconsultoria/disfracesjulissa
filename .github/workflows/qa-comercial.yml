@@ -106,6 +106,25 @@ jobs:
           persist-credentials: false
       - name: Replay migrations inside a networkless disposable container
         run: bash scripts/qa/database.sh historical-fixture 2>&1 | tee qa-database.log
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Prepare synthetic V5 fixtures and cache test imports
+        run: |
+          python3 scripts/qa-503-pg-test/preparar_qa_v5.py "$PWD" "$RUNNER_TEMP/v5-synthetic"
+          export DENO_DIR="/tmp/v5-deno-${GITHUB_RUN_ID}"
+          mkdir -p "$DENO_DIR"
+          deno cache "$RUNNER_TEMP/v5-synthetic/supabase/functions/kommo-campana-manual/index.ts" "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/integration.ts"
+          chmod -R a+rwX "$DENO_DIR"
+          install -m 755 "$(command -v deno)" /tmp/v5-deno-exec-"${GITHUB_RUN_ID}"
+      - name: V5 isolated PostgreSQL and simulated Kommo
+        run: |
+          test -x /usr/lib/postgresql/16/bin/initdb
+          export DENO_DIR="/tmp/v5-deno-${GITHUB_RUN_ID}"
+          mkdir -p "/tmp/v5-deno-bin-${GITHUB_RUN_ID}"
+          cp "/tmp/v5-deno-exec-${GITHUB_RUN_ID}" "/tmp/v5-deno-bin-${GITHUB_RUN_ID}/deno"
+          export PATH="/tmp/v5-deno-bin-${GITHUB_RUN_ID}:$PATH"
+          sudo --preserve-env=PATH,DENO_DIR unshare --net env PGBIN=/usr/lib/postgresql/16/bin bash "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/run.sh"
       - name: Upload synthetic database evidence
         if: always()
         uses: actions/upload-artifact@v4

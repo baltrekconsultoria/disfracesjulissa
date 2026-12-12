@@ -71,7 +71,7 @@ export default function ConsentimientoPromocional({ clienteId }: { clienteId: st
     try {
       const r = await registrarBajaAdministrativa({ ...baja, kommo_contact_id: bajaContacto ? Number(bajaContacto) : null });
       await refrescarComercial();
-      setBajaMensaje(r ? `BAJA registrada: ${r.revocados} consentimiento(s) comercial(es) y ${r.qa_revocadas} autorización(es) QA revocadas.` : 'BAJA registrada.');
+      setBajaMensaje(r?.resultado === 'duplicado' ? 'Esta BAJA ya estaba registrada; no se creó otro evento.' : r ? `BAJA registrada: ${r.revocados} consentimiento(s) comercial(es) y ${r.qa_revocadas} autorización(es) QA revocadas.` : 'BAJA registrada.');
     } catch (e) { setBajaError(e instanceof Error ? e.message : 'No se pudo registrar BAJA.'); }
     finally { setBajaOcupado(false); }
   }
@@ -129,7 +129,7 @@ export default function ConsentimientoPromocional({ clienteId }: { clienteId: st
     </div>
 
     <div className="space-y-3 border-t pt-4" aria-label="BAJA administrativa">
-      <h2 className="font-semibold">BAJA verificada administrativamente</h2>
+      <h2 className="font-semibold">Registrar BAJA verificada</h2>
       <p className="text-sm text-muted-foreground">Registra una respuesta BAJA comprobada en Kommo. Revoca los consentimientos comerciales de todas las fichas que usan ese número y las autorizaciones QA vigentes. La lectura de mensajes sigue siendo manual; Kommo no se modifica.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Referencia única de BAJA<Input disabled={!AUTORIZACION_QA_HABILITADA || bajaOcupado} value={baja.mensaje_id} onChange={e => setBaja(prev => ({ ...prev, mensaje_id: e.target.value }))} placeholder="Conversación y mensaje" /></label>
@@ -138,7 +138,7 @@ export default function ConsentimientoPromocional({ clienteId }: { clienteId: st
         <label className="text-sm">Recibida (ISO 8601 con zona)<Input disabled={!AUTORIZACION_QA_HABILITADA || bajaOcupado} value={baja.recibido_at} onChange={e => setBaja(prev => ({ ...prev, recibido_at: e.target.value }))} /></label>
         <label className="text-sm sm:col-span-2">Evidencia administrativa<Input disabled={!AUTORIZACION_QA_HABILITADA || bajaOcupado} value={baja.evidencia} onChange={e => setBaja(prev => ({ ...prev, evidencia: e.target.value }))} placeholder="RESPUESTA BAJA EN CHAT KOMMO, fecha y conversación" /></label>
       </div>
-      <Button variant="outline" disabled={!AUTORIZACION_QA_HABILITADA || bajaOcupado} onClick={guardarBaja}>Registrar BAJA para todo el número</Button>
+      <Button variant="outline" disabled={!AUTORIZACION_QA_HABILITADA || bajaOcupado} onClick={guardarBaja}>Registrar BAJA verificada</Button>
       {bajaMensaje && <p role="status" className="text-sm">{bajaMensaje}</p>}
       {bajaError && <p role="alert" className="text-sm text-destructive">{bajaError}</p>}
     </div>

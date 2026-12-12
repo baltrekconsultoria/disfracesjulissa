@@ -81,7 +81,7 @@ export default function CampanaCicloPanel({ campana, esAdmin, onEditar, onCerrar
     {acciones.length > 0 && <div className="space-y-2 border-t pt-3"><div className="flex flex-wrap gap-2">{acciones.map((a) => <Button key={a.accion} size="sm" variant={a.accion === 'cancelar' || a.accion === 'archivar' ? 'ghost' : 'outline'} disabled={ocupado || !a.habilitada || (a.accion === 'preparar' && !resumen)} title={a.motivo} onClick={() => ejecutar(a.accion)}>{a.etiqueta}</Button>)}</div>
       <ul className="space-y-1 text-xs text-muted-foreground">{acciones.filter((a) => a.motivo).map((a) => <li key={a.accion}>{a.etiqueta}: {a.motivo}</li>)}</ul></div>}
     {acciones.length === 0 && <p className="text-sm text-muted-foreground">Esta campaña no admite más acciones.</p>}
-    {esAdmin && <VentanaQaPanel id={campana.id} revision={campana.revision} />}
+    {esAdmin && <VentanaQaPanel id={campana.id} revision={campana.revision} aceptadas={ind.isLoading || ind.isError ? null : totales.solicitud_aceptada} />}
     {aviso && <p role="status" className="text-sm">{aviso}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <AlertDialog open={qaAbierto} onOpenChange={(o) => !ocupado && setQaAbierto(o)}><AlertDialogContent>

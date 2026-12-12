@@ -36,6 +36,9 @@ window=await reset();process=crypto.randomUUID();
 r=await ejecutarSolicitudQA(QA_CAMPANA,1,76347399,window,deps(window,process));
 check(r.fase==='aceptado'&&posts===1,'real SQL consumption precedes one accepted external request');
 check(await query('SELECT to_json(intentos=1 AND estado=\'solicitud_aceptada\') FROM campana_destinatarios')===true,'accepted result persisted with one attempt');
+check(await query(`SELECT to_json(total=1) FROM public.indicadores_campana_v5(${lit(QA_CAMPANA)}) WHERE estado='solicitud_aceptada'`,true)===true,'accepted result remains visible in indicators after reload');
+check(await query("SELECT to_json(estado='consumida' AND resultado='solicitud_aceptada') FROM campana_qa_autorizaciones")===true,'accepted status persists on consumed QA');
+
 window=await reset();process=crypto.randomUUID();
 r=await ejecutarSolicitudQA(QA_CAMPANA,1,76347399,window,deps(window,process,'uncertain'));
 check(r.fase==='incierto'&&posts===2,'external uncertainty after real consumption');

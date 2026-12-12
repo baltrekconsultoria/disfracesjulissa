@@ -54,13 +54,13 @@ export async function verificarRecursosQA(cfg: KommoConfig): Promise<string | nu
  let bot: any = null;
  for (let page=1;page<=100;page++) {
   const { data } = await kommoFetch(cfg,`/api/v4/bots?limit=250&page=${page}`);
-  if (!Array.isArray(data?._embedded?.bots)) return 'BOT_RESPUESTA_INVALIDA';
-  bot = data._embedded.bots.find((b: any) => Number(b.id) === CAMPANA_SALESBOT_ID);
+  if (!Array.isArray(data?._embedded?.items)) return 'BOT_RESPUESTA_INVALIDA';
+  bot = data._embedded.items.find((b: any) => Number(b.id) === CAMPANA_SALESBOT_ID);
   if (bot || !data?._links?.next) break;
   if (page===100) return 'BOT_PAGINACION_INCOMPLETA';
  }
  const [p,c] = await Promise.all([
-  kommoFetch(cfg,`/chats/templates/${CAMPANA_PLANTILLA_ID}?with=reviews`),
+  kommoFetch(cfg,`/api/v4/chats/templates/${CAMPANA_PLANTILLA_ID}?with=reviews`),
   kommoFetch(cfg,`/api/v4/contacts/${QA_CONTACTO}`),
  ]);
  return validarRecursos(bot,p.data,c.data);

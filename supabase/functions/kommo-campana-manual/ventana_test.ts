@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { ejecutarVentanaQA, validarRecursos, lanzarIntentoQA, intentoVigente, QA_CAMPANA, type DepsVentana, type IntentoQA } from './ventana.ts';
+import { ejecutarVentanaQA, validarRecursos, verificarRecursosQA, lanzarIntentoQA, intentoVigente, QA_CAMPANA, type DepsVentana, type IntentoQA } from './ventana.ts';
 import { CAMPANA_TEXTO_APROBADO } from '../_shared/campana-config.ts';
 const id='11111111-1111-1111-1111-111111111111';
 function intento():IntentoQA{return {ok:true,id,claim_token:id,kommo_contact_id:76347399,telefono:'+51964611716',expira_at:new Date(Date.now()+1800000).toISOString(),server_now:new Date().toISOString(),dispatch_deadline:performance.now()+1800000};}
@@ -29,3 +29,19 @@ Deno.test('window adapter: only exact consumed contact creates one simulated POS
 Deno.test('window adapter: expired or different identity produces zero HTTP calls',async()=>{let n=0;const cfg={subdomain:'test',token:'synthetic-only'};const fake=async()=>{n++;return new Response('',{status:202});};await lanzarIntentoQA(cfg,{...intento(),telefono:'+51999999999'},fake);await lanzarIntentoQA(cfg,{...intento(),expira_at:'2020-01-01T00:00:00Z'},fake);assertEquals(n,0);assertEquals(intentoVigente({...intento(),kommo_contact_id:9}),false);});
 Deno.test('window: missing database clock cannot dispatch',async()=>{const l:string[]=[];const r=await run(deps(l,{consumir:async()=>({...intento(),server_now:''})}));assertEquals(r.codigo,'VENTANA_VENCIDA_ANTES_POST');assertEquals(l,['registrar']);});
 Deno.test('window: database deadline consumed during RPC cannot dispatch despite local clock',async()=>{const l:string[]=[];const r=await run(deps(l,{consumir:async()=>({...intento(),server_now:new Date(Date.now()+3600000).toISOString()})}));assertEquals(r.codigo,'VENTANA_VENCIDA_ANTES_POST');assertEquals(l,['registrar']);});
+Deno.test('window resources: real HAL items shape and complete pagination use GET only',async()=>{
+ const original=globalThis.fetch;const paths:string[]=[];
+ try{
+  globalThis.fetch=async(input,init)=>{
+   const url=new URL(String(input));paths.push(url.pathname+url.search);assertEquals(init?.method??'GET','GET');
+   let data:unknown;
+   if(url.pathname==='/api/v4/bots')data=url.searchParams.get('page')==='1'?{_embedded:{items:[{id:1}]},_links:{next:{href:'ignored'}}}:{_embedded:{items:[bot]},_links:{}};
+   else if(url.pathname==='/api/v4/chats/templates/145739')data=template;
+   else if(url.pathname==='/api/v4/contacts/76347399')data=contact;
+   else throw Error('unexpected request');
+   return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/hal+json'}});
+  };
+  assertEquals(await verificarRecursosQA({subdomain:'synthetic-only',token:'synthetic-only'}),null);
+  assertEquals(paths.length,4);assertEquals(paths[1],'/api/v4/bots?limit=250&page=2');
+ }finally{globalThis.fetch=original;}
+});

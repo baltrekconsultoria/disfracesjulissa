@@ -9,6 +9,7 @@ for name in ("drizzle/migrations", "docs/comercial-v5/sql", "supabase/migrations
 substitutions = {
     "3f2629f3-02ff-409a-9580-865785a4929c": "aaaaaaaa-1111-4111-8111-111111111111",
     "bbacb9f5-c6b4-4e31-92d9-5379861204de": "bbbbbbbb-2222-4222-8222-222222222222",
+    "01a2691e-9b15-7bff-8ca6-ba549e97afe1": "cccccccc-3333-4333-8333-333333333333",
     "76347399": "99000001",
     "+51964611716": "+51900000001",
     "964611716": "900000001",
@@ -22,3 +23,4 @@ for file in target.rglob('*'):
         for old, new in substitutions.items():
             text = text.replace(old, new)
         file.write_text(text, encoding='utf-8')
+

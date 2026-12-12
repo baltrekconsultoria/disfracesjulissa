@@ -22,3 +22,38 @@ BEGIN
  IF cardinality(p_segmentos)>0 AND NOT cat = ANY(p_segmentos) THEN RETURN 'segmento'; END IF;
  RETURN NULL;
 END $$;
+
+-- Una referencia ya usada por otro número no acredita su BAJA.
+CREATE OR REPLACE FUNCTION public._v5_revocar_baja(p_mensaje_id text,p_telefono text,p_contacto bigint,p_recibido_at timestamptz,p_evidencia text,p_actor uuid,p_origen text)
+ RETURNS TABLE(resultado text,revocados integer,qa_revocadas integer) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE r record; q record; n integer:=0; qn integer:=0; ins integer; previo public.consentimiento_bajas_v5;
+BEGIN
+ p_telefono:=public._v5_normalizar_telefono(p_telefono);
+ PERFORM pg_advisory_xact_lock(hashtextextended('campana_qa_singleton',48));
+ IF p_mensaje_id IS NULL OR length(btrim(p_mensaje_id)) NOT BETWEEN 1 AND 200 OR p_telefono IS NULL
+  OR p_telefono!~'^\+[1-9][0-9]{7,14}$' OR p_recibido_at IS NULL OR coalesce(length(btrim(p_evidencia)),0)<5 THEN RAISE EXCEPTION 'BAJA_INVALIDA'; END IF;
+ INSERT INTO public.consentimiento_bajas_v5(mensaje_id,telefono,kommo_contact_id,recibido_at,evidencia,registrado_por,origen)
+ VALUES(btrim(p_mensaje_id),p_telefono,p_contacto,p_recibido_at,btrim(p_evidencia),p_actor,p_origen) ON CONFLICT(mensaje_id) DO NOTHING;
+ GET DIAGNOSTICS ins=ROW_COUNT;
+ IF ins=0 THEN
+  SELECT * INTO previo FROM public.consentimiento_bajas_v5 WHERE mensaje_id=btrim(p_mensaje_id);
+  IF NOT public._v5_mismo_telefono(previo.telefono,p_telefono) THEN RAISE EXCEPTION 'BAJA_REFERENCIA_OTRO_TELEFONO'; END IF;
+  RETURN QUERY SELECT 'duplicado'::text,previo.revocados,previo.qa_revocadas; RETURN;
+ END IF;
+ FOR q IN SELECT x.campana_id,x.kommo_contact_id FROM public.campana_qa_autorizaciones x WHERE public._v5_mismo_telefono(x.telefono,p_telefono) AND x.estado='vigente' AND x.expira_at>now() LOOP
+  PERFORM public._v5_limpiar_alcance_qa(q.campana_id,q.kommo_contact_id);
+ END LOOP;
+ UPDATE public.campana_qa_autorizaciones SET estado='revocada',revocado_at=now(),revocado_por=p_actor,motivo_revocacion=btrim(p_evidencia)
+ WHERE public._v5_mismo_telefono(telefono,p_telefono) AND estado='vigente' AND expira_at>now();
+ GET DIAGNOSTICS qn=ROW_COUNT;
+ FOR r IN SELECT c.id FROM public.clientes c WHERE EXISTS(SELECT 1 FROM public.consentimientos_promocionales k WHERE k.cliente_id=c.id AND public._v5_mismo_telefono(k.telefono,p_telefono))
+  ORDER BY c.id FOR UPDATE OF c LOOP
+  INSERT INTO public.consentimientos_promocionales(cliente_id,revision,estado,telefono,origen,evidencia,texto_version,ocurrido_at,registrado_por)
+  SELECT u.cliente_id,u.revision+1,'revocado',u.telefono,p_origen,btrim(p_evidencia),'BAJA',least(now(),greatest(p_recibido_at,u.ocurrido_at)),p_actor
+  FROM (SELECT * FROM public.consentimientos_promocionales WHERE cliente_id=r.id ORDER BY revision DESC LIMIT 1) u
+  WHERE u.estado='otorgado' AND public._v5_mismo_telefono(u.telefono,p_telefono);
+  GET DIAGNOSTICS ins=ROW_COUNT; n:=n+ins;
+ END LOOP;
+ UPDATE public.consentimiento_bajas_v5 SET resultado=CASE WHEN n+qn>0 THEN 'revocado' ELSE 'sin_consentimiento' END,revocados=n,qa_revocadas=qn WHERE mensaje_id=btrim(p_mensaje_id);
+ RETURN QUERY SELECT CASE WHEN n+qn>0 THEN 'revocado' ELSE 'sin_consentimiento' END,n,qn;
+END $$;

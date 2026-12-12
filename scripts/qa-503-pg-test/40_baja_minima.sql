@@ -11,6 +11,7 @@ SELECT public.t_assert((SELECT revocados=2 FROM public.registrar_baja_administra
 SELECT public.t_assert((SELECT count(*)=2 FROM public.consentimientos_promocionales WHERE cliente_id IN ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000002') AND estado='revocado'),'shared clients have separate revoked histories');
 SELECT public.t_assert((SELECT resultado='duplicado' FROM public.registrar_baja_administrativa_v5('QA-EVENTO-COMPARTIDO','+51900000002',NULL,now(),'EVIDENCIA SINTETICA')),'same event is idempotent');
 SELECT public.t_assert((SELECT count(*)=1 FROM public.consentimiento_bajas_v5 WHERE mensaje_id='QA-EVENTO-COMPARTIDO'),'duplicate does not append another event');
+SELECT public.t_reject($q$SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-COMPARTIDO','900000004',NULL,now(),'EVIDENCIA SINTETICA')$q$,'reference reused with different phone is rejected','BAJA_REFERENCIA_OTRO_TELEFONO');
 SELECT public.t_assert((SELECT resultado='sin_consentimiento' FROM public.registrar_baja_administrativa_v5('QA-EVENTO-SIN-CONSENTIMIENTO','900000003',NULL,now(),'EVIDENCIA SINTETICA')),'BAJA without prior consent');
 SELECT public.t_assert((SELECT count(*)=0 FROM public.consentimientos_promocionales WHERE cliente_id='a0000000-0000-4000-8000-000000000003'),'no fictional consent is created');
 SELECT public.registrar_consentimiento_v5('a0000000-0000-4000-8000-000000000003',NULL,'otorgado','+51900000003','QA','EVIDENCIA SINTETICA','QA',now());
@@ -27,3 +28,4 @@ UPDATE public.campana_qa_autorizaciones SET estado='consumida',consumido_at=now(
 SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-TRAS-INTENTO',(SELECT telefono FROM public.campana_qa_autorizaciones LIMIT 1),NULL,now(),'EVIDENCIA SINTETICA');
 SELECT public.t_assert((SELECT estado='consumida' FROM public.campana_qa_autorizaciones LIMIT 1),'previous consumed QA preserved');
 ROLLBACK;
+

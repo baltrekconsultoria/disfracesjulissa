@@ -1,3 +1,10 @@
+## Comercial V5 — incidente QA 503 (12/12/2026)
+- [x] Correlacionar solicitud 07:19 UTC con logs Edge y pila PostgreSQL; rechazo 42501 antes del consumo y del POST Kommo.
+- [x] Verificar versión del servidor, QA/destinatario intactos, cero consentimientos y eventos Kommo de solo lectura.
+- [x] Cerrar preventivamente ventana exacta a las 07:20:57 UTC; verificar pantalla revocada y envío deshabilitado sin reintento.
+- [x] Documentar causa, alcance de evidencia, brecha del arnés y propuesta mínima/regresiones en sección 18 del acta.
+- [ ] Aplicar corrección propuesta y regresiones: espera autorización posterior al diagnóstico; no reabrir ni enviar.
+
 ## Comercial V5 — ventana manual exclusiva (12/12/2026)
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.
 - [x] Auditar controles instalados: interruptor SQL global sin caducidad, alcance QA hasta 48 h y ausencia de revalidación temporal inmediatamente antes del POST; envío de código/UI apagado.
@@ -6,7 +13,7 @@
 - [x] Pruebas: 243 comprobaciones SQL aisladas, 20 Deno con Kommo simulado, 1096 pruebas de aplicación. Migración 0031 aplicada sin ventanas ni cambios en huellas de datos existentes.
 - [x] Función desplegada y GET remoto real exitoso: bot/contacto/plantilla+review del canal; pantalla cerrada y diálogo cancelado verificados. API directa 400/403 y visitante 401 sin escrituras.
 - [x] Publicación d58abbd confirmada 12/12/2026 07:11:55 UTC (02:11:55 Perú); HTTP 200. Ventanas 0, QA/destinatario/aprobación intactos; sin envíos.
-- [ ] Apertura y primer envío: pendientes de una acción expresa del administrador; no autorizados en este despliegue.
+- [x] Primer intento administrativo observado: HTTP 503 antes de consumo; ventana cerrada preventivamente. No reintentar; véase incidente QA 503.
 
 ## Comercial V5 — diagnóstico QA_IDENTIDAD
 - [x] Confirmar por lectura identidad local/remota, teléfono histórico y único candidato de la campaña.

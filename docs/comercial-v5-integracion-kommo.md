@@ -359,3 +359,46 @@ Versión de interfaz solicitada para publicación: **d58abbd** (corrección prin
 Reejecución final: **1096/1096** de aplicación y **36/36 Deno** (20 de ventana +16 anteriores de campañas). Compilación OK. Los estados abierta/vencida se comprobaron también en navegador con respuesta SQL simulada, sin abrir ventanas reales; la caducidad deshabilita el envío y se muestra la hora peruana. La publicación solicitada no acredita por sí sola que se haya actualizado el sitio: confirmar el SHA publicado antes de declarar el cierre.
 
 **Publicación confirmada:** `published_commit_sha=d58abbdee4af3b1a812241c189f294db7e82e3af`, `published_at=2026-12-12T07:11:55.573446Z` (**02:11:55 Perú**). https://disfracesjulissa.lovable.app responde HTTP 200. El acta posterior de documentación no cambia esa versión de interfaz. No se abrió ninguna ventana, no existe hora de vencimiento de ejecución todavía y no se realizó ningún envío; el permiso global permanece apagado. Quedan para el administrador la comprobación visual interna del bot, una apertura expresa y, solo cuando esté autorizado, la solicitud del único intento.
+
+## 18. Diagnóstico del primer intento QA HTTP 503 (12/12/2026)
+
+**No reintentar ni reabrir la ventana.** Esta revisión es diagnóstica; no cambia código ejecutable, no aplica migraciones, no despliega ni publica. Solo cierra preventivamente la ventana autorizada por Kevin y conserva las demás filas.
+
+### Evidencia de la solicitud
+- POST recibido entre 07:19:03 y 07:19:07 UTC (02:19 Perú); respuesta 503 a las 07:19:07.364 UTC, duración 4175 ms. Request ID `01a2691e-9b15-7bff-8ca6-ba549e97afe1`, despliegue de función versión 15.
+- Boot: `49ab0232bc79`, release `rc-2e-49ab0232bc79-20261212T071026Z`. Es el sello esperado del servidor incluido en la interfaz publicada d58abbd; ese commit únicamente actualizó el sello, no cambió el handler respecto de 49ab023.
+- GET /api/v4/bots, /api/v4/contacts/:id y /api/v4/chats/templates/:id dieron 200. A las 07:19:07 el handler registra `campana_qa_error`, detalle `No autorizado`.
+- PostgreSQL a las 07:19:07.186 UTC registra SQLSTATE 42501 y la pila exacta: `clasificacion_comercial_clientes(date,uuid[])` línea 4 → `_v5_motivo_qa` línea 22 → `_v5_ventana_base` línea 18 → `consumir_ventana_qa_v5` línea 14. La consulta registrada es la llamada a consumir, no un lanzamiento remoto.
+- El cuerpo HTTP histórico no está almacenado en los registros disponibles. La rama catch del código desplegado construye exactamente `{"ok":false,"codigo":"VERIFICACION_NO_DISPONIBLE","build":"49ab0232bc79"}`. Es reconstrucción del código y la rama confirmada, no una captura independiente del cuerpo recibido en el navegador. No se repite el POST para recuperarlo.
+
+### Causa y ausencia de lanzamiento en este intento
+La Edge valida al administrador con su sesión, pero llama al consumo con el cliente service_role. Dentro del consumo, `_v5_motivo_qa` llama a la RPC pública administrativa `clasificacion_comercial_clientes`, que exige `auth.uid()` no nulo y rol admin. El contexto service_role no aporta el UUID del administrador; pasar `p_actor` no cambia `auth.uid()`. La comprobación falla pese a que el administrador externo es válido.
+
+La pila prueba que el fallo está en la revalidación previa a las UPDATE de consumo. La transacción no consumió ventana, QA ni destinatario. El código espera una respuesta de consumo satisfactoria antes de llamar a `lanzarIntentoQA`; al lanzar la excepción abandona el flujo y devuelve 503. **Para esta solicitud identificada, la evidencia conjunta de pila SQL, orden del código y filas intactas es concluyente de que no se invocó el POST de lanzamiento a Kommo.** No se basa solamente en la ausencia de un log de POST (el adaptador de lanzamiento no usa kommoFetch).
+
+Kommo leído sin modificaciones: contacto 76347399 / +51964611716, GET 200. GET eventos del contacto y GET outgoing_chat_message entre 07:17 y 07:22 UTC devolvieron 204, sin eventos disponibles. Esto corrobora ausencia de actividad visible, pero no constituye una consulta de ejecuciones de Salesbot: la API examinada no acredita por sí sola ausencia de ejecuciones internas o acciones externas ajenas a esta solicitud.
+
+### Estado real y cierre preventivo
+- Campaña aprobada, revisión 1.
+- Destinatario 43001561-8fb9-4911-8477-9003548e3204: pendiente, intentos 0, sin claim, solicitado_at ni reclamado_at, resultado vacío.
+- QA a67839ba-49a1-4763-8206-8ded8c14594a: vigente, sin consumo/revocación; vence 13/12/2026 04:59 UTC.
+- Ventana bbacb9f5-c6b4-4e31-92d9-5379861204de: abierta originalmente 07:17:46.54015 UTC, vence originalmente 07:47:46.54015 UTC. Cerrada preventivamente por actualización condicionada a abierta/sin consumo/sin claim, a las **07:20:57.049434 UTC = 02:20:57.049434 Perú**; estado revocada, revocada_por responsable c9a0c5ca-554a-420d-8a2f-8a70ededc3dc. No se alteran vencimiento, contadores ni autorizaciones.
+- Consentimientos comerciales 0; permiso comercial general ausente (OFF).
+- Pantalla real con sesión administrativa: ventana revocada y botones Envío controlado QA/Cerrar deshabilitados, sin POST de ejecución (`/tmp/browser/qa-503-cierre`).
+
+La interfaz seguía habilitando el botón porque su condición es ventana vigente + recursos verificados + no ocupado. El 503 no lleva estado de ejecución, solo código; el aviso no bloquea futuros clics. Tras refrescar, la transacción fallida deja ventana abierta/destinatario pendiente, por lo que vuelve a habilitar. No había un consumo oculto ni una solicitud aceptada detrás de esos ceros.
+
+### Corrección mínima propuesta, todavía no aplicada
+1. En los dos helpers privados V5 que comparten la dependencia (`_v5_motivo_qa` y `_v5_motivo_destinatario`), usar `_clasificacion_comercial_base` interna con idéntica fecha y cliente, conservando íntegra la RPC pública administrativa y todos los controles de actor, identidad, revisión, aprobación, QA, aislamiento y consumo. La base instalada es la misma que usa la RPC pública; no requiere inventar una categoría ni conceder acceso público.
+2. Diferenciar errores previos al consumo de incertidumbre posterior; registrar fase/código SQL/request ID sin secretos y no presentar un rechazo interno como una indisponibilidad genérica de Kommo. No clasificar una falla posterior como no enviado.
+3. Ante cualquier fallo de solicitud en la UI, bloquear otro envío para esa ventana, refrescar el estado y exigir revisión administrativa; no restablecer el bloqueo con Actualizar. Mantener cerrada esta ventana y no renovar automáticamente la QA.
+
+### Regresiones propuestas
+- SQL con la clasificación real, rol service_role y auth.uid() NULL, actor administrativo válido: consumo exclusivo correcto y único. Admin inactivo/actor distinto/contacto distinto siguen rechazados; anon/authenticated sin acceso al consumo.
+- Reproducir el rechazo 42501 anterior y demostrar cero cambios/claims/intentos y cero POST; luego verificar la corrección sin ejecutar HTTP real.
+- Prueba de paridad entre RPC pública y base interna para VIP/ocasional/excluido/revisión; revisar también la rama destinatario comercial sin activarla.
+- Handler con consumo que lanza 42501: cero llamadas a lanzar/registrar; registrar fase previa. Error después del consumo mantiene incertidumbre y nunca reautoriza.
+- UI con 503 de verificación y ventana aún abierta: aviso comprensible y segundo envío bloqueado incluso tras refrescar; consumir/timeout/persistencia fallida nunca ofrece reintento.
+- Conservar las pruebas de concurrencia, vencimiento, QA revocada, recursos cambiados, permisos generales OFF y consumo irreversible.
+
+Brecha del arnés anterior: `15_stub_ejecucion.sql` sustituye `clasificacion_comercial_clientes` por una función SQL que lee t_categoria sin comprobar auth.uid(). Además, las pruebas usan test.uid de admin y las Deno simulan consumir satisfactoriamente. Las 243 comprobaciones no ejercían la llamada real service_role → RPC administrativa; no certificaban este contexto productivo. En esta revisión se proponen regresiones, no se declara que ya se hayan ejecutado.

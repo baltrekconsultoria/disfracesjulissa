@@ -402,3 +402,47 @@ La interfaz seguía habilitando el botón porque su condición es ventana vigent
 - Conservar las pruebas de concurrencia, vencimiento, QA revocada, recursos cambiados, permisos generales OFF y consumo irreversible.
 
 Brecha del arnés anterior: `15_stub_ejecucion.sql` sustituye `clasificacion_comercial_clientes` por una función SQL que lee t_categoria sin comprobar auth.uid(). Además, las pruebas usan test.uid de admin y las Deno simulan consumir satisfactoriamente. Las 243 comprobaciones no ejercían la llamada real service_role → RPC administrativa; no certificaban este contexto productivo. En esta revisión se proponen regresiones, no se declara que ya se hayan ejecutado.
+
+## 19. Cierre correctivo autorizado del HTTP 503 (12/12/2026)
+
+Autorización del documento adjunto: corregir contexto y dependencia equivalente, bloqueo persistente, pruebas con SQL real, aplicar exclusivamente la migración necesaria, función e interfaz actualizadas. **Sin abrir ventanas, registrar nuevas QA, ejecutar Salesbots o enviar mensajes.** No se simula auth.uid() en producción ni se amplía acceso público.
+
+### Cambio efectivo
+- `_v5_motivo_qa` y `_v5_motivo_destinatario` ahora reutilizan `_clasificacion_comercial_base`, el mismo cuerpo interno de V2 que usa la RPC administrativa. `clasificacion_comercial_clientes` conserva intacta su protección por identidad/rol; los helpers privados no ganan grants públicos.
+- Se corrige el rechazo de la categoría real V2 `pendiente_revision`, además de los valores anteriores. Las reglas de cálculo V2 no cambian.
+- `campana_qa_procesamientos` es privada con RLS ON/0 políticas y sin acceso directo anon/authenticated. El único registro inicial conserva el incidente confirmado 01a2691e-9b15-7bff-8ca6-ba549e97afe1/SQL_42501 de la ventana revocada; no es un nuevo intento ni una autorización.
+- La Edge verifica JWT y admin activo con el cliente de la sesión; deriva `p_actor` de getUser, no del navegador. Zod estricto rechaza campos ajenos, incluidos actores arbitrarios.
+- `iniciar_procesamiento_qa_v5` registra una barrera única por ventana antes de verificar Kommo; no puede iniciar otra solicitud con cualquier procesamiento previo no revisado del destinatario. No se puede usar dos veces la misma ventana, ni siquiera después de revisar.
+- `consumir_procesamiento_qa_v5` revalida y consume mediante el SQL real en una subtransacción; una excepción previa conserva una falla confirmada y cero consumos. Pérdida de respuesta posterior al commit queda bloqueada por el registro persistido. El adaptador no despacha hasta recibir un consumo correcto y conserva el presupuesto de vencimiento SQL.
+- Resultado: `fallo_antes_consumo`, `consumido`, `aceptado`, `fallo_despues_consumo`, `incierto`. La finalización consulta el consumo real de la ventana, no una suposición del worker. Un error posterior de persistencia no revierte nada ni autoriza otro POST. Registros terminales no son sobrescritos por un worker tardío.
+- Apertura administrativa directa bloqueada por cualquier procesamiento no revisado, incluidos los preparándose/caídos. Los trabajadores generales excluyen toda QA y la confirmación anterior rechaza tokens QA previamente reclamados. Los permisos generales siguen OFF.
+- `revisar_fallo_qa_v5` exige admin activo, motivo y falla terminal previa al consumo, ventana revocada, destinatario intacto y QA sin consumo. Registra actor/motivo/historial; nunca reabre, cambia contadores o libera incertidumbre. No se ejecutó esa revisión en producción.
+- La UI muestra el incidente real, deshabilita envío y apertura después de recargar, bloquea inmediatamente el segundo clic y permite revisar mediante un diálogo explícito separado. Actualizar no elimina el bloqueo.
+
+**Límite de admisión:** el bloqueo durable de procesamiento empieza cuando la RPC de inicio confirma su escritura. Si la admisión misma no llegó a confirmarse (por ejemplo, caída del almacenamiento), no se ejecuta ninguna lectura remota/consumo/POST, pero no se promete un registro persistente inexistente. La UI distingue `entrada_no_confirmada` e informa que el bloqueo persistente no está verificado. No equivale a un procesamiento ya admitido que pueda reanudarse. Una respuesta perdida después de escribir la barrera sí conserva el bloqueo. Nunca se declara «no enviado» para una pérdida de respuesta de consumo no reconciliada.
+
+### Pruebas y alcance
+- **63 comprobaciones SQL/integración PASS**, en PostgreSQL 16 efímero sin acceso al backend productivo. Carga byte-exacta de migraciones numeradas 0017,0021,0022,0026–0031 y correctiva 07. Baseline reducido precomercial; roles/active-staff se extraen de los cuerpos reales. No se usa t_categoria ni una clasificación sin controles.
+- Antes de corregir: contexto service_role con auth.uid NULL reproduce exactamente 42501 de la RPC pública y demuestra ventana/QA/destinatario sin consumo. Después: consumo real exitoso, VIP derivado de cinco contratos válidos, paridad V2, revisión/exclusión reales, actor inválido/inactivo, revocación/vencimiento después de iniciar, permisos privados, bloqueo histórico/recarga, worker tardío, dos sesiones simultáneas con un consumo, legado sin capacidad QA e incertidumbre irreversible.
+- Integración importa `ejecutarSolicitudQA` y `lanzarIntentoQA` reales, llama a todas las RPC críticas mediante sesiones SQL de servicio/admin del mismo clúster y simula únicamente recursos/transporte externo Kommo. Comprueba HTTP-status 503 previo al consumo, cero lanzamientos, persistencia del bloqueo en sesión nueva, aceptación y pérdida de respuesta de persistencia. No arranca el handler HTTP completo ni reproduce toda la infraestructura de autenticación/los triggers de producción; no atribuir esa cobertura a la prueba.
+- **26/26 Deno** de la función, incluidos gate/503/cero POST/consumo incierto/persistencia y las validaciones previas.
+- **1100/1100 de aplicación** (85 archivos); dos pruebas de pantalla ejercen un error, actualización y nueva sesión sin permitir otra solicitud. Compilación final OK.
+- Revisión estática separada: se cerraron las dos vías de bypass por apertura directa y trabajadores generales. Escaneo básico sin hallazgos; no sustituye revisión profunda.
+
+### Migración, integridad y servidor efectivo
+Aplicada únicamente **0032_comercial_v5_07_contexto_privado_bloqueo_qa**. SQL preparado/aplicado SHA-256 idéntico: `20968618d01b72d7c4a42c16335e58695d6ab7eb8af45793b26d554b0283e9bd`.
+
+Huellas antes/después idénticas: clientes 475, campañas 2, destinatarios 1, QA 1, ventanas 1, configuración 5, consentimientos 0; contratos 822, alquileres 1013, pagos 655, aprobación 1, promoción 1. La única fila nueva es el registro privado del incidente histórico, sin revisión marcada. Campaña aprobada v1; destinatario pendiente/0; QA vigente/sin consumo/revocación; ventana anterior revocada/sin consumo y con vencimiento original conservado.
+
+Corrección principal **9e2a6a9**. Función efectiva sellada `9e2a6a97a74e`, release `rc-2e-9e2a6a97a74e-20261212T073619Z`; fuente remitida SHA-256 `e5b4605eb537c68d601ad9cdb51f08be647ef34cf78335e539eba74c04057aa0`. GET administrativo real dio **200 / RECURSOS_VERIFICADOS** con ese sello. No se repitió ningún POST productivo, ni siquiera para comprobar el rechazo de la solicitud anterior.
+
+Navegador `/tmp/browser/qa-503-correctivo`: estado histórico revocado y fallo previo visibles; apertura/envío deshabilitados; recarga conserva bloqueo; diálogo de revisión requiere confirmación/motivo y se canceló sin escribir. No se abrió una ventana ni se registró una revisión/QA.
+
+### Nueva prueba, solo tras revisión y autorización
+1. Recargar Clientes y promociones → Campañas → QA V5 KEVIN → Gestionar. Confirmar campaña v1, ventana revocada y fallo anterior confirmado antes del consumo.
+2. Cuando se autorice la revisión, usar «Revisar fallo previo (sin abrir)», documentar la evidencia y confirmar. Esto no abre una ventana ni envía; no funciona para consumo/resultado incierto/worker sin concluir.
+3. Solo con autorización expresa de una nueva ventana, renovar la lectura de recursos y comprobar en Kommo la configuración interna individual y ausencia de disparadores. La API no certifica esos pasos internos.
+4. Abrir una ventana NUEVA; no reutilizar la anterior. Revisar responsable y vencimiento de servidor, máximo 30 min y nunca posterior a QA. Solicitar un único envío solo si ha sido autorizado.
+5. Cualquier fallo queda bloqueado para revisión. Un consumo o resultado incierto jamás se restablece ni se reintenta. Cerrar la ventana si se cancela antes de consumir.
+
+Existe evidencia concluyente de que la solicitud anterior no lanzó Kommo (sección 18); por ello no hay una llamada anterior que pueda duplicarse al preparar una nueva prueba autorizada. Esto no promete entrega, no elimina la limitación de correlación Kommo y no es una garantía universal de ausencia de incidencias futuras.

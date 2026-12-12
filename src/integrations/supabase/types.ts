@@ -717,6 +717,67 @@ export type Database = {
           },
         ]
       }
+      campana_qa_procesamientos: {
+        Row: {
+          actor: string
+          actualizado_at: string
+          codigo: string
+          creado_at: string
+          destinatario_id: string
+          estado: string
+          historial: NonNullable<Json>
+          id: string
+          revisado_at: string | null
+          revisado_por: string | null
+          revision_motivo: string | null
+          ventana_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          actualizado_at?: string
+          codigo: string
+          creado_at?: string
+          destinatario_id: string
+          estado: string
+          historial?: NonNullable<Json>
+          id: string
+          revisado_at?: string | null
+          revisado_por?: string | null
+          revision_motivo?: string | null
+          ventana_id: string
+        }
+        Update: {
+          actor?: string
+          actualizado_at?: string
+          codigo?: string
+          creado_at?: string
+          destinatario_id?: string
+          estado?: string
+          historial?: NonNullable<Json>
+          id?: string
+          revisado_at?: string | null
+          revisado_por?: string | null
+          revision_motivo?: string | null
+          ventana_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_qa_procesamientos_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "campana_destinatarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_procesamientos_ventana_id_fkey"
+            columns: ["ventana_id"]
+            isOneToOne: true
+            referencedRelation: "campana_qa_ventanas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campana_qa_ventanas: {
         Row: {
           abierta_at: string
@@ -3440,6 +3501,10 @@ export type Database = {
         Args: { p_campana: string; p_revision: number }
         Returns: Json
       }
+      consumir_procesamiento_qa_v5: {
+        Args: { p_actor: string; p_proceso: string }
+        Returns: Json
+      }
       consumir_ventana_qa_v5: {
         Args: {
           p_actor: string
@@ -3534,6 +3599,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      finalizar_procesamiento_qa_v5: {
+        Args: {
+          p_actor: string
+          p_codigo: string
+          p_estado: string
+          p_no_recibido?: boolean
+          p_proceso: string
+        }
+        Returns: Json
+      }
       fn_ubicacion_en_almacen: {
         Args: { _almacen_id: string; _ubicacion_id: string }
         Returns: boolean
@@ -3608,6 +3683,10 @@ export type Database = {
       }
       iniciar_kommo_devolucion_scheduler_run: {
         Args: { p_owner: string }
+        Returns: Json
+      }
+      iniciar_procesamiento_qa_v5: {
+        Args: { p_actor: string; p_request: string; p_ventana: string }
         Returns: Json
       }
       is_active_staff: { Args: { _user_id: string }; Returns: boolean }
@@ -3874,6 +3953,10 @@ export type Database = {
       }
       revertir_ajuste_precio: { Args: { _ajuste_id: string }; Returns: Json }
       revertir_importacion: { Args: { _id: string }; Returns: Json }
+      revisar_fallo_qa_v5: {
+        Args: { p_motivo: string; p_proceso: string }
+        Returns: Json
+      }
       revocar_autorizacion_qa_v5: {
         Args: { p_evidencia: string; p_id: string }
         Returns: {

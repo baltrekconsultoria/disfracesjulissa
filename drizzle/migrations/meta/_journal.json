@@ -225,6 +225,13 @@
       "when": 1797059013493,
       "tag": "0031_comercial_v5_06_ventana_qa_exclusiva",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797060949472,
+      "tag": "0032_comercial_v5_07_contexto_privado_bloqueo_qa",
+      "breakpoints": true
     }
   ]
 }

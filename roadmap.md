@@ -6,8 +6,9 @@
 - [x] Autorización correctiva recibida: contexto privado, bloqueo persistente y revisión explícita sin apertura.
 - [x] Corregir dependencias V5 y excluir QA de rutas generales; registro privado de procesamiento con consumo y revisión protegidos.
 - [x] Pruebas: 63 comprobaciones SQL/integración con migraciones y clasificación reales, 26 Deno y 1100 de aplicación; segunda solicitud/recarga/API bloqueadas.
-- [ ] Aplicar exclusivamente corrección 0032 y verificar huellas productivas; no reabrir ni enviar.
-- [ ] Verificar función efectiva, publicar interfaz y documentar cierre preservando QA/ventana/destinatario.
+- [x] Aplicar exclusivamente corrección 0032; huellas productivas idénticas, incidente histórico privado añadido sin consumos.
+- [x] Función efectiva 9e2a6a97a74e por GET real; UI bloqueada tras recargar, revisión cancelada sin escrituras.
+- [ ] Publicar interfaz corregida y confirmar versión efectiva; no abrir ventanas ni enviar.
 
 ## Comercial V5 — ventana manual exclusiva (12/12/2026)
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.

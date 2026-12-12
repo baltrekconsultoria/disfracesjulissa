@@ -530,3 +530,40 @@ Se identificó un intervalo después del consumo SQL en el que el flujo anterior
 La comprobación SQL y BAJA comparten el bloqueo transaccional, pero PostgreSQL no puede hacer atómico un POST externo: una BAJA que se registre **después de la última comprobación y antes de que Kommo reciba la petición** puede coincidir con el lanzamiento. Una solicitud que Kommo ya recibió no se puede cancelar por esta vía; HTTP 202 no acredita entrega. La mitigación reduce, pero no elimina, esa ventana.
 
 El arnés usa PostgreSQL desechable sin red, conexiones independientes y Kommo simulado. Los resultados verificables deben consultarse en los checks del commit; ninguna simulación demuestra paridad productiva. La función Edge modificada y la nueva RPC requieren revisión y despliegue coordinados tras aprobación; el frontend por sí solo no instala esta protección. No se ha desplegado ni registrado la BAJA real.
+
+
+## 22. Despliegue autorizado del PR #14 — detenido en fase 1 por respaldo pendiente
+
+Verificación de 12/12/2026, 23:58 UTC. HEAD local: `a481be12dc95ea4ed2c5528ed4471206f019f3d5`, idéntico al main informado por el administrador. El diff de árbol entre HEAD y el commit técnico aprobado `549bf01eb67cdff4ac66cceb5b756a0c9ee57fed` está vacío; repositorio inicialmente limpio. No se ejecutó fetch/pull/merge: la versión fusionada ya está disponible aquí. Los cinco controles de Actions 49041402256 son referencias aportadas por el administrador; no se volvieron a ejecutar ni consultar en esta fase.
+
+**Bloqueador:** no hay herramienta que consulte el inventario de respaldos recuperables de Lovable Cloud. La existencia y fecha del respaldo no se pueden confirmar desde aquí. Se solicitó al administrador el timestamp UTC del respaldo disponible para restaurar en More → Database → Manage → Backups. No se sustituye esa evidencia por Git, una huella de datos o la frecuencia nominal de respaldo. Conforme a la autorización, el avance se detiene antes de la fase 2.
+
+### Evidencia inicial de solo lectura
+- Historial inspeccionado: 33 entradas aplicadas; únicamente `0033_comercial_v5_baja_numero` pendiente. No se ejecutó reparación. La RPC nueva `verificar_antes_lanzamiento_qa_v5(uuid,uuid,uuid)` no existe en producción.
+- SHA-256 del archivo aprobado: `ea42eab6e2dd1018c148532cacd2cc25ccc7a949876b94ddfb8d1ccf5a89737a`. No se aplicó ni el archivo ni su copia documental.
+- Campaña `3f2629f3-02ff-409a-9580-865785a4929c`: aprobada, revisión 1. Destinatario `43001561-8fb9-4911-8477-9003548e3204`: solicitud_aceptada, intentos 1, HTTP_202, build histórico cf783ab32812; timestamps del envío intactos (07:55:36.674392 y 07:55:37.129427 UTC).
+- Procesamiento `6b436b95-d3c6-4aab-a7bd-cf318a1f9701`: aceptado/HTTP_202. El incidente anterior `01a2691e-9b15-7bff-8ca6-ba549e97afe1` permanece con su revisión administrativa.
+- QA `a67839ba-49a1-4763-8206-8ded8c14594a` y ventana `77385cdf-a57f-414d-87ad-12818340f821`: consumidas. Ventana anterior revocada; cero ventanas abiertas.
+- Consentimientos comerciales 0; BAJA 0. Control `campanas_envio_habilitado` ausente (fail-closed); interruptor de código ENVIO_CAMPANAS_HABILITADO=false.
+- V3: control `kommo_cumpleanos_automatica` ausente, no modificado. V4: CREACION_TRANSACCIONAL_HABILITADA=false. Promoción CUMPLEAÑOS inactiva, versión 1; ninguna modificación.
+- Publicación leída: SHA `6a2220255594283484070344a6bde7c5db90c47c`, fecha `2026-12-12T07:50:31.89929Z`. No se solicitó otra publicación. El sello local previo de funciones sigue cf783ab32812; no se afirma que sea una nueva lectura del servidor desplegado.
+
+Huellas MD5 de agregación JSONB completa, ordenada por ID (BAJA por mensaje_id), capturadas el `2026-12-12T23:58:39.451547Z` para comparación posterior; no son respaldos:
+
+| Conjunto | Huella inicial |
+|---|---|
+| campanas | f474ea590c709cb8bb15d76262c1c280 |
+| campana_destinatarios | 8a4e600f179361126c983f1f5325fbcc |
+| campana_qa_autorizaciones | e7b567ab91c3854e90a5df1f8ee8fef4 |
+| campana_qa_ventanas | e879a79ed9ad4b46210a1a8419a56aad |
+| campana_qa_procesamientos | 8034597f1191cdbc933ce5929d6ea2c0 |
+| clientes | 9c4fc9600b913ff98a28d4d06992e936 |
+| alquileres | 7be29e549f783302217a019e1e72d64f |
+| promociones | 72688c106e10c5f53d8d8773cbc354d0 |
+| consentimientos_promocionales | d751713988987e9331980363e24189ce |
+| consentimiento_bajas_v5 | d751713988987e9331980363e24189ce |
+
+### Estado alcanzado y reanudación
+**NO-GO temporal para desplegar y para registrar BAJA real.** Pendientes: evidencia de respaldo recuperable; repetir prechecks al reanudar; aplicar solamente 0033; revisar firmas/propietarios/SECURITY DEFINER/search_path/ACL efectivos; sellar y redesplegar únicamente kommo-campana-manual; comprobar la versión efectiva y la revalidación final; publicar y realizar QA administrativo sin escrituras. No se certifican permisos posteriores ni pantalla productiva corregida mientras esas fases no se hayan ejecutado.
+
+Se acepta por autorización el riesgo residual documentado de concurrencia entre SQL final y POST, sin cambiar código ni salvaguardas. En esta fase no se aplicaron migraciones, no se redesplegó, no se publicó, no se registró BAJA, no se enviaron mensajes, no se abrieron ventanas ni se modificaron datos/interruptores/cron. Solo se guardó documentación y memoria de la autorización.

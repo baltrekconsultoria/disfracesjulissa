@@ -3,8 +3,10 @@
 - [x] Confirmar por solo lectura evento saliente Kommo 07:55:37 UTC y entrante 12:15:25 UTC en talk 24383; BAJA local ausente y cero consentimientos.
 - [x] Reproducir lectura administrativa sin escrituras: indicador dinámico 1 aceptada; resumen inferior sigue en 0 por valores fijos, no por pérdida de persistencia.
 - [x] Revisar PR #14/commit 3ef4959 y compatibilidad productiva de 0033; historial Drizzle consistente, firmas/ACL/RLS compatibles.
-- [ ] Codex debe corregir en la misma rama: normalización estricta V5 en BAJA, proyección de audiencia bloqueada por BAJA y resumen inferior fijo en cero; completar regresiones indicadas en sección 20 del acta.
-- [ ] Merge, aplicación de 0033, publicación y registro administrativo de la BAJA real: esperan PR corregido, checks y autorización posterior; no conciliar contadores ni convertir 202 en entrega.
+- [x] Correcciones definitivas del PR #14 disponibles en main a481be1; árbol idéntico al commit técnico aprobado 549bf01.
+- [x] Merge ya disponible; prechecks de despliegue autorizado: 33 migraciones aplicadas, solo 0033 pendiente, cero ventanas abiertas, ejecución general apagada e histórico capturado.
+- [ ] Aplicar 0033, verificar permisos, sellar/redesplegar y publicar: detenido en fase 1 hasta evidencia administrativa del respaldo recuperable (sección 22 del acta).
+- [ ] Registrar BAJA real: no autorizado todavía; requiere cierre satisfactorio del despliegue y autorización separada, sin reenviar ni conciliar históricos.
 
 ## Comercial V5 — incidente QA 503 (12/12/2026)
 - [x] Correlacionar solicitud 07:19 UTC con logs Edge y pila PostgreSQL; rechazo 42501 antes del consumo y del POST Kommo.

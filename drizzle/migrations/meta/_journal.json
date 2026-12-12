@@ -218,6 +218,13 @@
       "when": 1797023564464,
       "tag": "0030_comercial_v5_05_normalizacion_telefonos",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797059013493,
+      "tag": "0031_comercial_v5_06_ventana_qa_exclusiva",
+      "breakpoints": true
     }
   ]
 }

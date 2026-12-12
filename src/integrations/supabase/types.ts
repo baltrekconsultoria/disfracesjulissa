@@ -717,6 +717,92 @@ export type Database = {
           },
         ]
       }
+      campana_qa_ventanas: {
+        Row: {
+          abierta_at: string
+          campana_id: string
+          campana_revision: number
+          claim_token: string | null
+          consumida_at: string | null
+          destinatario_id: string
+          estado: string
+          expira_at: string
+          fuente_id: number
+          id: string
+          kommo_contact_id: number
+          plantilla_id: number
+          qa_autorizacion_id: string
+          responsable: string
+          revocada_at: string | null
+          revocada_por: string | null
+          salesbot_id: number
+          telefono: string
+        }
+        ComputedFields: never
+        Insert: {
+          abierta_at?: string
+          campana_id: string
+          campana_revision: number
+          claim_token?: string | null
+          consumida_at?: string | null
+          destinatario_id: string
+          estado?: string
+          expira_at: string
+          fuente_id?: number
+          id?: string
+          kommo_contact_id: number
+          plantilla_id?: number
+          qa_autorizacion_id: string
+          responsable: string
+          revocada_at?: string | null
+          revocada_por?: string | null
+          salesbot_id?: number
+          telefono: string
+        }
+        Update: {
+          abierta_at?: string
+          campana_id?: string
+          campana_revision?: number
+          claim_token?: string | null
+          consumida_at?: string | null
+          destinatario_id?: string
+          estado?: string
+          expira_at?: string
+          fuente_id?: number
+          id?: string
+          kommo_contact_id?: number
+          plantilla_id?: number
+          qa_autorizacion_id?: string
+          responsable?: string
+          revocada_at?: string | null
+          revocada_por?: string | null
+          salesbot_id?: number
+          telefono?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_qa_ventanas_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: false
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_ventanas_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "campana_destinatarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campana_qa_ventanas_qa_autorizacion_id_fkey"
+            columns: ["qa_autorizacion_id"]
+            isOneToOne: false
+            referencedRelation: "campana_qa_autorizaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campanas: {
         Row: {
           contenido: NonNullable<Json>
@@ -3261,6 +3347,19 @@ export type Database = {
       }
       _v5_segmentos: { Args: { p: Json }; Returns: string[] }
       _v5_validar_contenido: { Args: { p: Json }; Returns: undefined }
+      _v5_ventana_base: {
+        Args: { p_actor: string; p_campana: string; p_revision: number }
+        Returns: string
+      }
+      abrir_ventana_qa_v5: {
+        Args: {
+          p_campana: string
+          p_confirmo_configuracion?: boolean
+          p_minutos?: number
+          p_revision: number
+        }
+        Returns: Json
+      }
       aplicar_ajuste_precio: {
         Args: {
           _cat_vest?: string[]
@@ -3305,6 +3404,7 @@ export type Database = {
         Args: { _motivo: string; _numero_contrato: string }
         Returns: Json
       }
+      cerrar_ventana_qa_v5: { Args: { p_ventana: string }; Returns: Json }
       claim_kommo_devolucion_outbox: {
         Args: { p_cutoff: string; p_owner: string; p_token: string }
         Returns: {
@@ -3335,6 +3435,20 @@ export type Database = {
       confirmar_antes_de_envio_v5: {
         Args: { p_dest: string; p_token: string }
         Returns: boolean
+      }
+      consultar_ventana_qa_v5: {
+        Args: { p_campana: string; p_revision: number }
+        Returns: Json
+      }
+      consumir_ventana_qa_v5: {
+        Args: {
+          p_actor: string
+          p_campana: string
+          p_contacto: number
+          p_revision: number
+          p_ventana: string
+        }
+        Returns: Json
       }
       convert_kommo_prereserva: {
         Args: { p_prereserva_id: string; p_user_id: string }

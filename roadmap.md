@@ -2,7 +2,10 @@
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.
 - [x] Auditar controles instalados: interruptor SQL global sin caducidad, alcance QA hasta 48 h y ausencia de revalidación temporal inmediatamente antes del POST; envío de código/UI apagado.
 - [x] NO-GO de habilitación con las barreras actuales; no cambiar configuración, estado, autorización o destinatario. Documentar condiciones faltantes en la sección 16 del acta.
-- [ ] Ventana QA: bloqueada hasta certificar barreras exclusivas de 30 minutos en servidor y verificación vigente del bot/plantilla/canal; ningún envío iniciado.
+- [x] Corrección exclusiva implementada: campaña permanece aprobada, ventana privada ≤30 minutos, responsable, consumo atómico y permisos globales apagados.
+- [x] Pruebas: 243 comprobaciones SQL aisladas, 19 Deno con Kommo simulado, 1096 pruebas de aplicación. Migración 0031 aplicada sin ventanas ni cambios en huellas de datos existentes.
+- [ ] Desplegar función, repetir lectura remota, verificar interfaz y publicar versión corregida sin abrir ventana.
+- [ ] Apertura y primer envío: pendientes de una acción expresa del administrador; no autorizados en este despliegue.
 
 ## Comercial V5 — diagnóstico QA_IDENTIDAD
 - [x] Confirmar por lectura identidad local/remota, teléfono histórico y único candidato de la campaña.

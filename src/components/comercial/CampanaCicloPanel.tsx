@@ -9,6 +9,7 @@ import type { CampanaGuardada } from '@/lib/comercial/campanasAlmacen';
 import { consultarCartera, segmentarCartera, MOTIVOS_CARTERA } from '@/lib/comercial/campanasCartera';
 import { ETIQUETAS_DESTINATARIO, ESTADOS_DESTINATARIO, indicadoresCampana } from '@/lib/comercial/campanasEjecucion';
 import { accionesDisponibles, cicloCampanas, QA_KOMMO, type Accion, type ResultadoQA } from '@/lib/comercial/campanasCiclo';
+import VentanaQaPanel from './VentanaQaPanel';
 
 const ESTADO_LABEL: Record<string, string> = { borrador: 'Borrador', en_revision: 'En revisión', aprobada: 'Aprobada', programada: 'Programada', en_ejecucion: 'En ejecución', pausada: 'Pausada', cancelada: 'Cancelada', finalizada: 'Finalizada', archivada: 'Archivada' };
 const MENSAJES_ERROR: [RegExp, string][] = [
@@ -80,6 +81,7 @@ export default function CampanaCicloPanel({ campana, esAdmin, onEditar, onCerrar
     {acciones.length > 0 && <div className="space-y-2 border-t pt-3"><div className="flex flex-wrap gap-2">{acciones.map((a) => <Button key={a.accion} size="sm" variant={a.accion === 'cancelar' || a.accion === 'archivar' ? 'ghost' : 'outline'} disabled={ocupado || !a.habilitada || (a.accion === 'preparar' && !resumen)} title={a.motivo} onClick={() => ejecutar(a.accion)}>{a.etiqueta}</Button>)}</div>
       <ul className="space-y-1 text-xs text-muted-foreground">{acciones.filter((a) => a.motivo).map((a) => <li key={a.accion}>{a.etiqueta}: {a.motivo}</li>)}</ul></div>}
     {acciones.length === 0 && <p className="text-sm text-muted-foreground">Esta campaña no admite más acciones.</p>}
+    {esAdmin && <VentanaQaPanel id={campana.id} revision={campana.revision} />}
     {aviso && <p role="status" className="text-sm">{aviso}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <AlertDialog open={qaAbierto} onOpenChange={(o) => !ocupado && setQaAbierto(o)}><AlertDialogContent>

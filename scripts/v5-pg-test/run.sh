@@ -9,6 +9,7 @@ if [ "$(id -u)" = 0 ]; then
  cp "$ROOT/docs/comercial-v5/sql/03_baja_consentimiento.sql" "$STAGE/schema3.sql"
  cp "$ROOT/docs/comercial-v5/sql/04_autorizaciones_qa.sql" "$STAGE/schema4.sql"
  cp "$ROOT/docs/comercial-v5/sql/05_normalizacion_telefonos.sql" "$STAGE/schema5.sql"
+ cp "$ROOT/docs/comercial-v5/sql/06_ventana_qa.sql" "$STAGE/schema6.sql"
  cp "$ROOT/scripts/v5-pg-test/"*.sql "$STAGE/"
  cp "$0" "$STAGE/run.sh"; chmod -R a+rX "$STAGE"; chmod 777 "$STAGE"
  set +e
@@ -46,4 +47,14 @@ psql -X -q -v ON_ERROR_STOP=1 -c "SELECT public.t_assert((SELECT count(*)=16 AND
 psql -X -q -v ON_ERROR_STOP=1 -c "SET test.uid='00000000-0000-0000-0000-000000000001'; SELECT public.transicion_campana_v5('$C',1,'pausada'); SELECT public.t_assert((SELECT count(*)=0 FROM public.reclamar_destinatarios_v5('$C',10)),'paused campaign claims nothing'); SELECT public.t_assert(NOT public.confirmar_antes_de_envio_v5(d.id,d.claim_token),'pre-send check stops paused') FROM public.campana_destinatarios d WHERE d.id=(SELECT id FROM public.t_claims LIMIT 1); SELECT public.t_assert((SELECT estado='pendiente' FROM public.campana_destinatarios WHERE id=(SELECT id FROM public.t_claims LIMIT 1)),'paused claim returned to pending'); SELECT public.transicion_campana_v5('$C',1,'cancelada'); SELECT public.t_assert((SELECT count(*) FILTER (WHERE estado='cancelado')=5 AND count(*) FILTER (WHERE estado='procesando')=15 FROM public.campana_destinatarios WHERE campana_id='$C'),'cancel only pending; in-flight kept for reconciliation'); SELECT public.t_assert(NOT public.confirmar_antes_de_envio_v5(d.id,d.claim_token),'cancelled stops before external call') FROM public.campana_destinatarios d WHERE d.id=(SELECT id FROM public.t_claims OFFSET 1 LIMIT 1); SELECT public.t_assert((SELECT estado='cancelado' FROM public.campana_destinatarios WHERE id=(SELECT id FROM public.t_claims OFFSET 1 LIMIT 1)),'cancelled in-flight not sent');"
 # Uncertain result is never auto-retried.
 psql -X -q -v ON_ERROR_STOP=1 -c "SET test.uid='00000000-0000-0000-0000-000000000001'; UPDATE public.campanas SET estado='en_ejecucion' WHERE id='$C'; CREATE TEMP TABLE x AS SELECT * FROM public.campana_destinatarios WHERE campana_id='$C' AND estado='procesando' LIMIT 1; SELECT public.confirmar_antes_de_envio_v5(id,claim_token) FROM x; SELECT public.registrar_resultado_v5(id,claim_token,'pendiente','{\"timeout\":true}') FROM x; SELECT public.t_assert((SELECT estado='incierto' FROM public.campana_destinatarios WHERE id=(SELECT id FROM x)),'timeout after request becomes uncertain, not pending'); SELECT public.t_assert((SELECT count(*)=0 FROM public.reclamar_destinatarios_v5('$C',50) r WHERE r.id=(SELECT id FROM x)),'uncertain never reclaimed');"
+psql -X -q -v ON_ERROR_STOP=1 -f "$V5_STAGE/schema6.sql"
+psql -X -q -v ON_ERROR_STOP=1 -f "$V5_STAGE/70_ventana_tests.sql"
+# Final consumption by two independent sessions must allow exactly one irreversible attempt.
+W=$(psql -X -qt -v ON_ERROR_STOP=1 -c "SET test.uid='00000000-0000-0000-0000-000000000001'; SELECT public.t_ventana_reset();" | tr -d '[:space:]')
+QSQL="INSERT INTO public.t_ventana_race SELECT public.consumir_ventana_qa_v5('$W','3f2629f3-02ff-409a-9580-865785a4929c',1,76347399,'00000000-0000-0000-0000-000000000001');"
+psql -X -q -v ON_ERROR_STOP=1 -c "$QSQL" &
+V1=$!
+psql -X -q -v ON_ERROR_STOP=1 -c "$QSQL"
+wait "$V1"
+psql -X -q -v ON_ERROR_STOP=1 -c "SELECT public.t_assert((SELECT count(*)=2 AND count(*) FILTER(WHERE r->>'ok'='true')=1 FROM public.t_ventana_race),'exclusive window two simultaneous calls allow exactly one attempt'); SELECT public.t_assert((SELECT intentos=1 FROM public.campana_destinatarios WHERE campana_id='3f2629f3-02ff-409a-9580-865785a4929c'),'window race keeps one attempt');"
 echo "V5 execution isolated suite OK"

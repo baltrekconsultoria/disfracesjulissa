@@ -71,3 +71,27 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.clientes_con_baja_v5() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.clientes_con_baja_v5() TO authenticated;
+
+
+-- Revalidación de BAJA después del consumo y antes de cualquier llamada externa.
+-- No revierte el consumo ni pretende cancelar una solicitud ya enviada.
+CREATE FUNCTION public.verificar_antes_lanzamiento_qa_v5(p_proceso uuid,p_dest uuid,p_token uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended('campana_qa_singleton',48));
+ RETURN EXISTS (
+  SELECT 1 FROM public.campana_qa_procesamientos p
+  JOIN public.campana_qa_ventanas w ON w.id=p.ventana_id
+  JOIN public.campana_destinatarios d ON d.id=p.destinatario_id AND d.id=w.destinatario_id
+  JOIN public.campana_qa_autorizaciones q ON q.id=d.qa_autorizacion_id AND q.id=w.qa_autorizacion_id
+  WHERE p.id=p_proceso AND p.estado='consumido' AND p.revisado_at IS NULL
+    AND d.id=p_dest AND d.estado='procesando' AND d.intentos=1
+    AND d.claim_token=p_token AND w.claim_token=p_token
+    AND w.estado='consumida' AND q.estado='consumida'
+    AND w.expira_at>clock_timestamp() AND q.expira_at>clock_timestamp()
+    AND NOT EXISTS (SELECT 1 FROM public.consentimiento_bajas_v5 b
+      WHERE public._v5_mismo_telefono(b.telefono,d.telefono))
+ );
+END $$;
+REVOKE ALL ON FUNCTION public.verificar_antes_lanzamiento_qa_v5(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.verificar_antes_lanzamiento_qa_v5(uuid,uuid,uuid) TO service_role;

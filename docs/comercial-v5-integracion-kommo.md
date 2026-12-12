@@ -521,3 +521,12 @@ Despliegue futuro, solo tras aprobación: revisar diff y resultados del commit; 
 La validación administrativa de BAJA usa el normalizador estricto V5 en TypeScript y PostgreSQL. La RPC administrativa de proyección devuelve solo identificadores de clientes activos con BAJA, mantiene privada la tabla y falla cerrada si no puede consultarse. La proyección excluye esos clientes incluso tras un nuevo otorgamiento; no existe mecanismo de reincorporación. La preparación, aprobación y validación previa conservan las comprobaciones del servidor. Se retiran los contadores estáticos agregados; los resultados reales se consultan por campaña, sin atribuir entrega a HTTP 202. Un error de consulta se informa como no disponible.
 
 **Verificación pendiente:** los controles del nuevo commit deben ejecutarse y revisarse en Actions. La compatibilidad productiva documentada en la sección 20 se refiere a la versión anterior de 0033; la RPC y ACL añadidas necesitan una nueva revisión antes de aplicarse. La prueba aislada no demuestra paridad con Lovable Cloud. No se registró la BAJA real ni se modificó el envío histórico.
+
+
+### Concurrencia BAJA y última comprobación previa al POST
+
+Se identificó un intervalo después del consumo SQL en el que el flujo anterior solo comprobaba vencimiento. La propuesta incorpora `verificar_antes_lanzamiento_qa_v5` en 0033, ejecutable exclusivamente por `service_role`, y hace que la Edge Function consulte esa comprobación tras el consumo y antes del POST. Ante BAJA o error de lectura no llama a Kommo, conserva el intento consumido y registra el resultado de no envío; no reinicia el permiso. El envío aceptado antes de la BAJA mantiene su historial.
+
+La comprobación SQL y BAJA comparten el bloqueo transaccional, pero PostgreSQL no puede hacer atómico un POST externo: una BAJA que se registre **después de la última comprobación y antes de que Kommo reciba la petición** puede coincidir con el lanzamiento. Una solicitud que Kommo ya recibió no se puede cancelar por esta vía; HTTP 202 no acredita entrega. La mitigación reduce, pero no elimina, esa ventana.
+
+El arnés usa PostgreSQL desechable sin red, conexiones independientes y Kommo simulado. Los resultados verificables deben consultarse en los checks del commit; ninguna simulación demuestra paridad productiva. La función Edge modificada y la nueva RPC requieren revisión y despliegue coordinados tras aprobación; el frontend por sí solo no instala esta protección. No se ha desplegado ni registrado la BAJA real.

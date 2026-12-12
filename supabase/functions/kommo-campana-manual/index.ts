@@ -37,6 +37,7 @@ Deno.serve(async req=>{
    iniciar:async()=>{const {data,error}=await db.rpc('iniciar_procesamiento_qa_v5',{p_ventana:ventana_id,p_actor:actor,p_request:requestId});if(error)throw error;return data;},
    verificarRecursos:()=>verificarRecursosQA(getKommoConfig()),
    consumir:async()=>{const {data,error}=await db.rpc('consumir_procesamiento_qa_v5',{p_proceso:requestId,p_actor:actor});if(error)throw error;return data;},
+   verificarAntesLanzar:async(i)=>{const {data,error}=await db.rpc('verificar_antes_lanzamiento_qa_v5',{p_proceso:requestId,p_dest:i.id,p_token:i.claim_token});if(error)throw error;return data===true;},
    lanzar:i=>lanzarIntentoQA(getKommoConfig(),i),
    registrar:async(i,r)=>{const {data,error}=await db.rpc('registrar_resultado_v5',{p_dest:i.id,p_token:i.claim_token,p_estado:r.estado,p_detalle:{codigo:r.codigo,no_recibido:r.no_recibido===true,actor,ventana_id,build:build.commit}});if(error||data!==true)throw new Error('RESULTADO_NO_PERSISTIDO');},
    finalizar:async(estado,codigo,noRecibido)=>{const {data,error}=await db.rpc('finalizar_procesamiento_qa_v5',{p_proceso:requestId,p_actor:actor,p_estado:estado,p_codigo:codigo,p_no_recibido:noRecibido});if(error)throw error;return data;},

@@ -32,5 +32,6 @@ it('muestra resultados no disponibles ante fallo de lectura, no un cero',async()
  montar();
  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron consultar los resultados');
  expect(screen.queryByText('Solicitudes aceptadas por Kommo (no es entrega)')).not.toBeInTheDocument();
+ expect(screen.getByText('Destinatarios preparados').parentElement).toHaveTextContent('No disponible');
  expect(mocks.envio).not.toHaveBeenCalled();
 });

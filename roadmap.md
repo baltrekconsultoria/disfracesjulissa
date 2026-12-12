@@ -10,7 +10,8 @@
 - [x] Función efectiva 9e2a6a97a74e por GET real; UI bloqueada tras recargar, revisión cancelada sin escrituras.
 - [x] Publicación 2f74eca confirmada 07:39:20 UTC; revisión final de entrada corregida cf783ab y arnés repetido en verde.
 - [x] Entrada final cf783ab comprobada con Deno y sello cf783ab32812 confirmado en boot real 07:42:18 UTC.
-- [ ] Confirmar republicación final del cierre; no abrir ventanas ni enviar.
+- [x] Publicación definitiva 3998845 confirmada 07:43:54 UTC; migraciones consistentes (33). Cero ventanas abiertas/consumidas y destinatario pendiente/0.
+- [ ] Nueva prueba funcional: requiere revisión administrativa y autorización expresa de una NUEVA ventana; no incluida en el despliegue correctivo.
 
 ## Comercial V5 — ventana manual exclusiva (12/12/2026)
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.

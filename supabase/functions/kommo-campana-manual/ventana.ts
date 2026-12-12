@@ -13,6 +13,34 @@ export type DepsVentana = {
  lanzar: (i: IntentoQA) => Promise<Clasificacion>; registrar: (i: IntentoQA,r: Clasificacion) => Promise<void>;
  ahora?: () => number;
 };
+export type DepsSolicitudQA = Omit<DepsVentana, 'estado'> & {
+ iniciar: () => Promise<{ok:boolean;codigo?:string;proceso_id?:string}>;
+ finalizar: (estado:string,codigo:string,noRecibido:boolean) => Promise<{ok:boolean;fase?:string}>;
+};
+// The durable entry gate owns the window before ANY processing. A crash/lost RPC response keeps it blocked.
+export async function ejecutarSolicitudQA(campana:string,revision:number,contacto:number,ventana:string,deps:DepsSolicitudQA) {
+ if(campana!==QA_CAMPANA||revision!==1||contacto!==QA_CONTACTO)return {codigo:'VENTANA_FUERA_ALCANCE',fase:'rechazado',bloqueado:true};
+ if(!(await deps.admin()))return {codigo:'NO_ADMIN',fase:'rechazado',bloqueado:true};
+ const inicio=await deps.iniciar();
+ if(!inicio.ok)return {codigo:inicio.codigo??'REVISION_ADMINISTRATIVA_REQUERIDA',fase:'rechazado',bloqueado:true};
+ let consumoSolicitado=false;
+ try {
+  const r=await ejecutarVentanaQA(campana,revision,contacto,ventana,{
+   ...deps,estado:async()=>({id:ventana,habilitada:true}),
+   consumir:async()=>{consumoSolicitado=true;return deps.consumir();},
+  });
+  const estado='estado' in r?r.estado??'':'';
+  const fin=await deps.finalizar(estado,r.codigo,'no_recibido' in r&&r.no_recibido===true);
+  if(!fin.ok)throw Error('RESULTADO_NO_PERSISTIDO');
+  return {...r,fase:fin.fase,bloqueado:true,proceso_id:inicio.proceso_id,...(r.codigo.startsWith('SQL_')?{http_status:503}:{})};
+ } catch(e) {
+  const sql=(e as {code?:string})?.code;
+  const codigo=sql&&/^[0-9A-Z]{5}$/.test(sql)?`SQL_${sql}`:'PROCESAMIENTO_NO_DISPONIBLE';
+  let fase=consumoSolicitado?'consumo_no_confirmado':'fallo_antes_consumo';
+  try {const fin=await deps.finalizar('',codigo,false);if(fin.ok&&fin.fase)fase=fin.fase;}catch{/* durable gate remains locked, never resume */}
+  return {codigo,fase,bloqueado:true,proceso_id:inicio.proceso_id,http_status:503};
+ }
+}
 export function intentoVigente(i: IntentoQA, ahora = Date.now()): boolean {
  return i.ok === true && typeof i.id === 'string' && typeof i.claim_token === 'string' && i.kommo_contact_id === QA_CONTACTO && i.telefono === QA_TELEFONO && Number.isFinite(Date.parse(i.expira_at)) && Date.parse(i.expira_at) > ahora;
 }

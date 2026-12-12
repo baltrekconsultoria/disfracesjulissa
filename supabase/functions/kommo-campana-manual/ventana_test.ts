@@ -1,10 +1,18 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { ejecutarVentanaQA, validarRecursos, verificarRecursosQA, lanzarIntentoQA, intentoVigente, QA_CAMPANA, type DepsVentana, type IntentoQA } from './ventana.ts';
+import { ejecutarVentanaQA, ejecutarSolicitudQA, validarRecursos, verificarRecursosQA, lanzarIntentoQA, intentoVigente, QA_CAMPANA, type DepsVentana, type DepsSolicitudQA, type IntentoQA } from './ventana.ts';
 import { CAMPANA_TEXTO_APROBADO } from '../_shared/campana-config.ts';
 const id='11111111-1111-1111-1111-111111111111';
 function intento():IntentoQA{return {ok:true,id,claim_token:id,kommo_contact_id:76347399,telefono:'+51964611716',expira_at:new Date(Date.now()+1800000).toISOString(),server_now:new Date().toISOString(),dispatch_deadline:performance.now()+1800000};}
 function deps(log:string[],over:Partial<DepsVentana>={}):DepsVentana{return {estado:async()=>({id,habilitada:true}),admin:async()=>true,verificarRecursos:async()=>null,consumir:async()=>{log.push('consumir');return intento();},lanzar:async()=>{log.push('POST');return {estado:'solicitud_aceptada',codigo:'HTTP_202'};},registrar:async()=>{log.push('registrar');},...over};}
 const run=(d:DepsVentana,c=QA_CAMPANA,v=1,contacto=76347399)=>ejecutarVentanaQA(c,v,contacto,id,d);
+function solicitud(log:string[],over:Partial<DepsSolicitudQA>={}):DepsSolicitudQA{return {...deps(log),iniciar:async()=>{log.push('gate');return {ok:true,proceso_id:id};},finalizar:async(estado)=>{log.push('finalizar');return {ok:true,fase:estado==='solicitud_aceptada'?'aceptado':estado==='incierto'?'incierto':'fallo_antes_consumo'};},...over};}
+const runSolicitud=(d:DepsSolicitudQA)=>ejecutarSolicitudQA(QA_CAMPANA,1,76347399,id,d);
+Deno.test('durable gate precedes consumption and sole POST',async()=>{const l:string[]=[];const r=await runSolicitud(solicitud(l));assertEquals(r.fase,'aceptado');assertEquals(l,['gate','consumir','POST','registrar','finalizar']);});
+Deno.test('SQL 42501 confirmed pre-consumption produces 503 and zero POST',async()=>{const l:string[]=[];const r=await runSolicitud(solicitud(l,{consumir:async()=>({ok:false,codigo:'SQL_42501'})}));assertEquals(r.fase,'fallo_antes_consumo');assertEquals('http_status' in r?r.http_status:0,503);assertEquals(l,['gate','finalizar']);});
+Deno.test('gate rejects a second request before external GET or consume',async()=>{const l:string[]=[];let gets=0;const r=await runSolicitud(solicitud(l,{iniciar:async()=>({ok:false,codigo:'REVISION_ADMINISTRATIVA_REQUERIDA'}),verificarRecursos:async()=>{gets++;return null;}}));assertEquals(r.codigo,'REVISION_ADMINISTRATIVA_REQUERIDA');assertEquals(gets,0);assertEquals(l,[]);});
+Deno.test('lost consume RPC cannot be labeled confirmed no consumption',async()=>{const l:string[]=[];const r=await runSolicitud(solicitud(l,{consumir:async()=>{throw Error('network');},finalizar:async()=>{throw Error('offline');}}));assertEquals(r.fase,'consumo_no_confirmado');assertEquals(l,['gate']);});
+Deno.test('external uncertain result stays blocked',async()=>{const l:string[]=[];const r=await runSolicitud(solicitud(l,{lanzar:async()=>{l.push('POST');return {estado:'incierto',codigo:'TIMEOUT'};}}));assertEquals(r.fase,'incierto');assertEquals(r.bloqueado,true);assertEquals(l.filter(x=>x==='POST').length,1);});
+Deno.test('persistence failure after consumption remains uncertain',async()=>{const l:string[]=[];const r=await runSolicitud(solicitud(l,{registrar:async()=>{throw Error('db');}}));assertEquals(r.fase,'incierto');assertEquals(r.codigo,'RESULTADO_NO_PERSISTIDO');assertEquals(l.filter(x=>x==='POST').length,1);});
 Deno.test('window: exclusive successful order',async()=>{const l:string[]=[];assertEquals((await run(deps(l))).estado,'solicitud_aceptada');assertEquals(l,['consumir','POST','registrar']);});
 for(const [name,over] of [
  ['missing', {estado:async()=>({habilitada:false,motivo:'VENTANA_INEXISTENTE'})}],

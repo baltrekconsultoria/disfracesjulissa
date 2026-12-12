@@ -1,0 +1,22 @@
+SET request.jwt.claim.sub=''; SET ROLE service_role;
+SELECT t_assert((SELECT estado='consumido' FROM campana_qa_procesamientos WHERE ventana_id=(SELECT id FROM t_windows)),'service context without auth.uid consumes successfully');
+SELECT t_assert((SELECT estado='consumida' FROM campana_qa_autorizaciones),'QA consumed irreversibly');
+SELECT t_assert((SELECT estado='aprobada' AND revision=1 FROM campanas),'campaign stays approved version one');
+SELECT t_assert(NOT EXISTS(SELECT 1 FROM app_internal_config WHERE key='campanas_envio_habilitado' AND value='true'),'general sending remains off');
+SELECT registrar_resultado_v5(id,claim_token,'incierto','{"codigo":"TIMEOUT"}') FROM campana_destinatarios;
+SELECT finalizar_procesamiento_qa_v5(id,actor,'incierto','TIMEOUT') FROM campana_qa_procesamientos WHERE ventana_id=(SELECT id FROM t_windows);
+SELECT t_assert((SELECT estado='incierto' AND intentos=1 FROM campana_destinatarios),'external uncertainty has one terminal attempt');
+SELECT t_assert(iniciar_procesamiento_qa_v5((SELECT id FROM t_windows),'00000000-0000-0000-0000-000000000001',gen_random_uuid())->>'codigo'='REVISION_ADMINISTRATIVA_REQUERIDA','uncertainty blocks a second direct API request');
+RESET ROLE; SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+SELECT t_reject($q$SELECT revisar_fallo_qa_v5((SELECT id FROM campana_qa_procesamientos WHERE ventana_id=(SELECT id FROM t_windows)),'DO NOT RESET UNCERTAINTY')$q$,'uncertain result cannot be reviewed as no send','REVISION_NO_SEGURA');
+SELECT t_reject($q$SELECT abrir_ventana_qa_v5('3f2629f3-02ff-409a-9580-865785a4929c',1,30,true)$q$,'uncertainty prevents any new window','REVISION_ADMINISTRATIVA_REQUERIDA');
+SELECT t_reset();
+-- Simulate switch/state ONLY in isolated cluster to prove legacy workers cannot bypass manual-only QA.
+INSERT INTO app_internal_config(key,value) VALUES('campanas_envio_habilitado','true') ON CONFLICT(key) DO UPDATE SET value='true';
+UPDATE campanas SET estado='en_ejecucion';
+SELECT t_assert((SELECT count(*)=0 FROM reclamar_destinatarios_v5('3f2629f3-02ff-409a-9580-865785a4929c',1)),'legacy claim cannot dispatch QA');
+SELECT t_assert((SELECT estado='pendiente' AND intentos=0 FROM campana_destinatarios),'legacy claim does not even mutate pending QA');
+UPDATE campana_destinatarios SET estado='procesando',claim_token='33333333-3333-3333-3333-333333333333';
+SELECT t_assert(NOT confirmar_antes_de_envio_v5(id,claim_token),'legacy confirmation cannot dispatch previously claimed QA') FROM campana_destinatarios;
+SELECT t_assert((SELECT estado='vigente' AND consumido_at IS NULL FROM campana_qa_autorizaciones),'legacy confirmation cannot consume QA');
+SELECT t_assert((SELECT count(*)=0 FROM consentimientos_promocionales),'no commercial consent created');

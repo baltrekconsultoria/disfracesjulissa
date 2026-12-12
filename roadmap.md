@@ -3,7 +3,11 @@
 - [x] Verificar versión del servidor, QA/destinatario intactos, cero consentimientos y eventos Kommo de solo lectura.
 - [x] Cerrar preventivamente ventana exacta a las 07:20:57 UTC; verificar pantalla revocada y envío deshabilitado sin reintento.
 - [x] Documentar causa, alcance de evidencia, brecha del arnés y propuesta mínima/regresiones en sección 18 del acta.
-- [ ] Aplicar corrección propuesta y regresiones: espera autorización posterior al diagnóstico; no reabrir ni enviar.
+- [x] Autorización correctiva recibida: contexto privado, bloqueo persistente y revisión explícita sin apertura.
+- [x] Corregir dependencias V5 y excluir QA de rutas generales; registro privado de procesamiento con consumo y revisión protegidos.
+- [x] Pruebas: 63 comprobaciones SQL/integración con migraciones y clasificación reales, 26 Deno y 1100 de aplicación; segunda solicitud/recarga/API bloqueadas.
+- [ ] Aplicar exclusivamente corrección 0032 y verificar huellas productivas; no reabrir ni enviar.
+- [ ] Verificar función efectiva, publicar interfaz y documentar cierre preservando QA/ventana/destinatario.
 
 ## Comercial V5 — ventana manual exclusiva (12/12/2026)
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.

@@ -38,6 +38,7 @@ for f in 0017_comercial_v2_clasificacion 0021_comercial_v4_promociones 0022_come
 done
 q -f "$ROOT/scripts/qa-503-pg-test/10_prepare.sql"
 q -f "$ROOT/docs/comercial-v5/sql/07_correccion_contexto_y_bloqueo.sql"
+q -f "$ROOT/drizzle/migrations/0033_comercial_v5_baja_numero.sql"
 q -f "$ROOT/scripts/qa-503-pg-test/20_regression.sql"
 W=$(q -t -c 'SELECT id FROM t_windows' | tr -d '[:space:]')
 # Competing fresh service sessions: gate grants one worker, only that worker consumes.
@@ -47,6 +48,7 @@ q -c "$C" & P2=$!
 wait "$P1"; wait "$P2"
 q -c "SELECT t_assert((SELECT count(*)=2 AND count(*) FILTER(WHERE ok)=1 FROM t_race),'two service sessions authorize one worker'); SELECT t_assert((SELECT intentos=1 FROM campana_destinatarios),'concurrent consumption increments once');"
 q -f "$ROOT/scripts/qa-503-pg-test/30_uncertain.sql"
+q -f "$ROOT/scripts/qa-503-pg-test/40_baja_minima.sql"
 # Execute the actual function flow against the same isolated database, with Kommo alone simulated.
 q -c "SET request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'; UPDATE campanas SET estado='aprobada'; DELETE FROM app_internal_config WHERE key='campanas_envio_habilitado';"
 deno run --allow-env --allow-run --allow-read "$ROOT/scripts/qa-503-pg-test/integration.ts"

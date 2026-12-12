@@ -19,6 +19,13 @@ export const MOTIVOS_VENTANA: Record<string,string> = {
 };
 export const motivoVentana=(codigo?:string)=>codigo?(MOTIVOS_VENTANA[codigo]??`Verificación bloqueada (${codigo}). Deténgase y revise la causa.`):'';
 export function horaPeru(fecha?:string){return fecha?new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'medium',hour12:false}).format(new Date(fecha))+' (Perú, UTC-5)':'Sin ventana abierta';}
+export function motivoBloqueoVentana(v:VentanaQa|undefined,activa:boolean){
+ if(v?.proceso_estado==='aceptado'&&v.motivo==='REVISION_ADMINISTRATIVA_REQUERIDA')return 'Intento consumido y bloqueado: Kommo aceptó la solicitud. No se permite otro envío.';
+ return v?.estado_actual==='abierta'&&!activa?'La ventana venció o dejó de estar habilitada.':motivoVentana(v?.motivo);
+}
+export function indicadorAceptacionInconsistente(v:VentanaQa|undefined,aceptadas:number|null){
+ return v?.proceso_estado==='aceptado'&&aceptadas===0;
+}
 export function ventanaVigente(v:VentanaQa|undefined,ahora=Date.now()){return !!v?.habilitada&&!v.bloqueo_procesamiento&&v.estado_actual==='abierta'&&!!v.id&&Number.isFinite(Date.parse(v.expira_at??''))&&Date.parse(v.expira_at!)>ahora;}
 async function rpc(nombre:string,args:Record<string,unknown>){const {data,error}=await supabase.rpc(nombre as never,args as never);if(error)throw new Error(motivoVentana(error.message));return data;}
 export const consultarVentana=(id:string,revision:number)=>rpc('consultar_ventana_qa_v5',{p_campana:id,p_revision:revision}) as Promise<VentanaQa>;

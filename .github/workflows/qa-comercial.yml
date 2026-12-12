@@ -106,6 +106,22 @@ jobs:
           persist-credentials: false
       - name: Replay migrations inside a networkless disposable container
         run: bash scripts/qa/database.sh historical-fixture 2>&1 | tee qa-database.log
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Prepare synthetic V5 fixtures and cache test imports
+        run: |
+          python3 scripts/qa-503-pg-test/preparar_qa_v5.py "$PWD" "$RUNNER_TEMP/v5-synthetic"
+          export DENO_DIR="/tmp/v5-deno-${GITHUB_RUN_ID}"
+          mkdir -p "$DENO_DIR"
+          deno cache "$RUNNER_TEMP/v5-synthetic/supabase/functions/kommo-campana-manual/index.ts" "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/integration.ts" "$RUNNER_TEMP/v5-synthetic/supabase/functions/kommo-campana-manual/ventana_test.ts"
+          chmod -R a+rwX "$DENO_DIR"
+          install -m 755 "$(command -v deno)" /tmp/v5-deno-exec-"${GITHUB_RUN_ID}"
+      - name: V5 isolated PostgreSQL and simulated Kommo
+        run: |
+          export DENO_DIR="/tmp/v5-deno-${GITHUB_RUN_ID}"
+          deno test --cached-only --allow-env "$RUNNER_TEMP/v5-synthetic/supabase/functions/kommo-campana-manual/ventana_test.ts"
+          bash "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/run-ci-container.sh" 2>&1 | tee qa-v5-isolado.log
       - name: Upload synthetic database evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,6 +129,7 @@ jobs:
           name: qa-database-synthetic
           path: |
             qa-database.log
+            qa-v5-isolado.log
           if-no-files-found: warn
           retention-days: 7
 

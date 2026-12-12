@@ -501,3 +501,32 @@ Pruebas que deben completar los checks: conservación integral de todas las colu
 5. Verificar que la referencia queda registrada una sola vez, que una segunda lectura/registro idempotente no duplica y que futuras QA/audiencias del número quedan bloqueadas. No enviar mensajes como parte de esta comprobación.
 
 Estado de esta revisión: diagnóstico cerrado, PR condicionado a los tres ajustes; sin conciliación ni escrituras productivas.
+
+
+## 21. BAJA verificada y diagnóstico de indicadores — propuesta para revisión
+
+El solicitante informa recepción y respuesta BAJA de una prueba del 12/12/2026; este cambio no consulta ni modifica el estado productivo y no convierte ese informe en un evento SQL. La ficha ya dispone de BAJA administrativa independiente: `registrar_baja_administrativa_v5` y `_v5_revocar_baja` registran referencia, teléfono normalizado, evidencia, fecha y actor, revocan consentimientos y QA vigentes del número, preservan consumidas y usan la referencia como clave idempotente. El error «No hay consentimiento...» procede de la acción distinta de revocar consentimiento; no debe crearse un consentimiento ficticio.
+
+La propuesta hace más visible «Registrar BAJA verificada» y normaliza antes de invocar la RPC. Se detectó que `_v5_motivo_destinatario` no consultaba directamente el registro de BAJA: si después se registra un otorgamiento para el mismo número, podía volver a evaluar como elegible. La migración aditiva 0033 agrega esa comprobación normalizada al helper comercial, sin alterar V2/V3/V4, el flujo QA, historial ni permisos. La BAJA sigue prevaleciendo hasta que se apruebe una política explícita de levantamiento; este cambio no inventa una política para retirar el bloqueo.
+
+Resultados: `registrar_resultado_v5` guarda solicitud y autorización QA, mientras `indicadores_campana_v5` cuenta los estados de la revisión vigente. `consultar_ventana_qa_v5` marca todo procesamiento no revisado como bloqueado y la UI mostraba un motivo genérico de revisión incluso para el estado aceptado. Se aclara el texto en ese caso sin desbloquear ni permitir reenvío. Si la fase indica aceptación y el contador es cero tras una lectura correcta, la UI muestra discrepancia para revisión; no inventa una aceptación en la cola ni una entrega. La revisión posterior de solo lectura en main 63a9be8 confirmó persistencia correcta y atribuyó el cero al resumen inferior con valores fijos; no se requiere conciliación. HTTP 202 solo acredita aceptación por la API; una captura externa requiere revisión humana y no altera por sí sola el estado de la cola.
+
+QA propuesto: el job de base existente ejecuta el arnés de PostgreSQL 16, con fixtures sustituidos en una copia efímera y sin red durante la ejecución. Cubre BAJA sin consentimiento, números compartidos, normalización, duplicados, permisos, conservación de QA consumida y bloqueo después de otorgamiento; el arnés de SQL real simula Kommo e incorpora comprobación de indicadores tras la aceptación. El resultado concreto consta en los checks del PR; no se declara aprobado hasta su ejecución. El replay parte de un esquema precomercial reducido y no demuestra paridad con Lovable Cloud.
+
+Despliegue futuro, solo tras aprobación: revisar diff y resultados del commit; cotejar la migración 0033 y su historial con el esquema real, aplicar una sola vez la migración aprobada, sincronizar y publicar la interfaz; contrastar en lectura los estados de campaña, destinatario, autorización y procesamiento del intento identificado antes de cualquier conciliación. Registrar la BAJA verificada con referencia y evidencia, sin reenviar ni reabrir la ventana. No cambiar cron, permisos generales, Salesbots, V3/V4 ni promociones. No hay workflow de GitHub Actions de despliegue en el repositorio; la CLI Supabase instalada no acredita por sí sola un canal autorizado o configuración para Lovable Cloud. No se efectuó despliegue, consulta de producción ni contacto con Kommo en esta revisión.
+
+
+### Ajustes posteriores al informe productivo
+
+La validación administrativa de BAJA usa el normalizador estricto V5 en TypeScript y PostgreSQL. La RPC administrativa de proyección devuelve solo identificadores de clientes activos con BAJA, mantiene privada la tabla y falla cerrada si no puede consultarse. La proyección excluye esos clientes incluso tras un nuevo otorgamiento; no existe mecanismo de reincorporación. La preparación, aprobación y validación previa conservan las comprobaciones del servidor. Se retiran los contadores estáticos agregados; los resultados reales se consultan por campaña, sin atribuir entrega a HTTP 202. Un error de consulta se informa como no disponible.
+
+**Verificación pendiente:** los controles del nuevo commit deben ejecutarse y revisarse en Actions. La compatibilidad productiva documentada en la sección 20 se refiere a la versión anterior de 0033; la RPC y ACL añadidas necesitan una nueva revisión antes de aplicarse. La prueba aislada no demuestra paridad con Lovable Cloud. No se registró la BAJA real ni se modificó el envío histórico.
+
+
+### Concurrencia BAJA y última comprobación previa al POST
+
+Se identificó un intervalo después del consumo SQL en el que el flujo anterior solo comprobaba vencimiento. La propuesta incorpora `verificar_antes_lanzamiento_qa_v5` en 0033, ejecutable exclusivamente por `service_role`, y hace que la Edge Function consulte esa comprobación tras el consumo y antes del POST. Ante BAJA o error de lectura no llama a Kommo, conserva el intento consumido y registra el resultado de no envío; no reinicia el permiso. El envío aceptado antes de la BAJA mantiene su historial.
+
+La comprobación SQL y BAJA comparten el bloqueo transaccional, pero PostgreSQL no puede hacer atómico un POST externo: una BAJA que se registre **después de la última comprobación y antes de que Kommo reciba la petición** puede coincidir con el lanzamiento. Una solicitud que Kommo ya recibió no se puede cancelar por esta vía; HTTP 202 no acredita entrega. La mitigación reduce, pero no elimina, esa ventana.
+
+El arnés usa PostgreSQL desechable sin red, conexiones independientes y Kommo simulado. Los resultados verificables deben consultarse en los checks del commit; ninguna simulación demuestra paridad productiva. La función Edge modificada y la nueva RPC requieren revisión y despliegue coordinados tras aprobación; el frontend por sí solo no instala esta protección. No se ha desplegado ni registrado la BAJA real.

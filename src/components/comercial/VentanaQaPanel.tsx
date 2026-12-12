@@ -3,14 +3,14 @@ import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction } from '@/components/ui/alert-dialog';
-import { CAMPANA_VENTANA_QA,consultarVentana,abrirVentana,cerrarVentana,recursosVentana,enviarVentana,ventanaVigente,horaPeru,motivoVentana,mensajeProcesamiento,revisarFallo } from '@/lib/comercial/ventanaQa';
-export default function VentanaQaPanel({id,revision}:{id:string;revision:number}){
+import { CAMPANA_VENTANA_QA,consultarVentana,abrirVentana,cerrarVentana,recursosVentana,enviarVentana,ventanaVigente,horaPeru,motivoVentana,mensajeProcesamiento,revisarFallo,motivoBloqueoVentana,indicadorAceptacionInconsistente } from '@/lib/comercial/ventanaQa';
+export default function VentanaQaPanel({id,revision,aceptadas=null}:{id:string;revision:number;aceptadas?:number|null}){
  const qc=useQueryClient();const [ahora,setAhora]=useState(Date.now());const [accion,setAccion]=useState<'abrir'|'enviar'|'revisar'|null>(null);const [confirmo,setConfirmo]=useState(false);const [ocupado,setOcupado]=useState(false);const [aviso,setAviso]=useState('');const [solicitudBloqueada,setSolicitudBloqueada]=useState<string>();const [motivoRevision,setMotivoRevision]=useState('');
  const v=useQuery({queryKey:['ventana-qa',id,revision],queryFn:()=>consultarVentana(id,revision),retry:false,refetchInterval:15000});
  const recursos=useQuery({queryKey:['ventana-qa-recursos'],queryFn:recursosVentana,retry:false,staleTime:30000});
  useEffect(()=>{const t=setInterval(()=>setAhora(Date.now()),1000);return()=>clearInterval(t);},[]);
  const activa=ventanaVigente(v.data,ahora)&&solicitudBloqueada!==v.data?.id;const alcance=id===CAMPANA_VENTANA_QA&&revision===1;
- const bloqueada=v.data?.estado_actual==='abierta'&&!activa?'La ventana venció o dejó de estar habilitada.':motivoVentana(v.data?.motivo);
+ const bloqueada=motivoBloqueoVentana(v.data,activa);
  async function refrescar(){await Promise.all(['ventana-qa','campana-indicadores','campana-aprobacion','campanas-guardadas'].map(k=>qc.invalidateQueries({queryKey:[k]})));}
  async function ejecutar(a:'abrir'|'enviar'|'cerrar'|'revisar'){
   setOcupado(true);setAviso('');
@@ -30,6 +30,7 @@ export default function VentanaQaPanel({id,revision}:{id:string;revision:number}
   <dl className="text-sm space-y-1"><div><dt className="inline font-medium">Estado: </dt><dd className="inline">{v.isPending?'Consultando…':v.isError?'No se pudo consultar':v.data?.estado_actual==='abierta'&&!activa?'bloqueada o vencida':v.data?.estado_actual}</dd></div><div><dt className="inline font-medium">Vencimiento: </dt><dd className="inline">{horaPeru(v.data?.expira_at)}</dd></div></dl>
   {bloqueada&&<p className="text-sm">{bloqueada}</p>}
   {v.data?.proceso_estado&&<p role="status" className="text-sm">{mensajeProcesamiento({fase:v.data.proceso_estado,codigo:v.data.proceso_codigo})}</p>}
+  {indicadorAceptacionInconsistente(v.data,aceptadas)&&<p role="alert" className="text-sm">El proceso registra aceptación, pero el indicador no la refleja. Revise el resultado persistido; no vuelva a enviar.</p>}
   <p className="text-xs text-muted-foreground">Máximo 30 minutos, nunca más allá de la autorización QA. El servidor cierra el permiso por vencimiento o consumo, sin cron. No se habilita programación ni ejecución comercial general.</p>
   <p className="text-sm">Kommo: {recursos.isPending?'Verificando recursos…':recursos.isError?'No se pudo verificar.':recursos.data?.ok?'Contacto y plantilla/canal verificados por API.':motivoVentana(recursos.data?.codigo)}</p>
   <p className="text-xs text-muted-foreground">La API no muestra pasos ni disparadores del Salesbot. Antes de abrir, compruebe en Kommo que usa únicamente esta plantilla, este canal y el contacto individual, sin disparadores.</p>

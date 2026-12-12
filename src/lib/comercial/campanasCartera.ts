@@ -12,6 +12,7 @@ export const MOTIVOS_CARTERA: Record<string,string> = {
   fuera_mes: 'Cumpleaños fuera de los meses seleccionados', marca_exclusion: 'Exclusión administrativa',
   pendiente_revision: 'Pendiente de revisión comercial', documento_duplicado: 'Documento duplicado',
   identidad_inconsistente: 'Identidad contractual inconsistente', volumen_atipico: 'Volumen atípico sin confirmar',
+  baja_verificada: 'Número con BAJA verificada: excluido de comunicaciones',
   consentimiento_ausente: 'Sin registro de consentimiento promocional', consentimiento_revocado: 'Consentimiento revocado',
   evidencia_incompleta: 'Consentimiento sin evidencia, origen, usuario o fecha válidos', telefono_no_coincide: 'Número autorizado distinto del actual',
   telefono_invalido: 'Teléfono actual inválido', telefono_compartido: 'Teléfono actual compartido entre clientes activos',
@@ -20,8 +21,9 @@ export const MOTIVOS_CARTERA: Record<string,string> = {
 export function segmentarCartera(
   rows: (Pick<Clasificacion, 'cliente_id' | 'categoria'> & Partial<Pick<Clasificacion,'motivos_revision'>>)[],
   cumpleanos: { cliente_id: string; mes: number }[], filtros: Pick<Campana, 'segmentos' | 'meses'>,
-  consentimientos: Consentimiento[] = [], telefonos: { id: string; telefono: string | null }[] = [], ahora = new Date(),
+  consentimientos: Consentimiento[] = [], telefonos: { id: string; telefono: string | null }[] = [], ahora = new Date(), bajas: string[] = [],
 ): ResumenCartera {
+  const bajasSet = new Set(bajas);
   const meses = new Map(cumpleanos.map(c => [c.cliente_id, c.mes]));
   const activos = rows.filter(r => r.categoria !== 'archivado');
   const latest = new Map<string,Consentimiento>();
@@ -37,6 +39,7 @@ export function segmentarCartera(
     coinciden++;
     if (r.categoria==='excluido') { excluidos++; motivo('marca_exclusion'); return; }
     if (r.categoria==='pendiente_revision') { excluidos++; motivo('pendiente_revision'); (r.motivos_revision ?? []).forEach(motivo); return; }
+    if (bajasSet.has(r.cliente_id)) { excluidos++; motivo('baja_verificada'); return; }
     potenciales++; potencialesIds.push(r.cliente_id);
     const c = latest.get(r.cliente_id); const phone = phones.get(r.cliente_id);
     if (!c) motivo('consentimiento_ausente');
@@ -76,5 +79,11 @@ export async function consultarCartera() {
       if ((data ?? []).length<1000) break;
     }
   }
-  return { clasificacion, cumpleanos, consentimientos, telefonos };
+  const bajas: string[] = [];
+  if (ALMACEN_CAMPANAS_HABILITADO) {
+    const { data, error } = await supabase.rpc('clientes_con_baja_v5' as never);
+    if (error || !Array.isArray(data)) throw new Error('No se pudo consultar las bajas verificadas.');
+    bajas.push(...data as string[]);
+  }
+  return { clasificacion, cumpleanos, consentimientos, telefonos, bajas };
 }

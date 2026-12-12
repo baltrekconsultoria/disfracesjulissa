@@ -3,7 +3,7 @@ import { ejecutarVentanaQA, ejecutarSolicitudQA, validarRecursos, verificarRecur
 import { CAMPANA_TEXTO_APROBADO } from '../_shared/campana-config.ts';
 const id='11111111-1111-1111-1111-111111111111';
 function intento():IntentoQA{return {ok:true,id,claim_token:id,kommo_contact_id:76347399,telefono:'+51964611716',expira_at:new Date(Date.now()+1800000).toISOString(),server_now:new Date().toISOString(),dispatch_deadline:performance.now()+1800000};}
-function deps(log:string[],over:Partial<DepsVentana>={}):DepsVentana{return {estado:async()=>({id,habilitada:true}),admin:async()=>true,verificarRecursos:async()=>null,consumir:async()=>{log.push('consumir');return intento();},lanzar:async()=>{log.push('POST');return {estado:'solicitud_aceptada',codigo:'HTTP_202'};},registrar:async()=>{log.push('registrar');},...over};}
+function deps(log:string[],over:Partial<DepsVentana>={}):DepsVentana{return {estado:async()=>({id,habilitada:true}),admin:async()=>true,verificarRecursos:async()=>null,consumir:async()=>{log.push('consumir');return intento();},verificarAntesLanzar:async()=>true,lanzar:async()=>{log.push('POST');return {estado:'solicitud_aceptada',codigo:'HTTP_202'};},registrar:async()=>{log.push('registrar');},...over};}
 const run=(d:DepsVentana,c=QA_CAMPANA,v=1,contacto=76347399)=>ejecutarVentanaQA(c,v,contacto,id,d);
 function solicitud(log:string[],over:Partial<DepsSolicitudQA>={}):DepsSolicitudQA{return {...deps(log),iniciar:async()=>{log.push('gate');return {ok:true,proceso_id:id};},finalizar:async(estado)=>{log.push('finalizar');return {ok:true,fase:estado==='solicitud_aceptada'?'aceptado':estado==='incierto'?'incierto':'fallo_antes_consumo'};},...over};}
 const runSolicitud=(d:DepsSolicitudQA)=>ejecutarSolicitudQA(QA_CAMPANA,1,76347399,id,d);
@@ -52,4 +52,14 @@ Deno.test('window resources: real HAL items shape and complete pagination use GE
   assertEquals(await verificarRecursosQA({subdomain:'synthetic-only',token:'synthetic-only'}),null);
   assertEquals(paths.length,4);assertEquals(paths[1],'/api/v4/bots?limit=250&page=2');
  }finally{globalThis.fetch=original;}
+});
+
+Deno.test('BAJA after consumption blocks POST and persists a definitive non-send',async()=>{
+ const l:string[]=[];let resultado:any;
+ const r=await run(deps(l,{verificarAntesLanzar:async()=>false,registrar:async(_i,v)=>{resultado=v;l.push('registrar');}}));
+ assertEquals(r.codigo,'VERIFICACION_ANTES_POST_FALLIDA');assertEquals(resultado.no_recibido,true);assertEquals(l,['consumir','registrar']);
+});
+Deno.test('last SQL validation failure closes without POST',async()=>{
+ const l:string[]=[];const r=await run(deps(l,{verificarAntesLanzar:async()=>{throw Error('SQL');}}));
+ assertEquals(r.codigo,'VERIFICACION_ANTES_POST_FALLIDA');assertEquals(l,['consumir','registrar']);
 });

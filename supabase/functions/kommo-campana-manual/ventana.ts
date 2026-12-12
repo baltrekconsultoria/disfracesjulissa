@@ -10,6 +10,7 @@ export type EstadoVentana = { id?: string; habilitada: boolean; expira_at?: stri
 export type DepsVentana = {
  estado: () => Promise<EstadoVentana>; verificarRecursos: () => Promise<string | null>;
  admin: () => Promise<boolean>; consumir: () => Promise<IntentoQA | { ok: false; codigo: string }>;
+ verificarAntesLanzar: (i: IntentoQA) => Promise<boolean>;
  lanzar: (i: IntentoQA) => Promise<Clasificacion>; registrar: (i: IntentoQA,r: Clasificacion) => Promise<void>;
  ahora?: () => number;
 };
@@ -61,7 +62,12 @@ export async function ejecutarVentanaQA(campana: string, revision: number, conta
  let r: Clasificacion;
  if (!intentoVigente(i, (deps.ahora ?? Date.now)()) || !Number.isFinite(i.dispatch_deadline) || performance.now() >= i.dispatch_deadline) r = { estado: 'error_definitivo', codigo: 'VENTANA_VENCIDA_ANTES_POST', no_recibido: true };
  else {
-  try { r = await deps.lanzar(i); } catch { r = { estado: 'incierto', codigo: 'NETWORK' }; }
+  // This closes only the interval before the SQL check; a BAJA can still arrive after it.
+  let permitido=false;
+  try { permitido=await deps.verificarAntesLanzar(i); } catch { /* fail closed; no external request */ }
+  if (!permitido) r = { estado:'error_definitivo', codigo:'VERIFICACION_ANTES_POST_FALLIDA', no_recibido:true };
+  else if (!intentoVigente(i, (deps.ahora ?? Date.now)()) || performance.now() >= i.dispatch_deadline) r = { estado:'error_definitivo', codigo:'VENTANA_VENCIDA_ANTES_POST', no_recibido:true };
+  else { try { r = await deps.lanzar(i); } catch { r = { estado:'incierto', codigo:'NETWORK' }; } }
  }
  // Persistence failure does not undo consumption or authorize another POST.
  try { await deps.registrar(i,r); } catch { return { estado: 'incierto', codigo: 'RESULTADO_NO_PERSISTIDO' }; }

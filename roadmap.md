@@ -5,7 +5,7 @@
 - [x] Corrección exclusiva implementada: campaña permanece aprobada, ventana privada ≤30 minutos, responsable, consumo atómico y permisos globales apagados.
 - [x] Pruebas: 243 comprobaciones SQL aisladas, 20 Deno con Kommo simulado, 1096 pruebas de aplicación. Migración 0031 aplicada sin ventanas ni cambios en huellas de datos existentes.
 - [x] Función desplegada y GET remoto real exitoso: bot/contacto/plantilla+review del canal; pantalla cerrada y diálogo cancelado verificados. API directa 400/403 y visitante 401 sin escrituras.
-- [ ] Publicar y confirmar la versión corregida sin abrir ventana.
+- [x] Publicación d58abbd confirmada 12/12/2026 07:11:55 UTC (02:11:55 Perú); HTTP 200. Ventanas 0, QA/destinatario/aprobación intactos; sin envíos.
 - [ ] Apertura y primer envío: pendientes de una acción expresa del administrador; no autorizados en este despliegue.
 
 ## Comercial V5 — diagnóstico QA_IDENTIDAD

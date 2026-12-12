@@ -42,6 +42,7 @@ Deno.serve(async req=>{
    finalizar:async(estado,codigo,noRecibido)=>{const {data,error}=await db.rpc('finalizar_procesamiento_qa_v5',{p_proceso:requestId,p_actor:actor,p_estado:estado,p_codigo:codigo,p_no_recibido:noRecibido});if(error)throw error;return data;},
   });
   console.log(JSON.stringify({evt:'campana_qa_ventana',campana_id,ventana_id,codigo:r.codigo,fase:r.fase,request_id:requestId,build:build.commit}));
-  return json('http_status' in r?r.http_status:'estado' in r?200:403,{ok:'estado' in r&&r.estado==='solicitud_aceptada',...r,request_id:requestId,entrega_verificable:false,build:build.commit});
+  const status='http_status' in r&&typeof r.http_status==='number'?r.http_status:'estado' in r?200:403;
+  return json(status,{ok:'estado' in r&&r.estado==='solicitud_aceptada',...r,request_id:requestId,entrega_verificable:false,build:build.commit});
  }catch(e){console.error(JSON.stringify({evt:'campana_qa_error',fase:'entrada_o_lectura',request_id:requestId,codigo:(e as {code?:string})?.code??'ERROR',detalle:String((e as Error)?.message??e).slice(0,200)}));return json(503,{ok:false,codigo:'VERIFICACION_NO_DISPONIBLE',fase:'entrada_no_confirmada',bloqueado:true,request_id:requestId,build:build.commit});}
 });

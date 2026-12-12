@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "$(id -u)" = 0 ]; then
+ deno check "$ROOT/supabase/functions/kommo-campana-manual/index.ts"
  STAGE=$(mktemp -d /tmp/qa503-source-XXXXXX)
  mkdir -p "$STAGE/scripts/qa-503-pg-test" "$STAGE/drizzle/migrations" "$STAGE/docs/comercial-v5/sql" "$STAGE/supabase/migrations" "$STAGE/supabase/functions"
  cp "$ROOT/scripts/qa-503-pg-test/"* "$STAGE/scripts/qa-503-pg-test/"

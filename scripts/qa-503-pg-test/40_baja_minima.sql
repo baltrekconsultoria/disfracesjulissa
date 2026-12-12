@@ -20,9 +20,11 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 SELECT public.t_reject($q$SELECT public.registrar_baja_administrativa_v5('QA-UNAUTHORIZED','900000004',NULL,now(),'EVIDENCIA SINTETICA')$q$,'BAJA rejects non-admin');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 SAVEPOINT qa_vigente;
+CREATE TEMP TABLE qa_envios_antes AS SELECT id,estado,intentos,claim_token,solicitado_at,resultado FROM public.campana_destinatarios;
 SELECT public.t_assert((SELECT estado='vigente' FROM public.campana_qa_autorizaciones LIMIT 1),'synthetic QA starts active');
 SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-AUTORIZACION',(SELECT telefono FROM public.campana_qa_autorizaciones LIMIT 1),NULL,now(),'EVIDENCIA SINTETICA');
 SELECT public.t_assert((SELECT estado='revocada' FROM public.campana_qa_autorizaciones LIMIT 1),'BAJA revokes active QA');
+SELECT public.t_assert(NOT EXISTS(SELECT 1 FROM public.campana_destinatarios d JOIN qa_envios_antes a USING(id) WHERE ROW(d.estado,d.intentos,d.claim_token,d.solicitado_at,d.resultado) IS DISTINCT FROM ROW(a.estado,a.intentos,a.claim_token,a.solicitado_at,a.resultado)),'BAJA preserves send history and attempts');
 ROLLBACK TO SAVEPOINT qa_vigente;
 UPDATE public.campana_qa_autorizaciones SET estado='consumida',consumido_at=now(),destinatario_id=(SELECT id FROM public.campana_destinatarios LIMIT 1),resultado='solicitud_aceptada';
 SELECT public.registrar_baja_administrativa_v5('QA-EVENTO-TRAS-INTENTO',(SELECT telefono FROM public.campana_qa_autorizaciones LIMIT 1),NULL,now(),'EVIDENCIA SINTETICA');

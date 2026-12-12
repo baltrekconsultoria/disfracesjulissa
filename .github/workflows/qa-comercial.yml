@@ -98,7 +98,7 @@ jobs:
         run: deno test --cached-only --allow-env supabase/functions/tests/kommo-process-devoluciones/index_test.ts
 
   qa-database:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -119,17 +119,8 @@ jobs:
           install -m 755 "$(command -v deno)" /tmp/v5-deno-exec-"${GITHUB_RUN_ID}"
       - name: V5 isolated PostgreSQL and simulated Kommo
         run: |
-          sudo apt-get update -qq
-          mkdir -p "/tmp/v5-pg-${GITHUB_RUN_ID}"
-          ( cd "/tmp/v5-pg-${GITHUB_RUN_ID}" && apt-get download postgresql-16 postgresql-client-16 )
-          for deb in /tmp/v5-pg-${GITHUB_RUN_ID}/*.deb; do dpkg-deb -x "$deb" "/tmp/v5-pg-${GITHUB_RUN_ID}/root"; done
-          chmod -R a+rX "/tmp/v5-pg-${GITHUB_RUN_ID}"
-          test -x "/tmp/v5-pg-${GITHUB_RUN_ID}/root/usr/lib/postgresql/16/bin/initdb"
           export DENO_DIR="/tmp/v5-deno-${GITHUB_RUN_ID}"
-          mkdir -p "/tmp/v5-deno-bin-${GITHUB_RUN_ID}"
-          cp "/tmp/v5-deno-exec-${GITHUB_RUN_ID}" "/tmp/v5-deno-bin-${GITHUB_RUN_ID}/deno"
-          export PATH="/tmp/v5-deno-bin-${GITHUB_RUN_ID}:$PATH"
-          sudo --preserve-env=PATH,DENO_DIR unshare --net env PGBIN=/tmp/v5-pg-${GITHUB_RUN_ID}/root/usr/lib/postgresql/16/bin bash "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/run.sh"
+          bash "$RUNNER_TEMP/v5-synthetic/scripts/qa-503-pg-test/run-ci-container.sh" 2>&1 | tee qa-v5-isolado.log
       - name: Upload synthetic database evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -137,6 +128,7 @@ jobs:
           name: qa-database-synthetic
           path: |
             qa-database.log
+            qa-v5-isolado.log
           if-no-files-found: warn
           retention-days: 7
 

@@ -1,3 +1,9 @@
+## Comercial V5 — ventana manual exclusiva (12/12/2026)
+- [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.
+- [x] Auditar controles instalados: interruptor SQL global sin caducidad, alcance QA hasta 48 h y ausencia de revalidación temporal inmediatamente antes del POST; envío de código/UI apagado.
+- [x] NO-GO de habilitación con las barreras actuales; no cambiar configuración, estado, autorización o destinatario. Documentar condiciones faltantes en la sección 16 del acta.
+- [ ] Ventana QA: bloqueada hasta certificar barreras exclusivas de 30 minutos en servidor y verificación vigente del bot/plantilla/canal; ningún envío iniciado.
+
 ## Comercial V5 — diagnóstico QA_IDENTIDAD
 - [x] Confirmar por lectura identidad local/remota, teléfono histórico y único candidato de la campaña.
 - [x] Explicación administrativa del rechazo preparada sin cambiar las validaciones ni la vinculación.
@@ -11,7 +17,7 @@
 - [x] Pantalla de revisión/audiencia/aprobación en d49b20f; ejecución general y envío QA siguen deshabilitados.
 - [x] Cierre técnico QA separado del consentimiento comercial: 127 comprobaciones aisladas, 1051 pruebas y revisión visual.
 - [x] Migración 0029 aplicada y registro QA separado habilitado en 82248df; publicación confirmada a las 20:46:50 UTC, sin autorizaciones, consentimientos ni destinatarios creados.
-- [ ] Autorización QA de Kevin RB (no registrada) e interruptores solo durante una ventana QA autorizada posteriormente.
+- [x] Registro QA de Kevin, audiencia y aprobación realizados por el administrador; verificados por lectura el 12/12/2026. Interruptores de envío continúan apagados.
 - [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
 
 ## Comercial V5 — integración Kommo (preparada, sin envíos)

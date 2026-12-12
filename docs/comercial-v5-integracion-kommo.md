@@ -282,3 +282,35 @@ No se enviaron mensajes, lanzaron Salesbots, modificó Kommo, registraron autori
 
 ### Publicación confirmada
 Versión final **`edf889fe9fc5d7159c41c7e302d3757fe483639a`**, que incluye la corrección SQL y el mensaje de `62f4c3b` más la coherencia de las proyecciones V5. Publicador confirma `published_commit_sha` idéntico a las **2026-12-11T21:19:29.326123Z**; https://disfracesjulissa.lovable.app responde HTTP 200. Cierre: 206 comprobaciones SQL y 1091 pruebas de aplicación, compilación OK; cero QA, consentimientos, destinatarios, aprobaciones, BAJA e interruptores de campaña. La publicación no acredita un registro real de autorización: por restricción del despliegue ese paso queda para el administrador desde la interfaz.
+
+## 16. Solicitud de ventana QA exclusiva — NO-GO con las barreras instaladas (12/12/2026)
+
+Lecturas productivas a las **06:51:18 y 06:51:48 UTC** (01:51 UTC-5):
+
+| Comprobación | Resultado |
+|---|---|
+| Campaña 3f2629f3-02ff-409a-9580-865785a4929c | QA V5 KEVIN, revisión 1, `aprobada`, sin promoción |
+| Aprobación | 68cada4d-eed9-4726-ac33-425fc7e30bff; revisión 1, un destinatario, plantilla 145739 |
+| Destinatario | 43001561-8fb9-4911-8477-9003548e3204; único en toda la cola, `pendiente`, 0 intentos, sin claim ni solicitud |
+| QA | a67839ba-49a1-4763-8206-8ded8c14594a; vigente, sin consumo/revocación; mismo cliente, revisión, contacto y teléfono |
+| Vencimiento de autorización | 13/12/2026 04:59:00 UTC = 12/12/2026 23:59:00 UTC-5; NO es el vencimiento de una ventana de ejecución |
+| Identidad local | Kevin, 41872a92-8369-403a-9fee-2b21cfae66b6, activo; contacto 76347399; teléfono histórico 964611716, destinatario +51964611716 |
+| Duplicados locales | Una sola ficha para el Contact ID y variantes peruanas exactas del número; un único destinatario |
+| Consentimiento comercial / BAJA | 0 / 0 |
+| Otra campaña | Una archivada, sin destinatarios |
+| Acceso directo a cola/confirmación/resultado | Sin EXECUTE para anon/authenticated |
+| Interruptores | `campanas_envio_habilitado` ausente (cerrado); código `ENVIO_CAMPANAS_HABILITADO=false`; UI general y QA false |
+
+**No se habilita una ventana y no se asigna una hora de cierre ficticia.** La autorización QA y su alcance existentes habilitan la preparación administrativa, no un permiso temporal de envío.
+
+Bloqueos confirmados leyendo las funciones instaladas y sus consumidores:
+
+1. `_v5_envio_habilitado()` solo comprueba un booleano global. No contiene vencimiento ni campaña/revisión/destinatario; encenderlo no equivale al aislamiento solicitado y permite la rama de consentimiento comercial de reclamo/confirmación.
+2. `_v5_alcance_qa_valido` admite hasta 48 horas; el alcance actual vence junto con la QA, no a los 30 minutos. El alcance no vincula explícitamente revisión, ID de destinatario, bot, plantilla ni fuente.
+3. `procesarUnoManual` lee el alcance antes del reclamo. Tras confirmar SQL llama al adaptador sin relectura de una ventana temporal inmediatamente antes del POST. La confirmación consume QA y elimina el alcance; no basta añadir una relectura de ese mismo alcance después.
+4. `lanzarSalesbotCampana` no ejecuta `validarPlantilla` ni una lectura remota de identidad/bot/canal antes de lanzar; los IDs constantes y la verificación del día anterior no certifican su configuración vigente. En esta revisión no se dispone de una conexión Kommo para renovar esas lecturas; no se hizo una llamada remota ni se infiere ausencia de disparadores.
+5. La pantalla solo ofrece envío QA en `en_ejecucion`; pasar desde `aprobada` con los controles actuales requiere habilitar la ejecución general. No se debe ofrecer esa secuencia como si ya existiera una ventana exclusiva.
+
+Preparación técnica necesaria antes de habilitar: control privado de ventana separado del alcance de preparación, ligado a campaña/revisión/QA/destinatario/contacto/teléfono/209475/145739/31554, inicio y cierre ≤30 minutos y ≤QA; validación por servidor en entrada, reclamo y justo antes del intento externo; reserva/consumo atómico de un intento persistente, sin reapertura tras caídas o incertidumbre; paso administrativo QA dedicado sin habilitar campañas generales; cierre por vencimiento y consumo sin cron; verificación remota de identidad y plantilla/canal y evidencia de configuración del bot. Certificar con pruebas de ventana vencida, revisión/identidad/recursos distintos, otra campaña, llamadas directas, carrera concurrente, vencimiento entre reclamo y envío, cierre y resultado incierto. No se implementó ni se certificó todavía esta barrera: activar solo booleanos sería inseguro.
+
+No se cambian filas, controles, campaña, QA, destinatario, Kommo, V3/V4, promociones o cron. No se invoca el procesador, no se redespliegan funciones, no se publican cambios ni se aplican migraciones. Los cambios de esta revisión son únicamente documentación. La siguiente acción del administrador **no es pulsar Programar/Ejecutar/Solicitar envío**: esperar la certificación de aislamiento y su hora real de cierre.

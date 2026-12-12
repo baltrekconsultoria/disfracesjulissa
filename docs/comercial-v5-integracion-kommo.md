@@ -457,3 +457,47 @@ Sello final remitido de la función: source SHA-256 `90c892e571ed17b51b2eff50e5f
 Log real de arranque final confirmado **12/12/2026 07:42:18 UTC**: `commit=cf783ab32812`, `release=rc-2e-cf783ab32812-20261212T074153Z`. No hay una lectura administrativa nueva ni un lanzamiento detrás de esa comprobación: corresponde al GET sin sesión rechazado 401.
 
 **Publicación definitiva confirmada:** `published_commit_sha=3998845ba96ec7ff4858242c97333956bfa72e30`, `published_at=2026-12-12T07:43:54.20442Z` (**02:43:54 Perú**). La interfaz final incluye el bloqueo y la revisión separada; la función efectiva tiene sello cf783ab32812 verificado en logs. Historial de migraciones consistente, 33 entradas aplicadas, sin hallazgos. Lectura final: 1 ventana revocada, 0 abiertas/consumidas; único destinatario pendiente/0 intentos/sin solicitud; permiso general ausente y consentimiento comercial 0. El registro del incidente sigue sin revisión. No se abrió una nueva ventana, no se ejecutó ningún POST productivo, no se cambió Kommo, V3/V4, promociones ni tareas programadas. La documentación posterior no modifica la interfaz publicada.
+
+## 20. Diagnóstico del envío aceptado, BAJA y revisión del PR #14 (12/12/2026)
+
+Revisión de solo lectura solicitada tras la recepción efectiva confirmada por Kevin. No se hizo merge, no se aplicó 0033, no se publicó, no se registró BAJA, no se abrió una ventana ni se envió otro WhatsApp. No se modificaron Kommo, V3, V4, promociones, intentos, autorizaciones o resultados.
+
+### Estado productivo real
+- Campaña `3f2629f3-02ff-409a-9580-865785a4929c`, QA V5 KEVIN, revisión 1: **aprobada**, con aprobación de una audiencia y plantilla 145739.
+- Destinatario `43001561-8fb9-4911-8477-9003548e3204`: **solicitud_aceptada**, `intentos=1`, sin claim; reclamado/solicitado 07:55:36.674392 UTC y actualizado 07:55:37.129427 UTC. `resultado.ultimo` conserva `codigo=HTTP_202`, `no_recibido=false`, ventana `77385cdf-a57f-414d-87ad-12818340f821` y build `cf783ab32812`.
+- Procesamiento `6b436b95-d3c6-4aab-a7bd-cf318a1f9701`: historial preparando → consumido → **aceptado**, código HTTP_202; cierre 07:55:37.311837 UTC.
+- QA `a67839ba-49a1-4763-8206-8ded8c14594a`: **consumida** a las 07:55:36.674392 UTC, resultado `solicitud_aceptada`; no revocada. La ventana 77385cdf está **consumida**, con el mismo instante de consumo. La ventana anterior bbacb9f5 permanece revocada. No hay ventanas abiertas.
+- Consentimientos comerciales de Kevin: **0**. `consentimiento_bajas_v5`: **0 filas**; por tanto, la BAJA todavía no está registrada localmente y no se creó un duplicado.
+- El permiso general `campanas_envio_habilitado` sigue ausente (OFF). GET administrativo actual de `kommo-campana-manual` respondió 200/RECURSOS_VERIFICADOS con build `cf783ab32812`, contacto 76347399, bot 209475, plantilla 145739 y fuente 31554.
+
+Kommo, exclusivamente GET: evento saliente `01m9mm05754mvnf6n0h1fffe77`, mensaje WABA `29118110-ba47-4a5e-bb95-bf560d936ad9`, **07:55:37 UTC = 02:55:37 Perú**. Evento entrante `01m9n2vvt8f017rj85etphaakn`, mensaje WABA `f80ee454-7b39-4970-9f6d-e1ea538ae50b`, **12:15:25 UTC = 07:15:25 Perú**. Ambos pertenecen al talk 24383; la conversación liga contacto 76347399 y fuente 31554. La API no devuelve el texto: la identificación del entrante como BAJA procede de la confirmación administrativa de Kevin, no de una lectura de contenido que la API no ofrece.
+
+**HTTP 202 acredita aceptación de la solicitud, no entrega.** La recepción/entrega indicada por Kevin y visible en Kommo es evidencia externa; no se transforma el destinatario en `entrega_acreditada` ni se atribuye una entrega por API.
+
+### Causa raíz del contador cero
+No hay pérdida de persistencia ni un resultado incierto. La RPC `indicadores_campana_v5` agrupa los estados reales y la pantalla «Gestión de campaña → Resultados de envío» muestra actualmente **Solicitudes aceptadas: 1**, Pendientes 0 y Entregas acreditadas 0. Se comprobó con sesión administrativa real tras recargar, con respuesta RPC 200 y sin escrituras.
+
+El cero procede de otra zona: el resumen inferior de `CampanasAdmin.tsx` contiene literalmente «Solicitudes aceptadas: 0», «Entregas acreditadas: 0», «Errores de envío: 0» y «Resultados inciertos: 0». Es texto fijo, no una consulta. El PR #14 añade una alerta de discrepancia y mejora el mensaje de ventana aceptada, pero **conserva ese resumen fijo**. Corrección mínima: eliminar ese resumen duplicado o enlazarlo a indicadores reales; no modificar la fila productiva. No se necesita conciliación de datos.
+
+### Revisión del PR #14, commit 3ef4959c4df929291bec86d409db7a1f08a98bce
+Los cinco checks publicados para ese SHA figuran aprobados; esta revisión no los presenta como una nueva ejecución local ni como certificación productiva. La migración `0033_comercial_v5_baja_numero.sql` es estáticamente compatible con el esquema instalado: reemplaza `_v5_motivo_destinatario(uuid,bigint,text,uuid,text[])` y `_v5_revocar_baja(text,text,bigint,timestamptz,text,uuid,text)` conservando firmas, retorno, SECURITY DEFINER y search_path. Producción tiene 33 entradas Drizzle consistentes, las columnas referenciadas, RLS ON y 0 políticas en la tabla privada de BAJA. Los helpers no tienen EXECUTE anon/authenticated; las RPC administrativas existentes conservan su control.
+
+Resueltos correctamente por el PR: BAJA independiente aunque no exista consentimiento, bloqueo por número normalizado, idempotencia por referencia, rechazo de reutilizar una referencia con otro teléfono, bloqueo de QA futuras, revocación solo de QA vigentes y conservación de QA consumidas. No altera destinatarios, intentos ni resultados, y mantiene la distinción aceptación ≠ entrega. No cambia Edge Functions.
+
+**NO-GO para merge/publicación del SHA actual** hasta corregir en la misma rama:
+1. `autorizacionQa.ts` valida y envía BAJA con el normalizador histórico permisivo. Una entrada con texto puede convertirse en un E.164 y bloquear un número extraído de una anotación. Usar `normalizarTelefonoV5` tanto en validación como en `p_telefono`, sin cambiar el normalizador global. Añadir regresiones de texto/extensiones/paréntesis/longitud.
+2. La proyección de cartera puede contar como «consentimiento acreditado» un otorgamiento posterior a una BAJA aunque el servidor devuelve `baja`. Incorporar el bloqueo por número mediante consulta administrativa, sin SELECT público de la tabla privada, y probar BAJA → nuevo otorgamiento. Si esto añade una RPC, incluir su definición y ACL en la migración revisada.
+3. Sustituir o retirar el resumen inferior fijo en cero y probar el flujo completo: tras recargar, una aceptación persistida muestra 1 y entrega sigue 0. La alerta nueva por sí sola no corrige ese resumen.
+
+Política propuesta por el PR: una BAJA histórica bloquea al número incluso si después se registra otro otorgamiento. Es conservadora y no reactiva envíos, pero la ficha debe explicar que ese nuevo registro **no levanta BAJA**. Cualquier reconsentimiento que reactive el número requiere una política auditable y autorización independientes; no basta comparar fechas ni borrar la BAJA.
+
+Pruebas que deben completar los checks: conservación integral de todas las columnas de QA consumida, rechazo explícito de una QA nueva posterior a BAJA, carrera BAJA contra registro/consumo QA y discrepancia de indicadores a través del componente padre con consulta real simulada, no solo montando el panel hijo.
+
+### Despliegue y QA final, solo tras corrección y autorización
+1. Revisar el nuevo diff y checks; repetir precheck de producción. Hacer merge únicamente cuando se autorice.
+2. Aplicar solo la migración 0033 revisada (no aplicar además la copia documental `docs/comercial-v5/sql/08_baja_numero.sql`). Verificar funciones, ACL, RLS y huellas de campaña/destinatario/QA/ventanas. No hay redespliegue Edge en el diff actual; publicar el frontend corregido. Si se añade una RPC de proyección, debe quedar dentro de la migración aprobada.
+3. Recargar Campañas → QA V5 KEVIN → Gestionar: 1 solicitud aceptada, 0 entregas acreditadas por API, ventana consumida y sin posibilidad de reintento. No abrir otra ventana.
+4. Para registrar la BAJA real, con autorización separada, comprobar primero que `f80ee454-7b39-4970-9f6d-e1ea538ae50b` sigue ausente. Usar contacto 76347399, teléfono +51964611716, recibido_at `2026-12-12T12:15:25Z` y la evidencia administrativa de Kevin. El resultado esperado con los datos actuales es `sin_consentimiento`, `revocados=0`, `qa_revocadas=0`; la QA histórica debe seguir consumida y el destinatario aceptado con un intento.
+5. Verificar que la referencia queda registrada una sola vez, que una segunda lectura/registro idempotente no duplica y que futuras QA/audiencias del número quedan bloqueadas. No enviar mensajes como parte de esta comprobación.
+
+Estado de esta revisión: diagnóstico cerrado, PR condicionado a los tres ajustes; sin conciliación ni escrituras productivas.

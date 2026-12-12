@@ -1,3 +1,11 @@
+## Comercial V5 — cierre BAJA y PR #14 (12/12/2026)
+- [x] Contrastar campaña, destinatario, procesamiento, QA y ventanas: HTTP 202 persistido correctamente; destinatario `solicitud_aceptada`, intentos 1, QA y ventana consumidas.
+- [x] Confirmar por solo lectura evento saliente Kommo 07:55:37 UTC y entrante 12:15:25 UTC en talk 24383; BAJA local ausente y cero consentimientos.
+- [x] Reproducir lectura administrativa sin escrituras: indicador dinámico 1 aceptada; resumen inferior sigue en 0 por valores fijos, no por pérdida de persistencia.
+- [x] Revisar PR #14/commit 3ef4959 y compatibilidad productiva de 0033; historial Drizzle consistente, firmas/ACL/RLS compatibles.
+- [ ] Codex debe corregir en la misma rama: normalización estricta V5 en BAJA, proyección de audiencia bloqueada por BAJA y resumen inferior fijo en cero; completar regresiones indicadas en sección 20 del acta.
+- [ ] Merge, aplicación de 0033, publicación y registro administrativo de la BAJA real: esperan PR corregido, checks y autorización posterior; no conciliar contadores ni convertir 202 en entrega.
+
 ## Comercial V5 — incidente QA 503 (12/12/2026)
 - [x] Correlacionar solicitud 07:19 UTC con logs Edge y pila PostgreSQL; rechazo 42501 antes del consumo y del POST Kommo.
 - [x] Verificar versión del servidor, QA/destinatario intactos, cero consentimientos y eventos Kommo de solo lectura.
@@ -11,7 +19,7 @@
 - [x] Publicación 2f74eca confirmada 07:39:20 UTC; revisión final de entrada corregida cf783ab y arnés repetido en verde.
 - [x] Entrada final cf783ab comprobada con Deno y sello cf783ab32812 confirmado en boot real 07:42:18 UTC.
 - [x] Publicación definitiva 3998845 confirmada 07:43:54 UTC; migraciones consistentes (33). Cero ventanas abiertas/consumidas y destinatario pendiente/0.
-- [ ] Nueva prueba funcional: requiere revisión administrativa y autorización expresa de una NUEVA ventana; no incluida en el despliegue correctivo.
+- [x] Nueva prueba funcional realizada tras revisión administrativa y nueva ventana: HTTP 202 persistido, QA/ventana consumidas, un intento; evidencia remota saliente 07:55:37 UTC. Cierre y BAJA revisados en sección 20.
 
 ## Comercial V5 — ventana manual exclusiva (12/12/2026)
 - [x] Lectura productiva: campaña aprobada v1, un destinatario pendiente/0 intentos, QA vigente sin consumir ni revocar, cero consentimientos y sin duplicado local del contacto/teléfono.
@@ -37,7 +45,7 @@
 - [x] Cierre técnico QA separado del consentimiento comercial: 127 comprobaciones aisladas, 1051 pruebas y revisión visual.
 - [x] Migración 0029 aplicada y registro QA separado habilitado en 82248df; publicación confirmada a las 20:46:50 UTC, sin autorizaciones, consentimientos ni destinatarios creados.
 - [x] Registro QA de Kevin, audiencia y aprobación realizados por el administrador; verificados por lectura el 12/12/2026. Interruptores de envío continúan apagados.
-- [ ] Confirmar en el primer envío QA que el bot envía la plantilla lanzado sobre un contacto.
+- [x] Primer envío QA confirmado sobre contacto 76347399: Kommo registra mensaje WABA saliente en talk 24383 a las 07:55:37 UTC; Kevin confirmó recepción. HTTP 202 no se reinterpreta como entrega por API.
 
 ## Comercial V5 — integración Kommo (preparada, sin envíos)
 - [x] Auditoría Kommo de solo lectura, modelo, SQL `02` (69 comprobaciones aisladas), adaptador (9 Deno), suite 1012/1012.

@@ -6,7 +6,9 @@
 - [x] Correcciones definitivas del PR #14 disponibles en main a481be1; árbol idéntico al commit técnico aprobado 549bf01.
 - [x] Merge ya disponible; prechecks de despliegue autorizado: 33 migraciones aplicadas, solo 0033 pendiente, cero ventanas abiertas, ejecución general apagada e histórico capturado.
 - [x] Respaldo recuperable confirmado por el administrador: 12/12/2026 04:30:19 UTC; prechecks repetidos y diez huellas históricas idénticas.
-- [ ] Aplicar 0033, verificar permisos, sellar/redesplegar y publicar: detenido antes de fase 2; falta una vía documentada para aplicar la entrada Drizzle existente exactamente una vez sin duplicarla (sección 22, reanudación).
+- [x] Aplicar 0033 mediante auxiliar inocua 0034: 35 aplicadas, cero pendientes, SQL/metadatos originales intactos, permisos y diez huellas verificadas.
+- [x] Redesplegar solo kommo-campana-manual, build 9e5901b364af; GET/logs efectivos, 1117 pruebas, 28 Deno, arnés SQL aislado y QA administrativo sin envíos.
+- [ ] Publicar PR #14 integrado y confirmar versión final; BAJA sigue sin registrar (sección 23).
 - [ ] Registrar BAJA real: no autorizado todavía; requiere cierre satisfactorio del despliegue y autorización separada, sin reenviar ni conciliar históricos.
 
 ## Comercial V5 — incidente QA 503 (12/12/2026)

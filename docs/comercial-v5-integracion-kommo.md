@@ -580,3 +580,36 @@ Prechecks repetidos a las `2026-12-13T00:05:23.641077Z`: 33 entradas aplicadas, 
 No se probó una llamada de escritura especulativa, no se utilizó psql para eludir el mecanismo de migraciones, no se editó el journal, no se creó una migración auxiliar vacía ni se copió/reaplicó la SQL documental. No se afirma que una llamada real haya fallado: el avance se detuvo por no poder establecer un procedimiento documentado que cumpla el alcance exacto.
 
 **NO-GO operativo temporal:** queda pendiente una vía compatible para ejecutar la entrada existente 0033 exactamente una vez. Después siguen las verificaciones de permisos y huellas, sello/redespliegue de kommo-campana-manual, publicación y QA administrativo. No se llegó a ninguna de esas operaciones. La BAJA real permanece sin registrar y no autorizada en este turno. No hubo cambios de datos, envíos, aperturas, reset de intentos, cambios de Kommo, V3/V4/promociones/cron. No se repitieron pruebas unitarias ni QA de la interfaz porque el despliegue quedó detenido antes de modificarla.
+
+
+## 23. Aplicación única 0033 + auxiliar 0034 y redespliegue (13/12/2026)
+
+La autorización expresa permite una única llamada a `lov_database.migration` con nombre `comercial_v5_activar_pendiente_0033` y query exacto `SELECT 1;`. Precheck inmediato 00:19:17 UTC: 33 aplicadas, solo 0033 pendiente, hash aprobado intacto, cero ventanas abiertas y permiso general ausente. Respaldo confirmado administrativamente: 12/12/2026 04:30:19 UTC.
+
+La llamada fue exitosa y confirmó aplicación de 0033 primero, después `0034_comercial_v5_activar_pendiente_0033`. No se repitió ninguna SQL ni se reconcilió/insertó historial manualmente. Historial inspeccionado después de guardar: **35 aplicadas, sin hallazgos ni pendientes**. Commit de aplicación: `9e5901b364af`.
+
+- 0033: SHA-256 `ea42eab6e2dd1018c148532cacd2cc25ccc7a949876b94ddfb8d1ccf5a89737a`, when `1797114691000`.
+- 0034: SQL exacto `SELECT 1;`, SHA-256 `17db4fd369edb9244b9f91d9aeed145c3d04ad8ba6e95d06247f07a63527d11a`, when `1797121164119`.
+- Las últimas dos filas productivas corresponden a esos hashes; una entrada por migración. Comparación byte-exacta contra a481be1: SQL 0033 y las 34 entradas previas del diario intactas; únicamente 0034 añadida. Tipos generados actualizados por la herramienta.
+- Las diez huellas de la sección 22 coinciden exactamente después de la aplicación: clientes, alquileres, promociones, campañas, destinatarios, autorizaciones QA, ventanas, procesamientos, consentimientos y BAJA.
+
+### Funciones y permisos efectivos
+Las cuatro funciones de 0033 son propiedad de postgres, SECURITY DEFINER y search_path=public. Los cuerpos leídos coinciden con las comprobaciones de BAJA aprobadas.
+
+| Función | anon | authenticated | service_role |
+|---|---|---|---|
+| _v5_motivo_destinatario | no | no | sí |
+| _v5_revocar_baja | no | no | sí |
+| clientes_con_baja_v5 | no | sí (control admin interno) | sí (control admin interno) |
+| verificar_antes_lanzamiento_qa_v5 | no | no | sí |
+
+La última RPC es ejecutable solo por service_role entre roles de aplicación. La proyección mantiene su comprobación administrativa y no concede SELECT de la tabla privada.
+
+### Función desplegada y pruebas
+Únicamente `kommo-campana-manual` redesplegada, source SHA-256 `8908f2c5a7e1833e5c6951ffd2815a38431addc26da600e526bcddb5e1c0a4d9`. Sello generado antes de desplegar: build `9e5901b364af`, release `rc-2e-9e5901b364af-20261213T002021Z`, built_at `2026-12-13T00:20:21Z`. Commit del sello: `fe9061d`. GET administrativo real 200/RECURSOS_VERIFICADOS devuelve el build correcto, bot 209475, plantilla 145739, fuente 31554 y contacto 76347399; GET con credencial inválida 401. Logs boot efectivos 00:21:56/00:22:01 UTC confirman el mismo release. Ningún POST al procesador fue ejecutado.
+
+El código aprobado y sus pruebas conservan orden: consumo atómico → verificar_antes_lanzamiento_qa_v5 → validación de tiempo → único POST. Pruebas: **1117/1117 de aplicación (89 archivos)**, **28/28 Deno de ventana**, arnés SQL real aislado OK (incluye BAJA antes/después de consumo, concurrencia, resultado incierto e indicadores). El arnés usa baseline reducido y Kommo simulado, no producción. Compilación automática OK. Revisión básica de seguridad actualizada sin hallazgos; no equivale a análisis profundo.
+
+Navegador administrativo con sesión real y datos productivos en localhost: 1 solicitud aceptada, 0 entregas acreditadas, ventana consumida, procesamiento aceptado, apertura y envío deshabilitados. Cartera y RPC clientes_con_baja_v5 operativas. Resumen inferior fijo retirado; se muestra referencia a resultados por campaña. Ficha Kevin consultada: sin consentimiento comercial; formulario Registrar BAJA verificada y campos habilitados, sin llenar ni pulsar guardar. Las primeras comprobaciones fallaron por selectores/allowlist del script; corregidos únicamente en /tmp, no en la app, y ejecución final exitosa.
+
+Publicación pendiente de solicitud y verificación final en esta fase del acta. BAJA real no registrada, no hubo envíos ni ventanas nuevas, no se modificaron Kommo/V3/V4/promociones/cron/controles operativos.

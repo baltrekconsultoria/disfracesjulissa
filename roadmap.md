@@ -8,7 +8,8 @@
 - [x] Respaldo recuperable confirmado por el administrador: 12/12/2026 04:30:19 UTC; prechecks repetidos y diez huellas históricas idénticas.
 - [x] Aplicar 0033 mediante auxiliar inocua 0034: 35 aplicadas, cero pendientes, SQL/metadatos originales intactos, permisos y diez huellas verificadas.
 - [x] Redesplegar solo kommo-campana-manual, build 9e5901b364af; GET/logs efectivos, 1117 pruebas, 28 Deno, arnés SQL aislado y QA administrativo sin envíos.
-- [ ] Publicar PR #14 integrado y confirmar versión final; BAJA sigue sin registrar (sección 23).
+- [x] Solicitar publicación del PR #14 integrado, versión a2785d0; visita pública HTTP 200.
+- [ ] Confirmar finalización de publicación a2785d0: espera servicio de despliegue; última lectura aún conserva versión anterior (sección 23).
 - [ ] Registrar BAJA real: no autorizado todavía; requiere cierre satisfactorio del despliegue y autorización separada, sin reenviar ni conciliar históricos.
 
 ## Comercial V5 — incidente QA 503 (12/12/2026)

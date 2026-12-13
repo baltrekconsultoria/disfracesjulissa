@@ -618,3 +618,27 @@ Publicación solicitada para el commit `a2785d0` (incluye PR #14 integrado, 0033
 Cierre SQL de `2026-12-13T00:24:55.448287Z`: 35 entradas; exactamente una para cada hash/when de 0033 y 0034. Destinatario aceptado, un intento, timestamps originales intactos; QA consumida, procesamiento HTTP_202 aceptado, ventana consumida y anterior revocada. Cero ventanas abiertas, consentimientos y BAJA. Permiso general ausente, V3 control ausente, V4 código false y promoción CUMPLEAÑOS inactiva/v1. Los cuatro MD5 de cuerpos SQL calculados desde el archivo coinciden con producción.
 
 **GO técnico** de migraciones, función y QA administrativo de solo lectura. **Registro BAJA real en espera**: confirmar primero publicación final y contar con autorización administrativa separada. No se registró BAJA ni hubo envíos, ventanas nuevas o cambios de Kommo/V3/V4/promociones/cron. La revisión básica de seguridad no sustituye un análisis profundo. La evidencia administrativa en navegador se obtuvo contra el backend productivo desde localhost, no en una sesión autenticada del dominio publicado.
+
+## 24. QA final de persistencia y exclusión por BAJA (13/12/2026)
+
+El administrador informó que registró la BAJA real desde la aplicación productiva. Este QA fue exclusivamente de lectura; no se repitió el registro, no se crearon autorizaciones o consentimientos, no se ejecutaron envíos/Salesbots ni se abrieron ventanas. Cierre de comprobaciones: `2026-12-13T00:38:40Z`.
+
+### Persistencia y evidencia
+- `consentimiento_bajas_v5` contiene exactamente **una fila total y una para la referencia** `f80ee454-7b39-4970-9f6d-e1ea538ae50b`; también hay una sola para el teléfono canónico y el contacto. No existen duplicados.
+- Teléfono `+51964611716`, contacto `76347399`, recibido_at `2026-12-12T12:15:25Z`, origen `KOMMO_BAJA_ADMIN`. La evidencia guardada identifica la campaña QA V5 KEVIN v1, conversación 24383 y mensaje entrante de las 07:15:25 Perú, con contenido BAJA acreditado por captura del destinatario.
+- `registrado_por=c9a0c5ca-554a-420d-8a2f-8a70ededc3dc`: perfil BALTREK COMPANY, rol `admin`, coincidente con la sesión administrativa utilizada para la lectura.
+- Resultado `sin_consentimiento`, `revocados=0`, `qa_revocadas=0`: coherente con **cero consentimientos comerciales** y con la QA histórica ya consumida, no vigente.
+
+### Exclusión real y preservación del cliente
+Con la sesión administrativa real, `clientes_con_baja_v5` devolvió únicamente `41872a92-8369-403a-9fee-2b21cfae66b6` (Kevin). La clasificación V2 real devolvió `categoria=vip`, 9 contratos totales/12 m, sin motivos de revisión ni alertas. El cliente conserva `activo=true`, por lo que la BAJA promocional no lo archiva ni impide sus operaciones normales.
+
+La proyección de cartera con los filtros de la campaña (`vip`, mes 10) produjo: 478 activos, **1 coincidencia, 1 excluido, 0 potenciales, 0 habilitados y 1 `baja_verificada`**; Kevin no aparece en `potencialesIds`. Esto acredita exclusión efectiva en la proyección, no solo la existencia del evento.
+
+### Bloqueos SQL aislados e integridad histórica
+`scripts/qa-503-pg-test/run.sh` terminó con `QA503 REAL SQL isolated suite OK`, sin FAIL, usando PostgreSQL 16 efímero, migraciones numeradas reales, datos sintéticos y Kommo simulado. Comprobó: nueva QA posterior a BAJA rechazada con `QA_BAJA_VIGENTE`; preparación con motivo `baja`; BAJA antes del consumo sin POST ni intentos; BAJA después del consumo y antes de la comprobación final sin POST; conservación del intento/QA consumida; imposibilidad de despachar otra vez tras la aceptación; carreras serializadas y referencia insertada una vez. No se llamaron funciones privadas productivas ni se hicieron escrituras para probar los rechazos.
+
+El histórico productivo conserva exactamente **un destinatario `solicitud_aceptada`, un intento**, procesamiento HTTP_202 aceptado, QA `a67839ba-49a1-4763-8206-8ded8c14594a` consumida con el mismo resultado y ventana `77385cdf-a57f-414d-87ad-12818340f821` consumida. La ventana anterior del incidente permanece revocada. Hay **cero ventanas abiertas, cero consentimientos comerciales y cero configuraciones `campanas_envio_habilitado`**: ejecución general fail-closed.
+
+Publicación confirmada por el servicio: **`b72b272941417f532505f0e3219588aada79578c`**, `published_at=2026-12-13T00:27:57.939341Z`, sin cambios pendientes en esa lectura. Incluye la documentación posterior a `a2785d0`.
+
+**GO para el cierre funcional definitivo de Comercial V5.** Persistencia, idempotencia, exclusión de audiencia, bloqueos aislados, clasificación VIP, estado activo e integridad histórica satisfacen el alcance solicitado. HTTP 202 sigue significando solicitud aceptada, no entrega acreditada. No se modificaron datos, Kommo, V3, V4, promociones o cron, y no se publicó en este QA.

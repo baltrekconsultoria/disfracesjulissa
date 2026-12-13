@@ -1,3 +1,8 @@
+## Comercial V5 — QA final de BAJA (13/12/2026)
+- [x] Validar por solo lectura persistencia, evidencia y ausencia de duplicados de la BAJA `f80ee454-7b39-4970-9f6d-e1ea538ae50b`.
+- [x] Verificar exclusión efectiva, bloqueos SQL con pruebas aisladas, clasificación VIP y operatividad del cliente.
+- [x] Confirmar integridad histórica, versión publicada `b72b272` y dictamen GO sin escrituras ni envíos.
+
 ## Comercial V5 — cierre BAJA y PR #14 (12/12/2026)
 - [x] Contrastar campaña, destinatario, procesamiento, QA y ventanas: HTTP 202 persistido correctamente; destinatario `solicitud_aceptada`, intentos 1, QA y ventana consumidas.
 - [x] Confirmar por solo lectura evento saliente Kommo 07:55:37 UTC y entrante 12:15:25 UTC en talk 24383; BAJA local ausente y cero consentimientos.
@@ -9,8 +14,8 @@
 - [x] Aplicar 0033 mediante auxiliar inocua 0034: 35 aplicadas, cero pendientes, SQL/metadatos originales intactos, permisos y diez huellas verificadas.
 - [x] Redesplegar solo kommo-campana-manual, build 9e5901b364af; GET/logs efectivos, 1117 pruebas, 28 Deno, arnés SQL aislado y QA administrativo sin envíos.
 - [x] Solicitar publicación del PR #14 integrado, versión a2785d0; visita pública HTTP 200.
-- [ ] Confirmar finalización de publicación a2785d0: espera servicio de despliegue; última lectura aún conserva versión anterior (sección 23).
-- [ ] Registrar BAJA real: no autorizado todavía; requiere cierre satisfactorio del despliegue y autorización separada, sin reenviar ni conciliar históricos.
+- [x] Confirmar publicación final: versión `b72b272941417f532505f0e3219588aada79578c`, 13/12/2026 00:27:57 UTC (incluye a2785d0 y documentación posterior).
+- [x] BAJA real registrada por el administrador y validada por solo lectura: referencia única, exclusión efectiva e histórico íntegro; no repetir el registro.
 
 ## Comercial V5 — incidente QA 503 (12/12/2026)
 - [x] Correlacionar solicitud 07:19 UTC con logs Edge y pila PostgreSQL; rechazo 42501 antes del consumo y del POST Kommo.

@@ -3489,6 +3489,10 @@ export type Database = {
           volumen_confirmado: boolean
         }[]
       }
+      clientes_con_baja_v5: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       completar_disfraces_masivo: {
         Args: { _ids: string[]; _piezas: string[]; _ubicacion_id: string }
         Returns: Json
@@ -4029,6 +4033,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      verificar_antes_lanzamiento_qa_v5: {
+        Args: { p_dest: string; p_proceso: string; p_token: string }
+        Returns: boolean
       }
     }
     Enums: {

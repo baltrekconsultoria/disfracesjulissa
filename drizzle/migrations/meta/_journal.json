@@ -239,6 +239,13 @@
       "when": 1797114691000,
       "tag": "0033_comercial_v5_baja_numero",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797121164119,
+      "tag": "0034_comercial_v5_activar_pendiente_0033",
+      "breakpoints": true
     }
   ]
 }

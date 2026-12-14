@@ -49,6 +49,4 @@
 
 - V5 telephone identity uses private canonical SQL helpers derived from the installed libphonenumber-js/min plans and Peru mobile rules; normalize both comparison operands and new snapshots, and use the V5 frontend wrapper for projections, without rewriting customer/history rows. Why: historical formats must not bypass identity, duplicate or BAJA safeguards.
 
-
-## Cumpleaños pendientes (V3 operativo)
-- The «Cumpleaños pendientes» tab only reads `cumpleanos_solicitudes` and confirms through the existing `kommo-cumpleanos-prueba` `confirmar` action; no launch, resend or cancel there, and Kommo links come from admin-only `kommo-enlace-panel`. Why: operational screen must reuse server validations and never trigger messages.
+- «Cumpleaños pendientes» tab: read-only plus existing `confirmar` action; no launch/resend. Why: reuse server checks, never send.

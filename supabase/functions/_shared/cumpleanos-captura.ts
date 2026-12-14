@@ -33,7 +33,7 @@ export function parsearRespuestaCumpleanos(raw: string | null | undefined): Resp
 
 export interface SolicitudRow {
   id: string; cliente_id: string; kommo_contact_id: number; kommo_lead_id: number;
-  estado: string; vence_at: string; bot_iniciado_at: string | null;
+  estado: string; vence_at: string; bot_iniciado_at: string | null; origen?: string;
 }
 export interface LeadSnapshot { solicitud: string | null; respuesta: string | null; acuse: string | null; contactoPrincipal: number | null; contactoMotivo: string }
 

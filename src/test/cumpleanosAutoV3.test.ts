@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-const { parseCumpleAuto, destinatarioCoincide, registroAutomaticoPermitido, alcanceDevolucionVigente, mensajeriaLocalVigente } = await import("../../supabase/functions/_shared/cumpleanos-auto.ts");
+const { parseCumpleAuto, destinatarioCoincide, registroAutomaticoPermitido, alcanceDevolucionVigente, mensajeriaLocalVigente, schedulerCumpleHabilitado } = await import("../../supabase/functions/_shared/cumpleanos-auto.ts");
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";
 const OUTBOX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const base = { habilitado: true, modo: "qa", inicio_at: "2026-12-10T00:00:00Z", actor_id: ACTOR, contactos_qa: [77698459], outbox_qa_id: OUTBOX, whatsapp_ventana_hasta: "2026-12-11T01:00:00Z" };
-const plantilla = { plantilla_waba_id: 145999, fuente_whatsapp_id: 31554 };
+const plantilla = { plantilla_waba_id: 145931, fuente_whatsapp_id: 31554 };
 const ahora = new Date("2026-12-11T00:00:00Z");
 const rec = "2026-12-10T12:00:00Z";
 const alcance = (config: any = base, contacto = 77698459, outboxId = OUTBOX, recepcionAt = rec) =>
@@ -31,11 +31,18 @@ describe("Comercial V3 · control automático (fail-closed)", () => {
   });
   it("QA puede usar una plantilla del canal verificado en lugar de ventana", () => {
     const { whatsapp_ventana_hasta, ...sinVentana } = base;
-    expect(parseCumpleAuto({ ...sinVentana, ...plantilla }, ahora)).toMatchObject({ activo: true, mensajeria: { tipo: "plantilla", plantillaId: 145999 } });
+    expect(parseCumpleAuto({ ...sinVentana, ...plantilla }, ahora)).toMatchObject({ activo: true, mensajeria: { tipo: "plantilla", plantillaId: 145931 } });
   });
   it("una lista vacía nunca se interpreta como modo operativo", () => expect(parseCumpleAuto({ ...base, modo: "operativo", contactos_qa: [], outbox_qa_id: undefined }, ahora).activo).toBe(false));
   it("registro automático solicitado apaga toda la configuración", () => expect(parseCumpleAuto({ ...base, registro_automatico: true }, ahora).activo).toBe(false));
   it("corte futuro no se activa", () => expect(parseCumpleAuto({ ...base, inicio_at: "2027-01-01T00:00:00Z" }, ahora).activo).toBe(false));
+  it("solo admite la plantilla aprobada 145931", () => expect(parseCumpleAuto({ ...base, ...plantilla, plantilla_waba_id: 145999 }, ahora).activo).toBe(false));
+  it("la programación exige habilitación expresa y el cron horario preparado", () => {
+    expect(schedulerCumpleHabilitado({ habilitado: true, cron: "0 * * * *" })).toBe(true);
+    expect(schedulerCumpleHabilitado({ habilitado: false, cron: "0 * * * *" })).toBe(false);
+    expect(schedulerCumpleHabilitado({ habilitado: true, cron: "*/15 * * * *" })).toBe(false);
+    expect(schedulerCumpleHabilitado(null)).toBe(false);
+  });
 });
 
 describe("Comercial V3 · alcance exacto y permanente", () => {

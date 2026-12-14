@@ -7,7 +7,7 @@ if [ "$(id -u)" = 0 ]; then
  mkdir -p "$STAGE/scripts/v3-pg-test" "$STAGE/drizzle/migrations" "$STAGE/docs/comercial-v3/sql" "$STAGE/supabase/functions"
  cp "$ROOT/scripts/v3-pg-test/"* "$STAGE/scripts/v3-pg-test/"
  cp "$ROOT/drizzle/migrations/"*.sql "$STAGE/drizzle/migrations/"
- cp "$ROOT/docs/comercial-v3/sql/01_operacion_definitiva.sql" "$STAGE/docs/comercial-v3/sql/"
+ cp "$ROOT/docs/comercial-v3/sql/02_consentimiento_operacion.sql" "$STAGE/docs/comercial-v3/sql/"
  cp -R "$ROOT/supabase/functions/." "$STAGE/supabase/functions/"
  chmod -R a+rX "$STAGE"; chmod 777 "$STAGE"
  set +e
@@ -22,11 +22,14 @@ export PGHOST="$D" PGPORT=55441 PGUSER=postgres PGDATABASE=postgres PGPASSWORD= 
 unset PGSERVICE PGSERVICEFILE PGOPTIONS
 q(){ psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 q -f "$ROOT/scripts/v3-pg-test/00_baseline.sql"
-for f in 0003_devoluciones_kommo_outbox 0013_comercial_cumpleanos_1a 0014_asegurar_cumpleanos_1a 0018_comercial_v3_solicitudes_cumpleanos 0019_cumpleanos_transicion_traza 0020_comercial_v3_automatizacion_cumpleanos; do
+echo 'Loading REAL V5 canonical phone functions (byte-exact excerpt)'
+sed -n '4,290p' "$ROOT/drizzle/migrations/0030_comercial_v5_05_normalizacion_telefonos.sql" > "$D/v5-phone.sql"
+q -f "$D/v5-phone.sql"
+for f in 0003_devoluciones_kommo_outbox 0013_comercial_cumpleanos_1a 0014_asegurar_cumpleanos_1a 0018_comercial_v3_solicitudes_cumpleanos 0019_cumpleanos_transicion_traza 0020_comercial_v3_automatizacion_cumpleanos 0035_comercial_v3_operacion_definitiva; do
  echo "Loading REAL numbered migration $f"; q -f "$ROOT/drizzle/migrations/$f.sql"
 done
-echo 'Loading prepared V3 operation SQL byte-exact'
-q -f "$ROOT/docs/comercial-v3/sql/01_operacion_definitiva.sql"
+echo 'Loading V3 consent/authorization SQL byte-exact'
+q -f "$ROOT/docs/comercial-v3/sql/02_consentimiento_operacion.sql"
 q -f "$ROOT/scripts/v3-pg-test/10_tests.sql"
 ACTOR=00000000-0000-4000-8000-000000000001
 RACE_CREATE=a0000000-0000-4000-8000-000000000007
@@ -47,4 +50,13 @@ q -c "$C" >"$D/recon-a.out" & P1=$!
 q -c "$C" >"$D/recon-b.out" & P2=$!
 wait "$P1"; wait "$P2"
 q -c "SELECT public.t_assert((SELECT claim_generation=1 FROM public.kommo_devolucion_outbox WHERE id='$RACE_RECON'),'two concurrent reconciliations produce exactly one new owner');"
+RACE_FENCE=c0000000-0000-4000-8000-000000000013
+q -c "SELECT public.cumpleanos_solicitud_desde_devolucion('$RACE_FENCE','$ACTOR',48);" >"$D/fence-create.out"
+FENCE_ID=$(q -t -A -c "SELECT id FROM public.cumpleanos_solicitudes WHERE outbox_id='$RACE_FENCE';")
+C="SET ROLE service_role; SELECT public.cumpleanos_solicitud_autorizar_bot('$FENCE_ID','$ACTOR','+51910000013','{\"habilitado\":true}',NULL);"
+q -c "$C" >"$D/fence-a.out" & P1=$!
+q -c "$C" >"$D/fence-b.out" & P2=$!
+wait "$P1"; wait "$P2"
+q -c "SELECT public.t_assert((SELECT estado='bot_iniciado' AND bot_iniciado_at IS NOT NULL FROM public.cumpleanos_solicitudes WHERE id='$FENCE_ID'),'two concurrent final fences reserve one remote attempt');"
+test "$(cat "$D/fence-a.out" "$D/fence-b.out" | rg -c '\"ok\":\s*true')" -eq 1
 echo 'V3 REAL SQL isolated suite OK'

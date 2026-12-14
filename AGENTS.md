@@ -39,7 +39,7 @@
 
 ## Cumpleaños por Kommo (Comercial V3)
 - La captura usa solo los campos de Lead 3914877/3914879/3914881 y el bot 209417 vía `kommo-cumpleanos-prueba`; toda respuesta es candidata y se guarda solo con `cumpleanos_solicitud_consumir` (service_role, atómica, nunca sobrescribe); un Lead con bot lanzado no se reutiliza. Por qué: la correlación general no está acreditada y una ejecución antigua no debe etiquetar una solicitud nueva.
-- La captura post-devolución (`kommo-cumpleanos-auto`) usa la cola y RPC atómicas; control fail-closed con modo `qa` (outbox+contacto exactos) u `operativo` (corte explícito), selección SQL antes del límite, cursor de respuestas, ventana QA o plantilla 31554 aprobada y apagado revalidado antes del POST; toda fecha requiere admin. Por qué: aislar QA, excluir históricas y evitar activación o registro implícitos.
+- `kommo-cumpleanos-auto`: QA exacto u operativo con corte y plantilla 145931/fuente 31554; `cumpleanos_solicitud_autorizar_bot` revalida consentimiento V5 del teléfono, BAJA, OMITIR (salvo nuevo consentimiento), control y scheduler antes del único POST; fecha requiere admin. Por qué: evitar duplicados y envíos no autorizados.
 
 ## Promociones (Comercial V4)
 - La elegibilidad y el descuento se calculan solo en `src/lib/comercial/promociones.ts`; la futura RPC de contrato debe replicar esas reglas y consumir el beneficio en la misma transacción. `promocion_usos` no se escribe desde el navegador. Por qué: evitar doble uso y cálculo solo en frontend.

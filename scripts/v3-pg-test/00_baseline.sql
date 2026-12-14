@@ -16,6 +16,16 @@ $$;
 CREATE FUNCTION public.has_permission(_user_id uuid,_module text,_action text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
 CREATE FUNCTION public.update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at=now(); RETURN NEW; END $$;
 CREATE TABLE public.clientes(id uuid PRIMARY KEY,nombre text NOT NULL,activo boolean NOT NULL DEFAULT true,dni text,telefono text,kommo_contact_id bigint);
+CREATE TABLE public.consentimientos_promocionales(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),cliente_id uuid NOT NULL REFERENCES public.clientes(id),revision integer NOT NULL,
+ estado text NOT NULL CHECK(estado IN('otorgado','revocado')),telefono text NOT NULL,canal text NOT NULL DEFAULT 'whatsapp',
+ finalidad text NOT NULL DEFAULT 'promociones',origen text NOT NULL,evidencia text NOT NULL,texto_version text NOT NULL,
+ ocurrido_at timestamptz NOT NULL,registrado_por uuid NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(cliente_id,revision));
+CREATE TABLE public.consentimiento_bajas_v5(
+ mensaje_id text PRIMARY KEY,telefono text NOT NULL,kommo_contact_id bigint,resultado text NOT NULL DEFAULT 'procesando',
+ revocados integer NOT NULL DEFAULT 0,recibido_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),
+ evidencia text,registrado_por uuid,qa_revocadas integer NOT NULL DEFAULT 0,origen text NOT NULL DEFAULT 'KOMMO_BAJA');
+CREATE TABLE public.app_internal_config(key text PRIMARY KEY,value text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.contratos(numero_contrato text PRIMARY KEY,cliente_id uuid NOT NULL REFERENCES public.clientes(id),created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.alquileres(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),numero_contrato text NOT NULL REFERENCES public.contratos(numero_contrato),cliente_id uuid NOT NULL REFERENCES public.clientes(id),estado public.alquiler_estado NOT NULL DEFAULT 'devuelto',kommo_lead_id bigint);
 CREATE TABLE public.kommo_envios(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),numero_contrato text,kommo_lead_id bigint);

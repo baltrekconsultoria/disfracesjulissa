@@ -70,7 +70,10 @@
 - [x] Recibir y preservar el JSON actual del Salesbot V3 validado en QA; no modificar Kommo ni lanzar mensajes.
 - [x] Recibir el paso V5 probado (`send_message`, `template_id`, `chat_sources`) como referencia nativa.
 - [x] Completar y validar el JSON nativo V3 con plantilla 145931/canal 31554, conservando captura, UUID, OMITIR, agradecimientos y errores; propuesta no aplicada en Kommo.
-- [ ] Activación permanente: requiere barreras V3, QA fuera de ventana y autorización independiente.
+- [x] Implementar consentimiento exacto, BAJA, OMITIR con reingreso expreso y última reserva atómica; 18 Deno, 45 SQL y regresión sin mensajes.
+- [x] Aplicar 0037, desplegar funciones, fijar plantilla 145931/canal 31554 y scheduler horario apagado; validar controles y 29 exclusiones.
+- [ ] Importación manual Salesbot 209417 y QA fuera de ventana con consentimiento real: autorización separada.
+- [ ] Activación permanente: requiere QA fuera de ventana y autorización independiente.
 
 ## Comercial V3 — operación definitiva preparada (14/12/2026)
 - [x] Separar QA exacto (outbox+contacto) del modo operativo con corte; configuración inválida y registro automático quedan apagados.

@@ -7,8 +7,9 @@ import { cronAutorizado } from '../_shared/automatico-inbound.ts';
 import { isAdminRequest } from '../_shared/authorize.ts';
 import { customFieldByCode, getContact, getKommoConfig, getLeadWithContacts, KommoError } from '../_shared/kommo.ts';
 import { logBoot } from '../_shared/build-info.ts';
+import { authenticateCronRequest } from '../_shared/cron-auth.ts';
 import { CUMPLE_BOT_ID, evaluarRespuesta, lanzarSalesbot, lanzamientoInciertoPorEstado, prepararCamposLead, snapshotLead, verificarPlantillaCumpleanos, type SolicitudRow } from '../_shared/cumpleanos-captura.ts';
-import { alcanceDevolucionVigente, CLAVE_CUMPLE_AUTO, destinatarioCoincide, mensajeriaLocalVigente, parseCumpleAuto, type ControlCumpleAuto } from '../_shared/cumpleanos-auto.ts';
+import { alcanceDevolucionVigente, CLAVE_CUMPLE_AUTO, CLAVE_CUMPLE_SCHEDULER, destinatarioCoincide, mensajeriaLocalVigente, parseCumpleAuto, schedulerCumpleHabilitado, type ControlCumpleAuto } from '../_shared/cumpleanos-auto.ts';
 
 logBoot('kommo-cumpleanos-auto');
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -20,12 +21,22 @@ export async function handleKommoCumpleanosAuto(req: Request): Promise<Response>
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json(405, { ok: false, code: 'metodo' });
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const interno = await cronAutorizado(db, req.headers.get('x-cron-token') ?? '');
+  const interno = authenticateCronRequest(req) === null || await cronAutorizado(db, req.headers.get('x-cron-token') ?? '');
   if (!interno && !(await isAdminRequest(req))) return json(401, { ok: false, code: 'no_autorizado' });
   const cfgRow = await db.from('app_internal_config').select('value').eq('key', CLAVE_CUMPLE_AUTO).maybeSingle();
   if (cfgRow.error) return json(503, { ok: false, code: 'configuracion_no_disponible' });
-  const c = parseCumpleAuto(cfgRow.data?.value ?? null);
+  const controlOriginal = cfgRow.data?.value ?? null;
+  const controlCrudo = typeof controlOriginal === 'string' ? controlOriginal : JSON.stringify(controlOriginal);
+  const c = parseCumpleAuto(controlOriginal);
   if (!c.activo) return json(200, { ok: true, activo: false, motivo: c.motivo });
+  let schedulerCrudo: string | null = null;
+  if (interno) {
+    const schedulerRow = await db.from('app_internal_config').select('value').eq('key', CLAVE_CUMPLE_SCHEDULER).maybeSingle();
+    if (schedulerRow.error) return json(503, { ok: false, code: 'programacion_no_disponible' });
+    const schedulerOriginal = schedulerRow.data?.value ?? null;
+    schedulerCrudo = typeof schedulerOriginal === 'string' ? schedulerOriginal : JSON.stringify(schedulerOriginal);
+    if (!schedulerCumpleHabilitado(schedulerOriginal)) return json(200, { ok: true, activo: true, programacion: 'apagada', procesado: false });
+  }
 
   const actor = c.actorId;
   const tr = async (id: string, desde: string[], hacia: string, resultado: Record<string, unknown>, extra: { respuesta?: string | null; dia?: number | null; mes?: number | null } = {}) => {
@@ -169,13 +180,16 @@ export async function handleKommoCumpleanosAuto(req: Request): Promise<Response>
     }
     if (!await puedeLanzar()) { await cancelarPorAlcance(['preparada']); return json(200, out); }
 
-    const fence = await tr(id, ['preparada'], 'bot_iniciado', { autorizacion: { auto: true, modo: c.modo, at: new Date().toISOString() } });
-    if (!fence.ok) {
-      out.nueva = fence.code;
+    // Última operación local: revalida control+scheduler, número, consentimiento, BAJA y OMITIR,
+    // y reserva bot_iniciado en la misma transacción. Después solo puede ocurrir el único POST.
+    const { data: fence, error: fenceError } = await db.rpc('cumpleanos_solicitud_autorizar_bot', {
+      p_id: id, p_actor: actor, p_telefono_verificado: telKommo, p_control: controlCrudo, p_scheduler: schedulerCrudo,
+    });
+    if (fenceError) throw new Error('autorizacion_fallida');
+    if (!fence?.ok) {
+      out.nueva = fence?.code ?? 'autorizacion_no_disponible';
       return json(200, out);
     }
-    // Última barrera local antes del POST. Si cambió el control, el fence conservado impide otro intento.
-    if (!await puedeLanzar()) { await cancelarPorAlcance(['bot_iniciado']); return json(200, out); }
     let status: number;
     try {
       status = await lanzarSalesbot(cfg, CUMPLE_BOT_ID, lead);

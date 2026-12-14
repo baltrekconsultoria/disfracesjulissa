@@ -260,6 +260,13 @@
       "when": 1797285965796,
       "tag": "0036_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797291929010,
+      "tag": "0037_comercial_v3_consentimiento_operacion",
+      "breakpoints": true
     }
   ]
 }

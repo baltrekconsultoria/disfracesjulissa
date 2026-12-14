@@ -4,6 +4,8 @@
 import { normalizePhone } from './kommo.ts';
 
 export const CLAVE_CUMPLE_AUTO = 'kommo_cumpleanos_automatica';
+export const CLAVE_CUMPLE_SCHEDULER = 'kommo_cumpleanos_scheduler';
+export const CUMPLE_PLANTILLA_WABA_ID = 145931;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const CUMPLE_WHATSAPP_SOURCE_ID = 31554;
@@ -26,7 +28,7 @@ export function parseCumpleAuto(raw: unknown, now = new Date()): ControlCumpleAu
       || v.registro_automatico === true
       || !Number.isInteger(vig) || vig < 1 || vig > 168) return { activo: false, motivo: 'configuracion_invalida' };
     const ventana = typeof v.whatsapp_ventana_hasta === 'string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(v.whatsapp_ventana_hasta) ? Date.parse(v.whatsapp_ventana_hasta) : NaN;
-    const plantillaValida = Number.isSafeInteger(v.plantilla_waba_id) && Number(v.plantilla_waba_id) > 0;
+    const plantillaValida = v.plantilla_waba_id === CUMPLE_PLANTILLA_WABA_ID;
     const fuenteValida = v.fuente_whatsapp_id === CUMPLE_WHATSAPP_SOURCE_ID;
     let mensajeria: Mensajeria;
     if (v.modo === 'qa' && Number.isFinite(ventana) && ventana <= now.getTime() + 86400000
@@ -53,6 +55,15 @@ export function parseCumpleAuto(raw: unknown, now = new Date()): ControlCumpleAu
     }
     return { activo: false, motivo: 'configuracion_invalida' };
   } catch { return { activo: false, motivo: 'configuracion_invalida' }; }
+}
+
+/** La programación es un segundo apagado: solo el cron horario preparado puede llamar en automático. */
+export function schedulerCumpleHabilitado(raw: unknown): boolean {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Boolean(v && typeof v === 'object' && !Array.isArray(v)
+      && v.habilitado === true && v.cron === '0 * * * *');
+  } catch { return false; }
 }
 
 /** Una ventana vencida no autoriza nuevos envíos, pero sí seguir leyendo respuestas ya iniciadas. */
@@ -100,4 +111,5 @@ export function alcanceDevolucionVigente(
 export const CODIGOS_DEVOLUCION_OMITIBLE = new Set([
   'ya_generada', 'devolucion_no_confirmada', 'contrato_anulado', 'lead_contrato_ambiguo', 'cliente_sin_contacto_kommo',
   'cumpleanos_existente', 'no_encontrada', 'lead_reutilizado', 'solicitud_abierta', 'cliente_no_disponible',
+  'consentimiento_ausente', 'consentimiento_revocado', 'baja', 'omitida_sin_reingreso', 'telefono_invalido', 'telefono_cambio',
 ]);

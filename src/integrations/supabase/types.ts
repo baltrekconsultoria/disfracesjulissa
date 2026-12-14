@@ -1324,6 +1324,7 @@ export type Database = {
           respuesta_mes: number | null
           respuesta_texto: string | null
           resultado: NonNullable<Json>
+          telefono_autorizado: string | null
           ultima_revision_at: string | null
           updated_at: string
           vence_at: string
@@ -1348,6 +1349,7 @@ export type Database = {
           respuesta_mes?: number | null
           respuesta_texto?: string | null
           resultado?: NonNullable<Json>
+          telefono_autorizado?: string | null
           ultima_revision_at?: string | null
           updated_at?: string
           vence_at: string
@@ -1371,6 +1373,7 @@ export type Database = {
           respuesta_mes?: number | null
           respuesta_texto?: string | null
           resultado?: NonNullable<Json>
+          telefono_autorizado?: string | null
           ultima_revision_at?: string | null
           updated_at?: string
           vence_at?: string
@@ -3354,6 +3357,10 @@ export type Database = {
         }
         Returns: string
       }
+      _v3_elegibilidad_cumpleanos: {
+        Args: { p_cliente: string; p_telefono: string }
+        Returns: Json
+      }
       _v5_alcance_qa_valido: { Args: { p_qa: string }; Returns: boolean }
       _v5_aprobacion_vigente: { Args: { p_id: string }; Returns: string }
       _v5_envio_habilitado: {
@@ -3593,6 +3600,16 @@ export type Database = {
       cumpleanos_marcar_revision: {
         Args: { p_at: string; p_id: string }
         Returns: boolean
+      }
+      cumpleanos_solicitud_autorizar_bot: {
+        Args: {
+          p_actor: string
+          p_control?: string
+          p_id: string
+          p_scheduler?: string
+          p_telefono_verificado: string
+        }
+        Returns: Json
       }
       cumpleanos_solicitud_consumir: {
         Args: { p_actor: string; p_dia: number; p_id: string; p_mes: number }

@@ -4,7 +4,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.25.76';
-import { getContact, getKommoConfig, getLeadWithContacts, KommoError } from '../_shared/kommo.ts';
+import { customFieldByCode, getContact, getKommoConfig, getLeadWithContacts, KommoError } from '../_shared/kommo.ts';
 import { logBoot } from '../_shared/build-info.ts';
 import {
   CUMPLE_BOT_ID, evaluarRespuesta, lanzarSalesbot, parsearRespuestaCumpleanos, prepararCamposLead,
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     return data as { ok: boolean; code?: string };
   };
   const cargar = async (id: string): Promise<SolicitudRow | null> => {
-    const { data } = await db.from('cumpleanos_solicitudes').select('id,cliente_id,kommo_contact_id,kommo_lead_id,estado,vence_at,bot_iniciado_at').eq('id', id).maybeSingle();
+    const { data } = await db.from('cumpleanos_solicitudes').select('id,cliente_id,kommo_contact_id,kommo_lead_id,estado,vence_at,bot_iniciado_at,origen').eq('id', id).maybeSingle();
     return data ? { ...data, kommo_contact_id: Number(data.kommo_contact_id), kommo_lead_id: Number(data.kommo_lead_id) } as SolicitudRow : null;
   };
   const contactoCliente = async (clienteId: string): Promise<number | null> => {
@@ -89,15 +89,21 @@ Deno.serve(async (req) => {
     }
 
     if (b.accion === 'ejecutar') {
+      if (s.origen !== 'prueba') return json(409, { ok: false, code: 'origen_no_manual' });
       if (s.estado !== 'preparada') return json(409, { ok: false, code: 'estado_cambiado', estado: s.estado });
       if (b.lead_id_confirmado !== s.kommo_lead_id) return json(409, { ok: false, code: 'lead_no_coincide' });
       const snap = snapshotLead(await getLeadWithContacts(cfg, s.kommo_lead_id));
       if (snap.solicitud !== s.id || snap.respuesta !== null || snap.acuse !== null) return json(409, { ok: false, code: 'uuid_incorrecto' });
       if (snap.contactoPrincipal !== s.kommo_contact_id || (await contactoCliente(s.cliente_id)) !== s.kommo_contact_id) return json(409, { ok: false, code: 'identidad_inconsistente' });
-      const tel = telefonoEnmascarado(await getContact(cfg, s.kommo_contact_id));
+      const contactoRemoto = await getContact(cfg, s.kommo_contact_id);
+      const telCompleto = customFieldByCode(contactoRemoto, 'PHONE');
+      const tel = telefonoEnmascarado(contactoRemoto);
       if (!tel || tel.slice(-3) !== b.telefono_ultimos3) return json(409, { ok: false, code: 'telefono_no_coincide' });
-      const fence = await transicion(s.id, ['preparada'], 'bot_iniciado', { autorizacion: { por: actor, at: new Date().toISOString(), telefono: tel } });
-      if (!fence.ok) return json(409, fence);
+      const { data: fence, error: fenceError } = await db.rpc('cumpleanos_solicitud_autorizar_bot', {
+        p_id: s.id, p_actor: actor, p_telefono_verificado: telCompleto, p_control: null, p_scheduler: null,
+      });
+      if (fenceError) return json(503, { ok: false, code: 'autorizacion_no_disponible' });
+      if (!fence?.ok) return json(409, fence);
       try {
         const status = await lanzarSalesbot(cfg, CUMPLE_BOT_ID, s.kommo_lead_id);
         await transicion(s.id, ['bot_iniciado'], 'bot_iniciado', { lanzamiento: { status, at: new Date().toISOString() } });

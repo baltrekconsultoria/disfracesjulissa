@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import PromocionesAdmin from '@/components/comercial/PromocionesAdmin';
 import ConsentimientoPromocional from '@/components/comercial/ConsentimientoPromocional';
 import CampanasAdmin from '@/components/comercial/CampanasAdmin';
+import CumpleanosPendientes from '@/components/comercial/CumpleanosPendientes';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type Cliente = { id: string; nombre: string; activo: boolean; dni: string | null; telefono: string | null; email: string | null; direccion: string | null };
@@ -43,7 +44,7 @@ const ACCION_LABEL: Record<string, string> = { excluir: 'Excluido de la clasific
 export default function ClientesComercial() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = ['promociones', 'campanas'].includes(params.get('pestana') ?? '') ? params.get('pestana')! : 'clasificacion';
+  const tab = ['promociones', 'campanas', 'cumpleanos'].includes(params.get('pestana') ?? '') ? params.get('pestana')! : 'clasificacion';
   const clasifQ = useQuery({ queryKey: ['clasificacion-comercial'], queryFn: fetchClasificacion, staleTime: 60_000 });
   const clasifMap = new Map((clasifQ.data ?? []).map(r => [r.cliente_id, r]));
   const conteos = contarPorCategoria(clasifQ.data ?? []);
@@ -166,6 +167,7 @@ export default function ClientesComercial() {
         <TabsTrigger value="clasificacion">Clasificación de cartera</TabsTrigger>
         <TabsTrigger value="promociones">Promociones</TabsTrigger>
         <TabsTrigger value="campanas">Campañas</TabsTrigger>
+        <TabsTrigger value="cumpleanos">Cumpleaños pendientes</TabsTrigger>
       </TabsList>
       <TabsContent value="clasificacion" forceMount className={`space-y-5 ${tab !== 'clasificacion' ? 'hidden' : ''}`}>
     <section aria-label="Clasificación de la cartera activa" className="space-y-2">
@@ -239,6 +241,7 @@ export default function ClientesComercial() {
       </TabsContent>
       <TabsContent value="promociones" forceMount className={tab !== 'promociones' ? 'hidden' : ''}><PromocionesAdmin /></TabsContent>
       <TabsContent value="campanas" forceMount className={tab !== 'campanas' ? 'hidden' : ''}><CampanasAdmin /></TabsContent>
+      <TabsContent value="cumpleanos" forceMount className={tab !== 'cumpleanos' ? 'hidden' : ''}><CumpleanosPendientes /></TabsContent>
     </Tabs>
   </div></AppLayout>;
 }

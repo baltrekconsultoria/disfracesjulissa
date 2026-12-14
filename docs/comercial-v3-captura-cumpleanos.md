@@ -325,3 +325,10 @@ Pruebas repetidas: 54/54 Vitest, 29/29 Deno con Kommo simulado, 24 comprobacione
 - Kommo GET Lead 66146041: embudo correcto, etapa «10. Disfraz Entregado/RECIBÍ», contacto único 77698459.
 - Cola: 27 pendientes, última creada 19:18:42 UTC. **T0 fijado = 2026-12-14T20:37:00Z** (posterior a todas, anterior a la devolución QA).
 - Controles sin cambios: devolución, scheduler y cumpleaños apagados. Con todo apagado, «Confirmar Devolución» solo encola la fila; nada se procesa hasta la llamada exacta por UUID autorizada.
+
+## Reprocesamiento autorizado devolución QA 000906 — 14/12/2026 20:51 UTC
+- Previo: Lead 66146041 en etapa 10 (95238179), sin cambio de etapa en el intento 1; build `rc-2e-7b35d3adda40` redesplegado; 27 devoluciones ajenas pendientes con 0 intentos.
+- Intento 1 (generación 1, 20:48:05 UTC): `KOMMO_AGRADECIMIENTO_ROLLBACK_NOT_CONFIRMED`, sin PATCH de etapa. Se conserva como `intentos=2`/`claim_generation=2` en la fila y en los logs.
+- Reencolado solo `6ff55b4e-…`; control habilitado con corte T0, una llamada `{outbox_id}` → `processed:1`; control apagado de inmediato.
+- Resultado: `etapa_confirmada`, autorización `reset_y_confirmada`, Lead en etapa 11 (95238183) con casilla de agradecimiento marcada; WhatsApp `no_confirmado` (Kommo no informa entrega).
+- Elegibilidad cumpleaños: sin cumpleaños, sin solicitud para el Lead 66146041 (la única previa está cancelada y es del Lead 63358519). Salesbot no ejecutado.

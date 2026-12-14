@@ -62,7 +62,7 @@ export function schedulerCumpleHabilitado(raw: unknown): boolean {
   try {
     const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
     return Boolean(v && typeof v === 'object' && !Array.isArray(v)
-      && v.habilitado === true && v.cron === '0 * * * *');
+      && v.habilitado === true && v.cron === '51 * * * *');
   } catch { return false; }
 }
 

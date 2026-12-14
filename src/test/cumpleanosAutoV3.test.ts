@@ -38,8 +38,9 @@ describe("Comercial V3 · control automático (fail-closed)", () => {
   it("corte futuro no se activa", () => expect(parseCumpleAuto({ ...base, inicio_at: "2027-01-01T00:00:00Z" }, ahora).activo).toBe(false));
   it("solo admite la plantilla aprobada 145931", () => expect(parseCumpleAuto({ ...base, ...plantilla, plantilla_waba_id: 145999 }, ahora).activo).toBe(false));
   it("la programación exige habilitación expresa y el cron horario preparado", () => {
-    expect(schedulerCumpleHabilitado({ habilitado: true, cron: "0 * * * *" })).toBe(true);
-    expect(schedulerCumpleHabilitado({ habilitado: false, cron: "0 * * * *" })).toBe(false);
+    expect(schedulerCumpleHabilitado({ habilitado: true, cron: "51 * * * *" })).toBe(true);
+    expect(schedulerCumpleHabilitado({ habilitado: false, cron: "51 * * * *" })).toBe(false);
+    expect(schedulerCumpleHabilitado({ habilitado: true, cron: "0 * * * *" })).toBe(false);
     expect(schedulerCumpleHabilitado({ habilitado: true, cron: "*/15 * * * *" })).toBe(false);
     expect(schedulerCumpleHabilitado(null)).toBe(false);
   });

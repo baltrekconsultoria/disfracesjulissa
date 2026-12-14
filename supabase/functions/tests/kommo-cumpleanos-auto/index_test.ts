@@ -44,7 +44,7 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
     if (url.pathname.includes('/rpc/has_role')) return json(true);
     if (url.pathname === '/rest/v1/app_internal_config') {
       if (url.search.includes('kommo_cron_token')) return json({ value: 'cron-ok' });
-      if (url.search.includes('kommo_cumpleanos_scheduler')) return json({ value: { habilitado: mode !== 'scheduler_off', cron: '0 * * * *' } });
+      if (url.search.includes('kommo_cumpleanos_scheduler')) return json({ value: { habilitado: mode !== 'scheduler_off', cron: '51 * * * *' } });
       configReads++;
       const revoked = mode === 'qa_revoked' && configReads >= 4;
       if (mode === 'qa_switched_template' && configReads >= 2) {

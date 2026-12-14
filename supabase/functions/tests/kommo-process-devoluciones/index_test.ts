@@ -13,6 +13,7 @@ Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service-test');
 Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
 Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
 Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7777');
+Deno.env.set('LOVABLE_CRON_SECRET', 'managed-test');
 
 type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy' | 'not_admin' | 'revoked_before_patch' | 'claim_lost' | 'reconcile' | 'kommo_omits_unchecked';
 let mode: Mode = 'off';
@@ -106,6 +107,11 @@ test('HTTP: deployment cron contract reaches handler, but a caller with only gat
   // token, so possession of an API key alone cannot run the worker.
   assertEquals((await run('off', { apikey: 'vault-secret-key' })).status, 401);
   const r = await run('off', { apikey: 'vault-secret-key', 'x-cron-token': 'cron-ok' });
+  assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+});
+test('HTTP: managed schedule authenticates without legacy token and stays inert while off', async () => {
+  const r = await run('off', { Authorization: 'Bearer managed-test' });
   assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
   assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
 });

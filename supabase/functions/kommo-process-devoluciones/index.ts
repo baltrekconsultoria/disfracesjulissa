@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.25.76';
 import { authorize, isAdminRequest } from '../_shared/authorize.ts';
 import { cronAutorizado } from '../_shared/automatico-inbound.ts';
+import { authenticateCronRequest } from '../_shared/cron-auth.ts';
 import { getKommoConfig, getLeadCheckboxValue, getLeadStage, updateLeadFields } from '../_shared/kommo.ts';
 import { confirmarEtapaDevolucion, DevolucionStageError, parseDevolucionControl } from '../_shared/devolucion-kommo.ts';
 import { isDiagnostic, diagnosticResponse, logBoot } from '../_shared/build-info.ts';
@@ -134,7 +135,7 @@ async function processOne(admin: any, c: ReturnType<typeof parseDevolucionContro
 
 export async function handleKommoProcessDevoluciones(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders }); if (isDiagnostic(req)) return await diagnosticResponse(req, BUILD, corsHeaders, isAdminRequest); if (req.method !== 'POST') return json(405, { success: false, message: 'Método no permitido.' });
-  const internalAdmin = db(), automatico = await cronAutorizado(internalAdmin, req.headers.get('x-cron-token') ?? ''); const auth = automatico ? { ok: true, status: 200, admin: internalAdmin, userId: undefined } : await authorize(req, 'alquileres', 'write');
+  const internalAdmin = db(), automatico = authenticateCronRequest(req) === null || await cronAutorizado(internalAdmin, req.headers.get('x-cron-token') ?? ''); const auth = automatico ? { ok: true, status: 200, admin: internalAdmin, userId: undefined } : await authorize(req, 'alquileres', 'write');
   if (!auth.ok || !auth.admin) return json(auth.status, { success: false, message: auth.message }); const admin = auth.admin;
   let raw: unknown = {};
   try { const text = await req.text(); if (text.trim()) raw = JSON.parse(text); } catch { return json(400, { success: false, message: 'Body inválido.' }); }

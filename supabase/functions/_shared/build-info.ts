@@ -4,9 +4,9 @@
  * `commit` = commit Git de origen del código sellado. No contiene secretos.
  */
 export const BUILD_INFO = {
-  release: 'rc-2e-9e5901b364af-20261213T002021Z',
-  commit: '9e5901b364af',
-  built_at: '2026-12-13T00:20:21Z',
+  release: 'rc-2e-ba7febbc3303-20261214T195031Z',
+  commit: 'ba7febbc3303',
+  built_at: '2026-12-14T19:50:31Z',
 } as const;
 
 let logged = false;

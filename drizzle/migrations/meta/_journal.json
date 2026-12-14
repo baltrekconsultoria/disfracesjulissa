@@ -246,6 +246,13 @@
       "when": 1797121164119,
       "tag": "0034_comercial_v5_activar_pendiente_0033",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797277806694,
+      "tag": "0035_comercial_v3_operacion_definitiva",
+      "breakpoints": true
     }
   ]
 }

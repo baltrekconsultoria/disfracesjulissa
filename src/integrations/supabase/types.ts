@@ -1324,6 +1324,7 @@ export type Database = {
           respuesta_mes: number | null
           respuesta_texto: string | null
           resultado: NonNullable<Json>
+          ultima_revision_at: string | null
           updated_at: string
           vence_at: string
         }
@@ -1347,6 +1348,7 @@ export type Database = {
           respuesta_mes?: number | null
           respuesta_texto?: string | null
           resultado?: NonNullable<Json>
+          ultima_revision_at?: string | null
           updated_at?: string
           vence_at: string
         }
@@ -1369,6 +1371,7 @@ export type Database = {
           respuesta_mes?: number | null
           respuesta_texto?: string | null
           resultado?: NonNullable<Json>
+          ultima_revision_at?: string | null
           updated_at?: string
           vence_at?: string
         }
@@ -3476,6 +3479,37 @@ export type Database = {
           recepcion_final_at: string
         }[]
       }
+      claim_kommo_devolucion_outbox_exacto: {
+        Args: {
+          p_cutoff: string
+          p_outbox: string
+          p_owner: string
+          p_token: string
+        }
+        Returns: {
+          claim_generation: number
+          id: string
+          kommo_lead_id: number
+          numero_contrato: string
+          recepcion_final_at: string
+        }[]
+      }
+      claim_kommo_devolucion_reconciliacion: {
+        Args: {
+          p_before: string
+          p_cutoff: string
+          p_outbox?: string
+          p_owner: string
+          p_token: string
+        }
+        Returns: {
+          claim_generation: number
+          id: string
+          kommo_lead_id: number
+          numero_contrato: string
+          recepcion_final_at: string
+        }[]
+      }
       clasificacion_comercial_clientes: {
         Args: { p_fecha: string; p_ids?: string[] }
         Returns: {
@@ -3542,6 +3576,19 @@ export type Database = {
       crear_contrato_transaccional: {
         Args: { p_clave: string; p_payload: Json; p_promocion?: Json }
         Returns: Json
+      }
+      cumpleanos_devolucion_siguiente: {
+        Args: { p_inicio: string; p_outbox?: string }
+        Returns: {
+          id: string
+          kommo_lead_id: number
+          numero_contrato: string
+          recepcion_final_at: string
+        }[]
+      }
+      cumpleanos_marcar_revision: {
+        Args: { p_at: string; p_id: string }
+        Returns: boolean
       }
       cumpleanos_solicitud_consumir: {
         Args: { p_actor: string; p_dia: number; p_id: string; p_mes: number }
@@ -3839,6 +3886,10 @@ export type Database = {
       rectificar_devolucion_inspeccion: {
         Args: { p_detalle: Json; p_inspeccion_id: string; p_motivo: string }
         Returns: string
+      }
+      recuperar_claim_devolucion_exacto: {
+        Args: { p_before: string; p_outbox: string }
+        Returns: number
       }
       recuperar_claims_devolucion: {
         Args: { p_before: string }

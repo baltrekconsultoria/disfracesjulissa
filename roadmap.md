@@ -71,8 +71,10 @@
 - [x] Pruebas específicas: 54 Vitest, 29 Deno y 24 comprobaciones SQL reales, incluidas tres carreras; Kommo solo lectura.
 - [x] Revisión independiente corregida: fencing de reconciliación, 202 sin falso rechazo, cursor de respuestas y recuperación QA exacta.
 - [x] Mensajería QA decidida: Alexis abrirá la ventana de 24 h escribiendo primero (sin plantilla).
-- [ ] Confirmar Lead nuevo para Alexis; contrato QA será nuevo.
-- [ ] Aplicar migración V3 preparada y desplegar funciones solo con autorización; ejecutar QA integral y apagar.
+- [x] Confirmar Lead 66146041 y contacto/teléfono QA; contrato todavía sin crear. A19145 sigue asociado a 63358519; verificación visual del destino pendiente.
+- [x] Respaldo reciente confirmado por el responsable; SQL V3 aplicado y ambas funciones desplegadas apagadas, permisos/históricas/boot/401 verificados.
+- [x] Repetir 54 Vitest, 29 Deno y arnés PostgreSQL16; confirmar pantallas e instrucciones con barreras de envío.
+- [ ] QA integral real: espera autorización de comunicaciones contractuales y lanzamiento único, contrato/UUID nuevos y verificación visual de conversación/bot. Ventana confirmada hasta 15/12 10:07 Perú.
 - [ ] Solicitar autorización separada para scheduler y modo operativo permanente tras QA aprobado.
 
 ## Comercial V5 — despliegue controlado

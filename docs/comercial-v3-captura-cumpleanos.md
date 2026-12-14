@@ -332,3 +332,9 @@ Pruebas repetidas: 54/54 Vitest, 29/29 Deno con Kommo simulado, 24 comprobacione
 - Reencolado solo `6ff55b4e-…`; control habilitado con corte T0, una llamada `{outbox_id}` → `processed:1`; control apagado de inmediato.
 - Resultado: `etapa_confirmada`, autorización `reset_y_confirmada`, Lead en etapa 11 (95238183) con casilla de agradecimiento marcada; WhatsApp `no_confirmado` (Kommo no informa entrega).
 - Elegibilidad cumpleaños: sin cumpleaños, sin solicitud para el Lead 66146041 (la única previa está cancelada y es del Lead 63358519). Salesbot no ejecutado.
+
+## Solicitud de cumpleaños QA 000906 — 14/12/2026 20:53 UTC
+- Agradecimiento recibido por el responsable a las 15:51 Perú.
+- Control `kommo_cumpleanos_automatica` creado en modo `qa` (outbox 6ff55b4e…, contacto 77698459, ventana hasta 2026-12-15T15:07:00Z, `registro_automatico:false`, 48 h). Sin cron de cumpleaños.
+- Una llamada administrativa → `nueva: bot_lanzado` (POST 209417 aceptado). Solicitud `5f585446-fbda-4023-9574-766fc3476db3`, origen devolución, `bot_iniciado` 20:53:49 UTC, vence 16/12 20:53 UTC.
+- 27 devoluciones ajenas: pendientes, 0 intentos. Disparadores del Salesbot no verificables por API (solo `active:true`).

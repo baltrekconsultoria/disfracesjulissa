@@ -48,3 +48,4 @@
 - La elegibilidad que muestra el asistente sale solo de la RPC `elegibilidad_promociones_cliente` (mismas reglas que `crear_contrato_transaccional`, sin devolver la categoría); no se evalúa en el navegador. Por qué: el navegador no conoce la clasificación y mostraba «Segmento no elegible».
 
 - V5 telephone identity uses private canonical SQL helpers derived from the installed libphonenumber-js/min plans and Peru mobile rules; normalize both comparison operands and new snapshots, and use the V5 frontend wrapper for projections, without rewriting customer/history rows. Why: historical formats must not bypass identity, duplicate or BAJA safeguards.
+

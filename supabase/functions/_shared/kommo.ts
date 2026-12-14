@@ -830,6 +830,9 @@ export function clasificarError(e: unknown): { reintentable: boolean; mensajeUsu
       tecnico,
     };
   }
+  if (/conflicto de casillas/i.test(tecnico)) {
+    return { reintentable: false, mensajeUsuario: 'El Lead de Kommo ya tiene marcado otro evento (conflicto de casillas). No se movió la etapa ni se reintentará solo: requiere revisión.', tecnico };
+  }
   if (status === 401) {
     return { reintentable: false, mensajeUsuario: 'Las credenciales de Kommo están vencidas o son inválidas. Renueve el acceso de Kommo.', tecnico };
   }

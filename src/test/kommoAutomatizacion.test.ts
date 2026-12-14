@@ -89,3 +89,11 @@ describe("Fase D — adjunto idempotente y 409", () => {
     expect(clasificarError(e).reintentable).toBe(false);
   });
 });
+
+describe("conflicto de casillas no promete reintento", () => {
+  it("se clasifica bloqueado y sin «se reintentará»", () => {
+    const r = clasificarError(new KommoError("Conflicto de casillas en el lead 1 para RESERVA: el lead ya está marcado como ENTREGA. No se movió la etapa ni se modificó el lead.", 0, false));
+    expect(r.reintentable).toBe(false);
+    expect(r.mensajeUsuario).not.toMatch(/reintentar[áa] autom/i);
+  });
+});

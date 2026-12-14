@@ -3468,6 +3468,10 @@ export type Database = {
         Args: { _motivo: string; _numero_contrato: string }
         Returns: Json
       }
+      cerrar_revision_kommo_envio: {
+        Args: { p_envio_id: string; p_motivo: string }
+        Returns: Json
+      }
       cerrar_ventana_qa_v5: { Args: { p_ventana: string }; Returns: Json }
       claim_kommo_devolucion_outbox: {
         Args: { p_cutoff: string; p_owner: string; p_token: string }

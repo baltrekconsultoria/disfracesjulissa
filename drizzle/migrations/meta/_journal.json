@@ -253,6 +253,13 @@
       "when": 1797277806694,
       "tag": "0035_comercial_v3_operacion_definitiva",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797285965796,
+      "tag": "0036_migration",
+      "breakpoints": true
     }
   ]
 }

@@ -88,3 +88,19 @@ describe("lectura sin límite fijo", () => {
     await expect(cargarTotales(fakeClient([], [], true))).rejects.toThrow("permiso");
   });
 });
+
+describe("cierre administrativo de revisión (000908)", () => {
+  const conflicto = e({ numero_contrato: "000908", reintentable: false, intentos: 0,
+    mensaje_usuario: "Kommo no respondió correctamente. Se reintentará automáticamente.",
+    ultimo_error: "Conflicto de casillas en el lead 66146041 para RESERVA: el lead ya está marcado como ENTREGA." });
+  it("sin cierre sigue requiriendo revisión y el motivo nombra el conflicto", () => {
+    expect(clasificarEnvio(conflicto, AHORA)).toBe("revision");
+    expect(motivoResumido(conflicto)).toBe("Conflicto de casillas en el Lead");
+  });
+  it("con cierre pasa al historial sin figurar como enviado", () => {
+    const c = { ...conflicto, revision_cerrada: { motivo: "QA V4", at: "2026-12-14T22:10:00Z" } };
+    expect(clasificarEnvio(c, AHORA)).toBe("historial");
+    expect(estadoReal(c)).toBe("Revisión cerrada");
+    expect(resumir([c], AHORA).contratosRevision.has("000908")).toBe(false);
+  });
+});

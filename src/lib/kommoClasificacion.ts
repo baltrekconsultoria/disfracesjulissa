@@ -16,6 +16,8 @@ export interface EnvioIncidencia {
   ultimo_error: string | null;
   /** Estado del alquiler vinculado (null si no se encontró). */
   alquiler_estado?: string | null;
+  /** Cierre administrativo documentado (respuesta.revision_cerrada); el error original se conserva. */
+  revision_cerrada?: { motivo?: string; at?: string } | null;
 }
 
 /** Ventana en la que un error reciente sigue siendo operativo aunque el contrato ya se haya devuelto. */
@@ -28,6 +30,7 @@ export function clasificarEnvio(e: EnvioIncidencia, ahora: Date = new Date()): G
   const agotado = (e.intentos ?? 0) >= MAX_INTENTOS_ENVIO;
   if (e.estado === "pendiente" || e.estado === "procesando") return "cola";
   if (e.estado === "error" && e.reintentable && !agotado) return "cola";
+  if (e.revision_cerrada) return "historial";
   // error bloqueado o agotado
   const alq = (e.alquiler_estado ?? "").toLowerCase();
   if (ESTADOS_ANULADOS.has(alq)) return "historial";
@@ -42,6 +45,7 @@ export function motivoResumido(e: EnvioIncidencia): string {
   const raw = `${e.mensaje_usuario ?? ""} ${e.ultimo_error ?? ""}`;
   if (/celular|tel[eé]fono/i.test(raw)) return "Celular del cliente no válido";
   if (/varios leads|m[uú]ltiples leads|MULTIPLE_LEADS|varias conversaciones/i.test(raw)) return "Varios Leads abiertos";
+  if (/conflicto de casillas/i.test(raw)) return "Conflicto de casillas en el Lead";
   if (/identidad|IDENTITY_CONFLICT/i.test(raw)) return "Conflicto de identidad";
   if (/etapa/i.test(raw)) return "Conflicto de etapa en Kommo";
   if (/incierto|UNCERTAIN/i.test(raw)) return "Resultado incierto en Kommo";
@@ -55,6 +59,7 @@ export function motivoResumido(e: EnvioIncidencia): string {
 export function estadoReal(e: EnvioIncidencia): string {
   if (e.estado === "procesando") return "Procesando";
   if (e.estado === "pendiente") return "En cola";
+  if (e.revision_cerrada) return "Revisión cerrada";
   if (ESTADOS_ANULADOS.has((e.alquiler_estado ?? "").toLowerCase())) return "Anulado";
   if (!e.reintentable) return "Bloqueado";
   if ((e.intentos ?? 0) >= MAX_INTENTOS_ENVIO) return "Reintentos agotados";

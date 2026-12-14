@@ -59,7 +59,7 @@ export async function cargarIncidencias(client = supabase): Promise<EnvioInciden
   for (let desde = 0; ; desde += PAGINA) {
     const { data, error } = await client
       .from("kommo_envios")
-      .select("id, numero_contrato, tipo, estado, intentos, reintentable, ultimo_intento_at, mensaje_usuario, ultimo_error, alquiler_id")
+      .select("id, numero_contrato, tipo, estado, intentos, reintentable, ultimo_intento_at, mensaje_usuario, ultimo_error, alquiler_id, revision_cerrada:respuesta->revision_cerrada")
       .neq("estado", "enviado_kommo")
       .order("ultimo_intento_at", { ascending: false, nullsFirst: false })
       .range(desde, desde + PAGINA - 1);
@@ -75,6 +75,24 @@ export async function cargarIncidencias(client = supabase): Promise<EnvioInciden
     (data ?? []).forEach((a: any) => estados.set(a.id, a.estado));
   }
   return filas.map((f) => ({ ...f, alquiler_estado: f.alquiler_id ? estados.get(f.alquiler_id) ?? null : null }));
+}
+
+/** Cierre administrativo de una revisión: conserva el error y excluye el envío de forma persistente. */
+export function useCerrarRevisionKommo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { envioId: string; motivo: string }) => {
+      const { data, error } = await supabase.rpc("cerrar_revision_kommo_envio", { p_envio_id: p.envioId, p_motivo: p.motivo });
+      if (error) throw error;
+      return data as { ok: boolean; ya_cerrada: boolean };
+    },
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["kommo-pendientes"] });
+      qc.invalidateQueries({ queryKey: ["kommo-envios"] });
+      toast.success(d?.ya_cerrada ? "La revisión ya estaba cerrada" : "Revisión cerrada. El error original se conserva y no se reenviará.");
+    },
+    onError: (e: Error) => toast.error("Kommo: " + e.message),
+  });
 }
 
 /** Conteos reales por consulta agregada (independientes de cualquier paginación). */

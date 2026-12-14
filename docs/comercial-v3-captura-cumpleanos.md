@@ -338,3 +338,8 @@ Pruebas repetidas: 54/54 Vitest, 29/29 Deno con Kommo simulado, 24 comprobacione
 - Control `kommo_cumpleanos_automatica` creado en modo `qa` (outbox 6ff55b4e…, contacto 77698459, ventana hasta 2026-12-15T15:07:00Z, `registro_automatico:false`, 48 h). Sin cron de cumpleaños.
 - Una llamada administrativa → `nueva: bot_lanzado` (POST 209417 aceptado). Solicitud `5f585446-fbda-4023-9574-766fc3476db3`, origen devolución, `bot_iniciado` 20:53:49 UTC, vence 16/12 20:53 UTC.
 - 27 devoluciones ajenas: pendientes, 0 intentos. Disparadores del Salesbot no verificables por API (solo `active:true`).
+
+## Captura de respuesta QA 000906 — 14/12/2026 20:55 UTC
+- Lead 66146041: campos 3914877 y 3914881 = UUID `5f585446-…`; 3914879 = `15/12`.
+- Una lectura administrativa → `respuesta: candidata_revision_admin`; solicitud en `respuesta_candidata` (día 15, mes 12). Sin cumpleaños guardado.
+- Control QA de cumpleaños apagado (`habilitado:false`) tras la captura. 27 ajenas pendientes, 0 intentos.

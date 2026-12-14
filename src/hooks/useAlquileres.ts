@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { CREACION_TRANSACCIONAL_HABILITADA, mensajeRechazoPromocion, type PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
+import { CREACION_TRANSACCIONAL_HABILITADA, usarCreacionTransaccional, mensajeRechazoPromocion, type PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
 import { toast } from "sonner";
 import { type OrdenPrioridad } from "@/lib/prioridad";
 import { esElegibleRecibi, trasladoPendiente } from "@/lib/recibi";
@@ -421,7 +421,7 @@ export function useCreateAlquilerGrupo() {
     mutationFn: async (payload: AlquilerGrupoInsert) => {
       if (!payload.items.length) throw new Error("Debes incluir al menos un disfraz");
       if (payload.promocion && !CREACION_TRANSACCIONAL_HABILITADA) throw new Error("Las promociones aún no están habilitadas en contratos");
-      if (CREACION_TRANSACCIONAL_HABILITADA) {
+      if (usarCreacionTransaccional(payload.promocion)) {
         // Una sola transacción en el servidor: filas, traslados, movimientos, pago inicial y beneficio.
         const { items, clave, promocion, ...resto } = payload;
         const { data, error } = await (supabase.rpc as any)("crear_contrato_transaccional", {

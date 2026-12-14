@@ -1,9 +1,19 @@
 // Comercial V4 etapa 2 — creación transaccional del contrato con beneficio.
-// La RPC `crear_contrato_transaccional` está preparada (docs/comercial-v4/sql) pero NO aplicada:
-// mientras este interruptor siga en false, el asistente usa el flujo histórico y no permite aplicar promociones.
+// La RPC `crear_contrato_transaccional` está aplicada (migraciones 0023–0025).
+// Habilitación controlada: solo los contratos CON promoción usan la RPC; los demás siguen el flujo histórico.
 import { round2 } from '@/lib/pagos';
 
-export const CREACION_TRANSACCIONAL_HABILITADA = false;
+export const CREACION_TRANSACCIONAL_HABILITADA = true;
+
+/** Ruta de creación: la RPC transaccional solo cuando se aplica una promoción. */
+export function usarCreacionTransaccional(promocion: unknown, habilitada = CREACION_TRANSACCIONAL_HABILITADA): boolean {
+  return habilitada && promocion != null;
+}
+
+/** Total neto a cobrar: el de la promoción elegida, nunca recalculado aquí. */
+export function totalNeto(total: number, promocion: { importe_original: number; total: number } | null | undefined): number {
+  return promocion && promocion.importe_original === total ? round2(promocion.total) : round2(total);
+}
 
 export type PromocionSeleccionada = { id: string; version: number; importe_original: number; descuento: number; total: number };
 

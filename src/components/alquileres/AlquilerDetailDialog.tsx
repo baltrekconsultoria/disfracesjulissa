@@ -310,6 +310,11 @@ export default function AlquilerDetailDialog({ alquilerId, open, onClose, onFina
                 <p><b>Recoge:</b> {fmtFechaCalendario(alquiler.fecha_recoge)}</p>
                 <p><b>Devuelve:</b> {fmtFechaCalendario(alquiler.fecha_devuelve)}</p>
                 <p><b>Total:</b> {money(totalContrato)}</p>
+                {Number((alquiler as any).descuento ?? 0) > 0 && (alquiler as any).importe_original != null && (
+                  <p className="col-span-2 text-xs" data-testid="descuento-contrato">
+                    Alquiler {money(Number((alquiler as any).importe_original))} − Descuento por promoción {money(Number((alquiler as any).descuento))} (garantía sin descuento)
+                  </p>
+                )}
                 <p><b>Pagado:</b> {money(pagadoContrato)}</p>
                 <p><b>Saldo:</b> {money(saldoContrato)}</p>
                 {items.length > 1 && (

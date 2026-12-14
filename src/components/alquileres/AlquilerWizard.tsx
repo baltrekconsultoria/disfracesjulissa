@@ -20,7 +20,7 @@ import { EMPRESA } from "@/lib/constants";
 import DisfrazPicker from "./DisfrazPicker";
 import ClientePicker from "./ClientePicker";
 import PromocionContratoPanel from "@/components/comercial/PromocionContratoPanel";
-import type { PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
+import { totalNeto, type PromocionSeleccionada } from "@/lib/comercial/contratoTransaccional";
 import { useCreateAlquilerGrupo, useGenerarContrato, useFirmarRecibi, type Alquiler } from "@/hooks/useAlquileres";
 import { useAuth } from "@/hooks/useAuth";
 import { useUbicaciones } from "@/hooks/useUbicaciones";
@@ -577,7 +577,9 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
   const total = Number(form.total) || 0;
   const aCuenta = Number(form.a_cuenta) || 0;
-  const resta = total - aCuenta;
+  // Con promoción, se cobra el total neto; la garantía queda aparte y sin descuento.
+  const neto = totalNeto(total, promocion);
+  const resta = neto - aCuenta;
 
   const faltantesCliente = motivosFichaIncompleta(cliente);
   // Si cambia el cliente o sus datos, la verificación debe repetirse.
@@ -646,7 +648,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     if (bloqueoCrm || conflictoLead || (origenCliente === "kommo" && vinculoLead.estado !== "valido")) {
       toast.error(bloqueoCrm ?? conflictoLead ?? "Verifica el Lead de Kommo antes de crear el contrato."); return;
     }
-    if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
+    if (aCuenta > neto) { toast.error("A cuenta no puede ser mayor al total"); return; }
 
     const fechaRecogeIso = new Date(form.fecha_recoge).toISOString();
     const fechaDevuelveIso = new Date(form.fecha_devuelve).toISOString();
@@ -1366,8 +1368,8 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                   <input
                     type="checkbox"
                     className="h-3.5 w-3.5"
-                    checked={!!form.total && form.a_cuenta === form.total}
-                    onChange={(e) => setForm({ ...form, a_cuenta: e.target.checked ? form.total : "" })}
+                    checked={neto > 0 && aCuenta === neto}
+                    onChange={(e) => setForm({ ...form, a_cuenta: e.target.checked ? String(neto) : "" })}
                   />
                   Pagó todo (contrato CANCELADO)
                 </label>
@@ -1519,7 +1521,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</div>
-                  <div className="text-sm font-semibold">S/ {total.toFixed(2)}</div>
+                  <div className="text-sm font-semibold">S/ {neto.toFixed(2)}</div>
+                  {promocion && neto !== total && (
+                    <div className="text-[10px] text-muted-foreground" data-testid="resumen-descuento">S/ {total.toFixed(2)} − Dscto. S/ {promocion.descuento.toFixed(2)}</div>
+                  )}
                 </div>
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Resta</div>

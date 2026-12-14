@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RegistroSimulado, puedeAdministrarCampanas, simularAudiencia, validarBorrador, type Campana, type DestinatarioSimulado } from '@/lib/comercial/campanas';
 import { audienciaSintetica } from '@/lib/comercial/campanasFixtures';
 import { evaluarPromocion, type Promocion } from '@/lib/comercial/promociones';
-import { CREACION_TRANSACCIONAL_HABILITADA } from '@/lib/comercial/contratoTransaccional';
+import { usarCreacionTransaccional } from '@/lib/comercial/contratoTransaccional';
 
 const promo: Promocion = { id: 'p', nombre: 'QA', tipo: 'cumpleanos', descuento_tipo: 'porcentaje', descuento_valor: 10, segmentos: [], vigencia_inicio: '2026-12-10', vigencia_fin: '2026-12-31', limite_por_cliente: 1, periodo_limite: 'anio', activo: true, version: 1 };
 const campaña = (patch: Partial<Campana> = {}): Campana => ({ id: 'c', nombre: 'QA', descripcion: '', objetivo: 'QA', segmentos: [], meses: [], promocion: null, mensaje: '', plantilla: '', desde: '2026-12-10', hasta: '2026-12-31', programacion: '', estado: 'borrador', ...patch });
@@ -40,7 +40,7 @@ describe('V5 promociones sin alterar reglas V4', () => {
   it('version cambió se excluye', () => expect(simularAudiencia(campaña({ promocion: promo }), [cliente()], '2026-12-10', { ...promo, version: 2 }).exclusiones.version).toBe(1));
   it('promoción desapareció se excluye', () => expect(simularAudiencia(campaña({ promocion: promo }), [cliente()], '2026-12-10', null).exclusiones.version).toBe(1));
   it.each(['vip', 'ocasional', 'regular'] as const)('reutiliza elegibilidad V4 para %s', categoria => { const d = cliente({ categoria }); const p = { ...promo, segmentos: ['vip', 'ocasional'] }; expect(simularAudiencia(campaña({ promocion: p }), [d], '2026-12-10').elegibles === 1).toBe(evaluarPromocion(p, { categoria, cumpleanos: d.cumpleanos, usos: [] }, new Date('2026-12-10T12:00:00-05:00')).elegible); });
-  it('mantiene registro V4 apagado', () => expect(CREACION_TRANSACCIONAL_HABILITADA).toBe(false));
+  it('un contrato sin promoción no usa el registro V4', () => expect(usarCreacionTransaccional(null)).toBe(false));
 });
 
 describe('V5 borradores, permisos y ledger solo sintético', () => {

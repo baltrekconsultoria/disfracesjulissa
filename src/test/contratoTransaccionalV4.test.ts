@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { montosContrato, mensajeRechazoPromocion, CREACION_TRANSACCIONAL_HABILITADA } from '@/lib/comercial/contratoTransaccional';
+import { montosContrato, mensajeRechazoPromocion, CREACION_TRANSACCIONAL_HABILITADA, usarCreacionTransaccional, totalNeto } from '@/lib/comercial/contratoTransaccional';
 import { saldo, estadoPago } from '@/lib/pagos';
 
 describe('Comercial V4 — importes persistidos', () => {
@@ -15,5 +15,17 @@ describe('Comercial V4 — importes persistidos', () => {
     expect(mensajeRechazoPromocion({ message: 'PROMOCION_NO_ELEGIBLE', details: 'limite_utilizado' })).toMatch(/ya utilizó/);
     expect(mensajeRechazoPromocion({ message: 'Disfraz no disponible' })).toBeNull();
   });
-  it('la creación transaccional sigue apagada hasta su autorización', () => expect(CREACION_TRANSACCIONAL_HABILITADA).toBe(false));
+  it('habilitación controlada: solo un contrato con promoción usa el registro transaccional', () => {
+    expect(CREACION_TRANSACCIONAL_HABILITADA).toBe(true);
+    expect(usarCreacionTransaccional(null)).toBe(false);
+    expect(usarCreacionTransaccional({ id: 'p' })).toBe(true);
+    expect(usarCreacionTransaccional({ id: 'p' }, false)).toBe(false);
+  });
+  it('cumpleaños 10% sobre S/ 70: total neto 63 y, con adelanto 30, saldo 33', () => {
+    const promo = { importe_original: 70, total: 63 };
+    expect(totalNeto(70, promo)).toBe(63);
+    expect(totalNeto(70, promo) - 30).toBe(33);
+    expect(totalNeto(70, null)).toBe(70);
+    expect(totalNeto(80, promo)).toBe(80); // importe cambiado: la promoción ya no aplica
+  });
 });

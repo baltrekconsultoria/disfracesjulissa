@@ -28,7 +28,8 @@ async function vinculoVigente(admin: any, row: any) {
 }
 async function clearConfirmedAuthorization(cfg: ReturnType<typeof getKommoConfig>, leadId: number, fieldId: number) {
   await updateLeadFields(cfg, leadId, [{ field_id: fieldId, value: false }]);
-  if (await getLeadCheckboxValue(cfg, leadId, fieldId) !== false) throw new Error('KOMMO_AGRADECIMIENTO_ROLLBACK_NOT_CONFIRMED');
+  // Kommo omite del Lead una casilla desmarcada: ausencia (null) equivale a false; solo true impide confirmar.
+  if (await getLeadCheckboxValue(cfg, leadId, fieldId) === true) throw new Error('KOMMO_AGRADECIMIENTO_ROLLBACK_NOT_CONFIRMED');
 }
 
 async function processOne(admin: any, c: ReturnType<typeof parseDevolucionControl>, outboxId?: string): Promise<Response> {

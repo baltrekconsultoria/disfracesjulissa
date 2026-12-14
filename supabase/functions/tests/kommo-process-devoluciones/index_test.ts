@@ -14,7 +14,7 @@ Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
 Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
 Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7777');
 
-type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy' | 'not_admin' | 'revoked_before_patch' | 'claim_lost' | 'reconcile';
+type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy' | 'not_admin' | 'revoked_before_patch' | 'claim_lost' | 'reconcile' | 'kommo_omits_unchecked';
 let mode: Mode = 'off';
 let calls: { method: string; path: string; body: string }[] = [];
 let outboxWrites = 0;
@@ -82,7 +82,7 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
       return new Response(null, { status: 204 });
     }
     const stage = mode === 'already' || (remotePatches(false).length && mode !== 'stage_rejected') ? DEVOLUCION : mode === 'stage_12' ? 95236771 : mode === 'stage_13' ? 95238187 : mode === 'closed_142' ? 142 : mode === 'closed_143' ? 143 : mode === 'unknown_stage' ? 999 : ORIGEN_PERMITIDO;
-    return json({ id: 77, pipeline_id: mode === 'other_pipeline' ? PIPELINE + 1 : PIPELINE, status_id: stage, custom_fields_values: [{ field_id: CHECKBOX, values: [{ value: mode === 'field_verify_fail' ? false : checkboxSet }] }] });
+    return json({ id: 77, pipeline_id: mode === 'other_pipeline' ? PIPELINE + 1 : PIPELINE, status_id: stage, custom_fields_values: mode === 'kommo_omits_unchecked' && !checkboxSet ? null : [{ field_id: CHECKBOX, values: [{ value: mode === 'field_verify_fail' ? false : checkboxSet }] }] });
   }
   throw new Error(`unexpected network request: ${url}`);
 };
@@ -124,6 +124,11 @@ test('HTTP: eligible cron sets and verifies checkbox before exactly one stage PA
   assertEquals(r.status, 200); assertEquals((await r.json()).processed, 1);
   assertEquals(remotePatches(true).length, 2); assertEquals(remotePatches(false).length, 1);
   assertEquals(outboxWrites, 2);
+});
+test('HTTP: Kommo omitting an unchecked checkbox counts as cleared and moves the stage once', async () => {
+  const r = await run('kommo_omits_unchecked', { 'x-cron-token': 'cron-ok' });
+  assertEquals(r.status, 200); assertEquals((await r.json()).processed, 1);
+  assertEquals(remotePatches(true).length, 2); assertEquals(remotePatches(false).length, 1);
 });
 test('HTTP: checkbox write or verification failure never moves the stage', async () => {
   for (const next of ['field_write_fail', 'field_verify_fail'] as const) {

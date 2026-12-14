@@ -41,7 +41,7 @@ export async function confirmarEtapaDevolucion(
   } catch (error) {
     // El apagado ocurrió antes de llamar a updateLeadFields: no hay PATCH que reconciliar
     // y el llamador debe retirar la autorización sin convertirlo en incertidumbre remota.
-    if (error instanceof Error && error.message === 'DEVOLUCION_CONTROL_REVOCADO') throw error;
+    if (error instanceof Error && (error.message === 'DEVOLUCION_CONTROL_REVOCADO' || error.message === 'OUTBOX_CLAIM_LOST_BEFORE_REMOTE')) throw error;
     // Una respuesta perdida puede haber aplicado el PATCH. Confirmar antes de decidir.
     let afterError;
     try { afterError = await getLeadStage(cfg, leadId); } catch {

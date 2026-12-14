@@ -68,9 +68,10 @@
 - [x] Separar QA exacto (outbox+contacto) del modo operativo con corte; configuración inválida y registro automático quedan apagados.
 - [x] Aislar claim/reconciliación de devolución QA en SQL, sin rescate global; conservar scheduler y automatización apagados.
 - [x] Corregir progreso de cola antes del límite, exclusiones elegibles, 5xx inciertos y apagado antes de efectos remotos.
-- [x] Pruebas específicas: 54 Vitest, 27 Deno y 24 comprobaciones SQL reales, incluidas tres carreras; Kommo solo lectura.
+- [x] Pruebas específicas: 54 Vitest, 29 Deno y 24 comprobaciones SQL reales, incluidas tres carreras; Kommo solo lectura.
 - [x] Revisión independiente corregida: fencing de reconciliación, 202 sin falso rechazo, cursor de respuestas y recuperación QA exacta.
-- [ ] Resolver ventana WhatsApp/plantilla V3 y confirmar Lead nuevo para Alexis; contrato QA será nuevo.
+- [x] Mensajería QA decidida: Alexis abrirá la ventana de 24 h escribiendo primero (sin plantilla).
+- [ ] Confirmar Lead nuevo para Alexis; contrato QA será nuevo.
 - [ ] Aplicar migración V3 preparada y desplegar funciones solo con autorización; ejecutar QA integral y apagar.
 - [ ] Solicitar autorización separada para scheduler y modo operativo permanente tras QA aprobado.
 

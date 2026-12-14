@@ -61,8 +61,14 @@ export async function handleKommoCumpleanosAuto(req: Request): Promise<Response>
     const abiertas = await abiertasQuery;
     if (abiertas.error) throw new Error('respuesta_no_disponible');
     out.respuestas_revisadas = abiertas.data?.length ?? 0;
+    const marcarRevision = async (id: string) => {
+      const marca = await db.rpc('cumpleanos_marcar_revision', { p_id: id, p_at: new Date().toISOString() });
+      if (marca.error || marca.data !== true) throw new Error('revision_no_persistida');
+    };
+    let erroresRespuesta = 0;
     for (const abierta of abiertas.data ?? []) {
       const s = norm(abierta);
+      try {
       const f = await ficha(s.cliente_id);
       const contactoFicha = f?.activo && f.kommo_contact_id ? Number(f.kommo_contact_id) : null;
       const snap1 = snapshotLead(await getLeadWithContacts(cfg, s.kommo_lead_id));
@@ -78,10 +84,16 @@ export async function handleKommoCumpleanosAuto(req: Request): Promise<Response>
         out.respuesta = 'candidata_revision_admin';
       } else {
         out.respuesta = ev.ok ? 'desconocido' : ev.code;
-        const marca = await db.rpc('cumpleanos_marcar_revision', { p_id: s.id, p_at: new Date().toISOString() });
-        if (marca.error || marca.data !== true) throw new Error('revision_no_persistida');
+        await marcarRevision(s.id);
+      }
+      } catch (e) {
+        // Fallo aislado: no cambia el estado; rota la fila y continúa. Si no se puede rotar, cierra fail-closed.
+        erroresRespuesta++;
+        console.error(JSON.stringify({ evt: 'kommo_cumpleanos_respuesta_error', solicitud: s.id, code: e instanceof KommoError ? e.status : 'interno' }));
+        await marcarRevision(s.id);
       }
     }
+    out.errores_respuesta = erroresRespuesta;
 
     // 3) Nueva solicitud: SQL aplica corte, alcance exacto y elegibilidad antes del límite.
     const candidata = await db.rpc('cumpleanos_devolucion_siguiente', {
@@ -118,7 +130,9 @@ export async function handleKommoCumpleanosAuto(req: Request): Promise<Response>
     const id = cr.id as string, lead = Number(cr.kommo_lead_id), contacto = Number(cr.kommo_contact_id);
     const alcanceActual = async () => {
       const actual = await db.from('app_internal_config').select('value').eq('key', CLAVE_CUMPLE_AUTO).maybeSingle();
-      return !actual.error && contacto === contactoFicha && alcanceDevolucionVigente(actual.data?.value ?? null, {
+      // Una sola configuración fresca: cualquier cambio de modo, alcance o mensajería cancela la ejecución.
+      return !actual.error && JSON.stringify(parseCumpleAuto(actual.data?.value ?? null)) === JSON.stringify(c)
+        && contacto === contactoFicha && alcanceDevolucionVigente(actual.data?.value ?? null, {
         contacto, recepcionAt: o.recepcion_final_at, outboxId: o.id,
       });
     };

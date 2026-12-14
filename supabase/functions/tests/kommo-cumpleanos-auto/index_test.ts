@@ -10,7 +10,7 @@ Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
 Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
 Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7778');
 
-type Mode = 'off' | 'qa_success' | 'qa_revoked' | 'qa_500' | 'qa_persist_fail' | 'operative' | 'operative_template_unapproved' | 'response' | 'response_queue' | 'response_window_expired';
+type Mode = 'off' | 'qa_success' | 'qa_revoked' | 'qa_500' | 'qa_persist_fail' | 'operative' | 'operative_template_unapproved' | 'response' | 'response_queue' | 'response_queue_404' | 'response_window_expired' | 'qa_switched_template';
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const OUTBOX = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SOLICITUD = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -21,6 +21,7 @@ let configReads = 0, botPosts = 0, consumeCalls = 0;
 let created = false;
 let request: any = null;
 let secondRequest: any = null;
+let ventanaFija = '';
 let reviewMarks = 0;
 let leadFields: Record<number, string | null> = {};
 let secondLeadFields: Record<number, string | null> = {};
@@ -30,7 +31,7 @@ const control = () => ({
   inicio_at: '2026-12-13T00:00:00Z', actor_id: ACTOR, registro_automatico: false, vigencia_horas: 48,
   ...(mode === 'operative' || mode === 'operative_template_unapproved'
     ? { plantilla_waba_id: 145999, fuente_whatsapp_id: 31554 }
-    : { outbox_qa_id: OUTBOX, contactos_qa: [CONTACT], whatsapp_ventana_hasta: new Date(Date.now() + (mode === 'response_window_expired' ? -3600000 : 3600000)).toISOString() }),
+    : { outbox_qa_id: OUTBOX, contactos_qa: [CONTACT], whatsapp_ventana_hasta: ventanaFija }),
 });
 
 globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
@@ -44,11 +45,15 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
       if (url.search.includes('kommo_cron_token')) return json({ value: 'cron-ok' });
       configReads++;
       const revoked = mode === 'qa_revoked' && configReads >= 4;
+      if (mode === 'qa_switched_template' && configReads >= 2) {
+        const { whatsapp_ventana_hasta: _ventana, ...rest } = control() as Record<string, unknown>;
+        return json({ value: { ...rest, plantilla_waba_id: 145999, fuente_whatsapp_id: 31554 } });
+      }
       return json({ value: revoked || mode === 'off' ? { habilitado: false } : control() });
     }
     if (url.pathname === '/rest/v1/cumpleanos_solicitudes') {
       if (url.search.includes('vence_at=lte.')) return json([]);
-      const rows = mode === 'response_queue' ? [request, secondRequest].filter((x) => x?.estado === 'bot_iniciado')
+      const rows = mode === 'response_queue' || mode === 'response_queue_404' ? [request, secondRequest].filter((x) => x?.estado === 'bot_iniciado')
         : request?.estado === 'bot_iniciado' ? [request] : [];
       return json(rows);
     }
@@ -95,6 +100,7 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
     if (url.pathname === `/api/v4/contacts/${CONTACT}`) return json({ id: CONTACT, custom_fields_values: [{ field_code: 'PHONE', values: [{ value: '+51916533047' }] }] });
     if (url.pathname === `/api/v4/leads/${LEAD}` || url.pathname === `/api/v4/leads/${LEAD + 1}`) {
       const second = url.pathname === `/api/v4/leads/${LEAD + 1}`;
+      if (mode === 'response_queue_404' && !second) return json({ title: 'not found' }, 404);
       const fields = second ? secondLeadFields : leadFields;
       if (method === 'PATCH') {
         const patch = JSON.parse(body);
@@ -109,13 +115,14 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
 
 const { handleKommoCumpleanosAuto } = await import('../../kommo-cumpleanos-auto/index.ts');
 const run = async (next: Mode) => {
+  ventanaFija = new Date(Date.now() + (next === 'response_window_expired' ? -3600000 : 3600000)).toISOString();
   mode = next; calls = []; configReads = 0; botPosts = 0; consumeCalls = 0; created = false; request = null; secondRequest = null; reviewMarks = 0; leadFields = {}; secondLeadFields = {};
   if (next === 'response' || next === 'response_window_expired') {
     created = true;
     request = { id: SOLICITUD, cliente_id: 'client-1', kommo_contact_id: CONTACT, kommo_lead_id: LEAD, estado: 'bot_iniciado', vence_at: '2099-01-01T00:00:00Z', bot_iniciado_at: '2026-12-13T01:00:00Z', outbox_id: OUTBOX };
     leadFields = { 3914877: SOLICITUD, 3914879: '15/08', 3914881: SOLICITUD };
   }
-  if (next === 'response_queue') {
+  if (next === 'response_queue' || next === 'response_queue_404') {
     created = true;
     request = { id: SOLICITUD, cliente_id: 'client-1', kommo_contact_id: CONTACT, kommo_lead_id: LEAD, estado: 'bot_iniciado', vence_at: '2099-01-01T00:00:00Z', bot_iniciado_at: '2026-12-13T01:00:00Z', outbox_id: OUTBOX };
     secondRequest = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', cliente_id: 'client-1', kommo_contact_id: CONTACT, kommo_lead_id: LEAD + 1, estado: 'bot_iniciado', vence_at: '2099-01-01T00:00:00Z', bot_iniciado_at: '2026-12-13T02:00:00Z', outbox_id: OUTBOX };
@@ -185,6 +192,18 @@ test('auto: expired QA window still captures an existing response without anothe
   const { body } = await run('response_window_expired');
   assertEquals(body.respuesta, 'candidata_revision_admin'); assertEquals(request.estado, 'respuesta_candidata');
   assertEquals(botPosts, 0);
+});
+
+test('auto: a failing first request does not block the next valid response', async () => {
+  const { response, body } = await run('response_queue_404');
+  assertEquals(response.status, 200); assertEquals(body.errores_respuesta, 1);
+  assertEquals(request.estado, 'bot_iniciado'); assertEquals(secondRequest.estado, 'respuesta_candidata');
+  assertEquals(reviewMarks, 1);
+});
+
+test('auto: changing messaging during a run cancels before launch', async () => {
+  const { body } = await run('qa_switched_template');
+  assertEquals(botPosts, 0); assertEquals(body.nueva, 'alcance_revocado');
 });
 
 test('auto: an empty first response does not block the next valid response', async () => {

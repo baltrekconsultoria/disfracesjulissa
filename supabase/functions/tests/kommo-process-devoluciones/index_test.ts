@@ -201,6 +201,7 @@ test('HTTP: kill switch immediately before stage PATCH prevents it and removes a
 test('HTTP: lost claim immediately before remote effect prevents the stage PATCH', async () => {
   const r = await run('claim_lost', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });
   assertEquals(r.status, 500); assertEquals(remotePatches(false).length, 0);
+  assertEquals((await r.json()).message.includes('cambió de propietario'), true);
 });
 test('HTTP: stale reconciliation owns its fence and clears authorization when stage is not confirmed', async () => {
   const r = await run('reconcile', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });

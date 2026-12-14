@@ -57,7 +57,7 @@ const PAGINA = 500;
 export async function cargarIncidencias(client = supabase): Promise<EnvioIncidencia[]> {
   const filas: any[] = [];
   for (let desde = 0; ; desde += PAGINA) {
-    const { data, error } = await client
+    const { data, error } = await (client as any)
       .from("kommo_envios")
       .select("id, numero_contrato, tipo, estado, intentos, reintentable, ultimo_intento_at, mensaje_usuario, ultimo_error, alquiler_id, revision_cerrada:respuesta->revision_cerrada")
       .neq("estado", "enviado_kommo")

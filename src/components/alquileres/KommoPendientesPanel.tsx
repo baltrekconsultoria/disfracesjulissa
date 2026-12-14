@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useCerrarRevisionKommo, useKommoIncidencias, useProcesarColaKommo, useReenviarKommo } from "@/hooks/useKommoEnvios";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   clasificarEnvio,
@@ -37,7 +38,8 @@ export default function KommoPendientesPanel({ onAbrirContrato }: Props) {
   const { data, isLoading, error } = useKommoIncidencias();
   const procesar = useProcesarColaKommo();
   const reenviar = useReenviarKommo();
-  const { hasPermission, isAdmin } = usePermissions();
+  const { hasPermission } = usePermissions();
+  const { isAdmin } = useAuth();
   const cerrar = useCerrarRevisionKommo();
   const [cerrando, setCerrando] = useState<EnvioIncidencia | null>(null);
   const [motivo, setMotivo] = useState("");

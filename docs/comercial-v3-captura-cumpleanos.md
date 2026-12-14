@@ -214,3 +214,75 @@ Procedencia del mensaje no verificable; JSON del Salesbot sin acreditar; plantil
 - [ ] Fecha → candidata → confirmación admin → «Capturado mediante WhatsApp».
 - [ ] OMITIR, 31/04, sin respuesta hasta vencer, cliente con cumpleaños previo.
 - [ ] Apagado final verificado.
+
+## Operación definitiva preparada — 14/12/2026 (cambios locales, NO desplegados)
+
+Estado: **código y SQL preparados; controles productivos ausentes/apagados; sin migración aplicada, funciones desplegadas, contratos/Leads creados, lanzamientos ni mensajes**. Las secciones anteriores conservan la historia; esta sección sustituye el modelo «solo lista de contactos QA» por dos modos explícitos.
+
+### Correcciones implementadas
+1. `kommo_cumpleanos_automatica` exige `modo: "qa"` o `modo: "operativo"`. Ausencia, modo desconocido, corte inválido/futuro, vigencia fuera de rango o `registro_automatico: true` ⇒ apagado. QA exige `outbox_qa_id` y exactamente un contacto; operativo no acepta listas/outbox QA.
+2. `kommo-process-devoluciones` admite manualmente `{ "outbox_id": "<uuid>" }` solo a administradores. La nueva RPC privada `claim_kommo_devolucion_outbox_exacto` incluye ese ID en el predicado `FOR UPDATE SKIP LOCKED`. En este modo no se ejecuta rescate global y la reconciliación también se filtra por ID. El cron no acepta alcance QA.
+3. `cumpleanos_devolucion_siguiente` aplica corte, outbox QA opcional y elegibilidad antes de `LIMIT 1`: excluye históricas, solicitudes ya generadas/abiertas, cumpleaños existente, Lead usado, cliente inactivo/sin contacto y contratos anulados/ambiguos. Ya no se cargan todos los usados ni las primeras 50 filas pueden ocultar las posteriores.
+4. Vencimientos y respuestas de QA llevan el mismo `outbox_id`. Operativo revisa las solicitudes automáticas existentes. Toda fecha válida termina en `respuesta_candidata`; se eliminó la rama de consumo automático de cumpleaños.
+5. El control se relee antes de preparar campos, antes del fence y después del fence inmediatamente antes del POST. Si la revocación se observa en la última barrera, no se lanza y el fence impide otro intento; no se puede cancelar una operación remota ya en tránsito. La confirmación de etapa revalida control y propiedad del claim, y compensa la casilla si fue preparada. La reconciliación solo toma claims vencidos, con token/generación nuevos.
+6. Red/timeout, HTTP 408, 429 y 5xx son inciertos: la solicitud queda `bot_iniciado`, sin relanzamiento automático. Un 4xx definitivo se rechaza sin reintento.
+7. Las respuestas se revisan en lotes de 20 con cursor persistente `ultima_revision_at`: una sin respuesta rota al final y no bloquea a las posteriores. Un 202 seguido de fallo al guardar conserva `bot_iniciado`, nunca se marca como rechazo remoto. La mensajería es fail-closed: QA exige ventana ≤24 h vigente o plantilla; operativo exige plantilla WABA Marketing/es aprobada para fuente 31554, verificada por GET antes del lanzamiento. La vinculación interna del bot sigue requiriendo evidencia visual.
+8. No se añadió interfaz: `/cumpleanos-prueba` sigue consultando y confirmando candidatas. SQL preparado byte-exacto en `docs/comercial-v3/sql/01_operacion_definitiva.sql`: añade la columna nullable de cursor y cinco funciones privadas para `service_role`; no modifica filas existentes.
+
+### Configuración QA (preparada; requiere autorización y datos reales)
+```json
+{
+  "habilitado": true,
+  "modo": "qa",
+  "inicio_at": "<T0 ISO con zona>",
+  "actor_id": "<uuid admin>",
+  "outbox_qa_id": "<uuid de la única devolución QA>",
+  "contactos_qa": [77698459],
+  "whatsapp_ventana_hasta": "<fin verificado de la ventana entrante, ≤24 h>",
+  "registro_automatico": false,
+  "vigencia_horas": 48
+}
+```
+`T0` debe ser posterior a la última de las 25 históricas y anterior a la nueva devolución QA. Como alternativa a `whatsapp_ventana_hasta`, QA acepta `plantilla_waba_id` + `fuente_whatsapp_id: 31554`, nunca ambas formas. Una ventana vencida bloquea nuevas solicitudes/envíos, pero no la captura de respuestas ya iniciadas. El modo QA no selecciona otra devolución aunque use el mismo contacto. El contrato será **nuevo**; el Lead debe ser **nuevo y nunca usado** por el bot 209417 (pendiente de confirmar).
+
+Secuencia mínima tras desplegar y autorizar:
+1. Confirmar identidad/teléfono, Lead nuevo, canal y ventana/plantilla WhatsApp. Registrar la devolución nueva desde Alquileres y obtener su `outbox_id`.
+2. Fijar el corte de `kommo_devolucion_automatica` en T0, mantener `kommo_devolucion_scheduler.habilitado=false` y llamar una vez como admin a `kommo-process-devoluciones` con `{ "outbox_id": "<uuid QA>" }`. Verificar que solo esa fila pasa a `etapa_confirmada`.
+3. Guardar el control QA anterior y llamar una vez como admin a `kommo-cumpleanos-auto`. Esperado: `nueva="bot_lanzado"` solo si todas las barreras y condiciones WhatsApp están acreditadas.
+4. Responder desde el teléfono autorizado y llamar de nuevo: fecha válida ⇒ `respuesta="candidata_revision_admin"`; OMITIR/inválida/vencida siguen los estados existentes.
+5. Confirmar la fecha en `/cumpleanos-prueba`; comprobar origen «Capturado mediante WhatsApp». No se sobrescribe un cumpleaños existente.
+6. Apagar con `"habilitado": false`; verificar `activo:false`, scheduler apagado e históricas intactas. Conservar intentos, incertidumbres e historial.
+
+### Modo operativo permanente (solo después del QA y otra autorización)
+```json
+{
+  "habilitado": true,
+  "modo": "operativo",
+  "inicio_at": "<momento de activación ISO con zona>",
+  "actor_id": "<uuid admin que autoriza>",
+  "plantilla_waba_id": "<ID V3 aprobado y configurado visualmente en el bot>",
+  "fuente_whatsapp_id": 31554,
+  "registro_automatico": false,
+  "vigencia_horas": 48
+}
+```
+El corte de activación excluye todas las devoluciones anteriores, incluidas las 25 históricas. La función ya admite token interno `x-cron-token`; la tarea periódica independiente se prepara/activa **solo en esa fase**, con el scheduler de devoluciones correspondiente y límites existentes. Apagado de emergencia: `habilitado=false` en ambos controles operativos y scheduler apagado. Esto impide nuevas autorizaciones, pero no cancela un POST ya aceptado ni detiene una ejecución de Salesbot ya iniciada en Kommo.
+
+### Validación Kommo de solo lectura — 14/12/2026
+- `GET /api/v4/bots/209417` ⇒ 200: «DJ - Captura de cumpleaños V3», `settings.active=true`. La API no expone pasos, plantilla interna ni disparadores; `active` no acredita ausencia de disparadores.
+- `GET /api/v4/contacts/77698459` ⇒ 200: Alexis Casas QA Baltrek, único teléfono `+51916533047`, coincide con la ficha local activa sin cumpleaños.
+- `GET /api/v4/talks/19145` ⇒ 200: `origin="waba"`, fuente **31554**. `updated_at` = 2026-12-10 21:33:06 UTC; al revisar el 14/12 no acredita una ventana de 24 h abierta.
+- `GET /api/v4/chats/templates?limit=250` ⇒ 200: 11 plantillas; ninguna identificada como captura de cumpleaños V3. No se creó ni modificó ninguna. **Bloqueo previo al envío:** Alexis debe abrir una ventana nueva o debe existir una plantilla V3 aprobada y correctamente configurada en el bot; la aprobación/configuración visual del bot sigue siendo necesaria porque la API no la expone.
+
+### Pruebas de esta preparación
+- Vitest específico: **54/54** (modos, corte, identidad, parseo, mensajería e incertidumbre).
+- Deno: **27/27** = 17 del procesador + 10 del flujo automático con Kommo simulado. Incluye claim perdido, reconciliación, plantilla no aprobada, 202 con fallo de persistencia, 500 sin reintento, ventana vencida que aún captura sin relanzar y una respuesta vacía que no bloquea la siguiente válida.
+- PostgreSQL 16 desechable con migraciones reales 0003/0013/0014/0018/0019/0020 y el SQL preparado: **24 comprobaciones, incluidas tres carreras**. Cubre 55 filas usadas, mismo contacto en dos contratos, corte exacto, exclusiones, permisos, recuperación exclusiva, cursor, una sola creación/claim/reconciliación concurrente. La histórica permanece intacta.
+- `deno check` de ambas funciones y pruebas: correcto. Ninguna prueba usa clientes, contratos, Leads o credenciales productivas para escribir.
+
+### Despliegue pendiente de autorización
+1. Confirmar Lead nuevo y solución de ventana/plantilla; capturar huellas de las 25 históricas y controles apagados.
+2. Aplicar exactamente `docs/comercial-v3/sql/01_operacion_definitiva.sql` mediante el migrador gestionado; verificar funciones/ACL y cero cambios en filas históricas.
+3. Sellar el build y desplegar `kommo-process-devoluciones` y `kommo-cumpleanos-auto`, en ese orden de dependencia después de la migración. No publicar frontend: no cambió.
+4. Verificar admin/no autorizado, OFF, diagnósticos y ausencia de cron V3. Recién entonces ejecutar el QA autorizado y apagar.
+5. Con QA satisfactorio, solicitar autorización separada para programación y `modo="operativo"` permanente.

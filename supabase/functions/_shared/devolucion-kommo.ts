@@ -39,6 +39,9 @@ export async function confirmarEtapaDevolucion(
     await beforePatch(); // persiste fencing antes de cualquier efecto remoto
     await updateLeadFields(cfg, leadId, [], { pipelineId: expected.pipelineId, statusId: expected.stageId });
   } catch (error) {
+    // El apagado ocurrió antes de llamar a updateLeadFields: no hay PATCH que reconciliar
+    // y el llamador debe retirar la autorización sin convertirlo en incertidumbre remota.
+    if (error instanceof Error && error.message === 'DEVOLUCION_CONTROL_REVOCADO') throw error;
     // Una respuesta perdida puede haber aplicado el PATCH. Confirmar antes de decidir.
     let afterError;
     try { afterError = await getLeadStage(cfg, leadId); } catch {

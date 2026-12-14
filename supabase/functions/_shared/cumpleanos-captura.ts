@@ -2,6 +2,7 @@
 // Lógica pura (parseo y correlación) + operaciones Kommo mínimas. Lovable nunca envía WhatsApp:
 // solo lanza el Salesbot autorizado sobre un Lead concreto tras confirmación explícita.
 import { customFieldByCode, customFieldValue, kommoFetch, KommoError, logKommoCall, logicalEndpoint, mainContactDecision, type KommoConfig } from './kommo.ts';
+import { CUMPLE_WHATSAPP_SOURCE_ID } from './cumpleanos-auto.ts';
 
 export const CUMPLE_BOT_ID = 209417; // «DJ - Captura de cumpleaños V3»
 export const CAMPO_SOLICITUD = 3914877; // Lead · DJ · Cumpleaños solicitud (UUID escrito por Lovable)
@@ -87,6 +88,20 @@ export async function prepararCamposLead(cfg: KommoConfig, leadId: number, uuid:
   await kommoFetch(cfg, `/api/v4/leads/${leadId}`, { method: 'PATCH', body: JSON.stringify(body) }, 'empty_allowed');
 }
 
+/** La plantilla configurada debe existir, ser WABA Marketing/es y estar aprobada para el canal V3. */
+export async function verificarPlantillaCumpleanos(cfg: KommoConfig, plantillaId: number): Promise<boolean> {
+  const { data } = await kommoFetch(cfg, `/api/v4/chats/templates/${plantillaId}?with=reviews`);
+  const reviews = data?._embedded?.reviews;
+  return Number(data?.id) === plantillaId && data?.type === 'waba' && data?.waba_category === 'MARKETING'
+    && data?.waba_language === 'es' && Array.isArray(reviews)
+    && reviews.some((r: any) => Number(r?.source_id) === CUMPLE_WHATSAPP_SOURCE_ID && r?.status === 'approved');
+}
+
+/** Timeout/red, 408, 429 y 5xx no acreditan si Kommo aceptó el lanzamiento: nunca se relanzan solos. */
+export function lanzamientoInciertoPorEstado(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
 /** POST /api/v4/bots/{id}/run — 202 con cuerpo text/html es éxito. */
 export async function lanzarSalesbot(cfg: KommoConfig, botId: number, leadId: number): Promise<number> {
   const path = `/api/v4/bots/${botId}/run`;
@@ -101,7 +116,11 @@ export async function lanzarSalesbot(cfg: KommoConfig, botId: number, leadId: nu
     });
     status = resp.status;
     await resp.text().catch(() => '');
-    if (resp.status !== 202 && resp.status !== 200) throw new KommoError(`Kommo ${resp.status} al lanzar el Salesbot.`, resp.status, false);
+    if (resp.status !== 202 && resp.status !== 200) {
+      const error = new KommoError(`Kommo ${resp.status} al lanzar el Salesbot.`, resp.status, false);
+      error.uncertain = lanzamientoInciertoPorEstado(resp.status);
+      throw error;
+    }
     return resp.status;
   } catch (e) {
     if (e instanceof KommoError) throw e;

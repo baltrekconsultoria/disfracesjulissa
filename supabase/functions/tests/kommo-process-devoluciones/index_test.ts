@@ -14,13 +14,15 @@ Deno.env.set('KOMMO_SUBDOMAIN', 'qa-local');
 Deno.env.set('KOMMO_ACCESS_TOKEN', 'synthetic');
 Deno.env.set('KOMMO_BASE_URL', 'http://localhost:7777');
 
-type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy';
+type Mode = 'off' | 'eligible' | 'ambiguous' | 'already' | 'stage_12' | 'stage_13' | 'closed_142' | 'closed_143' | 'unknown_stage' | 'other_pipeline' | 'uncertain' | 'stage_rejected' | 'fence' | 'persist_after' | 'config_timeout' | 'config_invalid' | 'field_verify_fail' | 'field_write_fail' | 'config_incomplete' | 'source_config_incomplete' | 'reused' | 'scheduler_busy' | 'not_admin' | 'revoked_before_patch' | 'claim_lost' | 'reconcile';
 let mode: Mode = 'off';
 let calls: { method: string; path: string; body: string }[] = [];
 let outboxWrites = 0;
 let checkboxSet = false;
 let schedulerStarts = 0;
 let schedulerFinishes = 0;
+let controlReads = 0;
+const QA_OUTBOX = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 const PIPELINE = 12309759, ORIGEN_PERMITIDO = 95238179, DEVOLUCION = 95238183, CHECKBOX = 3914317;
@@ -36,21 +38,29 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
   if (url.host === 'supabase.mock') {
     if (url.pathname === '/auth/v1/user') return new Headers(init.headers).get('Authorization')?.includes('manual-token')
       ? json({ id: 'user-1' }) : json({ message: 'unauthenticated' }, 401);
-    if (url.pathname.includes('/rpc/has_role') || url.pathname.includes('/rpc/has_permission')) return json(true);
-    if (url.pathname.includes('/rpc/recuperar_claims_devolucion')) return json(0);
+    if (url.pathname.includes('/rpc/has_role')) return json(mode !== 'not_admin');
+    if (url.pathname.includes('/rpc/has_permission')) return json(true);
+    if (url.pathname.includes('/rpc/recuperar_claims_devolucion') || url.pathname.includes('/rpc/recuperar_claim_devolucion_exacto')) return json(0);
+    if (url.pathname.includes('/rpc/claim_kommo_devolucion_reconciliacion')) return json(mode === 'reconcile'
+      ? { id: 'outbox-1', numero_contrato: 'QA-1', kommo_lead_id: 77, recepcion_final_at: '2026-11-02T00:00:00Z', claim_generation: 2 } : null);
     if (url.pathname.includes('/rpc/iniciar_kommo_devolucion_scheduler_run')) { schedulerStarts++; return json(mode === 'scheduler_busy' ? null : { run_id: 'run-1' }); }
     if (url.pathname.includes('/rpc/finalizar_kommo_devolucion_scheduler_run')) { schedulerFinishes++; return json(true); }
     if (url.pathname.includes('/rpc/claim_kommo_devolucion_outbox')) return !['off', 'config_timeout', 'config_incomplete'].includes(mode)
       ? json({ id: 'outbox-1', numero_contrato: 'QA-1', kommo_lead_id: 77, recepcion_final_at: '2026-11-02T00:00:00Z', claim_generation: 1 }) : json(null);
     if (url.pathname === '/rest/v1/app_internal_config') {
       if (mode === 'config_timeout' && url.search.includes('kommo_devolucion_automatica')) throw new DOMException('timeout', 'AbortError');
+      if (url.search.includes('key=eq.kommo_devolucion_automatica')) {
+        controlReads++;
+        const value = mode === 'revoked_before_patch' && controlReads >= 4 ? { habilitado: false } : { ...control(), agradecimiento_field_id: CHECKBOX };
+        return json({ value });
+      }
       return url.search.includes('kommo_cron_token') ? json({ value: 'cron-ok' })
         : json([
           { key: 'kommo_devolucion_automatica', value: mode === 'config_incomplete' ? { ...control(), agradecimiento_field_id: null } : mode === 'source_config_incomplete' ? { ...control(), stage_ids_origen_permitidos: [], agradecimiento_field_id: CHECKBOX } : mode === 'config_invalid' ? { ...control(), cutoff_recepcion_final: 'invalid', agradecimiento_field_id: CHECKBOX } : { ...control(), agradecimiento_field_id: CHECKBOX } },
           { key: 'kommo_devolucion_scheduler', value: { habilitado: true } },
         ]);
     }
-    if (url.pathname === '/rest/v1/kommo_devolucion_outbox' && method === 'GET') return json(null);
+    if (url.pathname === '/rest/v1/kommo_devolucion_outbox' && method === 'GET') return json(mode === 'claim_lost' ? null : { id: 'outbox-1' });
     if (url.pathname === '/rest/v1/alquileres') return json(mode === 'ambiguous' || mode === 'reused' ? [{ numero_contrato: 'OTRO' }] : [{ numero_contrato: 'QA-1' }]);
     if (url.pathname === '/rest/v1/kommo_envios') return json([]);
     if (url.pathname === '/rest/v1/kommo_devolucion_outbox' && method === 'PATCH') {
@@ -78,10 +88,10 @@ globalThis.fetch = async (input: string | URL | Request, init: any = {}) => {
 };
 
 const { handleKommoProcessDevoluciones } = await import('../../kommo-process-devoluciones/index.ts');
-const request = (headers: HeadersInit = {}) => new Request('http://function.mock', { method: 'POST', headers });
-const run = async (next: Mode, headers: HeadersInit = {}) => {
-  mode = next; calls = []; outboxWrites = 0; checkboxSet = false; schedulerStarts = 0; schedulerFinishes = 0;
-  const response = await handleKommoProcessDevoluciones(request(headers));
+const request = (headers: HeadersInit = {}, body?: unknown) => new Request('http://function.mock', { method: 'POST', headers, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
+const run = async (next: Mode, headers: HeadersInit = {}, body?: unknown) => {
+  mode = next; calls = []; outboxWrites = 0; checkboxSet = false; schedulerStarts = 0; schedulerFinishes = 0; controlReads = 0;
+  const response = await handleKommoProcessDevoluciones(request(headers, body));
   if (response.status >= 500) console.log(JSON.stringify({ mode, status: response.status, body: await response.clone().text(), calls }));
   return response;
 };
@@ -165,4 +175,36 @@ test('HTTP: lost fence and post-PATCH persistence error never report success', a
   assertEquals(remotePatches(false).length, 0);
   assertEquals((await run('persist_after', { Authorization: 'Bearer manual-token' })).status, 500);
   assertEquals(remotePatches(false).length, 1);
+});
+test('HTTP: exact admin QA claims only its outbox and never runs global recovery', async () => {
+  const r = await run('eligible', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });
+  assertEquals(r.status, 200); assertEquals((await r.json()).processed, 1);
+  const exact = calls.find((x) => x.path.includes('/rpc/claim_kommo_devolucion_outbox_exacto'));
+  assertEquals(Boolean(exact?.body.includes(QA_OUTBOX)), true);
+  assertEquals(calls.some((x) => x.path.includes('/rpc/recuperar_claims_devolucion')), false);
+  const recovery = calls.find((x) => x.path.includes('/rpc/recuperar_claim_devolucion_exacto'));
+  assertEquals(Boolean(recovery?.body.includes(QA_OUTBOX)), true);
+});
+test('HTTP: exact QA rejects cron targeting, invalid bodies and non-admin operators before Kommo', async () => {
+  assertEquals((await run('eligible', { 'x-cron-token': 'cron-ok' }, { outbox_id: QA_OUTBOX })).status, 400);
+  assertEquals((await run('eligible', { Authorization: 'Bearer manual-token' }, '{bad')).status, 400);
+  assertEquals((await run('eligible', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX, otro: true })).status, 400);
+  assertEquals((await run('not_admin', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX })).status, 403);
+  assertEquals(calls.some((x) => x.path.startsWith('localhost:7777')), false);
+});
+test('HTTP: kill switch immediately before stage PATCH prevents it and removes authorization', async () => {
+  const r = await run('revoked_before_patch', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });
+  assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);
+  assertEquals(remotePatches(false).length, 0);
+  assertEquals(checkboxSet, false);
+});
+test('HTTP: lost claim immediately before remote effect prevents the stage PATCH', async () => {
+  const r = await run('claim_lost', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });
+  assertEquals(r.status, 500); assertEquals(remotePatches(false).length, 0);
+});
+test('HTTP: stale reconciliation owns its fence and clears authorization when stage is not confirmed', async () => {
+  const r = await run('reconcile', { Authorization: 'Bearer manual-token' }, { outbox_id: QA_OUTBOX });
+  assertEquals(r.status, 200); assertEquals((await r.json()).reconciled, true);
+  assertEquals(remotePatches(false).length, 0); assertEquals(remotePatches(true).length, 1);
+  assertEquals(checkboxSet, false);
 });

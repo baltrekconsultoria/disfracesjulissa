@@ -1,26 +1,63 @@
 // Comercial V3 — política pura de la captura automática de cumpleaños tras una devolución.
-// Fail-closed: configuración ausente o inválida = apagado. Sin lista de contactos QA no se procesa nada.
+// Fail-closed: configuración ausente o inválida = apagado. QA exige una devolución y un contacto exactos;
+// operativo exige una activación expresa y nunca interpreta una lista QA vacía como habilitación general.
 import { normalizePhone } from './kommo.ts';
 
 export const CLAVE_CUMPLE_AUTO = 'kommo_cumpleanos_automatica';
-export type ControlCumpleAuto = { activo: false; motivo: string } | {
-  activo: true; inicioAt: string; actorId: string; contactosQA: number[]; registroAutomatico: boolean; vigenciaHoras: number;
-};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const CUMPLE_WHATSAPP_SOURCE_ID = 31554;
+type Mensajeria = { tipo: 'ventana_qa'; validaHasta: string } | { tipo: 'plantilla'; plantillaId: number; fuenteId: number };
+type ControlBase = { activo: true; inicioAt: string; actorId: string; registroAutomatico: false; vigenciaHoras: number; mensajeria: Mensajeria };
+export type ControlCumpleAuto = { activo: false; motivo: string } | (ControlBase & (
+  | { modo: 'qa'; outboxQA: string; contactoQA: number }
+  | { modo: 'operativo' }
+));
 
 export function parseCumpleAuto(raw: unknown, now = new Date()): ControlCumpleAuto {
   try {
     const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!v || typeof v !== 'object' || v.habilitado !== true) return { activo: false, motivo: 'apagado' };
+    if (!v || typeof v !== 'object' || Array.isArray(v) || v.habilitado !== true) return { activo: false, motivo: 'apagado' };
     const inicio = typeof v.inicio_at === 'string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(v.inicio_at) ? Date.parse(v.inicio_at) : NaN;
     const vig = v.vigencia_horas ?? 48;
     if (!Number.isFinite(inicio) || inicio > now.getTime()
-      || typeof v.actor_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(v.actor_id)
-      || !Array.isArray(v.contactos_qa) || !v.contactos_qa.length
-      || !v.contactos_qa.every((id: unknown) => Number.isSafeInteger(id) && Number(id) > 0)
+      || typeof v.actor_id !== 'string' || !UUID.test(v.actor_id)
       || (v.registro_automatico != null && typeof v.registro_automatico !== 'boolean')
+      || v.registro_automatico === true
       || !Number.isInteger(vig) || vig < 1 || vig > 168) return { activo: false, motivo: 'configuracion_invalida' };
-    return { activo: true, inicioAt: new Date(inicio).toISOString(), actorId: v.actor_id, contactosQA: v.contactos_qa.map(Number), registroAutomatico: v.registro_automatico === true, vigenciaHoras: vig };
+    const ventana = typeof v.whatsapp_ventana_hasta === 'string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(v.whatsapp_ventana_hasta) ? Date.parse(v.whatsapp_ventana_hasta) : NaN;
+    const plantillaValida = Number.isSafeInteger(v.plantilla_waba_id) && Number(v.plantilla_waba_id) > 0;
+    const fuenteValida = v.fuente_whatsapp_id === CUMPLE_WHATSAPP_SOURCE_ID;
+    let mensajeria: Mensajeria;
+    if (v.modo === 'qa' && Number.isFinite(ventana) && ventana <= now.getTime() + 86400000
+      && v.plantilla_waba_id == null && v.fuente_whatsapp_id == null) {
+      mensajeria = { tipo: 'ventana_qa', validaHasta: new Date(ventana).toISOString() };
+    } else if (plantillaValida && fuenteValida && v.whatsapp_ventana_hasta == null) {
+      mensajeria = { tipo: 'plantilla', plantillaId: Number(v.plantilla_waba_id), fuenteId: CUMPLE_WHATSAPP_SOURCE_ID };
+    } else return { activo: false, motivo: 'mensajeria_no_configurada' };
+    const base = {
+      activo: true as const, inicioAt: new Date(inicio).toISOString(), actorId: v.actor_id,
+      registroAutomatico: false as const, vigenciaHoras: vig, mensajeria,
+    };
+    if (v.modo === 'qa') {
+      if (typeof v.outbox_qa_id !== 'string' || !UUID.test(v.outbox_qa_id)
+        || !Array.isArray(v.contactos_qa) || v.contactos_qa.length !== 1
+        || !Number.isSafeInteger(v.contactos_qa[0]) || Number(v.contactos_qa[0]) <= 0) {
+        return { activo: false, motivo: 'configuracion_invalida' };
+      }
+      return { ...base, modo: 'qa', outboxQA: v.outbox_qa_id, contactoQA: Number(v.contactos_qa[0]) };
+    }
+    if (v.modo === 'operativo') {
+      if (v.outbox_qa_id != null || v.contactos_qa != null) return { activo: false, motivo: 'configuracion_invalida' };
+      return { ...base, modo: 'operativo' };
+    }
+    return { activo: false, motivo: 'configuracion_invalida' };
   } catch { return { activo: false, motivo: 'configuracion_invalida' }; }
+}
+
+/** Una ventana vencida no autoriza nuevos envíos, pero sí seguir leyendo respuestas ya iniciadas. */
+export function mensajeriaLocalVigente(c: Extract<ControlCumpleAuto, { activo: true }>, now = new Date()): boolean {
+  return c.mensajeria.tipo === 'plantilla' || Date.parse(c.mensajeria.validaHasta) > now.getTime();
 }
 
 /** El destinatario del Lead (contacto principal) debe tener exactamente el teléfono de la ficha. */
@@ -30,18 +67,11 @@ export function destinatarioCoincide(telefonoFicha: string | null | undefined, t
 }
 
 /**
- * Procedencia del mensaje: la API REST de Kommo (GET /api/v4/events, incoming_chat_message) solo expone
- * id de mensaje, origen y talk_id, sin texto ni marca de edición; el texto solo está en la API de Chats,
- * que exige el secreto del canal (no disponible). Por tanto la procedencia NO es verificable y el
- * registro sin intervención queda deshabilitado en código: toda fecha válida va a revisión administrativa.
+ * Procedencia del mensaje: la API REST de Kommo no ofrece texto y autor verificables. Por tanto
+ * toda fecha válida va a revisión administrativa; dos lecturas iguales no prueban procedencia.
  */
 export const PROCEDENCIA_MENSAJE_VERIFICABLE = false;
 
-/**
- * Registro sin intervención administrativa: exige procedencia verificada del mensaje entrante (hoy
- * imposible), habilitación expresa, correlación UUID/acuse, identidad y destinatario. Dos lecturas
- * iguales del campo temporal NO prueban procedencia; solo descartan una edición en curso.
- */
 export function registroAutomaticoPermitido(g: { habilitado: boolean; procedenciaVerificada: boolean; correlacionOk: boolean; identidadOk: boolean; destinatarioOk: boolean; respuesta1: string | null; respuesta2: string | null }): boolean {
   return g.procedenciaVerificada && g.habilitado && g.correlacionOk && g.identidadOk && g.destinatarioOk && !!g.respuesta1 && g.respuesta1 === g.respuesta2;
 }
@@ -53,17 +83,21 @@ export function destinoRespuestaAuto(ev: { ok: true; tipo: 'fecha' | 'omitir' } 
   return ev.code === 'vencida' ? 'vencida' : 'rechazada';
 }
 
-/**
- * Revalidación del alcance QA inmediatamente antes de lanzar el Salesbot: el control se relee y debe
- * seguir activo, incluir el contacto y no haber movido el corte por encima de la devolución.
- */
-export function alcanceQAVigente(raw: unknown, contacto: number, recepcionAt: string, now = new Date()): boolean {
+/** Alcance común, revalidado antes de preparar campos y antes del único lanzamiento posible. */
+export function alcanceDevolucionVigente(
+  raw: unknown,
+  devolucion: { contacto: number; recepcionAt: string; outboxId: string },
+  now = new Date(),
+): boolean {
   const c = parseCumpleAuto(raw, now);
-  return c.activo && c.contactosQA.includes(contacto) && Date.parse(recepcionAt) >= Date.parse(c.inicioAt);
+  if (!c.activo || !Number.isFinite(Date.parse(devolucion.recepcionAt))
+    || Date.parse(devolucion.recepcionAt) < Date.parse(c.inicioAt)) return false;
+  return c.modo === 'operativo'
+    || (c.outboxQA === devolucion.outboxId && c.contactoQA === devolucion.contacto);
 }
 
-/** Códigos por los que una devolución concreta no genera solicitud: se salta y la cola sigue avanzando. */
+/** Códigos propios de una devolución que no deben convertirse en un lanzamiento. */
 export const CODIGOS_DEVOLUCION_OMITIBLE = new Set([
   'ya_generada', 'devolucion_no_confirmada', 'contrato_anulado', 'lead_contrato_ambiguo', 'cliente_sin_contacto_kommo',
-  'cumpleanos_existente', 'no_encontrada',
+  'cumpleanos_existente', 'no_encontrada', 'lead_reutilizado', 'solicitud_abierta', 'cliente_no_disponible',
 ]);

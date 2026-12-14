@@ -319,3 +319,9 @@ Etapa actual no compatible con devolución directa: origen permitido por el cont
 10. Solo después de QA funcional satisfactorio, planificar/autorización independiente para modo operativo y programación. Requiere plantilla V3 WABA aprobada y configuración visual del bot para funcionar fuera de ventana. Este contrato solo prueba caso válido; OMITIR, inválida y vencimiento requieren escenarios independientes, nunca reutilizar Lead 66146041.
 
 Pruebas repetidas: 54/54 Vitest, 29/29 Deno con Kommo simulado, 24 comprobaciones PostgreSQL16 con tres carreras y SQL real; build OK. Browser autenticado: Alquileres, Recepción y `/cumpleanos-prueba` visibles sin guardar ni lanzar. QA integral con comunicaciones permanece pendiente, no certificado.
+
+## Preflight devolución QA 000906 — 14/12/2026 20:37 UTC
+- Contrato 000906: una fila (`a238b188-…`), cliente QA `042cf84e-…`, Lead 66146041, activo, sin devolución real. Envíos ACEPTADO y RECIBI `enviado_kommo`.
+- Kommo GET Lead 66146041: embudo correcto, etapa «10. Disfraz Entregado/RECIBÍ», contacto único 77698459.
+- Cola: 27 pendientes, última creada 19:18:42 UTC. **T0 fijado = 2026-12-14T20:37:00Z** (posterior a todas, anterior a la devolución QA).
+- Controles sin cambios: devolución, scheduler y cumpleaños apagados. Con todo apagado, «Confirmar Devolución» solo encola la fila; nada se procesa hasta la llamada exacta por UUID autorizada.

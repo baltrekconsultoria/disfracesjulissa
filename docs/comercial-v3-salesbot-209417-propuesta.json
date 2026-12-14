@@ -1,0 +1,312 @@
+{
+  "0": {
+    "question": [
+      {
+        "params": {
+          "logic": "and",
+          "result": [
+            {
+              "params": {
+                "step": 1,
+                "type": "question"
+              },
+              "handler": "goto"
+            }
+          ],
+          "conditions": [
+            {
+              "term1": "{{lead.cf.3914877}}",
+              "term2": "",
+              "operation": "!="
+            }
+          ]
+        },
+        "handler": "conditions"
+      }
+    ]
+  },
+  "1": {
+    "question": [
+      {
+        "params": {
+          "name": "set_custom_fields",
+          "params": {
+            "type": 2,
+            "value": "{{lead.cf.3914877}}",
+            "custom_fields_id": 3914881
+          }
+        },
+        "handler": "action"
+      },
+      {
+        "params": {
+          "step": 2,
+          "type": "question"
+        },
+        "handler": "goto"
+      }
+    ]
+  },
+  "2": {
+    "question": [
+      {
+        "handler": "send_message",
+        "params": {
+          "tag": "",
+          "type": "external",
+          "footer": null,
+          "products": null,
+          "recipient": {
+            "type": "main_contact",
+            "way_of_communication": "over_all"
+          },
+          "template_id": 145931,
+          "chat_sources": [
+            {
+              "id": 31554
+            }
+          ],
+          "is_in_starting_block": false,
+          "on_error": {
+            "params": {
+              "step": 5,
+              "type": "question"
+            },
+            "handler": "goto"
+          }
+        }
+      },
+      {
+        "params": {
+          "step": 3,
+          "type": "question"
+        },
+        "handler": "goto"
+      }
+    ]
+  },
+  "3": {
+    "question": [
+      {
+        "params": {
+          "logic": "or",
+          "conditions": [
+            {
+              "event": {
+                "action": "received",
+                "source": "message"
+              },
+              "action": {
+                "step": 4,
+                "type": "question"
+              }
+            }
+          ]
+        },
+        "handler": "waits"
+      }
+    ]
+  },
+  "4": {
+    "question": [
+      {
+        "params": {
+          "name": "set_custom_fields",
+          "params": {
+            "type": 2,
+            "value": "{{message_text}}",
+            "custom_fields_id": 3914879
+          }
+        },
+        "handler": "action"
+      },
+      {
+        "params": {
+          "step": 6,
+          "type": "question"
+        },
+        "handler": "goto"
+      }
+    ]
+  },
+  "5": {
+    "question": [
+      {
+        "params": {
+          "message": "DJ V3: error al enviar la solicitud de cumpleaños.",
+          "entity_id": "{{lead.id}}",
+          "entity_type": 2
+        },
+        "handler": "send_internal"
+      }
+    ]
+  },
+  "6": {
+    "question": [
+      {
+        "params": {
+          "logic": "and",
+          "result": [
+            {
+              "params": {
+                "step": 8,
+                "type": "question"
+              },
+              "handler": "goto"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "regex",
+              "operation": "contains",
+              "client_value": "{{lead.cf.3914879}}",
+              "condition_value": "/^\\s*[Oo][Mm][Ii][Tt][Ii][Rr]\\s*$/"
+            }
+          ]
+        },
+        "handler": "validations"
+      },
+      {
+        "params": {
+          "step": 7,
+          "type": "question"
+        },
+        "handler": "goto"
+      }
+    ]
+  },
+  "7": {
+    "question": [
+      {
+        "params": {
+          "logic": "and",
+          "result": [
+            {
+              "params": {
+                "step": 9,
+                "type": "question"
+              },
+              "handler": "goto"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "regex",
+              "operation": "contains",
+              "client_value": "{{lead.cf.3914879}}",
+              "condition_value": "/^\\s*[0-9]{2}\\/[0-9]{2}\\s*$/"
+            }
+          ]
+        },
+        "handler": "validations"
+      },
+      {
+        "params": {
+          "step": 10,
+          "type": "question"
+        },
+        "handler": "goto"
+      }
+    ]
+  },
+  "8": {
+    "question": [
+      {
+        "params": {
+          "message": {
+            "text": "¡Entendido, no te preocupes! 😊\n\nEsperamos verte pronto en Disfraces Julissa. 🎭✨",
+            "type": "external"
+          },
+          "channels": [
+            {
+              "id": 31554
+            }
+          ],
+          "on_error": {
+            "params": {
+              "step": 11,
+              "type": "question"
+            },
+            "handler": "goto"
+          },
+          "recipient": {
+            "type": "main_contact",
+            "way_of_communication": "last_active"
+          }
+        },
+        "handler": "send_external_message"
+      }
+    ]
+  },
+  "9": {
+    "question": [
+      {
+        "params": {
+          "message": {
+            "text": "¡Muchas gracias por compartir tu respuesta! 🥳\n\nEsperamos verte pronto en Disfraces Julissa. 🎭✨",
+            "type": "external"
+          },
+          "channels": [
+            {
+              "id": 31554
+            }
+          ],
+          "on_error": {
+            "params": {
+              "step": 11,
+              "type": "question"
+            },
+            "handler": "goto"
+          },
+          "recipient": {
+            "type": "main_contact",
+            "way_of_communication": "last_active"
+          }
+        },
+        "handler": "send_external_message"
+      }
+    ]
+  },
+  "10": {
+    "question": [
+      {
+        "params": {
+          "message": {
+            "text": "¡Gracias por responder! 😊 No pudimos reconocer la fecha. Un asesor podrá ayudarte.",
+            "type": "external"
+          },
+          "channels": [
+            {
+              "id": 31554
+            }
+          ],
+          "on_error": {
+            "params": {
+              "step": 11,
+              "type": "question"
+            },
+            "handler": "goto"
+          },
+          "recipient": {
+            "type": "main_contact",
+            "way_of_communication": "last_active"
+          }
+        },
+        "handler": "send_external_message"
+      }
+    ]
+  },
+  "11": {
+    "question": [
+      {
+        "params": {
+          "message": "DJ V3: respuesta capturada, pero no se pudo enviar el mensaje de cierre.",
+          "entity_id": "{{lead.id}}",
+          "entity_type": 2
+        },
+        "handler": "send_internal"
+      }
+    ]
+  },
+  "conversation": false
+}

@@ -80,9 +80,11 @@ La aprobación de Meta permite usar la plantilla fuera de la ventana de 24 horas
 
 ## 4. Salesbot V3: flujo que debe conservarse
 
-El JSON nativo completo no puede obtenerse con la API pública. Kevin proporcionó el código actual de «Ver código fuente» del Salesbot 209417, que es la base obligatoria de la propuesta. Ese código validado usa texto libre y no contiene un ejemplo del paso de plantilla; para no inventar su sintaxis se solicitó como referencia el paso de plantilla del Salesbot V5 que ya superó un envío QA. La propuesta importable queda pendiente únicamente de esa referencia.
+La propuesta nativa completa está en `docs/comercial-v3-salesbot-209417-propuesta.json`. **No fue importada ni guardada en Kommo.** Kevin proporcionó el JSON actual de V3 y el paso de plantilla del Salesbot V5 que ya superó un envío QA; ese paso acredita la sintaxis `send_message`, `template_id` y `chat_sources`.
 
-La actualización debe cambiar únicamente el paso 2 de texto libre por el paso nativo **Mensaje → plantilla WhatsApp**, seleccionando:
+La comprobación estructural comparó la propuesta con el JSON recibido: los pasos 0, 1, 3, 4, 5, 6, 7, 11 y `conversation:false` son idénticos; los cierres conservan textos, destinatario y errores, y solo fijan el canal. El paso 2 usa la plantilla 145931 y la fuente 31554, conserva el salto al paso 3 y dirige el error al paso 5. SHA-256 de la propuesta: `9fd0e33c80264801c0aa400d4ff833b2696b883ec8e28e4f5f9992168cfc0d66`. Esta validación no sustituye la aceptación del editor Kommo ni el QA funcional fuera de ventana.
+
+La actualización cambia únicamente el paso 2 de texto libre por el paso nativo **Mensaje → plantilla WhatsApp**, seleccionando:
 
 - plantilla interna **145931** (`dj_solicitud_cumpleanos_v1`);
 - canal/fuente WhatsApp **31554**, sin `last_active` como sustituto del canal;
@@ -104,7 +106,7 @@ Deben permanecer intactos:
 
 ## 5. Pasos mínimos para la activación permanente
 
-1. Obtener el JSON actual del Salesbot y preparar una variante que solo sustituya el primer mensaje por la plantilla 145931/canal 31554. Revisarla visualmente en Kommo sin guardar todavía.
+1. Abrir la propuesta `docs/comercial-v3-salesbot-209417-propuesta.json` y contrastarla con el editor del Salesbot V3 sin guardar todavía. Si Kommo normaliza el JSON al revisarlo, exportar esa forma y repetir la comparación estructural antes de cualquier guardado.
 2. Implementar y probar en V3 las barreras de consentimiento, BAJA y OMITIR persistente, incluida una revocación entre la preparación y el lanzamiento. Mantener apagados todos los controles.
 3. Registrar consentimiento real y auditable del participante QA; no inferirlo de contratos, cumpleaños o conversaciones.
 4. Con autorización separada, aplicar el cambio del Salesbot y hacer **un solo QA fuera de la ventana de 24 horas**, con Lead nuevo y una devolución nueva. Comprobar recepción, UUID, respuesta, OMITIR y agradecimiento según el escenario autorizado. Un 202 solo significa aceptación por Kommo.

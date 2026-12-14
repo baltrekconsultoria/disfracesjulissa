@@ -64,6 +64,13 @@
 
 # Roadmap — tareas actuales
 
+## Comercial V3 — plantilla aprobada y activación preparada (14/12/2026)
+- [x] Consultar Kommo por GET: plantilla 145931, MARKETING/es, WABA 500319324233101, review approved para fuente 31554; bots V3/V5 activos.
+- [x] Verificar controles apagados, 29 exclusiones intactas, duplicados, consentimiento, BAJA y ausencia de cron V3; documentar NO-GO por barreras de consentimiento/BAJA/OMITIR ausentes.
+- [x] Recibir y preservar el JSON actual del Salesbot V3 validado en QA; no modificar Kommo ni lanzar mensajes.
+- [ ] Completar el JSON nativo con el paso de plantilla: espera la referencia del paso V5 ya probado para no inventar sintaxis.
+- [ ] Activación permanente: requiere barreras V3, QA fuera de ventana y autorización independiente.
+
 ## Comercial V3 — operación definitiva preparada (14/12/2026)
 - [x] Separar QA exacto (outbox+contacto) del modo operativo con corte; configuración inválida y registro automático quedan apagados.
 - [x] Aislar claim/reconciliación de devolución QA en SQL, sin rescate global; conservar scheduler y automatización apagados.

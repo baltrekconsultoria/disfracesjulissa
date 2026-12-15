@@ -16,7 +16,6 @@ export const MOTIVOS_CARTERA: Record<string,string> = {
   consentimiento_ausente: 'Sin registro de consentimiento promocional', consentimiento_revocado: 'Consentimiento revocado',
   evidencia_incompleta: 'Consentimiento sin evidencia, origen, usuario o fecha válidos', telefono_no_coincide: 'Número autorizado distinto del actual',
   telefono_invalido: 'Teléfono actual inválido', telefono_compartido: 'Teléfono actual compartido entre clientes activos',
-  envio_no_disponible: 'Integración de envío no disponible: ejecución bloqueada',
 };
 export function segmentarCartera(
   rows: (Pick<Clasificacion, 'cliente_id' | 'categoria'> & Partial<Pick<Clasificacion,'motivos_revision'>>)[],
@@ -49,9 +48,8 @@ export function segmentarCartera(
     else if (normalizarTelefonoE164(c.telefono)!==phone) motivo('telefono_no_coincide');
     else if ((counts.get(phone) ?? 0)>1) motivo('telefono_compartido');
     else conConsentimiento++;
-    motivo('envio_no_disponible');
   });
-  return { activos: activos.length, coinciden, excluidos, potenciales, sinConsentimiento: potenciales-conConsentimiento, conConsentimiento, habilitados: 0, motivos, potencialesIds };
+  return { activos: activos.length, coinciden, excluidos, potenciales, sinConsentimiento: potenciales-conConsentimiento, conConsentimiento, habilitados: conConsentimiento, motivos, potencialesIds };
 }
 export async function consultarCartera() {
   const clasificacion = await fetchClasificacion(); // RPC enforces administrator access.

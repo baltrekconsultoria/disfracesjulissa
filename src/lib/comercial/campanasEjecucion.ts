@@ -1,9 +1,9 @@
-// V5 execution model (mirror of docs/comercial-v5/sql/02_campanas_ejecucion.sql). Not installed in production.
-export const COLA_CAMPANAS_INSTALADA = false;
+// V5 execution model (mirror of the campaign SQL: 02_campanas_ejecucion + 09_ejecucion_general). Installed in production.
+export const COLA_CAMPANAS_INSTALADA = true;
 export const ESTADOS_FLUJO = ['borrador', 'en_revision', 'aprobada', 'programada', 'en_ejecucion', 'pausada', 'cancelada', 'finalizada', 'archivada'] as const;
 export type EstadoFlujo = typeof ESTADOS_FLUJO[number];
 const TRANSICIONES: Record<EstadoFlujo, EstadoFlujo[]> = {
-  borrador: ['en_revision', 'archivada'], en_revision: ['borrador', 'cancelada'], aprobada: ['programada', 'cancelada'],
+  borrador: ['en_revision', 'archivada'], en_revision: ['borrador', 'cancelada'], aprobada: ['programada', 'en_ejecucion', 'cancelada'],
   programada: ['aprobada', 'en_ejecucion', 'cancelada'], en_ejecucion: ['pausada', 'finalizada', 'cancelada'],
   pausada: ['en_ejecucion', 'finalizada', 'cancelada'], cancelada: ['archivada'], finalizada: [], archivada: [],
 };
@@ -26,3 +26,12 @@ export function indicadoresCampana(filas: { estado: EstadoDestinatario; total: n
   const preparados = ESTADOS_DESTINATARIO.filter((e) => e !== 'excluido').reduce((s, e) => s + base[e], 0);
   return { ...base, preparados };
 }
+
+/** Motivos con los que el servidor excluye a un destinatario al preparar, reservar o justo antes de enviar. */
+export const MOTIVOS_EXCLUSION_ENVIO: Record<string, string> = {
+  archivado: 'Cliente archivado', identidad: 'Sin contacto vinculado en Kommo', contacto_cambio: 'El contacto de Kommo cambió', telefono: 'Teléfono inválido',
+  telefono_cambio: 'El teléfono cambió desde la aprobación', baja: 'Número con BAJA registrada', duplicado_telefono: 'Teléfono compartido con otro cliente',
+  duplicado_contacto: 'Contacto de Kommo compartido con otro cliente', consentimiento: 'Sin consentimiento acreditado para el número actual', revocado: 'Consentimiento revocado',
+  consentimiento_cambio: 'El consentimiento cambió desde la aprobación', clasificacion: 'Excluido o pendiente de revisión comercial', segmento: 'Ya no pertenece a los segmentos de la campaña',
+  duplicado_envio: 'Ya tiene una solicitud en esta campaña', frecuencia: 'Recibió otra campaña dentro del límite de frecuencia', qa_consumida: 'Autorización de prueba ya utilizada', sin_motivo: 'Sin motivo registrado',
+};

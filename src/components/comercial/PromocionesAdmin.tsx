@@ -47,7 +47,7 @@ export default function PromocionesAdmin() {
   }
 
   const sel = 'rounded border p-2';
-  return <Card><CardHeader><CardTitle>Promociones</CardTitle><p className="text-sm text-muted-foreground">Etapa de simulación: los descuentos todavía no se aplican a contratos.</p></CardHeader><CardContent className="space-y-4">
+  return <Card><CardHeader><CardTitle>Promociones</CardTitle><p className="text-sm text-muted-foreground">Las promociones activas y vigentes se aplican al registrar el contrato cuando el cliente cumple sus condiciones.</p></CardHeader><CardContent className="space-y-4">
     {isAdmin && <div className="grid gap-2 md:grid-cols-3">
       <label className="text-sm">Nombre<Input value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} /></label>
       <label className="text-sm">Descripción<Input value={form.descripcion} onChange={e => setForm({ ...form, descripcion: e.target.value })} /></label>

@@ -22,7 +22,7 @@ export default function VentanaQaPanel({id,revision,aceptadas=null}:{id:string;r
   }catch(e){setAviso(e instanceof Error?e.message:'No se pudo completar la acción.');}
   finally{setOcupado(false);setAccion(null);setConfirmo(false);await refrescar();}
  }
- if(!alcance)return <p className="text-sm text-muted-foreground">Esta campaña no tiene una ventana QA autorizada. La ejecución general sigue apagada.</p>;
+ if(!alcance)return null;
  return <section aria-label="Ventana exclusiva QA" className="space-y-3 border-t pt-3">
   <h4 className="font-medium">Ventana exclusiva QA — QA V5 KEVIN · versión 1</h4>
   <p className="text-sm">Destinatario: Kevin Ramos Bonifacio · +51964611716 · contacto 76347399. Un destinatario y un único intento.</p>

@@ -624,6 +624,51 @@ export type Database = {
           },
         ]
       }
+      campana_ejecuciones: {
+        Row: {
+          actor: string
+          campana_id: string
+          created_at: string
+          lease_until: string | null
+          lotes: number
+          ultimo_at: string | null
+          ultimo_codigo: string | null
+          updated_at: string
+          worker: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          campana_id: string
+          created_at?: string
+          lease_until?: string | null
+          lotes?: number
+          ultimo_at?: string | null
+          ultimo_codigo?: string | null
+          updated_at?: string
+          worker?: string | null
+        }
+        Update: {
+          actor?: string
+          campana_id?: string
+          created_at?: string
+          lease_until?: string | null
+          lotes?: number
+          ultimo_at?: string | null
+          ultimo_codigo?: string | null
+          updated_at?: string
+          worker?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campana_ejecuciones_campana_id_fkey"
+            columns: ["campana_id"]
+            isOneToOne: true
+            referencedRelation: "campanas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campana_qa_autorizaciones: {
         Row: {
           campana_id: string
@@ -3368,6 +3413,7 @@ export type Database = {
         Returns: boolean
       }
       _v5_exigir_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      _v5_frecuencia_dias: { Args: Record<PropertyKey, never>; Returns: number }
       _v5_huella_audiencia: {
         Args: { p_campana: string; p_revision: number }
         Returns: string
@@ -3384,6 +3430,16 @@ export type Database = {
           p_consentimiento: string
           p_contacto: number
           p_segmentos: string[]
+          p_telefono: string
+        }
+        Returns: string
+      }
+      _v5_motivo_ejecucion: { Args: { p_id: string }; Returns: string }
+      _v5_motivo_frecuencia: {
+        Args: {
+          p_campana: string
+          p_cliente: string
+          p_contacto: number
           p_telefono: string
         }
         Returns: string
@@ -3473,6 +3529,15 @@ export type Database = {
       }
       cancelar_alquiler_contrato: {
         Args: { _motivo: string; _numero_contrato: string }
+        Returns: Json
+      }
+      cerrar_lote_v5: {
+        Args: {
+          p_accion: string
+          p_campana: string
+          p_codigo: string
+          p_worker: string
+        }
         Returns: Json
       }
       cerrar_revision_kommo_envio: {
@@ -3662,6 +3727,11 @@ export type Database = {
         Args: { p_cliente: string }
         Returns: Json
       }
+      estado_ejecucion_campana_v5: { Args: { p_id?: string }; Returns: Json }
+      fijar_frecuencia_campanas_v5: {
+        Args: { p_dias: number }
+        Returns: number
+      }
       finalizar_kommo_devolucion_scheduler_run: {
         Args: {
           p_detalle?: Json
@@ -3755,6 +3825,10 @@ export type Database = {
       }
       iniciar_kommo_devolucion_scheduler_run: {
         Args: { p_owner: string }
+        Returns: Json
+      }
+      iniciar_lote_v5: {
+        Args: { p_campana: string; p_ttl?: number; p_worker: string }
         Returns: Json
       }
       iniciar_procesamiento_qa_v5: {

@@ -64,6 +64,14 @@
 
 # Roadmap — tareas actuales
 
+## Comercial V5 — ejecución general (15/12/2026)
+- [ ] Comprobar fin del mantenimiento y estado productivo por lectura.
+- [ ] Migración: límite de frecuencia configurable, cierre automático y bloqueo de ejecución simultánea.
+- [ ] Función general de envío por lotes en servidor (solo admin, autoencadenada, sin cron).
+- [ ] Interfaz: Ejecutar/Pausar/Reanudar/Cancelar con confirmación, plantilla real, indicadores y textos corregidos.
+- [ ] Pruebas aisladas (SQL, Kommo simulado, concurrencia) y regresión.
+- [ ] Desplegar y publicar con el interruptor general apagado; entregables y dictamen.
+
 ## Comercial V3 — plantilla aprobada y activación preparada (14/12/2026)
 - [x] Consultar Kommo por GET: plantilla 145931, MARKETING/es, WABA 500319324233101, review approved para fuente 31554; bots V3/V5 activos.
 - [x] Verificar controles apagados, 29 exclusiones intactas, duplicados, consentimiento, BAJA y ausencia de cron V3; documentar NO-GO por barreras de consentimiento/BAJA/OMITIR ausentes.

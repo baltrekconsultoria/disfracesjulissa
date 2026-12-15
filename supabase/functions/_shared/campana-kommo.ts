@@ -1,9 +1,7 @@
-// Comercial V5 — adaptador de campañas hacia Kommo. PREPARADO, NO DESPLEGADO NI INVOCADO.
+// Comercial V5 — adaptador de campañas hacia Kommo.
 // Kommo es el único emisor de WhatsApp (Salesbot con plantilla aprobada). Lovable nunca habla con Meta.
 import type { KommoConfig } from './kommo.ts';
 
-/** Interruptor de código. Además, la RPC exige app_internal_config 'campanas_envio_habilitado'. */
-export const ENVIO_CAMPANAS_HABILITADO = false;
 /** Kommo no expone acuse de entrega por mensaje (events solo da id/talk_id; talks.is_read es del operador). */
 export const ENTREGA_VERIFICABLE = false;
 
@@ -55,16 +53,18 @@ export type Destinatario = { id: string; claim_token: string; kommo_contact_id: 
 /**
  * Lanza el Salesbot de campaña sobre el CONTACTO (entity_type 1): no crea Leads ni cambia etapas.
  * El orden obligatorio es: confirmar_antes_de_envio_v5 → esta llamada → registrar_resultado_v5.
+ * `confirmado` debe ser exactamente el `true` devuelto por confirmar_antes_de_envio_v5 (que exige el
+ * interruptor privado 'campanas_envio_habilitado'); sin él no se llama a Kommo.
  */
 export async function lanzarSalesbotCampana(
-  cfg: KommoConfig, botId: number, d: Destinatario, opts: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+  cfg: KommoConfig, botId: number, d: Destinatario, opts: { confirmado: boolean; timeoutMs?: number; fetchImpl?: typeof fetch },
 ): Promise<Clasificacion> {
-  if (!ENVIO_CAMPANAS_HABILITADO) return { estado: 'pendiente', codigo: 'ENVIO_DESHABILITADO', no_recibido: true };
+  if (opts.confirmado !== true) return { estado: 'pendiente', codigo: 'SIN_CONFIRMACION', no_recibido: true };
   const base = cfg.baseUrl ?? `https://${cfg.subdomain}.kommo.com`;
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 15_000);
   try {
     const res = await (opts.fetchImpl ?? fetch)(`${base}/api/v2/salesbot/run`, {
-      method: 'POST', signal: ctrl.signal,
+      method: 'POST', signal: ctrl.signal, redirect: 'error',
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify([{ bot_id: botId, entity_id: d.kommo_contact_id, entity_type: 1 }]),
     });

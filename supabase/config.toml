@@ -45,3 +45,6 @@ verify_jwt = true
 
 [functions.kommo-cumpleanos-auto]
 verify_jwt = false
+
+[functions.kommo-campana-ejecutar]
+verify_jwt = false

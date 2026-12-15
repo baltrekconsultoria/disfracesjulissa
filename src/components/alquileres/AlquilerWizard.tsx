@@ -38,6 +38,7 @@ import {
 import FirmaClienteDialog from "./FirmaClienteDialog";
 import EntregaInmediataDialog, { type DatosRecibi } from "./EntregaInmediataDialog";
 import ClienteEditDialog from "./ClienteEditDialog";
+import { CONSENTIMIENTO_EN_CONTRATO_HABILITADO, registrarConsentimientoContrato, seOfreceAutorizacionComercial, type ConstanciaComercial } from "@/lib/comercial/consentimientoContrato";
 import { motivosFichaIncompleta, normalizarDoc } from "@/lib/cliente";
 import { fmtFechaCalendario, fechaCalendarioISO, hoyNegocioISO, sumarDiasCalendario } from "@/lib/fechas";
 
@@ -643,7 +644,15 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
 
-  const handleConfirmCreate = async (firmaDataUrl?: string | null, datosRecibi?: DatosRecibi) => {
+  /** Autorización comercial opcional: solo tras guardar la firma y nunca bloquea el contrato. */
+  const registrarAutorizacionComercial = async (numero: string | null | undefined, casilla: boolean, firmaGuardada: boolean): Promise<ConstanciaComercial | null> => {
+    const r = await registrarConsentimientoContrato(numero, casilla, firmaGuardada);
+    if (r.estado === "omitido") return null;
+    if (r.estado === "ok" && r.constancia) toast.success(r.aviso); else toast.warning(r.aviso, { duration: 10000 });
+    return r.estado === "ok" ? r.constancia : null;
+  };
+
+  const handleConfirmCreate = async (firmaDataUrl?: string | null, datosRecibi?: DatosRecibi, autorizaComercial = false) => {
     if (!disfraces.length || !cliente) return;
     if (bloqueoCrm || conflictoLead || (origenCliente === "kommo" && vinculoLead.estado !== "valido")) {
       toast.error(bloqueoCrm ?? conflictoLead ?? "Verifica el Lead de Kommo antes de crear el contrato."); return;
@@ -693,12 +702,13 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
 
 
       // Persistir firma ACEPTADO en TODAS las filas creadas (directas y con traslado)
+      let firmaGuardada = false;
       if (firmaDataUrl) {
         const { data: auth } = await supabase.auth.getUser();
         const allIds = res.rows.map((r) => r.id);
         if (allIds.length) {
           const nowIso = new Date().toISOString();
-          await supabase
+          const { error: firmaErr } = await supabase
             .from("alquileres")
             .update({
               firma_cliente: firmaDataUrl,
@@ -707,8 +717,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
               contrato_generado_at: nowIso,
             } as any)
             .in("id", allIds);
+          firmaGuardada = !firmaErr;
         }
       }
+      const constanciaComercial = await registrarAutorizacionComercial(res.numero_contrato, autorizaComercial, firmaGuardada);
 
       const clienteForPDF = {
         nombre: cliente.nombre,
@@ -742,6 +754,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
           created_at: new Date().toISOString(),
           firma_cliente: firmaDataUrl ?? null,
           firma_cliente_at: firmaDataUrl ? new Date().toISOString() : null,
+          autorizacion_comercial: constanciaComercial,
           disfraces: { sku: d.sku, nombre: d.nombre, talla: d.talla },
            contratos: {
              cliente_nombre_snapshot: clienteForPDF.nombre,
@@ -803,7 +816,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
     } catch { /* toast handled in hook */ }
   };
 
-  const handleConfirmFinalize = async (firmaDataUrl?: string | null) => {
+  const handleConfirmFinalize = async (firmaDataUrl?: string | null, autorizaComercial = false) => {
     if (!alquiler || !cliente) return;
     if (aCuenta > total) { toast.error("A cuenta no puede ser mayor al total"); return; }
     try {
@@ -828,6 +841,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         notas: form.notas || null,
         firma_cliente: firmaDataUrl ?? undefined,
       });
+      await registrarAutorizacionComercial(updated.numero_contrato, autorizaComercial, !!firmaDataUrl);
       generarContratoPDFByNumero(updated.numero_contrato);
       dispararEnvioKommo(updated.numero_contrato, "ACEPTADO");
       if (scope) clearScopedDraft(scope, userId);
@@ -895,11 +909,12 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
 
-  const handleFirmaConfirm = async (dataUrl: string) => {
+  const handleFirmaConfirm = async (dataUrl: string, opciones?: { autorizaComercial: boolean }) => {
+    const autoriza = opciones?.autorizaComercial === true;
     setFirmaLoading(true);
     try {
-      if (isFinalize) await handleConfirmFinalize(dataUrl);
-      else await handleConfirmCreate(dataUrl);
+      if (isFinalize) await handleConfirmFinalize(dataUrl, autoriza);
+      else await handleConfirmCreate(dataUrl, undefined, autoriza);
       setFirmaDialogOpen(false);
     } finally {
       setFirmaLoading(false);
@@ -907,10 +922,10 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
   };
 
   /** Confirmación de la ventana única: crea el contrato y registra la entrega seguida. */
-  const handleEntregaInmediata = async (p: { firmaAceptado: string; recibi: DatosRecibi }) => {
+  const handleEntregaInmediata = async (p: { firmaAceptado: string; recibi: DatosRecibi; autorizaComercial?: boolean }) => {
     setFirmaLoading(true);
     try {
-      await handleConfirmCreate(p.firmaAceptado, p.recibi);
+      await handleConfirmCreate(p.firmaAceptado, p.recibi, p.autorizaComercial === true);
       setEntregaInmediataOpen(false);
     } finally {
       setFirmaLoading(false);
@@ -1709,6 +1724,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         disfrazSku={disfraz?.sku}
         disfrazNombre={disfraz?.nombre}
         onConfirm={handleFirmaConfirm}
+        ofrecerAutorizacionComercial={seOfreceAutorizacionComercial(CONSENTIMIENTO_EN_CONTRATO_HABILITADO, cliente)}
         loading={firmaLoading}
       />
 
@@ -1727,6 +1743,7 @@ export default function AlquilerWizard({ open, onClose, alquiler, onEntregaInmed
         aCuenta={aCuenta}
         requiereTraslado={anyRequiereTraslado}
         onConfirm={handleEntregaInmediata}
+        ofrecerAutorizacionComercial={seOfreceAutorizacionComercial(CONSENTIMIENTO_EN_CONTRATO_HABILITADO, cliente)}
       />
 
       <ClienteEditDialog

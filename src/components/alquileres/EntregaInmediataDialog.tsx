@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { AlertTriangle, Eraser, FileSignature, FileText, UserCog, X } from "luci
 import { toast } from "sonner";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import ClienteEditDialog from "./ClienteEditDialog";
+import AutorizacionComercialCasilla from "./AutorizacionComercialCasilla";
 import { CONTRATO_CLAUSULAS } from "@/lib/constants";
 import type { Cliente } from "@/hooks/useClientes";
 import { GARANTIA_TIPOS, type GarantiaTipo, type FirmarRecibiPayload } from "@/hooks/useAlquileres";
@@ -34,6 +35,8 @@ export type DatosRecibi = Omit<FirmarRecibiPayload, "id" | "forzar_traslado_pend
 export interface EntregaInmediataPayload {
   firmaAceptado: string;
   recibi: DatosRecibi;
+  /** Casilla opcional de autorización comercial por WhatsApp; nunca obligatoria. */
+  autorizaComercial?: boolean;
 }
 
 interface Props {
@@ -51,6 +54,8 @@ interface Props {
   aCuenta: number;
   requiereTraslado?: boolean;
   onConfirm: (payload: EntregaInmediataPayload) => Promise<void> | void;
+  /** Muestra la casilla opcional de autorización comercial por WhatsApp. */
+  ofrecerAutorizacionComercial?: boolean;
 }
 
 /**
@@ -73,6 +78,7 @@ export default function EntregaInmediataDialog({
   aCuenta,
   requiereTraslado,
   onConfirm,
+  ofrecerAutorizacionComercial = false,
 }: Props) {
   const padFirma = useRef<SignaturePadHandle>(null);
   const [firmaEmpty, setFirmaEmpty] = useState(true);
@@ -80,6 +86,9 @@ export default function EntregaInmediataDialog({
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [editCliente, setEditCliente] = useState(false);
+  const [autorizaComercial, setAutorizaComercial] = useState(false);
+  // La autorización nunca se arrastra de un cliente o contrato anterior: cada apertura empieza desmarcada.
+  useEffect(() => { setAutorizaComercial(false); }, [open, clienteId]);
 
   const [recogeMode, setRecogeMode] = useState<RecogeMode>("titular");
   const [recogeNombre, setRecogeNombre] = useState("");
@@ -184,6 +193,7 @@ export default function EntregaInmediataDialog({
 
     await onConfirm({
       firmaAceptado: firma,
+      autorizaComercial: ofrecerAutorizacionComercial && autorizaComercial,
       recibi: {
         firma_recibi: firma,
         recoge_nombre: recoge.nombre,
@@ -390,6 +400,10 @@ export default function EntregaInmediataDialog({
                 </Button>
               </div>
             </div>
+
+            {ofrecerAutorizacionComercial && (
+              <AutorizacionComercialCasilla id="autoriza-comercial-inmediata" checked={autorizaComercial} onChange={setAutorizaComercial} disabled={loading} />
+            )}
 
             {/* Firma única: vale para contrato (ACEPTADO) y recepción (RECIBÍ) */}
             <div className="space-y-2">

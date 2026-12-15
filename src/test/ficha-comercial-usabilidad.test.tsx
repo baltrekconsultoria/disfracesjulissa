@@ -127,3 +127,27 @@ describe('herramientas técnicas de pruebas', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('autorizaciones marcadas al firmar contratos', () => {
+  const aceptacion = { id: 'ac-1', numero_contrato: '000700', cliente_id: CLIENTE, resultado: 'registrado', consentimiento_id: 'r1', telefono: '+51999000111', texto_version: 'CONTRATO-WHATSAPP-V1', texto: 'Autorizo voluntariamente a Disfraces Julissa…', firma_at: '2026-12-15T19:00:00+00:00', created_at: '2026-12-15T19:00:02+00:00' };
+  it('la ficha muestra contrato, resultado, teléfono, versión, texto aceptado y referencia', async () => {
+    servidor([registro]);
+    mocks.rpc.mockImplementation(async (nombre: string) => nombre === 'listar_aceptaciones_contrato_v5' ? { data: [aceptacion, { ...aceptacion, id: 'ac-2', numero_contrato: '000701', resultado: 'bloqueado_baja', consentimiento_id: null }], error: null } : nombre === 'clientes_con_baja_v5' ? { data: [], error: null } : { data: [registro], error: null });
+    montar(<ConsentimientoPromocional clienteId={CLIENTE} telefonoActual="999000111" aceptacionesContrato />);
+    const zona = await screen.findByLabelText('Autorizaciones marcadas al firmar contratos');
+    await within(zona).findByText('Contrato N° 000700');
+    expect(within(zona).getByText('Autorización registrada')).toBeTruthy();
+    expect(within(zona).getByText('No registrada: número con BAJA')).toBeTruthy();
+    expect(within(zona).getAllByText(/Versión del texto: CONTRATO-WHATSAPP-V1/).length).toBe(2);
+    expect(within(zona).getAllByText('Autorizo voluntariamente a Disfraces Julissa…').length).toBe(2);
+    expect(within(zona).getByText('Referencia de la aceptación: ac-1')).toBeTruthy();
+    expect(llamadas('listar_aceptaciones_contrato_v5')).toEqual([['listar_aceptaciones_contrato_v5', { p_cliente: CLIENTE }]]);
+  });
+  it('con la función apagada la ficha no cambia ni consulta', async () => {
+    servidor([registro]);
+    montar(<ConsentimientoPromocional clienteId={CLIENTE} telefonoActual="999000111" />);
+    await screen.findByText('Autorizado');
+    expect(screen.queryByLabelText('Autorizaciones marcadas al firmar contratos')).toBeNull();
+    expect(llamadas('listar_aceptaciones_contrato_v5')).toHaveLength(0);
+  });
+});

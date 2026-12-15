@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { ALMACEN_CAMPANAS_HABILITADO } from '@/lib/comercial/campanasAlmacen';
 import { consultarConsentimientos, registrarConsentimiento, type RegistroConsentimiento } from '@/lib/comercial/consentimientoPromocional';
+import { CONSENTIMIENTO_EN_CONTRATO_HABILITADO, RESULTADO_ACEPTACION, listarAceptacionesContrato } from '@/lib/comercial/consentimientoContrato';
 import { AUTORIZACION_QA_HABILITADA, registrarBajaAdministrativa, validarBajaAdministrativa, type RegistroBaja } from '@/lib/comercial/autorizacionQa';
 import { ahoraLimaLocal, estadoConsentimiento, fechaHoraLimaAIso, fmtFechaHoraLima } from '@/lib/comercial/fichaComercial';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,7 @@ function Dato({ label, value }: { label: string; value?: string | null }) {
 }
 
 /** Consentimiento comercial real y BAJA. Las herramientas de QA viven aparte, en HerramientasQa. */
-export default function ConsentimientoPromocional({ clienteId, telefonoActual }: { clienteId: string; telefonoActual?: string | null }) {
+export default function ConsentimientoPromocional({ clienteId, telefonoActual, aceptacionesContrato = CONSENTIMIENTO_EN_CONTRATO_HABILITADO }: { clienteId: string; telefonoActual?: string | null; aceptacionesContrato?: boolean }) {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
   const revisionInicial = useRef<number | null | undefined>(undefined);
@@ -30,6 +31,7 @@ export default function ConsentimientoPromocional({ clienteId, telefonoActual }:
   const [confirmarBaja, setConfirmarBaja] = useState(false);
 
   const historial = useQuery({ queryKey: ['consentimientos-v5', clienteId], enabled: isAdmin && ALMACEN_CAMPANAS_HABILITADO, queryFn: () => consultarConsentimientos(clienteId) });
+  const aceptaciones = useQuery({ queryKey: ['aceptaciones-contrato-v5', clienteId], enabled: isAdmin && aceptacionesContrato, queryFn: () => listarAceptacionesContrato(clienteId) });
   const bajas = useQuery({ queryKey: ['bajas-v5'], enabled: isAdmin && ALMACEN_CAMPANAS_HABILITADO, staleTime: 60_000, queryFn: async () => {
     const { data, error: err } = await supabase.rpc('clientes_con_baja_v5' as never);
     if (err || !Array.isArray(data)) throw new Error('No se pudo consultar las solicitudes de BAJA.');
@@ -124,6 +126,18 @@ export default function ConsentimientoPromocional({ clienteId, telefonoActual }:
         <p className="break-words">Evidencia: {c.evidencia} · Texto aceptado: {c.texto_version}</p>
         <p className="break-all text-xs text-muted-foreground">Anotado el {fmtFechaHoraLima(c.created_at)} · Usuario: {c.registrado_por}</p>
       </div>)}
+      {aceptacionesContrato && <div className="space-y-2 border-t pt-3" aria-label="Autorizaciones marcadas al firmar contratos">
+        <h3 className="text-sm font-medium">Autorizaciones marcadas al firmar contratos</h3>
+        <p className="text-xs text-muted-foreground">Cada vez que el cliente marcó la casilla opcional al firmar un contrato. Se conserva el texto exacto que aceptó, aunque el texto cambie después.</p>
+        {aceptaciones.isError && <p role="alert" className="text-sm text-destructive">No se pudo consultar.</p>}
+        {aceptaciones.isSuccess && aceptaciones.data.length === 0 && <p className="text-sm text-muted-foreground">El cliente no ha marcado la casilla en ningún contrato.</p>}
+        {(aceptaciones.data ?? []).map(a => <div key={a.id} className="space-y-1 rounded border p-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2"><Badge variant={RESULTADO_ACEPTACION[a.resultado]?.efectiva ? 'default' : 'secondary'}>{RESULTADO_ACEPTACION[a.resultado]?.etiqueta ?? a.resultado}</Badge><span>Contrato N° {a.numero_contrato}</span><span className="text-muted-foreground">Firmado el {fmtFechaHoraLima(a.firma_at)}</span></div>
+          <p className="break-words">Teléfono: {a.telefono ?? 'Sin registrar'} · Versión del texto: {a.texto_version}</p>
+          <details><summary className="cursor-pointer text-xs text-muted-foreground">Ver el texto que aceptó el cliente</summary><p className="mt-1 text-xs">{a.texto}</p></details>
+          <p className="break-all text-xs text-muted-foreground">Referencia de la aceptación: {a.id}</p>
+        </div>)}
+      </div>}
     </div>
 
     <div className="space-y-3 border-t pt-4" aria-label="Registrar solicitud de BAJA">

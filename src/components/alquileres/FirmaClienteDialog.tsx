@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Eraser, FileSignature, FileText, UserCog, X } from "lucide-react";
 import SignaturePad, { type SignaturePadHandle } from "./SignaturePad";
 import ClienteEditDialog from "./ClienteEditDialog";
+import AutorizacionComercialCasilla from "./AutorizacionComercialCasilla";
 import { CONTRATO_CLAUSULAS } from "@/lib/constants";
 import type { Cliente } from "@/hooks/useClientes";
 
@@ -21,8 +22,10 @@ interface Props {
   onClienteActualizado?: (cliente: Cliente) => void;
   disfrazSku?: string;
   disfrazNombre?: string;
-  /** Called with the PNG data URL when the user confirms. */
-  onConfirm: (dataUrl: string) => Promise<void> | void;
+  /** Called with the PNG data URL when the user confirms. `autorizaComercial` is the optional box, never required. */
+  onConfirm: (dataUrl: string, opciones?: { autorizaComercial: boolean }) => Promise<void> | void;
+  /** Muestra la casilla opcional de autorización comercial por WhatsApp. */
+  ofrecerAutorizacionComercial?: boolean;
   loading?: boolean;
 }
 
@@ -39,6 +42,7 @@ export default function FirmaClienteDialog({
   disfrazSku,
   disfrazNombre,
   onConfirm,
+  ofrecerAutorizacionComercial = false,
   loading,
 }: Props) {
   const padRef = useRef<SignaturePadHandle | null>(null);
@@ -46,6 +50,9 @@ export default function FirmaClienteDialog({
   const [acepta, setAcepta] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [editCliente, setEditCliente] = useState(false);
+  const [autorizaComercial, setAutorizaComercial] = useState(false);
+  // La autorización nunca se arrastra de un cliente o contrato anterior: cada apertura empieza desmarcada.
+  useEffect(() => { setAutorizaComercial(false); }, [open, clienteId]);
 
   const handleClear = () => {
     padRef.current?.clear();
@@ -55,7 +62,7 @@ export default function FirmaClienteDialog({
   const handleConfirm = async () => {
     if (!padRef.current || padRef.current.isEmpty() || !acepta) return;
     const dataUrl = padRef.current.toDataURL();
-    await onConfirm(dataUrl);
+    await onConfirm(dataUrl, { autorizaComercial: ofrecerAutorizacionComercial && autorizaComercial });
   };
 
   return (
@@ -99,6 +106,10 @@ export default function FirmaClienteDialog({
               El cliente declara haber leído y aceptado las condiciones del contrato. Firme con el dedo en
               el recuadro inferior. Puede borrar y volver a firmar las veces que sea necesario.
             </p>
+
+            {ofrecerAutorizacionComercial && (
+              <AutorizacionComercialCasilla id="autoriza-comercial" checked={autorizaComercial} onChange={setAutorizaComercial} disabled={loading} />
+            )}
 
             <SignaturePad ref={padRef} height={340} onChange={(e) => setEmpty(e)} />
 

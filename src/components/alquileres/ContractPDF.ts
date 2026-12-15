@@ -3,6 +3,7 @@ import { montosContrato } from "@/lib/comercial/contratoTransaccional";
 import QRCode from "qrcode";
 import { EMPRESA, textoSede } from "@/lib/constants";
 import { supabase } from "@/integrations/supabase/client";
+import { consultarConstanciaComercial, textoConstanciaComercial, type ConstanciaComercial } from "@/lib/comercial/consentimientoContrato";
 import logoUrl from "@/assets/julissa-logo.png";
 import jacketUrl from "@/assets/disfraz-icon.png";
 import whatsappUrl from "@/assets/whatsapp-logo.png";
@@ -888,25 +889,26 @@ export async function drawCondicionesYFirmas(
   y: number,
   aceptaDatos: boolean | null,
   firmasOpts: Parameters<typeof drawFirmas>[2],
-  opts?: { soloMedir?: boolean },
+  opts?: { soloMedir?: boolean; constanciaComercial?: string | null },
 ): Promise<boolean> {
+  const constancia = opts?.constanciaComercial ?? null;
   const pageH = doc.internal.pageSize.getHeight();
   const maxFirmasY = pageH - PAGE_MARGEN_INFERIOR - FIRMAS_ALTO_PIE;
   let nivel = 0;
   for (; nivel < CONDICIONES_NIVELES.length - 1; nivel++) {
-    const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true);
+    const fin = drawCondiciones(doc, y, aceptaDatos, nivel, true, constancia);
     if (fin + FIRMA_ALTO_IMG_MIN + 1 <= maxFirmasY) break;
   }
-  const finPrueba = drawCondiciones(doc, y, aceptaDatos, nivel, true);
+  const finPrueba = drawCondiciones(doc, y, aceptaDatos, nivel, true, constancia);
   const cabe = finPrueba + FIRMA_ALTO_IMG_MIN + 1 <= maxFirmasY;
   if (!cabe && opts?.soloMedir) return false;
-  const fin = drawCondiciones(doc, y, aceptaDatos, nivel);
+  const fin = drawCondiciones(doc, y, aceptaDatos, nivel, false, constancia);
   const { firmasY, firmaMaxH } = calcularPosicionFirmas(fin, maxFirmasY);
   await drawFirmas(doc, firmasY, { ...firmasOpts, firmaMaxH });
   return cabe;
 }
 
-function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, nivel = 0, dryRun = false) {
+function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, nivel = 0, dryRun = false, constanciaComercial: string | null = null) {
   const W = doc.internal.pageSize.getWidth();
   const M = 12;
   const { fs, lineH, itemGap } = CONDICIONES_NIVELES[nivel] ?? CONDICIONES_NIVELES[0];
@@ -960,6 +962,16 @@ function drawCondiciones(doc: jsPDF, y: number, aceptaDatos?: boolean | null, ni
   const notaLines = doc.splitTextToSize(nota, W - 2 * M) as string[];
   notaLines.forEach((ln, k) => doc.text(ln, W / 2, cursor + k * 2.8, { align: "center" }));
   cursor += notaLines.length * 2.8;
+
+  // Constancia opcional: solo en contratos donde el cliente marcó la autorización comercial.
+  if (constanciaComercial) {
+    cursor += 0.8;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    const cLines = doc.splitTextToSize(constanciaComercial, W - 2 * M) as string[];
+    cLines.forEach((ln, k) => doc.text(ln, W / 2, cursor + k * 2.6, { align: "center" }));
+    cursor += cLines.length * 2.6;
+  }
 
   return cursor + 1;
   } finally {
@@ -1144,6 +1156,8 @@ export interface ContractData {
   recoge_doc_tipo?: string|null;
   recoge_doc_numero?: string|null;
   recoge_relacion?: string|null;
+  /** Constancia de la autorización comercial marcada al firmar; ausente en contratos sin ella. */
+  autorizacion_comercial?: ConstanciaComercial | null;
 }
 
 // ============ CONTRATO ============
@@ -1199,7 +1213,7 @@ async function buildContratoDocSingle(c: ContractData, gap = 3): Promise<jsPDF> 
     recogeDocNumero: c.recoge_doc_numero ?? null,
     recogeRelacion: c.recoge_relacion ?? null,
     firmaRecibiAt: c.firma_recibi_at ?? null,
-  }, { soloMedir: gap > 2 });
+  }, { soloMedir: gap > 2, constanciaComercial: c.autorizacion_comercial ? textoConstanciaComercial(c.autorizacion_comercial) : null });
   if (!cabe && gap > 2) return buildContratoDocSingle(c, 2);
 
   aplicarSello(doc, c);
@@ -1249,6 +1263,7 @@ export interface AlquilerForPDF {
   recoge_doc_tipo?: string|null;
   recoge_doc_numero?: string|null;
   recoge_relacion?: string|null;
+  autorizacion_comercial?: ConstanciaComercial | null;
   disfraces?: { sku: string; nombre: string; talla?: string|null } | null;
   clientes?: { nombre: string; dni?: string|null; telefono?: string|null; direccion?: string|null; acepta_datos_personales?: boolean|null } | null;
   contratos?: { cliente_nombre_snapshot: string; cliente_dni_snapshot?: string|null; cliente_telefono_snapshot?: string|null; cliente_direccion_snapshot?: string|null; cliente_acepta_datos_snapshot?: boolean|null } | null;
@@ -1306,6 +1321,7 @@ async function baseFromAlquiler(a: AlquilerForPDF): Promise<ContractData> {
     recoge_doc_tipo: a.recoge_doc_tipo ?? null,
     recoge_doc_numero: a.recoge_doc_numero ?? null,
     recoge_relacion: a.recoge_relacion ?? null,
+    autorizacion_comercial: a.autorizacion_comercial ?? null,
   };
 }
 
@@ -1482,6 +1498,9 @@ async function buildContratoDoc(
 ): Promise<jsPDF | null> {
   if (!rows.length) return null;
   const pagos = await fetchPagosContrato(rows[0].numero_contrato);
+  // Una sola constancia por contrato; los contratos sin autorización (todos los anteriores) no cambian.
+  const constancia = rows[0].autorizacion_comercial ?? await consultarConstanciaComercial(rows[0].numero_contrato);
+  rows = rows.map((r) => ({ ...r, autorizacion_comercial: constancia }));
   if (rows.length === 1) {
     const b = await baseFromAlquiler(rows[0]);
     return buildContratoDocSingle({ ...b, pagos, notas_traslado: extra?.notas_traslado ?? null });
@@ -1585,7 +1604,7 @@ async function buildContratoDocMulti(
       recogeDocNumero: c0.recoge_doc_numero ?? null,
       recogeRelacion: c0.recoge_relacion ?? null,
       firmaRecibiAt: c0.firma_recibi_at ?? null,
-    }, { soloMedir: gap > 2 });
+    }, { soloMedir: gap > 2, constanciaComercial: c0.autorizacion_comercial ? textoConstanciaComercial(c0.autorizacion_comercial) : null });
     if (!cabe && gap > 2) return buildContratoDocMulti(bases, tallas, extra, 2);
 
     aplicarSello(doc, c0);

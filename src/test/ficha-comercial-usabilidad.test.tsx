@@ -145,7 +145,7 @@ describe('autorizaciones marcadas al firmar contratos', () => {
   });
   it('con la función apagada la ficha no cambia ni consulta', async () => {
     servidor([registro]);
-    montar(<ConsentimientoPromocional clienteId={CLIENTE} telefonoActual="999000111" />);
+    montar(<ConsentimientoPromocional clienteId={CLIENTE} telefonoActual="999000111" aceptacionesContrato={false} />);
     await screen.findByText('Autorizado');
     expect(screen.queryByLabelText('Autorizaciones marcadas al firmar contratos')).toBeNull();
     expect(llamadas('listar_aceptaciones_contrato_v5')).toHaveLength(0);

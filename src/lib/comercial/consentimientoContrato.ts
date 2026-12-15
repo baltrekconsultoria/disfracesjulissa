@@ -5,8 +5,8 @@ import { supabase } from '@/integrations/supabase/client';
  * El servidor decide y registra (`registrar_consentimiento_contrato_v5`); aquí solo se ofrece la
  * casilla y se informa el resultado. Nunca bloquea ni revierte la contratación.
  */
-// Apagado hasta instalar el registro en el servidor y autorizar la publicación.
-export const CONSENTIMIENTO_EN_CONTRATO_HABILITADO = false;
+// Encendido el 15/12/2026 con autorización expresa; poner en false y publicar para desactivar la captura.
+export const CONSENTIMIENTO_EN_CONTRATO_HABILITADO = true;
 export const AUTORIZACION_COMERCIAL_VERSION = 'CONTRATO-WHATSAPP-V1';
 /** Debe coincidir carácter por carácter con la versión guardada en el servidor. */
 export const AUTORIZACION_COMERCIAL_TEXTO =

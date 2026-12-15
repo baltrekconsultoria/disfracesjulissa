@@ -274,6 +274,20 @@
       "when": 1797346195993,
       "tag": "0038_comercial_v5_09_ejecucion_general",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797365410420,
+      "tag": "0039_comercial_v5_10_consentimiento_contrato",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797365436214,
+      "tag": "0040_comercial_v5_10b_indice_aceptaciones",
+      "breakpoints": true
     }
   ]
 }

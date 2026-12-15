@@ -1154,6 +1154,92 @@ export type Database = {
         }
         Relationships: []
       }
+      consentimiento_contrato_aceptaciones: {
+        Row: {
+          cliente_id: string
+          consentimiento_id: string | null
+          created_at: string
+          firma_at: string
+          firma_por: string
+          id: string
+          numero_contrato: string
+          registrado_por: string
+          resultado: string
+          telefono: string | null
+          texto: string
+          texto_sha256: string
+          texto_version: string
+        }
+        ComputedFields: never
+        Insert: {
+          cliente_id: string
+          consentimiento_id?: string | null
+          created_at?: string
+          firma_at: string
+          firma_por: string
+          id: string
+          numero_contrato: string
+          registrado_por: string
+          resultado: string
+          telefono?: string | null
+          texto: string
+          texto_sha256: string
+          texto_version: string
+        }
+        Update: {
+          cliente_id?: string
+          consentimiento_id?: string | null
+          created_at?: string
+          firma_at?: string
+          firma_por?: string
+          id?: string
+          numero_contrato?: string
+          registrado_por?: string
+          resultado?: string
+          telefono?: string | null
+          texto?: string
+          texto_sha256?: string
+          texto_version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consentimiento_contrato_aceptaciones_consentimiento_id_fkey"
+            columns: ["consentimiento_id"]
+            isOneToOne: false
+            referencedRelation: "consentimientos_promocionales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consentimiento_contrato_aceptaciones_texto_version_fkey"
+            columns: ["texto_version"]
+            isOneToOne: false
+            referencedRelation: "consentimiento_textos"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
+      consentimiento_textos: {
+        Row: {
+          created_at: string
+          texto: string
+          texto_sha256: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          texto: string
+          texto_sha256: string
+          version: string
+        }
+        Update: {
+          created_at?: string
+          texto?: string
+          texto_sha256?: string
+          version?: string
+        }
+        Relationships: []
+      }
       consentimientos_promocionales: {
         Row: {
           canal: string
@@ -3406,6 +3492,16 @@ export type Database = {
         Args: { p_cliente: string; p_telefono: string }
         Returns: Json
       }
+      _v5_aceptacion_json: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["consentimiento_contrato_aceptaciones"]["Row"],
+            Database["public"]["Tables"]["consentimiento_contrato_aceptaciones"]["ComputedFields"]
+          >
+          p_repetido: boolean
+        }
+        Returns: Json
+      }
       _v5_alcance_qa_valido: { Args: { p_qa: string }; Returns: boolean }
       _v5_aprobacion_vigente: { Args: { p_id: string }; Returns: string }
       _v5_envio_habilitado: {
@@ -3610,6 +3706,10 @@ export type Database = {
       confirmar_antes_de_envio_v5: {
         Args: { p_dest: string; p_token: string }
         Returns: boolean
+      }
+      constancia_consentimiento_contrato_v5: {
+        Args: { p_numero_contrato: string }
+        Returns: Json
       }
       consultar_ventana_qa_v5: {
         Args: { p_campana: string; p_revision: number }
@@ -3846,6 +3946,30 @@ export type Database = {
         }
         Returns: Json
       }
+      listar_aceptaciones_contrato_v5: {
+        Args: { p_cliente: string }
+        Returns: {
+          cliente_id: string
+          consentimiento_id: string | null
+          created_at: string
+          firma_at: string
+          firma_por: string
+          id: string
+          numero_contrato: string
+          registrado_por: string
+          resultado: string
+          telefono: string | null
+          texto: string
+          texto_sha256: string
+          texto_version: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "consentimiento_contrato_aceptaciones"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       listar_autorizaciones_qa_v5: {
         Args: { p_cliente: string }
         Returns: {
@@ -4041,6 +4165,14 @@ export type Database = {
           resultado: string
           revocados: number
         }[]
+      }
+      registrar_consentimiento_contrato_v5: {
+        Args: {
+          p_numero_contrato: string
+          p_texto: string
+          p_texto_version: string
+        }
+        Returns: Json
       }
       registrar_consentimiento_v5: {
         Args: {

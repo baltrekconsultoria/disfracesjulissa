@@ -3,7 +3,8 @@
 - [x] Pruebas: 72 aisladas con SQL real (incluida concurrencia), 19 de pantalla y lógica, 1.178 de aplicación; capturas con datos sintéticos.
 - [x] Kevin confirmó: con Cláusula 6 en NO no se ofrece la casilla.
 - [x] Respuesta de Kevin (15/12/2026): tras revocación sin BAJA, sí se registra la nueva autorización.
-- [ ] Autorización de Kevin para instalar `10_consentimiento_contrato.sql`, encender el interruptor y publicar.
+- [x] Autorización de Kevin (15/12/2026 20:03 UTC) y respaldo confirmado; migración 0039 instalada.
+- [ ] Encender el interruptor, verificar, publicar y entregar el acta de activación de V6.
 
 ## Cierre de usabilidad de la ficha comercial (15/12/2026)
 - [x] Consentimiento comercial por WhatsApp con estado actual, fechas visuales e historial legible.

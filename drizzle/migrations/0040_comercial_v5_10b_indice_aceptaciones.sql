@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS consentimiento_contrato_aceptaciones_texto_version_idx ON public.consentimiento_contrato_aceptaciones (texto_version);

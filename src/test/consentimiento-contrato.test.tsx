@@ -29,8 +29,8 @@ describe("texto de la autorización comercial", () => {
     const sql = readFileSync("docs/comercial-v5/sql/10_consentimiento_contrato.sql", "utf8");
     expect(sql).toContain(`'${AUTORIZACION_COMERCIAL_VERSION}',\n '${AUTORIZACION_COMERCIAL_TEXTO}'`);
   });
-  it("permanece apagada hasta la autorización de publicación", () => {
-    expect(CONSENTIMIENTO_EN_CONTRATO_HABILITADO).toBe(false);
+  it("está encendida tras la autorización de publicación", () => {
+    expect(CONSENTIMIENTO_EN_CONTRATO_HABILITADO).toBe(true);
   });
 });
 

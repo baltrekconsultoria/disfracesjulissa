@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { accionesDisponibles, crearCicloCampanas, interpretarRespuestaQA, EJECUCION_GENERAL_UI_HABILITADA, ENVIO_QA_UI_HABILITADO, QA_KOMMO } from '@/lib/comercial/campanasCiclo';
+import { accionesDisponibles, crearCicloCampanas, type Contexto, interpretarRespuestaQA, EJECUCION_GENERAL_UI_HABILITADA, ENVIO_QA_UI_HABILITADO, QA_KOMMO } from '@/lib/comercial/campanasCiclo';
 import { segmentarCartera } from '@/lib/comercial/campanasCartera';
 
-const ctx = { esAdmin: true, audienciaPreparada: false, pendientes: 0, aprobacionVigente: false };
+const ctx: Contexto = { esAdmin: true, audienciaPreparada: false, pendientes: 0, aprobacionVigente: false };
 const de = (estado: Parameters<typeof accionesDisponibles>[0], c = ctx) => Object.fromEntries(accionesDisponibles(estado, c).map((a) => [a.accion, a]));
 const okRpc = () => vi.fn(async () => ({ data: 1, error: null }));
 

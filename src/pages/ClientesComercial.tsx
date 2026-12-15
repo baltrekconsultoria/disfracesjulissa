@@ -13,11 +13,13 @@ import { variantesTelefonoBusqueda } from '@/lib/telefono';
 import { fmtFechaCalendario } from '@/lib/fechas';
 import { Badge } from '@/components/ui/badge';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CATEGORIAS, CATEGORIA_LABEL, MOTIVO_LABEL, ALERTA_LABEL, explicarCategoria, contarPorCategoria, fetchClasificacion, fetchMarcas, marcarCliente, type AccionMarca, type Categoria } from '@/lib/comercial/clasificacion';
+import { CATEGORIAS, CATEGORIA_LABEL, MOTIVO_LABEL, ALERTA_LABEL, explicarCategoria, contarPorCategoria, fetchClasificacion, fetchMarcas, hoyLima, marcarCliente, type AccionMarca, type Categoria } from '@/lib/comercial/clasificacion';
 import { Textarea } from '@/components/ui/textarea';
 import PromocionesAdmin from '@/components/comercial/PromocionesAdmin';
 import ConsentimientoPromocional from '@/components/comercial/ConsentimientoPromocional';
 import CampanasAdmin from '@/components/comercial/CampanasAdmin';
+import HerramientasQa from '@/components/comercial/HerramientasQa';
+import { presentarFrecuencia } from '@/lib/comercial/fichaComercial';
 import CumpleanosPendientes from '@/components/comercial/CumpleanosPendientes';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -200,7 +202,7 @@ export default function ClientesComercial() {
         {detailError && <p role="alert" className="text-sm text-destructive">{detailError}</p>}
         {!detailLoading && <div className="flex flex-wrap items-end gap-2"><div><label className="block text-xs text-muted-foreground" htmlFor="cumple-input">Registrar o cambiar cumpleaños</label><Input id="cumple-input" className="w-32" value={input} disabled={saving} onChange={e => setInput(e.target.value)} placeholder="DD/MM"/></div><Button onClick={save} disabled={saving || !!detailError}>{saving ? 'Guardando…' : 'Guardar cumpleaños'}</Button></div>}
       </section>
-      <ConsentimientoPromocional key={selected.id} clienteId={selected.id} />
+      <ConsentimientoPromocional key={selected.id} clienteId={selected.id} telefonoActual={selected.telefono} />
       <section className="space-y-3"><h2 className="font-semibold">Clasificación comercial</h2>
         {!sel ? <p className="text-muted-foreground">{clasifQ.isLoading ? 'Calculando…' : 'Sin clasificación.'}</p> : <>
           <div className="flex flex-wrap items-center gap-3"><Badge className="text-sm">{CATEGORIA_LABEL[sel.categoria]}</Badge><span className="text-sm">{sel.contratos_12m} contrato(s) válido(s) en los últimos 12 meses</span></div>
@@ -223,7 +225,7 @@ export default function ClientesComercial() {
       <section className="space-y-3"><h2 className="font-semibold">Indicadores comerciales</h2>
         {detailLoading ? <p>Cargando indicadores…</p> : metricas ? <><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Indicador label="Contratos registrados" value={metricas.contratos_validos} hint="Cantidad real"/>
-          <Indicador label="Frecuencia anual estimada" value={metricas.frecuencia_anual} hint="Contratos por año (estimado)"/>
+          {(() => { const f = presentarFrecuencia(metricas, hoyLima()); return <Indicador label="Frecuencia anual estimada" value={f.valor} hint={f.nota}/>; })()}
           <Indicador label="Primera operación" value={fmtFechaCalendario(metricas.primera_operacion, SIN)}/>
           <Indicador label="Última operación" value={fmtFechaCalendario(metricas.ultima_operacion, SIN)} hint={metricas.dias_desde_ultima != null ? `Hace ${metricas.dias_desde_ultima} días` : undefined}/>
           <Indicador label="Importe de contratos" value={formatSoles(metricas.importe_contractual)}/>
@@ -237,6 +239,7 @@ export default function ClientesComercial() {
           <div className="space-y-2"><h3 className="text-sm font-medium">Alquileres</h3>{alquileres.length === 0 ? <p className="text-muted-foreground">Sin alquileres visibles.</p> : <div className="overflow-x-auto rounded border"><Table><TableHeader><TableRow><TableHead>N° contrato</TableHead><TableHead>Estado</TableHead></TableRow></TableHeader><TableBody>{alquileres.map(a => <TableRow key={a.id}><TableCell>{a.numero_contrato}</TableCell><TableCell className="capitalize">{a.estado.replace(/_/g, ' ')}</TableCell></TableRow>)}</TableBody></Table></div>}<Paginacion pagina={rentalPage} hayMas={moreRentals} alCambiar={setRentalPage} disabled={saving}/></div>
         </div>}
       </section>
+      <HerramientasQa key={selected.id} clienteId={selected.id} />
     </CardContent></Card>}
       </TabsContent>
       <TabsContent value="promociones" forceMount className={tab !== 'promociones' ? 'hidden' : ''}><PromocionesAdmin /></TabsContent>

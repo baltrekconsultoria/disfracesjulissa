@@ -1,3 +1,10 @@
+## Cierre de usabilidad de la ficha comercial (15/12/2026)
+- [x] Consentimiento comercial por WhatsApp con estado actual, fechas visuales e historial legible.
+- [x] «Registrar solicitud de BAJA» con confirmación previa; validaciones intactas.
+- [x] Herramientas de QA en sección técnica contraída; cartera real predeterminada en campañas.
+- [x] Frecuencia anual sin cifra para historiales de menos de 90 días (solo presentación).
+- [x] 15 pruebas nuevas y 1.159 de regresión en verde; publicación solicitada.
+
 ## Comercial V5 — QA final de BAJA (13/12/2026)
 - [x] Validar por solo lectura persistencia, evidencia y ausencia de duplicados de la BAJA `f80ee454-7b39-4970-9f6d-e1ea538ae50b`.
 - [x] Verificar exclusión efectiva, bloqueos SQL con pruebas aisladas, clasificación VIP y operatividad del cliente.

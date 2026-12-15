@@ -71,8 +71,8 @@
 - [x] Interfaz: Ejecutar/Pausar/Reanudar/Cancelar/Continuar con confirmación, texto real, avance y textos corregidos.
 - [x] Pruebas: 101 aisladas con SQL real y Kommo simulado (incluida concurrencia), 91 de servidor, 1.144 de aplicación.
 - [x] Interruptor general apagado; V3, devoluciones, tareas 1/5/6 y 29 exclusiones intactas. Documento `docs/comercial-v5-ejecucion-general.md`.
-- [ ] Activar `campanas_envio_habilitado`: espera la autorización definitiva de Kevin.
-- [ ] Primer envío general real supervisado: espera activación y un cliente con consentimiento acreditado.
+- [x] `campanas_envio_habilitado = true` desde 15/12/2026 15:08:55 UTC; publicación 4325811 confirmada, Kommo verificado, sin tarea V5, V3/devoluciones/29 exclusiones intactas. Documento `docs/comercial-v5-activacion-permanente.md`.
+- [ ] Primer envío general real supervisado: lo lanza un administrador autorizado; espera un cliente con consentimiento acreditado.
 
 ## Comercial V3 — plantilla aprobada y activación preparada (14/12/2026)
 - [x] Consultar Kommo por GET: plantilla 145931, MARKETING/es, WABA 500319324233101, review approved para fuente 31554; bots V3/V5 activos.

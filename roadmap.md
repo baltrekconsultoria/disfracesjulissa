@@ -73,7 +73,8 @@
 - [x] Implementar consentimiento exacto, BAJA, OMITIR con reingreso expreso y última reserva atómica; 18 Deno, 45 SQL y regresión sin mensajes.
 - [x] Aplicar 0037, desplegar funciones, fijar plantilla 145931/canal 31554 y scheduler horario apagado; validar controles y 29 exclusiones.
 - [x] Importación manual del JSON definitivo en Salesbot 209417 confirmada por Kevin; QA adicional fuera de ventana omitido expresamente por el responsable.
-- [ ] Activación permanente autorizada: verificar cortes/exclusiones, habilitar V3 y devoluciones, crear programaciones sin duplicados y documentar validación pendiente del primer envío operativo.
+- [x] Activación permanente ejecutada: corte 15/12/2026 00:01:09 UTC, V3 y devoluciones habilitadas, tareas 5 y 6 activas sin duplicados, 29 exclusiones intactas.
+- [ ] Primer envío operativo de cumpleaños con plantilla: espera el primer cliente con consentimiento acreditado y devolución nueva.
 
 ## Comercial V3 — operación definitiva preparada (14/12/2026)
 - [x] Separar QA exacto (outbox+contacto) del modo operativo con corte; configuración inválida y registro automático quedan apagados.

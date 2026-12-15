@@ -4,7 +4,8 @@
 - [x] Kevin confirmó: con Cláusula 6 en NO no se ofrece la casilla.
 - [x] Respuesta de Kevin (15/12/2026): tras revocación sin BAJA, sí se registra la nueva autorización.
 - [x] Autorización de Kevin (15/12/2026 20:03 UTC) y respaldo confirmado; migración 0039 instalada.
-- [ ] Encender el interruptor, verificar, publicar y entregar el acta de activación de V6.
+- [x] Interruptor encendido (versión `0a39b45`), 1.178 pruebas en verde, publicación confirmada 20:13:21 UTC y acta `docs/comercial-v6-activacion-permanente.md`.
+- [ ] Supervisar el primer contrato real con la casilla marcada (seguimiento operativo de Kevin).
 
 ## Cierre de usabilidad de la ficha comercial (15/12/2026)
 - [x] Consentimiento comercial por WhatsApp con estado actual, fechas visuales e historial legible.

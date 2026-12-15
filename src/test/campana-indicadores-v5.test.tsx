@@ -6,7 +6,7 @@ import CampanaCicloPanel from '@/components/comercial/CampanaCicloPanel';
 const mocks=vi.hoisted(() => ({ indicadores:vi.fn(), envio:vi.fn() }));
 vi.mock('@/lib/comercial/campanasCiclo',async () => {
  const actual=await vi.importActual<typeof import('@/lib/comercial/campanasCiclo')>('@/lib/comercial/campanasCiclo');
- return {...actual, cicloCampanas:{...actual.cicloCampanas,indicadores:mocks.indicadores,envioQA:mocks.envio},accionesDisponibles:()=>[]};
+ return {...actual, cicloCampanas:{...actual.cicloCampanas,indicadores:mocks.indicadores,envioQA:mocks.envio,estadoEjecucion:async()=>({envio_habilitado:false,frecuencia_dias:30,estado:'finalizada',trabajador_activo:false,pendientes:0,exclusiones:{}})},accionesDisponibles:()=>[]};
 });
 vi.mock('@/lib/comercial/campanasCartera',async () => {
  const actual=await vi.importActual<typeof import('@/lib/comercial/campanasCartera')>('@/lib/comercial/campanasCartera');

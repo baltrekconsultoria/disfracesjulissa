@@ -7,19 +7,34 @@ const de = (estado: Parameters<typeof accionesDisponibles>[0], c = ctx) => Objec
 const okRpc = () => vi.fn(async () => ({ data: 1, error: null }));
 
 describe('V5 ciclo de campaña — acciones', () => {
-  it('interruptores de UI apagados', () => { expect(EJECUCION_GENERAL_UI_HABILITADA).toBe(false); expect(ENVIO_QA_UI_HABILITADO).toBe(false); });
+  it('envío QA de UI apagado; la ejecución general depende del interruptor del servidor', () => { expect(EJECUCION_GENERAL_UI_HABILITADA).toBe(true); expect(ENVIO_QA_UI_HABILITADO).toBe(false); });
   it('sin permiso de administrador no hay acciones', () => expect(accionesDisponibles('borrador', { ...ctx, esAdmin: false })).toEqual([]));
   it('borrador pasa a revisión, no a aprobada', () => { const a = de('borrador'); expect(a.revision.habilitada).toBe(true); expect(a.aprobar).toBeUndefined(); });
   it('no se aprueba sin audiencia preparada', () => expect(de('en_revision').aprobar.habilitada).toBe(false));
   it('no se aprueba sin consentimiento (cero pendientes)', () => expect(de('en_revision', { ...ctx, audienciaPreparada: true }).aprobar.habilitada).toBe(false));
   it('se aprueba con audiencia y pendientes; preparar queda bloqueado', () => { const a = de('en_revision', { ...ctx, audienciaPreparada: true, pendientes: 1 }); expect(a.aprobar.habilitada).toBe(true); expect(a.preparar.habilitada).toBe(false); });
-  it('aprobación invalidada bloquea programar', () => expect(de('aprobada').programar.motivo).toMatch(/invalidada/));
-  it('programación y ejecución general deshabilitadas aun con aprobación', () => {
-    const c = { ...ctx, aprobacionVigente: true };
-    expect(de('aprobada', c).programar.habilitada).toBe(false); expect(de('programada', c).ejecutar.habilitada).toBe(false); expect(de('pausada', c).reanudar.habilitada).toBe(false);
+  it('aprobación invalidada bloquea ejecutar', () => expect(de('aprobada', { ...ctx, pendientes: 2, envioHabilitado: true }).ejecutar.motivo).toMatch(/invalidada/));
+  it('no hay programación por fecha', () => { expect(de('aprobada').programar).toBeUndefined(); });
+  it('interruptor general apagado o sin consultar bloquea ejecutar y reanudar', () => {
+    const c = { ...ctx, aprobacionVigente: true, pendientes: 3 };
+    expect(de('aprobada', { ...c, envioHabilitado: false }).ejecutar).toMatchObject({ habilitada: false, motivo: expect.stringMatching(/apagado/) });
+    expect(de('aprobada', c).ejecutar.habilitada).toBe(false);
+    expect(de('pausada', { ...c, envioHabilitado: false }).reanudar.habilitada).toBe(false);
+  });
+  it('con interruptor, aprobación y pendientes se puede ejecutar y reanudar', () => {
+    const c = { ...ctx, aprobacionVigente: true, pendientes: 3, envioHabilitado: true };
+    expect(de('aprobada', c).ejecutar.habilitada).toBe(true); expect(de('pausada', c).reanudar.habilitada).toBe(true);
+    expect(de('aprobada', { ...c, pendientes: 0 }).ejecutar.habilitada).toBe(false);
+    expect(de('aprobada', { ...c, bloqueo: 'FUERA_DE_VIGENCIA' }).ejecutar.motivo).toMatch(/vigencia/);
+  });
+  it('«Continuar» solo aparece si el servidor dejó de procesar con pendientes', () => {
+    const c = { ...ctx, aprobacionVigente: true, pendientes: 3, envioHabilitado: true };
+    expect(de('en_ejecucion', { ...c, trabajadorActivo: true }).continuar).toBeUndefined(); expect(de('en_ejecucion', c).continuar).toBeUndefined();
+    expect(de('en_ejecucion', { ...c, trabajadorActivo: false }).continuar.habilitada).toBe(true);
+    expect(de('en_ejecucion', { ...c, trabajadorActivo: false, pendientes: 0 }).continuar).toBeUndefined();
   });
   it('editar tras revisión avisa que invalida la aprobación', () => expect(de('aprobada').editar.motivo).toMatch(/invalida/));
-  it('en ejecución: envío QA deshabilitado, pausa y cancelación disponibles', () => { const a = de('en_ejecucion'); expect(a.envio_qa.habilitada).toBe(false); expect(a.pausar.habilitada).toBe(true); expect(a.cancelar.habilitada).toBe(true); });
+  it('en ejecución: pausa y cancelación disponibles', () => { const a = de('en_ejecucion'); expect(a.envio_qa).toBeUndefined(); expect(a.pausar.habilitada).toBe(true); expect(a.cancelar.habilitada).toBe(true); });
   it('finalizada y archivada son terminales', () => { expect(accionesDisponibles('finalizada', ctx)).toEqual([]); expect(accionesDisponibles('archivada', ctx)).toEqual([]); });
 });
 
@@ -53,6 +68,24 @@ describe('V5 ciclo de campaña — llamadas', () => {
   });
   it('fallo de red tras enviar se trata como incierto', async () => {
     const r = await crearCicloCampanas(okRpc(), async () => ({ data: null, error: new Error('timeout') }), true).envioQA('c1', true); expect(r.tipo).toBe('incierto');
+  });
+});
+
+describe('V5 ejecución general — llamadas', () => {
+  const ok = async () => ({ data: { ok: true, codigo: 'EJECUCION_INICIADA' }, error: null });
+  it('exige confirmación explícita y envía la cifra confirmada', async () => {
+    const ej = vi.fn(ok); const ciclo = crearCicloCampanas(okRpc(), vi.fn(), false, ej);
+    await expect(ciclo.ejecucion('c1', 2, 'ejecutar', 5, false)).rejects.toThrow(); expect(ej).not.toHaveBeenCalled();
+    await ciclo.ejecucion('c1', 2, 'ejecutar', 5, true);
+    expect(ej).toHaveBeenCalledWith({ campana_id: 'c1', revision: 2, accion: 'ejecutar', destinatarios_confirmados: 5, confirmo: true });
+  });
+  it('doble clic en ejecutar produce una única solicitud', async () => {
+    const ej = vi.fn(ok); const ciclo = crearCicloCampanas(okRpc(), vi.fn(), false, ej);
+    await Promise.all([ciclo.ejecucion('c1', 1, 'ejecutar', 5, true), ciclo.ejecucion('c1', 1, 'ejecutar', 5, true)]); expect(ej).toHaveBeenCalledTimes(1);
+  });
+  it('sin respuesta no se asume éxito ni fracaso', async () => {
+    const r = await crearCicloCampanas(okRpc(), vi.fn(), false, async () => ({ data: null, error: new Error('red') })).ejecucion('c1', 1, 'reanudar', 1, true);
+    expect(r).toEqual({ ok: false, codigo: 'SIN_RESPUESTA' });
   });
 });
 

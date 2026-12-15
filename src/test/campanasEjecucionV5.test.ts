@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { COLA_CAMPANAS_INSTALADA, indicadoresCampana, transicionPermitida } from '@/lib/comercial/campanasEjecucion';
 
 describe('V5 flujo de campañas', () => {
-  it('cola no instalada en producción', () => expect(COLA_CAMPANAS_INSTALADA).toBe(false));
+  it('cola instalada en producción', () => expect(COLA_CAMPANAS_INSTALADA).toBe(true));
+  it('una campaña aprobada se ejecuta directamente solo con interruptor y aprobación', () => { expect(transicionPermitida('aprobada', 'en_ejecucion', true, true)).toBe(true); expect(transicionPermitida('aprobada', 'en_ejecucion', false, true)).toBe(false); expect(transicionPermitida('aprobada', 'en_ejecucion', true, false)).toBe(false); });
   it('no se ejecuta sin interruptor global aunque haya aprobación', () => expect(transicionPermitida('programada', 'en_ejecucion', false, true)).toBe(false));
   it('no se programa sin aprobación vigente', () => expect(transicionPermitida('aprobada', 'programada', true, false)).toBe(false));
   it('borrador no salta a aprobada', () => expect(transicionPermitida('borrador', 'aprobada', true, true)).toBe(false));

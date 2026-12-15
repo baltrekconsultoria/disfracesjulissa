@@ -1,7 +1,8 @@
 ## Consentimiento comercial en la aceptación del contrato (15/12/2026)
 - [x] Casilla opcional en las dos ventanas de firma, registro en servidor, constancia en PDF y consulta en la ficha.
 - [x] Pruebas: 72 aisladas con SQL real (incluida concurrencia), 19 de pantalla y lógica, 1.178 de aplicación; capturas con datos sintéticos.
-- [ ] Respuesta de Kevin: Cláusula 6 en NO y autorización tras revocación (se usan «no ofrecer» y «sí registrar»).
+- [x] Kevin confirmó: con Cláusula 6 en NO no se ofrece la casilla.
+- [ ] Respuesta de Kevin: autorización tras revocación sin BAJA (se usa «sí registrar»).
 - [ ] Autorización de Kevin para instalar `10_consentimiento_contrato.sql`, encender el interruptor y publicar.
 
 ## Cierre de usabilidad de la ficha comercial (15/12/2026)

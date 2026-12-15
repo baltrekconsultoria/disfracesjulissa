@@ -54,7 +54,7 @@ En la ficha comercial (solo administradores) aparece la lista «Autorizaciones m
 | Teléfono cambiado después de la firma, o no válido | No se registra |
 | Autorización de un teléfono anterior | No sirve para el número nuevo; hace falta marcar de nuevo |
 | Cliente archivado o contrato anulado | No se registra |
-| Cláusula 6 respondida NO | No se ofrece la casilla y el servidor no registra (decisión pendiente, ver 7) |
+| Cláusula 6 respondida NO | No se ofrece la casilla y el servidor no registra (confirmado por Kevin el 15/12/2026) |
 | Revocación administrativa previa, sin BAJA | Una casilla marcada en un contrato nuevo registra una autorización nueva (decisión pendiente, ver 7) |
 
 La sección de autorización de QA no interviene: su versión de texto es rechazada.
@@ -77,10 +77,9 @@ Los contratos sin ella —todos los existentes— se imprimen exactamente igual 
 
 No comprobado: el recorrido completo en la aplicación real con sesión de personal, porque requiere instalar el registro en producción y crear un contrato real.
 
-## 7. Decisiones pendientes
+## 7. Decisión pendiente
 
-1. Cláusula 6 en NO: ¿ofrecer igualmente la casilla? Hoy: no.
-2. Revocación previa sin BAJA: ¿registrar la nueva autorización? Hoy: sí.
+1. Revocación previa sin BAJA: ¿registrar la nueva autorización? Hoy: sí.
 
 ## 8. Activación (requiere autorización)
 

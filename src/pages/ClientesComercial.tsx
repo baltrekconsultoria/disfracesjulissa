@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import AppLayout from '@/components/layout/AppLayout';
@@ -59,6 +61,7 @@ export default function ClientesComercial() {
   const [filtro, setFiltro] = useState<{ campo: Campo; valor: string }>({ campo: 'nombre', valor: '' });
   const [estado, setEstado] = useState('todos');
   const [clientPage, setClientPage] = useState(0);
+  const [clientesAbierto, setClientesAbierto] = useState(false);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [moreClients, setMoreClients] = useState(false);
   const [selected, setSelected] = useState<Cliente | null>(null);
@@ -176,20 +179,28 @@ export default function ClientesComercial() {
       <div className="flex items-baseline justify-between"><h2 className="font-semibold">Clasificación de la cartera activa</h2>{clasifQ.data && <span className="text-xs text-muted-foreground">{Object.values(conteos).reduce((a, b) => a + b, 0)} clientes activos · ventana de 12 meses</span>}</div>
       {clasifQ.isError && <p role="alert" className="text-sm text-destructive">No se pudo calcular la clasificación.</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {CATEGORIAS.map(c => <button key={c} type="button" aria-pressed={categoria === c} onClick={() => { setClientPage(0); setCategoria(categoria === c ? 'todas' : c); }} className={`rounded-lg border p-3 text-left transition-colors ${categoria === c ? 'border-primary bg-primary/10' : 'bg-card hover:bg-muted'}`}><p className="text-xs text-muted-foreground">{CATEGORIA_LABEL[c]}</p><p className="text-xl font-semibold">{clasifQ.isLoading ? '…' : conteos[c]}</p></button>)}
+        {CATEGORIAS.map(c => <button key={c} type="button" aria-pressed={categoria === c} onClick={() => { setClientesAbierto(true); setClientPage(0); setCategoria(categoria === c ? 'todas' : c); }} className={`rounded-lg border p-3 text-left transition-colors ${categoria === c ? 'border-primary bg-primary/10' : 'bg-card hover:bg-muted'}`}><p className="text-xs text-muted-foreground">{CATEGORIA_LABEL[c]}</p><p className="text-xl font-semibold">{clasifQ.isLoading ? '…' : conteos[c]}</p></button>)}
       </div>
     </section>
     <Card><CardHeader><CardTitle>Clientes</CardTitle></CardHeader><CardContent className="space-y-3">
-      <form onSubmit={e => { e.preventDefault(); if (!savingRef.current) { setClientPage(0); setFiltro({ campo, valor: query.trim() }); } }} className="flex flex-wrap gap-2">
+      <form onSubmit={e => { e.preventDefault(); if (!savingRef.current) { setClientesAbierto(true); setClientPage(0); setFiltro({ campo, valor: query.trim() }); } }} className="flex flex-wrap gap-2">
         <label htmlFor="buscar-campo" className="sr-only">Buscar por</label><select id="buscar-campo" className="rounded border p-2" value={campo} disabled={saving} onChange={e => setCampo(e.target.value as Campo)}><option value="nombre">Nombre</option><option value="dni">{DOC_CLIENTE_LABEL}</option><option value="telefono">Teléfono</option></select>
         <label htmlFor="cliente-buscar" className="sr-only">Buscar cliente</label><Input id="cliente-buscar" value={query} disabled={saving} onChange={e => setQuery(e.target.value)} placeholder="Buscar cliente"/><Button type="submit" disabled={saving}>Buscar</Button>
       </form>
-      <label htmlFor="cliente-estado">Estado</label><select id="cliente-estado" className="rounded border p-2" value={estado} disabled={saving} onChange={e => { setClientPage(0); setEstado(e.target.value); }}><option value="todos">Todos</option><option value="activos">Activos</option><option value="archivados">Archivados</option></select>
-      <label htmlFor="cliente-categoria" className="ml-3">Clasificación</label><select id="cliente-categoria" className="rounded border p-2" value={categoria} disabled={saving} onChange={e => { setClientPage(0); setCategoria(e.target.value as Categoria | 'todas'); }}><option value="todas">Todas</option>{CATEGORIAS.map(c => <option key={c} value={c}>{CATEGORIA_LABEL[c]}</option>)}</select>
+      <label htmlFor="cliente-estado">Estado</label><select id="cliente-estado" className="rounded border p-2" value={estado} disabled={saving} onChange={e => { setClientesAbierto(true); setClientPage(0); setEstado(e.target.value); }}><option value="todos">Todos</option><option value="activos">Activos</option><option value="archivados">Archivados</option></select>
+      <label htmlFor="cliente-categoria" className="ml-3">Clasificación</label><select id="cliente-categoria" className="rounded border p-2" value={categoria} disabled={saving} onChange={e => { setClientesAbierto(true); setClientPage(0); setCategoria(e.target.value as Categoria | 'todas'); }}><option value="todas">Todas</option>{CATEGORIAS.map(c => <option key={c} value={c}>{CATEGORIA_LABEL[c]}</option>)}</select>
+      <Collapsible open={clientesAbierto} onOpenChange={setClientesAbierto}>
+        <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md border p-3 text-left text-sm font-semibold hover:bg-muted">
+          <span className="flex-1">Lista de clientes</span>
+          <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform ${clientesAbierto ? '' : '-rotate-90'}`} />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 pt-3">
       {loading && <p>Cargando clientes…</p>}{error && <p role="alert">{error}</p>}{!loading && !error && clientes.length === 0 && <p>No se encontraron clientes.</p>}
       <div className="flex flex-wrap gap-2">{clientes.map(c => <Button key={c.id} disabled={saving} variant={selected?.id === c.id ? 'default' : 'outline'} onClick={() => selectCliente(c)}>{c.nombre}{c.activo ? '' : ' · archivado'}{clasifMap.get(c.id) && <Badge variant="secondary" className="ml-2">{CATEGORIA_LABEL[clasifMap.get(c.id)!.categoria]}</Badge>}</Button>)}</div>
       {categoria === 'pendiente_revision' && clientes.length > 0 && <ul className="space-y-1 text-sm">{clientes.map(c => <li key={c.id}><span className="font-medium">{c.nombre}:</span> {(clasifMap.get(c.id)?.motivos_revision ?? []).map(m => MOTIVO_LABEL[m] ?? m).join('; ')}</li>)}</ul>}
       <Paginacion pagina={clientPage} hayMas={moreClients} alCambiar={setClientPage} disabled={saving || loading}/>
+        </CollapsibleContent>
+      </Collapsible>
     </CardContent></Card>
     {selected && <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0"><CardTitle>Ficha: {selected.nombre}</CardTitle><Button variant="outline" size="sm" disabled={saving} onClick={() => setGeneration(x => x + 1)}>Actualizar ficha</Button></CardHeader><CardContent className="space-y-6">
       <section className="space-y-3"><h2 className="font-semibold">Datos generales del cliente</h2>

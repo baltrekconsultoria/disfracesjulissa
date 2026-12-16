@@ -1,3 +1,8 @@
+## Lista desplegable de clientes (16/12/2026)
+- [x] Ocultar inicialmente nombres y paginación; flecha única con búsqueda y filtros visibles.
+- [x] Abrir automáticamente al buscar o cambiar Estado, Clasificación o tarjeta de categoría.
+- [x] Cinco pruebas y comprobación en vista previa: flecha, búsqueda, filtros, teclado, selección y pantalla estrecha; sin publicación.
+
 ## Consentimiento comercial en la aceptación del contrato (15/12/2026)
 - [x] Casilla opcional en las dos ventanas de firma, registro en servidor, constancia en PDF y consulta en la ficha.
 - [x] Pruebas: 72 aisladas con SQL real (incluida concurrencia), 19 de pantalla y lógica, 1.178 de aplicación; capturas con datos sintéticos.

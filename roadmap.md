@@ -2,7 +2,8 @@
 - [x] Auditoría de solo lectura del contrato 000911; informe en Archivos.
 - [x] Verificaciones previas de solo lectura y matriz de impacto (21/12); corrección aún sin autorizar.
 - [x] Corrección preparada sin instalar en `docs/incidencia-000911/preparado/` (cambio de una línea + 10 pruebas de seguridad); informe `docs/incidencia-000911/informe-autorizacion.md`.
-- [ ] Despliegue de la corrección y procesamiento automático de 000911: esperan autorización expresa de Kevin. Aplicar el cambio guardado, mover la prueba a la carpeta de pruebas de funciones, sellar la versión y redesplegar solo esa función.
+- [x] Autorización de Kevin (21/12 19:53 UTC). Corrección `7efb23f` desplegada solo en `kommo-process-devoluciones` a las 19:54:27 UTC; ciclo de las 20:02 UTC autenticado: 000911 en `etapa_confirmada` (1 intento), Lead 66245203 en etapa 11.
+- [ ] Supervisar ciclos siguientes de devoluciones (sin nuevos intentos) y el ciclo de cumpleaños de las 20:51 UTC; entregar informe de ejecución. No declarar resuelta sin acreditar el resultado V3.
 
 ## Lista desplegable de clientes (16/12/2026)
 - [x] Ocultar inicialmente nombres y paginación; flecha única con búsqueda y filtros visibles.

@@ -3,7 +3,9 @@
 - [x] Verificaciones previas de solo lectura y matriz de impacto (21/12); corrección aún sin autorizar.
 - [x] Corrección preparada sin instalar en `docs/incidencia-000911/preparado/` (cambio de una línea + 10 pruebas de seguridad); informe `docs/incidencia-000911/informe-autorizacion.md`.
 - [x] Autorización de Kevin (21/12 19:53 UTC). Corrección `7efb23f` desplegada solo en `kommo-process-devoluciones` a las 19:54:27 UTC; ciclo de las 20:02 UTC autenticado: 000911 en `etapa_confirmada` (1 intento), Lead 66245203 en etapa 11.
-- [ ] Supervisar ciclos siguientes de devoluciones (sin nuevos intentos) y el ciclo de cumpleaños de las 20:51 UTC; entregar informe de ejecución. No declarar resuelta sin acreditar el resultado V3.
+- [x] Supervisar ciclos de devoluciones 20:17/20:32/20:47: HTTP 200, processed 0, 000911 conserva 1 intento; cumpleaños 20:51: única solicitud 78e0efc8…, lanzamiento 202 persistido y Edge 200; 29 exclusiones intactas. Informe `docs/incidencia-000911/informe-ejecucion.md`.
+- [ ] Cierre funcional: confirmar entrega en conversación Kommo y recogida posterior de respuesta correlacionada 27/11 (aún bot_iniciado; confirmación de fecha administrativa). Espera revisión posterior, sin invocación manual.
+- [ ] Discrepancia tarea 5: net._http_response 12674 agotó 5000 ms aunque Edge terminó 200 y Kommo aceptó 202; configuración declara 55000 ms. Diagnóstico separado pendiente; no cambiar tarea ni relanzar sin autorización.
 
 ## Lista desplegable de clientes (16/12/2026)
 - [x] Ocultar inicialmente nombres y paginación; flecha única con búsqueda y filtros visibles.

@@ -1,7 +1,8 @@
 ## Incidencia V3: devoluciones programadas rechazadas (21/12/2026)
 - [x] Auditoría de solo lectura del contrato 000911; informe en Archivos.
 - [x] Verificaciones previas de solo lectura y matriz de impacto (21/12); corrección aún sin autorizar.
-- [ ] Corrección (acceso de la tarea programada de devoluciones) y tratamiento de 000911: esperan autorización de Kevin.
+- [x] Corrección preparada sin instalar en `docs/incidencia-000911/preparado/` (cambio de una línea + 10 pruebas de seguridad); informe `docs/incidencia-000911/informe-autorizacion.md`.
+- [ ] Despliegue de la corrección y procesamiento automático de 000911: esperan autorización expresa de Kevin. Aplicar el cambio guardado, mover la prueba a la carpeta de pruebas de funciones, sellar la versión y redesplegar solo esa función.
 
 ## Lista desplegable de clientes (16/12/2026)
 - [x] Ocultar inicialmente nombres y paginación; flecha única con búsqueda y filtros visibles.

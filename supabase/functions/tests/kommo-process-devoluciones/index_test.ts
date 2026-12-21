@@ -101,10 +101,10 @@ test('HTTP: no auth and absent/invalid cron reject', async () => {
   assertEquals((await run('off')).status, 401);
   assertEquals((await run('off', { 'x-cron-token': 'bad' })).status, 401);
 });
-test('HTTP: deployment cron contract reaches handler, but a caller with only gateway credentials is blocked', async () => {
-  // In hosted Supabase, verify_jwt=true admits this secret apikey at the
-  // gateway. The function still requires the independent Vault-backed cron
-  // token, so possession of an API key alone cannot run the worker.
+test('HTTP: deployment cron contract reaches handler, but a caller with only an API key is blocked', async () => {
+  // The gateway does not verify JWTs for this function (verify_jwt=false):
+  // the managed schedule sends a non-JWT bearer. The function authenticates
+  // in code, so possession of an API key alone cannot run the worker.
   assertEquals((await run('off', { apikey: 'vault-secret-key' })).status, 401);
   const r = await run('off', { apikey: 'vault-secret-key', 'x-cron-token': 'cron-ok' });
   assertEquals(r.status, 200); assertEquals((await r.json()).enabled, false);

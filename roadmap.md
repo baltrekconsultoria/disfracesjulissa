@@ -1,3 +1,7 @@
+## Incidencia V3: devoluciones programadas rechazadas (21/12/2026)
+- [x] Auditoría de solo lectura del contrato 000911; informe en Archivos.
+- [ ] Corrección (acceso de la tarea programada de devoluciones) y tratamiento de 000911: esperan autorización de Kevin.
+
 ## Lista desplegable de clientes (16/12/2026)
 - [x] Ocultar inicialmente nombres y paginación; flecha única con búsqueda y filtros visibles.
 - [x] Abrir automáticamente al buscar o cambiar Estado, Clasificación o tarjeta de categoría.

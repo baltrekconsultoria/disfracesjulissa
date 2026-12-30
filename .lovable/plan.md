@@ -24,11 +24,21 @@ No comprobado: el texto exacto que respondió el cliente (solo se ve en la conve
 
 ## Pasos
 
-1. Registrar el cumpleaños a mano. En «Clientes y Promociones» → Clientes, abrir a ANDRE ARCHIMBAUD y escribir la fecha que respondió por WhatsApp. Esto lo puede hacer un administrador ahora mismo, sin esperar ningún cambio. Si prefieres, dime la fecha y la registro yo al aprobar el plan.
+1. Elegir cómo obtener el cumpleaños de este cliente:
+   - Repetir la prueba completa (lo que pediste): no registrar el cumpleaños a mano, porque un cliente con cumpleaños ya guardado no recibe otra solicitud.
+   - O registrarlo a mano en «Clientes y Promociones» → Clientes → ANDRE ARCHIMBAUD, si ya no hace falta repetir la prueba.
 2. Cerrar la solicitud huérfana del 000913 con el motivo «Lead eliminado en Kommo», para que no quede abierta hasta el 01/01 ni se vuelva a consultar cada hora. No se relanza ni se envía otro mensaje.
 3. Hacer que el aplicativo reconozca este caso en adelante: si el Lead de una solicitud ya no existe en Kommo, la solicitud se cierra con ese motivo y aparece así en «Cumpleaños pendientes», en lugar de quedarse esperando en silencio.
 4. Dejar la devolución del 000910 en revisión manual, tal como está. No se reintenta ni se le asigna otro Lead.
 5. Añadir pruebas del caso «Lead eliminado» y repetir las existentes de cumpleaños y devoluciones. Desplegar solo la función de cumpleaños.
+
+## Nueva prueba con este cliente
+
+- Lead a usar: 66503845. Es el único Lead que conserva el contacto 12974896, está abierto, en el embudo de contratos y nunca recibió la solicitud.
+- Requisito previo: el paso 2. Mientras la solicitud del 000913 siga abierta, el cliente no recibe otra (se libera sola el 01/01/2027 10:51 Lima).
+- Secuencia: contrato nuevo para el cliente → entrega → devolución → confirmación automática (minutos :02, :17, :32, :47) → solicitud de cumpleaños (minuto :51) → respuesta del cliente → recogida en el :51 siguiente → confirmar en «Cumpleaños pendientes».
+- No eliminar ni mover a mano ese Lead en Kommo hasta confirmar la fecha.
+- La devolución del 000909 (pendiente) también apunta a un Lead eliminado (63641343); quedará en revisión manual en el próximo ciclo y no sirve para la prueba.
 
 ## Qué no se toca
 
